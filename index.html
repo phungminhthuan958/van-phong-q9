@@ -387,7 +387,7 @@ box(.06,5.6,20,glass,13,2.8,0).castShadow=false;
 for(let i=0;i<26;i++) box(.5,5.4,.08,M(i%2?0x6b4a2f:0x5d4029,{roughness:.6}),-12.5+i*1,2.8,-9.86);
 
 /* Màn hình lớn trên tường: bảng tin giỏ hàng, tự cập nhật khi giỏ hàng đổi */
-const SCR_W=10.6,SCR_H=4.0,SCR_Y=3.6;
+const SCR_W=10.6,SCR_H=3.6,SCR_Y=3.35,TK_H=.5,TK_Y=SCR_Y+SCR_H/2+.38;
 const scrCanvas=document.createElement("canvas");scrCanvas.width=2048;scrCanvas.height=Math.round(2048*SCR_H/SCR_W);
 const screenTex=new THREE.CanvasTexture(scrCanvas);screenTex.encoding=THREE.sRGBEncoding;screenTex.anisotropy=8;
 let scrSig="";
@@ -429,10 +429,30 @@ function drawScreen(){
   g.fillText(`${ZONES.length} phân khu Grand Park Q9 · cập nhật ${t}${IS_SAMPLE?" · dữ liệu mẫu":""}`,80,H-48);
   g.fillStyle="#d6a75c";g.font=F(600,50);g.textAlign="right";g.fillText(`Gọi / Zalo ${VIEW_CONTACT.phone}`,W-80,H-46);g.textAlign="left";
   screenTex.needsUpdate=true;
+  drawTicker(live);
+}
+/* Bảng điện tử chạy chữ (LED) phía trên màn hình: lần lượt từng căn giá tốt, không ghi mã căn */
+const tkCanvas=document.createElement("canvas");tkCanvas.height=64;tkCanvas.width=2048;
+const tickerTex=new THREE.CanvasTexture(tkCanvas);tickerTex.encoding=THREE.sRGBEncoding;tickerTex.wrapS=THREE.RepeatWrapping;
+const TK_PX=Math.round(SCR_W/TK_H*64);   // số điểm ảnh ngang nhìn thấy trên bảng
+function drawTicker(live){
+  const tang=f=>f==null?"":f<10?" · tầng thấp":f<20?" · tầng trung":" · tầng cao";
+  const items=[...live].sort((a,b)=>(a.deal||"").localeCompare(b.deal||"")||a.price-b.price).map(u=>`${zoneOf(u.zone).name.replace(/^The /,"")} · ${u.type} ${u.area}m²${tang(u.floor)}${u.view?" · view "+u.view:""} · ${u.deal==="thue"?"thuê ":""}${fmtPrice(u.price,u.deal)}${u.has_pass?" · có pass":""}`);
+  const text=`★ CĂN GIÁ TỐT HÔM NAY ★     ${items.length?items.join("     ◆     "):"Đang cập nhật giỏ hàng"}     ★ Gọi / Zalo ${VIEW_CONTACT.phone} ★          `;
+  const g=tkCanvas.getContext("2d"),font="600 40px Lexend, 'Be Vietnam Pro', sans-serif";g.font=font;
+  const tw=Math.ceil(g.measureText(text).width),w=Math.min(16384,Math.max(TK_PX+64,tw));
+  if(tkCanvas.width!==w)tkCanvas.width=w;
+  g.fillStyle="#070605";g.fillRect(0,0,w,64);
+  g.font=font;g.textBaseline="middle";g.shadowColor="rgba(255,150,40,.9)";g.shadowBlur=10;g.fillStyle="#ffb03a";g.fillText(text,0,34);g.shadowBlur=0;
+  // lưới chấm LED
+  g.fillStyle="rgba(7,6,5,.55)";for(let x=0;x<w;x+=4)g.fillRect(x,0,1,64);for(let y=0;y<64;y+=4)g.fillRect(0,y,w,1);
+  tickerTex.repeat.x=TK_PX/w;tickerTex.needsUpdate=true;
 }
 drawScreen();
 box(SCR_W+.3,SCR_H+.3,.12,M(0x050708),0,SCR_Y,-9.7);
-box(SCR_W+.38,.03,.14,M(0xd6a75c,{metalness:.7,roughness:.3}),0,SCR_Y+SCR_H/2+.15,-9.69);
+box(SCR_W+.3,TK_H+.16,.12,M(0x050708),0,TK_Y,-9.7);
+const tk=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,TK_H),new THREE.MeshBasicMaterial({map:tickerTex}));tk.position.set(0,TK_Y,-9.62);scene.add(tk);
+
 const scr=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,SCR_H),new THREE.MeshBasicMaterial({map:screenTex}));scr.position.set(0,SCR_Y,-9.62);scene.add(scr);
 setInterval(drawScreen,60000);
 
@@ -647,6 +667,17 @@ function poseHuman(h,mode,t){
     legs.forEach(l=>{l.hipJ.rotation.x=-Math.PI/2;l.knee.rotation.x=Math.PI/2});
     arms.forEach(a=>{a.sh.rotation.x=-.4;a.el.rotation.x=-.7});
     headG.rotation.x=Math.sin(p*.3)*.05;headG.rotation.y=Math.sin(p*.35)*.5;
+  }else if(mode==="talk"){ // đứng nói: một tay ra hiệu, đầu hơi lắc
+    body.position.y=Math.sin(p*1.6)*.006;
+    legs.forEach(l=>{l.hipJ.rotation.x=0;l.knee.rotation.x=0});
+    arms[0].sh.rotation.x=-.15+Math.sin(p*2.2)*.08;arms[0].el.rotation.x=-.3;
+    arms[1].sh.rotation.x=-.65+Math.sin(p*3.1)*.22;arms[1].el.rotation.x=-.9+Math.sin(p*2.6)*.25;
+    headG.rotation.x=Math.sin(p*2.4)*.05;headG.rotation.y=Math.sin(p*1.3)*.12;
+  }else if(mode==="listen"){ // đứng nghe: khoanh nhẹ tay, gật đầu
+    body.position.y=Math.sin(p*1.6)*.006;
+    legs.forEach(l=>{l.hipJ.rotation.x=0;l.knee.rotation.x=0});
+    arms.forEach(a=>{a.sh.rotation.x=-.35;a.el.rotation.x=-1.1});
+    headG.rotation.x=Math.max(0,Math.sin(p*2.8))*.12;headG.rotation.y=0;
   }else{ // đứng
     body.position.y=Math.sin(p*1.6)*.006;
     legs.forEach(l=>{l.hipJ.rotation.x=0;l.knee.rotation.x=0});
@@ -688,15 +719,59 @@ function routeTo(from,to){
   for(let n=0;n<12;n++){const p=ring[(i+n*dir+12)%12];out.push(p);if(segClear(p,to))break}
   out.push(to);return out;
 }
+/* Nói chuyện: 2 người đi gần nhau thì dừng lại, quay mặt vào nhau nói vài câu; người ngồi cạnh ở phòng chờ cũng tám chuyện */
+const bubbleTex=(()=>{const c=document.createElement("canvas");c.width=128;c.height=96;const g=c.getContext("2d");
+  g.fillStyle="rgba(255,255,255,.95)";g.beginPath();g.roundRect?g.roundRect(6,6,116,62,26):g.rect(6,6,116,62);g.fill();
+  g.beginPath();g.moveTo(40,64);g.lineTo(34,90);g.lineTo(62,66);g.fill();
+  g.fillStyle="#2b3a40";[38,64,90].forEach(x=>{g.beginPath();g.arc(x,37,8,0,Math.PI*2);g.fill()});
+  const t=new THREE.CanvasTexture(c);return t})();
+function bubbleOf(a){if(!a.bub){a.bub=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleTex,depthTest:false}));a.bub.scale.set(.42,.32,1);a.bub.position.set(.22,2.42,0);a.bub.visible=false;a.h.add(a.bub)}return a.bub}
+const canChat=b=>b.h.parent&&(b.mode==="walk"||b.mode==="stand")&&!b.talk&&!(b.cd>0)&&!b.chair;
+function tryChat(a){ // a vừa tới 1 điểm trên đường đi: tìm người đi gần để dừng lại nói chuyện
+  if(a.cd>0||a.chair||hr()>.55)return false;
+  const o=a.h.position;let b=null,bd=3.2;
+  AGENTS.forEach(x=>{if(x===a||!canChat(x))return;const d=Math.hypot(x.h.position.x-o.x,x.h.position.z-o.z);if(d<bd&&d>.4){bd=d;b=x}});
+  if(!b)return false;
+  const len=5+hr()*7,bp=b.h.position,dx=o.x-bp.x,dz=o.z-bp.z,d=Math.hypot(dx,dz)||1;
+  // b đứng lại chờ, a bước tới đứng cách b khoảng 0,95m
+  b.talk={with:a,until:null,len,first:false,resume:b.mode};b.mode="talk";
+  a.talk={with:b,until:null,len,first:true,resume:"walk",meet:true};a.mode="talk";a.saved=a.route;a.route=[[bp.x+dx/d*.95,bp.z+dz/d*.95]];
+  return true;
+}
+function endTalk(a){const r=a.talk.resume;a.talk=null;a.cd=18+hr()*25;if(a.bub)a.bub.visible=false;
+  if(r==="walk"&&a.route.length){a.mode="walk"}else{a.mode="stand";a.timer=1+hr()*3}}
 function wander(from,n){const out=[];let last=from;for(let i=0;i<n;i++){const p=nextWalkPt(last);out.push(...routeTo(last,p));last=p}return {pts:out,last}}
 function updateAgents(dt,t){
   AGENTS.forEach(a=>{
     if(!a.h.parent)return;
+    if(a.cd>0)a.cd-=dt;
     if(a.mode==="idle"){poseHuman(a.h,"stand",t);return}
+    if(a.mode==="talk"){ // đang nói chuyện (hoặc đứng chờ người kia bước tới)
+      const tk=a.talk,b=tk.with,o=a.h.position,bp=b.h.position;
+      if(!b.h.parent||!b.talk||b.talk.with!==a){endTalk(a);poseHuman(a.h,"stand",t);return}
+      if(tk.meet){ // người chủ động: bước tới chỗ đứng
+        if(a.route.length){moveAgent(a,dt);poseHuman(a.h,"walk",t);return}
+        tk.meet=false;a.route=a.saved||[];a.saved=null;tk.until=t+tk.len;b.talk.until=t+tk.len;
+      }
+      const want=Math.atan2(bp.x-o.x,bp.z-o.z);let dr=want-a.h.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));a.h.rotation.y+=dr*Math.min(1,dt*5);
+      if(tk.until==null){poseHuman(a.h,"stand",t);return}   // chờ người kia tới
+      if(t>tk.until){endTalk(a);return}
+      const speaking=(Math.floor((t-tk.until+tk.len)/1.8)%2===0)===tk.first;   // thay phiên nhau nói, mỗi lượt ~1,8 giây
+      bubbleOf(a).visible=speaking;poseHuman(a.h,speaking?"talk":"listen",t);return;
+    }
+    if(a.mode==="rest"&&a.buddy){ // ngồi cạnh nhau ở phòng chờ: thay phiên tám chuyện
+      const b=a.buddy;if(b.mode!=="rest"||b.buddy!==a){a.buddy=null;if(a.bub)a.bub.visible=false}
+      else{const on=Math.floor(t/2.2+a.bp)%2===0;bubbleOf(a).visible=on;
+        const ang=Math.atan2(b.h.position.x-a.h.position.x,b.h.position.z-a.h.position.z)-a.h.rotation.y,hy=Math.max(-.9,Math.min(.9,Math.atan2(Math.sin(ang),Math.cos(ang))));
+        a.timer-=dt;poseHuman(a.h,"rest",t);a.h.userData.rig.headG.rotation.y=hy;
+        if(on){const r=a.h.userData.rig;r.arms[1].sh.rotation.x=-.7+Math.sin(t*3)*.2;r.arms[1].el.rotation.x=-1+Math.sin(t*2.5)*.2}
+        if(a.timer>0)return;a.buddy=null;if(a.bub)a.bub.visible=false}
+    }
     if(a.mode==="sit"||a.mode==="stand"||a.mode==="rest"){
       a.timer-=dt;
       if(a.timer<=0){
         const wasRest=a.mode==="rest";
+        if(a.pause){a.pause=false;a.mode="walk";poseHuman(a.h,"walk",t);return}   // đứng nghỉ giữa đường xong thì đi tiếp
         a.mode="walk";a.h.position.y=0;
         if(wasRest){ // đứng dậy khỏi ghế phòng chờ: đi dạo thêm rồi (nếu là nhân viên) về chỗ làm
           const c=a.chair;c.busy=null;a.chair=null;const w=wander([c.x,c.z],1+Math.floor(hr()*2));
@@ -709,10 +784,15 @@ function updateAgents(dt,t){
     }
     if(a.mode==="walk"){
       if(!a.route.length){
-        if(a.chair){a.mode="rest";a.h.position.set(a.chair.x,0,a.chair.z);a.h.rotation.y=a.chair.rot;a.timer=8+hr()*16}
+        if(a.chair){a.mode="rest";a.h.position.set(a.chair.x,0,a.chair.z);a.h.rotation.y=a.chair.rot;a.timer=8+hr()*16;
+          // có người đang ngồi ghế bên cạnh thì tám chuyện
+          const nb=AGENTS.find(x=>x!==a&&x.mode==="rest"&&!x.buddy&&x.chair&&Math.hypot(x.chair.x-a.chair.x,x.chair.z-a.chair.z)<2.4);
+          if(nb&&hr()<.8){a.buddy=nb;nb.buddy=a;a.bp=0;nb.bp=1;a.timer=nb.timer=Math.max(a.timer,nb.timer,10)}}
         else if(a.seat){a.mode="sit";a.h.position.set(a.seat.x,0,a.seat.z);a.h.rotation.y=a.seat.rot;a.timer=20+hr()*40}
         else{a.mode="stand";a.timer=3+hr()*6}
-      }else moveAgent(a,dt);
+      }else if(moveAgent(a,dt)&&a.route.length){ // tới 1 điểm giữa đường: có khi gặp người nói chuyện, có khi đứng lại nhìn quanh
+        if(!tryChat(a)&&hr()<.18){a.mode="stand";a.pause=true;a.timer=1.5+hr()*3}
+      }
     }
     poseHuman(a.h,a.mode,t);
   });
@@ -917,6 +997,7 @@ let lastT=performance.now();
     camera.position.lerpVectors(tween.from,tween.to,e);controls.target.lerpVectors(tween.ft,tween.tt,e);if(tween.k>=1)tween=null}
   if(mark.visible){const k=1+.3*Math.sin(performance.now()/180);markBox.scale.set(k,1,k)}
   if(!reduce){logoG.rotation.y=now/9000}
+  tickerTex.offset.x=(tickerTex.offset.x+dt*130/tkCanvas.width)%1;   // chữ chạy ~130 điểm ảnh/giây
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
 /* Bản nhẹ cho điện thoại (mặc định bật, nhớ lựa chọn của người xem) */
