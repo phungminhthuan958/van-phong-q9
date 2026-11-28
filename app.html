@@ -305,6 +305,13 @@ if (!["nhanvien","sales","ctv"].includes(me.kind) && me.role !== "admin") locati
 const isAdmin = me.role === "admin";
 if (sb && !me.demo && !isAdmin) sb.rpc("log_visit", { p_page: "quanly" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
+/* Sales: hạn giữ quyền Sales còn bao nhiêu ngày (mỗi lần cập nhật / sửa hàng tự gia hạn lại 15 ngày) */
+if (sb && !me.demo && me.kind === "sales" && me.role !== "admin") sb.rpc("sales_last_work", { p_id: me.id }).then(({ data }) => {
+  if (!data) return; const left = Math.max(0, Math.ceil(15 - (Date.now() - new Date(data)) / 864e5));
+  const el = document.createElement("div"); el.className = "sample"; el.style.marginTop = "6px";
+  el.textContent = `Quyền Sales còn ${left} ngày. Mỗi lần bạn cập nhật hoặc sửa hàng sẽ tự gia hạn lại 15 ngày; quá hạn tài khoản chuyển thành CTV (không thấy mã căn).`;
+  el.style.margin="8px 16px 0";document.querySelector("nav.tabs")?.before(el);
+}, () => {});
 if (me.kind === "ctv" && me.demoted_at && Date.now() - new Date(me.demoted_at) < 7 * 864e5) setTimeout(() => toast("Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng. Liên hệ Admin 0933114527 để mở lại."), 800);   // ghi lượt vào xem cho Admin theo dõi
 if (!me.demo) setShareRef(me.id);
 { const b = document.querySelector("#refCopyTop"); b.hidden = false;

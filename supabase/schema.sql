@@ -884,3 +884,4 @@ begin
   return n;
 end $$;
 grant execute on function public.demote_idle_sales() to authenticated;
+grant execute on function public.sales_last_work(uuid) to authenticated;
