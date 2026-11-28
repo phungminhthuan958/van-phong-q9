@@ -45,9 +45,13 @@ button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--brass)}
 .kpi b{font-size:22px;font-variant-numeric:tabular-nums}
 .kpi span{font-size:12px;color:var(--muted)}
 .kpi.warn b{color:#f0a35e}.kpi.good b{color:var(--ok)}
-.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
-.dcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);display:grid;gap:10px;align-content:start}
-.dcard h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.dcards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:start}
+@media (max-width:1100px){.dcards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.dcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.dcard{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);display:grid;gap:8px;align-content:start;min-width:0}
+.dcard h3{margin:0;font-size:13.5px;display:flex;align-items:flex-start;gap:6px;line-height:1.3}
+.dcard h3 i{flex:none;margin-top:3px}
+.dcard dl{font-size:12.5px!important}
 .dcard h3 i{width:12px;height:12px;border-radius:3px}
 .dcard dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}
 .dcard dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -799,7 +803,7 @@ function renderToday(){
       + (leadsD ? `<dt>SĐT ghi vào web</dt><dd>${leadsD}</dd>` : "");
     const todo = (r?.todo || "").split("\n").map(t => t.trim()).filter(Boolean);
     return `<div class="dcard"><h3><i style="background:${hex(d.color)}"></i>${esc(d.name)}</h3>
-      ${rows ? `<dl>${rows}</dl>` : `<p class="muted" style="margin:0;font-size:13px">${isToday ? "Chưa có số liệu hôm nay." : "Không có số liệu."}</p>`}
+      ${rows ? `<dl>${rows}</dl>` : `<p class="muted" style="margin:0;font-size:12px">Chưa có số liệu</p>`}
       ${todo.length ? `<div><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
   }).join("");
 }
