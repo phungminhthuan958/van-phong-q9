@@ -627,3 +627,112 @@ begin
   return rid;
 end $$;
 grant execute on function public.save_unit(uuid, jsonb, boolean) to authenticated;
+
+-- 24. (2026-11-29) Bảng "Hôm nay" + gom khách về một chỗ + cảnh báo căn cũ.
+-- 24a. Số liệu từng phòng mỗi ngày (giờ VN). Lịch FB/Zalo/Video gọi rpc report_add để CỘNG thêm số, không ghi đè.
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved' and (role = 'admin' or kind = 'nhanvien'))
+$$;
+grant execute on function public.is_staff() to authenticated;
+create table if not exists public.day_reports (
+  day date not null,
+  dept text not null check (dept in ('nguon','zalo','facebook','video','cskh')),
+  metrics jsonb not null default '{}'::jsonb,   -- VD {"bai_dang":5,"sdt_khach":2}
+  todo text,                                    -- việc cần Admin xử lý (mỗi dòng 1 việc)
+  updated_at timestamptz not null default now(),
+  primary key (day, dept)
+);
+alter table public.day_reports enable row level security;
+drop policy if exists "day_reports_select" on public.day_reports;
+create policy "day_reports_select" on public.day_reports for select using (public.is_staff());
+grant select on public.day_reports to authenticated;
+create or replace function public.report_add(p_dept text, p_metrics jsonb default '{}'::jsonb, p_todo text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare d date := (now() at time zone 'Asia/Ho_Chi_Minh')::date; cur jsonb; k text; v jsonb;
+begin
+  if not public.is_staff() then raise exception 'Không có quyền ghi báo cáo'; end if;
+  insert into day_reports(day, dept) values (d, p_dept) on conflict do nothing;
+  select metrics into cur from day_reports where day = d and dept = p_dept for update;
+  for k, v in select * from jsonb_each(coalesce(p_metrics,'{}'::jsonb)) loop
+    if jsonb_typeof(v) = 'number' then
+      cur := jsonb_set(cur, array[k], to_jsonb(coalesce((cur->>k)::numeric, 0) + (v#>>'{}')::numeric));
+    end if;
+  end loop;
+  update day_reports set metrics = cur,
+    todo = case when nullif(trim(coalesce(p_todo,'')),'') is null then todo
+                else concat_ws(E'\n', nullif(todo,''), trim(p_todo)) end,
+    updated_at = now()
+  where day = d and dept = p_dept;
+  return cur;
+end $$;
+grant execute on function public.report_add(text, jsonb, text) to authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='day_reports') then
+    alter publication supabase_realtime add table public.day_reports;
+  end if;
+end $$;
+
+-- 24b. Khách & chủ nhà: biết phòng nào đưa về, ai đang chăm, thêm trạng thái Hẹn xem / Đã chốt. Phòng Video cũng ghi được.
+alter table public.leads add column if not exists dept text check (dept in ('nguon','zalo','facebook','video','cskh'));
+alter table public.leads add column if not exists assignee text;     -- ai đang chăm (tên)
+alter table public.leads add column if not exists updated_at timestamptz;
+alter table public.leads drop constraint if exists leads_status_check;
+alter table public.leads add constraint leads_status_check check (status in ('moi','da_nhan','dang_cham','co_nhu_cau','hen_xem','da_chot','khong_nhu_cau'));
+update public.leads set dept = case when source ilike '%facebook%' or source ilike 'fb%' then 'facebook' when source ilike '%zalo%' or source ilike '%nhóm%' then 'zalo' else dept end where dept is null;
+create or replace function public.can_work_leads() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or (kind = 'nhanvien' and dept in ('nguon','zalo','facebook','video','cskh'))))
+$$;
+create or replace function public.touch_lead() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists leads_touch on public.leads;
+create trigger leads_touch before insert or update on public.leads for each row execute function public.touch_lead();
+
+-- 24c. Căn cũ: quá mốc ngày (tính từ lần hỏi còn/hết gần nhất, chưa hỏi thì từ ngày đăng) thì "cần kiểm tra".
+--      Giá tốt: thuê 2 ngày, bán 7 ngày. Giá thị trường: thuê 7, bán 15. Giá cao: thuê 15, bán 90.
+--      Căn cần kiểm tra KHÔNG được xếp Giá tốt cho tới khi có người hỏi lại (checked_at).
+create or replace function public.unit_stale(p_deal text, p_tier text, p_checked timestamptz, p_posted timestamptz)
+returns boolean language sql stable as $$
+  select coalesce(p_checked, p_posted) < now() - make_interval(days =>
+    case coalesce(p_tier,'tot') when 'tot' then case when p_deal='thue' then 2 else 7 end
+                                when 'thitruong' then case when p_deal='thue' then 7 else 15 end
+                                else case when p_deal='thue' then 15 else 90 end end)
+$$;
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  with g as (
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as med
+    from units where status not in ('sold','rented') and area > 0 group by zone, type, deal
+  ), b as (
+    select u.*, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot
+    from units u where u.status not in ('sold','rented') and u.area > 0
+  ), r as (
+    select b.id, b.price / b.area as ppm, g.med,
+           row_number() over (partition by b.zone, b.type, b.deal order by b.price / b.area, b.posted_at) as rn,
+           case when b.stale_tot then null else
+             row_number() over (partition by b.zone, b.type, b.deal, b.stale_tot order by b.price / b.area, b.posted_at) end as rn_fresh
+    from b join g using (zone, type, deal)
+  )
+  update units u set
+    tier = case when r.rn <= 3 then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= 3, false)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+grant execute on function public.recompute_tiers() to authenticated;
+-- Đánh dấu "đã hỏi lại, căn còn" (nút Đã kiểm tra trong Quản lý, lịch Zalo 17h)
+create or replace function public.mark_checked(p_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  update units set checked_at = now() where id = any(p_ids);
+  get diagnostics n = row_count;
+  perform public.recompute_tiers();
+  return n;
+end $$;
+grant execute on function public.mark_checked(uuid[]) to authenticated;

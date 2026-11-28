@@ -147,6 +147,10 @@ details.dd[open]>summary{border-color:var(--brass)}
 .dd-menu .sep{height:1px;background:var(--line);margin:4px 6px}
 .dd-menu .danger{color:var(--sold)}
 .dd-menu i{font-style:normal;width:20px;text-align:center;flex:none}
+/* Bản nhẹ cho điện thoại: mở thẳng giỏ hàng, bấm "Xem 3D" mới hiện văn phòng */
+body.lite .stage{display:none}
+body.lite .views .chip[data-view]{display:none}
+@media (max-width:860px){body.lite .app{grid-template-rows:auto auto}}
 /* Điện thoại: không tự phóng to khi bấm vào ô chọn, không phóng to khi chạm 2 lần */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 @media (max-width:860px){select,input{font-size:16px}}
@@ -159,6 +163,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
     <div class="brand">Văn phòng 3D · Giỏ hàng Grand Park Q9
       <small id="hdrContact">Liên hệ Admin: 0933114527 (gọi hoặc Zalo)</small></div>
     <nav class="views" aria-label="Góc nhìn">
+      <button class="chip" id="liteBtn" type="button" hidden>🏢 Xem 3D</button>
       <button class="chip" data-view="lobby" aria-pressed="true">Sảnh đón</button>
       <button class="chip" data-view="model" aria-pressed="false">Logo 3D</button>
       <button class="chip" data-view="top" aria-pressed="false">Toàn cảnh</button>
@@ -208,11 +213,11 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, unitLink, stOf, isDone, normCode, makeSearch } from "./data.js?v=20261128b";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129a";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
-const SHOW = u => u.hot && !isDone(u.status);
+const SHOW = u => u.hot && !isDone(u.status) && !staleForHot(u);
 const IS_SAMPLE = !!me.demo;
 const HIDE_CODE = ["ctv","khach","chunha"].includes(me.kind) && me.role!=="admin"; // Khách, chủ nhà, CTV không xem mã căn
 setHideCode(HIDE_CODE);
@@ -335,14 +340,15 @@ function renderDepts(){$("#deptList").innerHTML=DEPTS.map(d=>`<article class="de
   <p class="d-desc">${d.desc}</p>
   <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li><b>${k+1}. ${r.t}</b><span>${r.d}</span></li>`).join("")}</ul>
   <div class="u-act"><button class="btn" data-go="${d.id}">Đi tới phòng</button></div></article>`).join("")}
-$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)focusDept(b.dataset.go)});
+$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(document.body.classList.contains("lite"))setLite(false);focusDept(b.dataset.go)}});
 renderDepts();
 
 /* ====== Văn phòng 3D ====== */
 const canvas=$("#scene");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const MOBILE=matchMedia("(max-width:860px)").matches;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE});
+renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.5:2));
+renderer.shadowMap.enabled=!MOBILE; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0f1a1f); scene.fog=new THREE.Fog(0x0f1a1f,28,55);
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
@@ -883,12 +889,17 @@ new ResizeObserver(resize).observe(canvas.parentElement);resize();
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastT=performance.now();
 (function loop(){requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  if(document.body.classList.contains("lite"))return;   // bản nhẹ: không vẽ 3D cho đỡ nóng máy, đỡ pin
   if(tween){tween.k=Math.min(1,tween.k+(reduce?1:dt/1.1));const e=1-Math.pow(1-tween.k,3);
     camera.position.lerpVectors(tween.from,tween.to,e);controls.target.lerpVectors(tween.ft,tween.tt,e);if(tween.k>=1)tween=null}
   if(mark.visible){const k=1+.3*Math.sin(performance.now()/180);markBox.scale.set(k,1,k)}
   if(!reduce){logoG.rotation.y=now/9000}
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
+/* Bản nhẹ cho điện thoại (mặc định bật, nhớ lựa chọn của người xem) */
+function setLite(on){document.body.classList.toggle("lite",on);$("#liteBtn").textContent=on?"🏢 Xem 3D":"📋 Chỉ giỏ hàng";try{localStorage.setItem("q9Lite",on?"1":"0")}catch{}if(on)showTab("cart");else requestAnimationFrame(resize)}
+if(MOBILE){$("#liteBtn").hidden=false;let on=true;try{on=localStorage.getItem("q9Lite")!=="0"}catch{}setLite(on);
+  $("#liteBtn").addEventListener("click",()=>{setLite(!document.body.classList.contains("lite"));scrollTo({top:0})})}
 /* Mọi tài khoản (khách, chủ nhà, sales, CTV) đều xem được tab Phòng ban */
 openFromHash();
 if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));

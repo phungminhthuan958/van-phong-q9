@@ -67,6 +67,12 @@ export const DIRS = ["Đông Nam","Tây Bắc","Đông Bắc","Tây Nam","Nam","
 export const VIEWS = ["Nội khu","Ngoại khu","Công viên 36ha","Hồ bơi","Thành phố","Sông"];
 export const ST = { ok:"Còn hàng", hold:"Đang giữ chỗ", sold:"Đã bán", rented:"Đã cho thuê" };
 export const isDone = s => s==="sold" || s==="rented";   // hết hàng: đã bán hoặc đã cho thuê
+// Căn cũ: quá mốc ngày (từ lần hỏi còn/hết gần nhất, chưa hỏi thì từ ngày đăng) thì "cần kiểm tra".
+export const STALE_DAYS = { tot:{thue:2,ban:7}, thitruong:{thue:7,ban:15}, cao:{thue:15,ban:90} };
+export const ageDays = u => { const t = u.checked_at || u.posted_at || u.created_at; return t ? (Date.now() - new Date(t)) / 864e5 : 0; };
+const lim = (tier, deal) => (STALE_DAYS[tier] || STALE_DAYS.tot)[deal === "thue" ? "thue" : "ban"];
+export const isStale = u => !isDone(u.status) && ageDays(u) > lim(u.tier, u.deal);
+export const staleForHot = u => ageDays(u) > lim("tot", u.deal);   // quá mốc Giá tốt thì không hiện ở giỏ hàng 3D
 export const stOf = status => ST[status] || status;
 export const stList = () => Object.entries(ST);
 export const KINDS = { khach:"Khách hàng", chunha:"Chủ nhà", sales:"Sales", ctv:"Cộng tác viên", nhanvien:"Nhân viên" };

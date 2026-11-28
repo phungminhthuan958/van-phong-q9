@@ -36,6 +36,24 @@ td.num{text-align:right}
 .roles li{padding-left:12px;border-left:2px solid var(--line)}
 .roles b{display:block}
 .empty{padding:28px;text-align:center;color:var(--muted)}
+.st.stale{color:#f0a35e;border-color:rgba(240,163,94,.5)}
+.td-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px}
+.td-head h2{margin:0;font-size:18px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
+.kpi{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--panel);display:grid;gap:2px;text-align:left;color:inherit;font:inherit;cursor:default}
+button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--brass)}
+.kpi b{font-size:22px;font-variant-numeric:tabular-nums}
+.kpi span{font-size:12px;color:var(--muted)}
+.kpi.warn b{color:#f0a35e}.kpi.good b{color:var(--ok)}
+.dcards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px}
+.dcard{border:1px solid var(--line);border-radius:12px;padding:14px;background:var(--panel);display:grid;gap:10px;align-content:start}
+.dcard h3{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.dcard h3 i{width:12px;height:12px;border-radius:3px}
+.dcard dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}
+.dcard dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.dcard dt{color:var(--muted)}
+.todo{margin:0;padding:8px 10px 8px 26px;border-radius:8px;background:rgba(240,163,94,.08);border:1px solid rgba(240,163,94,.35);font-size:13px;display:grid;gap:4px}
+td input.assignee{padding:5px 6px;width:120px}
 main>section{min-width:0;display:grid;gap:14px}
 /* Điện thoại: bảng chuyển thành thẻ, dễ đọc bằng một tay */
 @media (max-width:760px){
@@ -107,6 +125,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 </header>
 <div id="demoNote" class="msg warn" style="margin:12px 16px 0" hidden>Chế độ xem thử: web chưa nối máy chủ, dữ liệu là dữ liệu mẫu và mọi thay đổi sẽ mất khi tải lại trang.</div>
 <nav class="tabs" role="tablist">
+  <button class="tab" data-tab="today" id="tabToday" hidden>Hôm nay</button>
   <button class="tab" data-tab="cart" aria-selected="true">Giỏ hàng</button>
   <button class="tab" data-tab="people" id="tabPeople" hidden>Tài khoản <span class="badge" id="pendingCount" hidden></span></button>
   <button class="tab" data-tab="leads" id="tabLeads" hidden>Khách & chủ nhà</button>
@@ -120,7 +139,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">Thuê / bán<select id="fDeal"><option value="">Tất cả</option><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
       <label class="f">Phân khu<select id="fZone"><option value="">Tất cả</option></select></label>
       <label class="f">Văn phòng 3D<select id="fHot"><option value="">Tất cả căn</option><option value="1">Chỉ căn giá tốt</option><option value="0">Căn chưa đánh dấu</option></select></label>
-      <label class="f">Trạng thái<select id="fStatus"><option value="">Tất cả</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select></label>
+      <label class="f">Trạng thái<select id="fStatus"><option value="">Tất cả</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option><option value="stale">⚠ Cần kiểm tra</option></select></label>
       <label class="f">🔑 Pass nhà<select id="fPass"><option value="">Tất cả</option><option value="1">Có pass (xem nhà dễ)</option><option value="0">Chưa có pass</option></select></label>
       <button class="btn primary" id="addBtn" hidden>+ Nhập 1 căn</button>
       <button class="btn" id="bulkBtn" hidden>Nhập nhiều căn từ Excel</button>
@@ -212,37 +231,51 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">Tìm tên / SĐT<input id="lq"></label>
       <label class="f">Là<select id="lWho"><option value="">Tất cả</option><option value="chu">Chủ nhà</option><option value="khach">Khách</option><option value="sales">Sales</option></select></label>
       <label class="f">Trạng thái<select id="lStatus"><option value="">Tất cả</option></select></label>
+      <label class="f">Phòng đưa về<select id="lDept"><option value="">Tất cả</option></select></label>
     </div>
+    <div class="kpis" id="leadKpi"></div>
     <form class="panel" id="leadForm">
-      <h3>Thêm số cần khai thác</h3>
-      <p class="muted" style="margin:0">Phòng Facebook, Zalo, Nguồn hàng có SĐT khách hoặc chủ nhà thì thêm ở đây. Mỗi ngày Claude nhắn Zalo hỏi nhu cầu và ghi lại kết quả.</p>
+      <h3>Thêm số khách / chủ nhà</h3>
+      <p class="muted" style="margin:0">Mọi phòng có SĐT khách hoặc chủ nhà đều thêm vào đây (lịch Facebook, Zalo, Video cũng tự ghi vào). Một số chỉ có 1 dòng, nên không phòng nào nhắn trùng. Đổi trạng thái và ghi "Ai chăm" để cả nhóm biết.</p>
       <div class="grid">
         <label class="f">SĐT<input id="l_phone" type="tel" required></label>
         <label class="f">Tên<input id="l_name"></label>
         <label class="f">Là<select id="l_who"><option value="chu">Chủ nhà</option><option value="khach">Khách</option><option value="sales">Sales</option></select></label>
         <label class="f">Nguồn<input id="l_source" placeholder="VD: Group Facebook Grand Park"></label>
-        <label class="f">Ghi chú<input id="l_note" placeholder="VD: hỏi thuê 2PN dưới 8 triệu"></label>
+        <label class="f">Nhu cầu<input id="l_need" placeholder="VD: thuê 2PN dưới 8 triệu"></label>
+        <label class="f">Phòng đưa về<select id="l_dept"><option value="">-</option></select></label>
+        <label class="f">Ai chăm<input id="l_assignee" placeholder="Tên người chăm"></label>
+        <label class="f">Ghi chú<input id="l_note"></label>
       </div>
       <div class="acts"><button class="btn primary" type="submit">Thêm</button></div>
     </form>
     <div class="tablewrap"><table>
-      <thead><tr><th>SĐT · Tên</th><th>Là</th><th>Nguồn</th><th>Nhu cầu · Ghi chú</th><th>Trạng thái</th><th>Nhắn lần cuối</th></tr></thead>
+      <thead><tr><th>SĐT · Tên</th><th>Là</th><th>Phòng · Nguồn</th><th>Nhu cầu · Ghi chú</th><th>Trạng thái</th><th>Ai chăm</th><th>Nhắn lần cuối</th></tr></thead>
       <tbody id="leads"></tbody>
     </table></div>
   </section>
 
   <section id="paneMine" hidden></section>
+  <section id="paneToday" hidden>
+    <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
+      <label class="f" style="min-width:0">Ngày<input type="date" id="tdDay"></label>
+      <span class="muted" id="tdUpd" style="font-size:12px"></span></div>
+    <div class="kpis" id="tdKpi"></div>
+    <div class="dcards" id="tdDepts"></div>
+    <p class="muted" style="margin:0;font-size:12px">Số liệu phòng ban do các lịch Facebook, Zalo, Video tự ghi sau mỗi lượt. Giỏ hàng và khách được đếm thẳng từ web.</p>
+  </section>
 </main>
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch } from "./data.js?v=20261128b";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone } from "./data.js?v=20261129a";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,2400); };
+const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
 const opt = (v,l,sel) => `<option value="${esc(v)}" ${v===sel?"selected":""}>${esc(l)}</option>`;
 
 // Đổi mật khẩu khi bấm link "quên mật khẩu" trong email
@@ -283,7 +316,7 @@ $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
 
-function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; }
+function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 
 /* ---------- Giỏ hàng ---------- */
@@ -336,14 +369,14 @@ $("#u_deal").addEventListener("change", setPriceLbl);
 
 function renderUnits(){
   const qf=makeSearch($("#q").value, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value;
-  const rows = UNITS.filter(u=>qf(u)&&(!z||u.zone===z)&&(!s||u.status===s)&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl))
+  const rows = UNITS.filter(u=>qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl))
     .sort((a,b)=>(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);
   if (!UNITS.length) {
     $("#units").innerHTML = `<tr><td colspan="9" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
-    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
+    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isStale(u)?` <span class="st stale" title="${Math.floor(ageDays(u))} ngày chưa hỏi lại người đăng. Hỏi xong bấm Thao tác → Đã hỏi lại, căn còn">⚠ Cần kiểm tra</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
     <td>${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
     <td>${esc(u.type)}</td><td class="num" data-u="m²">${u.area}</td><td class="num" data-u="">Tầng ${u.floor ?? "-"}</td>
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
@@ -351,6 +384,7 @@ function renderUnits(){
     <td>${canEdit ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
     <td><div class="acts">${canEdit?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button><button class="btn sm" data-edit>Sửa</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
+      ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       <button data-post><i>📋</i>Chép bài đăng</button>
       <button data-share="zalo"><i>💬</i>Chia sẻ qua Zalo</button>
       <button data-share="messenger"><i>✉️</i>Chia sẻ qua Messenger</button>
@@ -380,6 +414,11 @@ $("#units").addEventListener("click", async e => {
     u.hot = hot; renderUnits(); toast(hot ? `${shownCode(u)}: đã đưa lên văn phòng 3D` : `${shownCode(u)}: đã gỡ khỏi văn phòng 3D`);
   }
   else if (b.hasAttribute("data-view")) openView(u);
+  else if (b.hasAttribute("data-checked")) {
+    if (me.demo) u.checked_at = new Date().toISOString();
+    else { const { error } = await sb.rpc("mark_checked", { p_ids: [id] }); if (error) return toast("Không lưu được: "+error.message); const d = await loadUnits(HIDE); if (d) UNITS = d; }
+    renderUnits(); toast(`${shownCode(u)}: đã ghi nhận còn hàng hôm nay`);
+  }
   else if (b.dataset.share) shareUnit(u, SHARE_CONTACT, b.dataset.share, toast);
   else if (b.hasAttribute("data-post")) {
     toast(await copyText(postText(u, SHARE_CONTACT)) ? "Đã chép bài đăng, dán vào Zalo/Facebook" : "Trình duyệt chặn chép, bạn thử lại");
@@ -671,42 +710,112 @@ if (isAdmin) loadPeople();
 
 /* ---------- Khách & chủ nhà cần khai thác ---------- */
 const LWHO = { chu:"Chủ nhà", khach:"Khách", sales:"Sales" };
-const LST = { moi:"Mới", da_nhan:"Đã nhắn", dang_cham:"Đang chăm", co_nhu_cau:"Có nhu cầu", khong_nhu_cau:"Không có nhu cầu" };
-const canLeads = isAdmin || ["nguon","zalo","facebook","cskh"].includes(me.dept);
+const LST = { moi:"Mới", da_nhan:"Đã nhắn", dang_cham:"Đang chăm", co_nhu_cau:"Có nhu cầu", hen_xem:"Hẹn xem nhà", da_chot:"Đã chốt", khong_nhu_cau:"Không có nhu cầu" };
+const canLeads = isAdmin || !!me.dept;
+DEPTS.forEach(d => { $("#lDept").insertAdjacentHTML("beforeend", opt(d.id, d.name)); $("#l_dept").insertAdjacentHTML("beforeend", opt(d.id, d.name, me.dept)); });
 $("#tabLeads").hidden = !canLeads;
 Object.entries(LST).forEach(([k,l]) => $("#lStatus").insertAdjacentHTML("beforeend", opt(k,l)));
 let LEADS = [];
 async function loadLeads(){
-  if (me.demo) LEADS = [{id:"l1",phone:"0901 111 222",name:"Chị Hoa",who:"chu",source:"Nhóm MTGroup TTM",need:"Cho thuê 2PN S1.02",note:null,status:"co_nhu_cau",contacted_at:new Date().toISOString()}];
+  if (me.demo) { const now = new Date().toISOString(); LEADS = [{id:"l1",phone:"0901 111 222",name:"Chị Hoa",who:"chu",dept:"zalo",source:"Nhóm MTGroup TTM",need:"Cho thuê 2PN Origami",note:null,status:"co_nhu_cau",assignee:"Zalo",contacted_at:now,created_at:now},
+    {id:"l2",phone:"0981 222 333",name:"Gem Nguyen",who:"khach",dept:"facebook",source:"Group Grand Park",need:"Thuê 2PN+ Lumière nhà trống",status:"hen_xem",assignee:"Anh Thuận",created_at:now},
+    {id:"l3",phone:"0354 444 555",name:"Moon Nhi",who:"khach",dept:"facebook",source:"Group Opus",need:"Thuê studio dưới 6tr",status:"moi",created_at:now}]; }
   else { const { data, error } = await sb.from("leads").select("*").order("created_at",{ascending:false}).limit(500); if (error) return toast("Chưa tải được danh sách: "+error.message); LEADS = data; }
-  renderLeads();
+  renderLeads(); renderToday();
 }
 function renderLeads(){
-  const q=$("#lq").value.trim().toLowerCase(), w=$("#lWho").value, s=$("#lStatus").value;
-  $("#leads").innerHTML = LEADS.filter(l=>(!q||(l.phone+" "+(l.name||"")).toLowerCase().includes(q))&&(!w||l.who===w)&&(!s||l.status===s)).map(l=>`<tr data-id="${esc(l.id)}">
+  const q=$("#lq").value.trim().toLowerCase(), w=$("#lWho").value, s=$("#lStatus").value, dp=$("#lDept").value;
+  const cnt = k => LEADS.filter(l=>l.status===k).length, today = vnDay(Date.now());
+  $("#leadKpi").innerHTML = [["", "Tổng số", LEADS.length], ["new", "Mới hôm nay", LEADS.filter(l=>vnDay(l.created_at)===today).length, "good"], ["moi", "Chưa nhắn", cnt("moi"), cnt("moi")?"warn":""], ["co_nhu_cau", "Có nhu cầu", cnt("co_nhu_cau")], ["hen_xem", "Hẹn xem nhà", cnt("hen_xem"), "good"], ["da_chot", "Đã chốt", cnt("da_chot"), "good"]]
+    .map(([k,l,n,c])=>`<button class="kpi ${c||""}" type="button" data-lk="${k}"><b>${n}</b><span>${l}</span></button>`).join("");
+  $("#leads").innerHTML = LEADS.filter(l=>(!q||(l.phone+" "+(l.name||"")+" "+(l.need||"")+" "+(l.assignee||"")).toLowerCase().includes(q))&&(!w||l.who===w)&&(!s||l.status===s)&&(!dp||l.dept===dp)).map(l=>`<tr data-id="${esc(l.id)}">
     <td><b>${esc(l.phone)}</b><div class="muted" style="font-size:12px">${esc(l.name||"")}</div></td>
-    <td>${esc(LWHO[l.who]||l.who)}</td><td class="muted">${esc(l.source||"-")}</td>
+    <td>${esc(LWHO[l.who]||l.who)}</td><td>${esc(deptOf(l.dept)?.name||"-")}<div class="muted" style="font-size:12px">${esc(l.source||"")}</div></td>
     <td>${esc(l.need||"-")}${l.note?`<div class="muted" style="font-size:12px">${esc(l.note)}</div>`:""}</td>
     <td><select data-lst>${Object.entries(LST).map(([k,v])=>opt(k,v,l.status)).join("")}</select></td>
+    <td><input class="assignee" data-as value="${esc(l.assignee||"")}" placeholder="Ai chăm"></td>
     <td class="muted">${l.contacted_at?new Date(l.contacted_at).toLocaleString("vi-VN",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"-"}</td></tr>`).join("")
-    || `<tr><td colspan="6" class="empty">Chưa có số nào. Thêm số đầu tiên ở form phía trên.</td></tr>`;
+    || `<tr><td colspan="7" class="empty">Chưa có số nào phù hợp.</td></tr>`;
 }
-["#lq","#lWho","#lStatus"].forEach(s=>$(s).addEventListener("input",renderLeads));
+["#lq","#lWho","#lStatus","#lDept"].forEach(s=>$(s).addEventListener("input",renderLeads));
+$("#leadKpi").addEventListener("click", e => { const k = e.target.closest("[data-lk]")?.dataset.lk; if (k === undefined) return; $("#lStatus").value = k === "new" ? "" : k; renderLeads(); });
 $("#leads").addEventListener("change", async e => {
+  if (e.target.hasAttribute("data-as")) {
+    const id = e.target.closest("tr").dataset.id, l = LEADS.find(x=>String(x.id)===id), assignee = e.target.value.trim() || null;
+    if (!me.demo) { const { error } = await sb.from("leads").update({ assignee }).eq("id", id); if (error) { e.target.value = l.assignee||""; return toast("Không lưu được: "+error.message); } }
+    l.assignee = assignee; return toast(`${l.phone}: ${assignee ? assignee + " chăm" : "bỏ người chăm"}`);
+  }
   if (!e.target.hasAttribute("data-lst")) return;
   const id = e.target.closest("tr").dataset.id, l = LEADS.find(x=>String(x.id)===id), status = e.target.value;
   if (!me.demo) { const { error } = await sb.from("leads").update({ status }).eq("id", id); if (error) { e.target.value = l.status; return toast("Không lưu được: "+error.message); } }
-  l.status = status; toast("Đã cập nhật "+l.phone);
+  l.status = status; renderLeads(); toast("Đã cập nhật "+l.phone);
 });
 $("#leadForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const row = { phone: $("#l_phone").value.replace(/[^\d+]/g,""), name: $("#l_name").value.trim()||null, who: $("#l_who").value, source: $("#l_source").value.trim()||null, note: $("#l_note").value.trim()||null };
+  const row = { phone: $("#l_phone").value.replace(/[^\d+]/g,""), name: $("#l_name").value.trim()||null, who: $("#l_who").value, source: $("#l_source").value.trim()||null, need: $("#l_need").value.trim()||null, dept: $("#l_dept").value||null, assignee: $("#l_assignee").value.trim()||null, note: $("#l_note").value.trim()||null };
   if (row.phone.length < 9) return toast("SĐT chưa đúng");
-  if (me.demo) LEADS.unshift({ ...row, id:"l"+Date.now(), status:"moi" });
+  if (me.demo) LEADS.unshift({ ...row, id:"l"+Date.now(), status:"moi", created_at:new Date().toISOString() });
   else { const { error } = await sb.from("leads").insert(row); if (error) return toast(error.code==="23505" ? "Số này đã có trong danh sách" : "Không lưu được: "+error.message); await loadLeads(); }
-  e.target.reset(); renderLeads(); toast("Đã thêm "+row.phone);
+  e.target.reset(); $("#l_dept").value = me.dept || ""; renderLeads(); toast("Đã thêm "+row.phone);
 });
 if (canLeads) loadLeads();
+
+/* ---------- Hôm nay: số liệu từng phòng ---------- */
+const MLBL = { can_moi:"Căn mới", can_go:"Căn gỡ (hết hàng)", can_kiem_tra:"Căn đã hỏi lại", bai_dang:"Bài đăng", nhom:"Nhóm đã đăng", marketplace:"Marketplace", binh_luan:"Bình luận gửi căn", tin_nhan:"Tin nhắn trả lời", sdt_khach:"SĐT khách", sdt_chu:"SĐT chủ nhà", chu_nha_nhan:"Chủ nhà đã nhắn", chu_con_can:"Chủ còn căn", khach_nhan:"Khách đã nhắn", hen_xem:"Khách hẹn xem", sales_hop_tac:"Sales hợp tác", kich_ban:"Kịch bản", video_dang:"Video đã đăng", luot_xem:"Lượt xem", follow:"Người theo dõi mới" };
+var IS_STAFF = isAdmin || me.kind === "nhanvien" || me.demo;
+$("#tabToday").hidden = !IS_STAFF;
+$("#tdDay").value = vnDay(Date.now());
+var REPORTS = [];
+async function loadReports(){
+  const day = $("#tdDay").value;
+  if (me.demo) REPORTS = day !== vnDay(Date.now()) ? [] : [
+    { dept:"facebook", metrics:{ bai_dang:12, nhom:46, binh_luan:3, tin_nhan:4, sdt_khach:2, sdt_chu:1, hen_xem:1 }, todo:"Khách Gem Nguyen hẹn xem 2PN+ Lumière 10h mai, cần anh xác nhận chìa khoá", updated_at:new Date().toISOString() },
+    { dept:"zalo", metrics:{ can_moi:7, can_go:3, chu_nha_nhan:24, chu_con_can:5, khach_nhan:18, can_kiem_tra:12 }, todo:"", updated_at:new Date().toISOString() },
+    { dept:"video", metrics:{ kich_ban:1, video_dang:1, luot_xem:1830 }, todo:"Anh gửi cảnh quay trước 17h30", updated_at:new Date().toISOString() } ];
+  else { const { data, error } = await sb.from("day_reports").select("*").eq("day", day); if (error) { REPORTS = []; $("#tdUpd").textContent = "Chưa tải được số liệu phòng ban: " + error.message; } else REPORTS = data || []; }
+  renderToday();
+}
+function renderToday(){
+  if (!IS_STAFF || !REPORTS) return;
+  const day = $("#tdDay").value, isToday = day === vnDay(Date.now());
+  $("#tdTitle").textContent = isToday ? "Hôm nay" : "Ngày " + day.split("-").reverse().join("/");
+  const onDay = t => t && vnDay(t) === day;
+  const live = UNITS.filter(u => !isDone(u.status));
+  const k = [
+    ["Căn mới vào giỏ", UNITS.filter(u => onDay(u.created_at)).length, "good", "cart:new"],
+    ["Căn gỡ (hết hàng)", UNITS.filter(u => isDone(u.status) && onDay(u.updated_at)).length, "", "cart:done"],
+    ["Đang hiện Giá tốt", live.filter(u => u.hot && !staleForHot(u)).length, "", "cart:hot"],
+    ["⚠ Cần kiểm tra", live.filter(isStale).length, live.some(isStale) ? "warn" : "", "cart:stale"],
+    ["SĐT mới", LEADS.filter(l => onDay(l.created_at)).length, "good", "leads:"],
+    ["Khách hẹn xem", LEADS.filter(l => l.status === "hen_xem").length, "good", "leads:hen_xem"],
+    ["Chưa nhắn", LEADS.filter(l => l.status === "moi").length, LEADS.some(l => l.status === "moi") ? "warn" : "", "leads:moi"]];
+  $("#tdKpi").innerHTML = k.map(([l,n,c,go]) => `<button class="kpi ${c}" type="button" data-go="${go}"><b>${n}</b><span>${l}</span></button>`).join("");
+  const last = REPORTS.map(r => r.updated_at).sort().pop();
+  if (!$("#tdUpd").textContent.startsWith("Chưa tải")) $("#tdUpd").textContent = last ? "Phòng ban cập nhật lúc " + new Date(last).toLocaleTimeString("vi-VN", { hour:"2-digit", minute:"2-digit" }) : "";
+  $("#tdDepts").innerHTML = DEPTS.map(d => {
+    const r = REPORTS.find(x => x.dept === d.id), m = r?.metrics || {};
+    const leadsD = LEADS.filter(l => l.dept === d.id && onDay(l.created_at)).length;
+    const rows = Object.entries(m).filter(([, v]) => typeof v === "number").map(([key, v]) => `<dt>${esc(MLBL[key] || key.replace(/_/g, " "))}</dt><dd>${v.toLocaleString("vi-VN")}</dd>`).join("")
+      + (leadsD ? `<dt>SĐT ghi vào web</dt><dd>${leadsD}</dd>` : "");
+    const todo = (r?.todo || "").split("\n").map(t => t.trim()).filter(Boolean);
+    return `<div class="dcard"><h3><i style="background:${hex(d.color)}"></i>${esc(d.name)}</h3>
+      ${rows ? `<dl>${rows}</dl>` : `<p class="muted" style="margin:0;font-size:13px">${isToday ? "Chưa có số liệu hôm nay." : "Không có số liệu."}</p>`}
+      ${todo.length ? `<div><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
+  }).join("");
+}
+$("#tdDay").addEventListener("change", loadReports);
+$("#tdKpi").addEventListener("click", e => {
+  const go = e.target.closest("[data-go]")?.dataset.go; if (!go) return;
+  const [tab, v] = go.split(":");
+  if (tab === "leads") { showTab("leads"); $("#lStatus").value = v; return renderLeads(); }
+  showTab("cart"); $("#fStatus").value = v === "stale" ? "stale" : v === "done" ? "" : ""; $("#fHot").value = v === "hot" ? "1" : "";
+  if (v === "done") { $("#fStatus").value = "sold"; } renderUnits();
+});
+if (IS_STAFF) {
+  await loadReports();
+  if (sb && !me.demo) sb.channel("day-reports").on("postgres_changes", { event: "*", schema: "public", table: "day_reports" }, () => loadReports()).subscribe();
+  if (isAdmin) showTab("today");
+}
 
 /* ---------- Phòng của tôi ---------- */
 const d = deptOf(me.dept);
