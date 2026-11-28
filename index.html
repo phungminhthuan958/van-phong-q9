@@ -218,7 +218,8 @@ import { CONTACT } from "./config.js";
 import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129b";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
-if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});   // ghi lượt vào xem cho Admin theo dõi
+if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
+if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV   // ghi lượt vào xem cho Admin theo dõi
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
 const XMAS=(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
 const SHOW = u => u.hot && !isDone(u.status) && !staleForHot(u);
@@ -242,7 +243,8 @@ const $=s=>document.querySelector(s);
 $("#sampleNote").hidden=!IS_SAMPLE;
 { const rn=$("#roleNote");
   if(me.kind==="chunha"){rn.innerHTML=`Bạn cần gửi căn để bán hoặc cho thuê? Liên hệ Admin: <a href="https://zalo.me/${CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">Zalo ${CONTACT.phone}</a> hoặc <a href="tel:${CONTACT.phone}" style="color:var(--brass)">gọi ${CONTACT.phone}</a>, kèm mã căn, giá và ảnh.`;rn.hidden=false}
-  else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false} }
+  else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false}
+  else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
 /* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
 if(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"){
   const link=refLink(me.id||"demo"),rb=$("#refBox"),copy=()=>copyText(link).then(()=>{const b=$("#refBtn");if(b){b.textContent="✓ Đã chép";setTimeout(()=>b.textContent="🔗 Chép link",1800)}});

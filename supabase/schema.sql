@@ -838,3 +838,49 @@ language sql stable security definer set search_path = public as $$
   select count(*)::int from profiles where sales_id = auth.uid()
 $$;
 grant execute on function public.my_referrals() to authenticated;
+
+-- =====================================================================
+-- 27. Sales 15 ngày không cập nhật hàng thì tự chuyển thành CTV (29/11/2026, anh yêu cầu).
+--     "Cập nhật hàng" = thêm / sửa / đổi trạng thái / xoá căn (activity_log, hoặc units.updated_by).
+--     Mốc tính từ lúc thành Sales (sales_since). Admin chuyển lại thành Sales thì tính lại 15 ngày từ đầu.
+-- =====================================================================
+alter table public.profiles add column if not exists sales_since timestamptz;
+alter table public.profiles add column if not exists demoted_at timestamptz;
+update public.profiles set sales_since = coalesce(sales_since, created_at, now()) where kind = 'sales';
+
+create or replace function public.profiles_sales_since() returns trigger
+language plpgsql as $$
+begin
+  if new.kind = 'sales' and (tg_op = 'INSERT' or old.kind is distinct from 'sales') then
+    new.sales_since := now(); new.demoted_at := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_sales_since on public.profiles;
+create trigger profiles_sales_since before insert or update of kind on public.profiles
+  for each row execute function public.profiles_sales_since();
+
+create or replace function public.sales_last_work(p_id uuid) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select greatest(
+    (select sales_since from profiles where id = p_id),
+    (select max(at) from activity_log where user_id = p_id and action <> 'xem'),
+    (select max(updated_at) from units where updated_by = p_id))
+$$;
+
+-- chạy mỗi khi có người vào web (nhẹ, không cần lịch): hạ các Sales quá 15 ngày không cập nhật hàng
+create or replace function public.demote_idle_sales() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int := 0; r record;
+begin
+  for r in select id from profiles
+           where kind = 'sales' and role <> 'admin' and status = 'approved'
+             and coalesce(public.sales_last_work(id), created_at) < now() - interval '15 days'
+  loop
+    update profiles set kind = 'ctv', demoted_at = now() where id = r.id;
+    insert into activity_log(user_id, action, detail) values (r.id, 'ha_ctv', '15 ngày không cập nhật hàng: Sales → CTV');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+grant execute on function public.demote_idle_sales() to authenticated;
