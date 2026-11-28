@@ -308,9 +308,9 @@ if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // S
 /* Sales: hạn giữ quyền Sales còn bao nhiêu ngày (mỗi lần cập nhật / sửa hàng tự gia hạn lại 15 ngày) */
 if (sb && !me.demo && me.kind === "sales" && me.role !== "admin") sb.rpc("sales_last_work", { p_id: me.id }).then(({ data }) => {
   if (!data) return; const left = Math.max(0, Math.ceil(15 - (Date.now() - new Date(data)) / 864e5));
-  const el = document.createElement("div"); el.className = "sample"; el.style.marginTop = "6px";
-  el.textContent = `Quyền Sales còn ${left} ngày. Mỗi lần bạn cập nhật hoặc sửa hàng sẽ tự gia hạn lại 15 ngày; quá hạn tài khoản chuyển thành CTV (không thấy mã căn).`;
-  el.style.margin="8px 16px 0";document.querySelector("nav.tabs")?.before(el);
+  const el = document.createElement("span"); el.className = "muted"; el.style.cssText = "font-size:12px;margin-left:6px" + (left <= 3 ? ";color:#f0a35e" : "");
+  el.textContent = `Sales còn ${left} ngày`; el.title = "Mỗi lần cập nhật hoặc sửa hàng tự gia hạn 15 ngày; quá hạn tài khoản chuyển thành CTV (không thấy mã căn).";
+  document.querySelector("#refCopyTop")?.after(el);
 }, () => {});
 if (me.kind === "ctv" && me.demoted_at && Date.now() - new Date(me.demoted_at) < 7 * 864e5) setTimeout(() => toast("Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng. Liên hệ Admin 0933114527 để mở lại."), 800);   // ghi lượt vào xem cho Admin theo dõi
 if (!me.demo) setShareRef(me.id);

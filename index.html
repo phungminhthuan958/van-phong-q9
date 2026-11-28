@@ -192,7 +192,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
     <div class="cart-head">
       <h2>Căn giá tốt <b id="count"></b></h2>
       <div class="sample" id="roleNote" hidden></div>
-      <div class="sample" id="refBox" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
+      <div id="refBox" hidden style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted,#9fb3b0);margin:2px 0 6px"></div>
       <div class="sample" id="sampleNote">Dữ liệu mẫu để xem giao diện. Giá, mã căn và trạng thái chưa phải hàng thật.</div>
       <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🔎 Tìm: 2pn rainbow dưới 3 tỷ…"><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
       <div class="filters" id="fBox" hidden>
@@ -223,9 +223,7 @@ if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // S
 /* Sales: hạn giữ quyền Sales còn bao nhiêu ngày (mỗi lần cập nhật / sửa hàng tự gia hạn lại 15 ngày) */
 if (sb && !me.demo && me.kind === "sales" && me.role !== "admin") sb.rpc("sales_last_work", { p_id: me.id }).then(({ data }) => {
   if (!data) return; const left = Math.max(0, Math.ceil(15 - (Date.now() - new Date(data)) / 864e5));
-  const el = document.createElement("div"); el.className = "sample"; el.style.marginTop = "6px";
-  el.textContent = `Quyền Sales còn ${left} ngày. Mỗi lần bạn cập nhật hoặc sửa hàng sẽ tự gia hạn lại 15 ngày; quá hạn tài khoản chuyển thành CTV (không thấy mã căn).`;
-  setTimeout(()=>document.querySelector("#refBox")?.after(el),0);
+  const sl=document.querySelector("#salesLeft");if(sl){sl.textContent=` · Sales còn ${left} ngày`;sl.parentElement.title+=` · Quyền Sales còn ${left} ngày, mỗi lần cập nhật/sửa hàng tự gia hạn 15 ngày`;if(left<=3)sl.style.color="#f0a35e"}
 }, () => {});   // ghi lượt vào xem cho Admin theo dõi
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
 const XMAS=(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
@@ -255,9 +253,9 @@ $("#sampleNote").hidden=!IS_SAMPLE;
 /* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
 if(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"){
   const link=refLink(me.id||"demo"),rb=$("#refBox"),copy=()=>copyText(link).then(()=>{const b=$("#refBtn");if(b){b.textContent="✓ Đã chép";setTimeout(()=>b.textContent="🔗 Chép link",1800)}});
-  rb.innerHTML=`<span style="flex:1;min-width:180px"><b>Link giới thiệu của bạn</b>: khách đăng ký qua link này sẽ gắn với bạn và thấy SĐT của bạn.<span id="refCount"></span></span><button class="btn sm" id="refBtn" type="button">🔗 Chép link</button>`;
+  rb.innerHTML=`<span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="Gửi link này cho khách: khách đăng ký qua link sẽ gắn với bạn và thấy SĐT của bạn">🔗 Link giới thiệu<span id="refCount"></span><span id="salesLeft"></span></span><button class="btn sm" id="refBtn" type="button" style="padding:3px 9px;font-size:12px">Chép link</button>`;
   rb.hidden=false;$("#refBtn").onclick=copy;$("#refCopy").hidden=false;$("#refCopy").onclick=copy;
-  if(sb&&!me.demo)sb.rpc("my_referrals").then(({data})=>{if(typeof data==="number")$("#refCount").textContent=` Đã giới thiệu ${data} khách.`},()=>{});
+  if(sb&&!me.demo)sb.rpc("my_referrals").then(({data})=>{if(typeof data==="number")$("#refCount").textContent=` · ${data} khách`},()=>{});
 }
 if(matchMedia("(max-width:860px)").matches)$("#hint").textContent="Kéo để xoay · chụm để phóng to";
 $("#manage").hidden=!(["nhanvien","sales","ctv"].includes(me.kind)||me.role==="admin");
