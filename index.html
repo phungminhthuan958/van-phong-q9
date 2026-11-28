@@ -217,6 +217,7 @@ import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit,
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
+const XMAS=(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
 const SHOW = u => u.hot && !isDone(u.status) && !staleForHot(u);
 const IS_SAMPLE = !!me.demo;
 const HIDE_CODE = ["ctv","khach","chunha"].includes(me.kind) && me.role!=="admin"; // Khách, chủ nhà, CTV không xem mã căn
@@ -336,12 +337,15 @@ render();
 
 function showTab(t){document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));$("#deptPane").hidden=t!=="dept";$("#cartPane").hidden=t!=="cart"}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
-function renderDepts(){$("#deptList").innerHTML=DEPTS.map(d=>`<article class="dept ${state.dept===d.id?"active":""}" id="d-${d.id}">
+function renderDepts(){$("#deptList").innerHTML=`<article class="dept ${state.dept==="led"?"active":""}" id="d-led">
+  <div class="d-top"><i style="background:#ffb03a"></i><span class="d-name">Bảng điện tử</span><span class="u-zone">Căn giá tốt</span></div>
+  <p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>
+  <div class="u-act"><button class="btn" data-go="led">Đi tới bảng điện tử</button></div></article>`+DEPTS.map(d=>`<article class="dept ${state.dept===d.id?"active":""}" id="d-${d.id}">
   <div class="d-top"><i style="background:${hex(d.color)}"></i><span class="d-name">${d.name}</span><span class="u-zone">${d.roles.length} vị trí</span></div>
   <p class="d-desc">${d.desc}</p>
   <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li><b>${k+1}. ${r.t}</b><span>${r.d}</span></li>`).join("")}</ul>
   <div class="u-act"><button class="btn" data-go="${d.id}">Đi tới phòng</button></div></article>`).join("")}
-$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(document.body.classList.contains("lite"))setLite(false);focusDept(b.dataset.go)}});
+$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(document.body.classList.contains("lite"))setLite(false);b.dataset.go==="led"?focusLed():focusDept(b.dataset.go)}});
 renderDepts();
 
 /* ====== Văn phòng 3D ====== */
@@ -418,7 +422,7 @@ function drawScreen(){
   let y=466;
   if(fresh){g.fillStyle="#6fe0a8";g.fillText(`+${fresh} căn mới hôm nay`,60,y);y+=60}
   if(pass){g.fillStyle="#b9c9c6";g.fillText(`${pass} căn có pass, xem ngay`,60,y);y+=60}
-  g.fillStyle="#6f8583";g.font=F(400,36);g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150));
+  g.font=F(400,36);if(XMAS){g.fillStyle="#ff6b6b";g.fillText("★ Giáng sinh an lành ★",60,Math.max(y,H-150))}else{g.fillStyle="#6f8583";g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150))}
   g.fillStyle="rgba(232,239,233,.14)";g.fillRect(LX-30,40,3,H-150);
   // tiêu đề cột danh sách
   g.font=F(600,34);g.fillStyle="#d6a75c";
@@ -436,6 +440,8 @@ function drawScreen(){
 /* Chúc mừng giao dịch: căn vừa chuyển sang Đã bán / Đã cho thuê thì mỗi tài khoản thấy 1 lần trên màn hình LED.
    Người được chúc là 1 vị trí trong văn phòng 3D (không bao giờ là Admin), chọn theo mã căn nên mọi máy thấy cùng 1 người. */
 let cgNow=null,cgDirty=false;const cgQueue=[];
+// người được chúc: 1 người bất kỳ (anh/chị/em + tên), không bao giờ là Admin
+const CG_MEN=["Minh","Hoàng","Quân","Tuấn","Phúc","Khang","Long","Đạt","Huy","Nam","Bảo","Khoa","Trí","Vinh","Tài","Hải"],CG_WOMEN=["Linh","Trang","Ngọc Anh","Thảo","Vy","Hương","Mai","Nhi","Hà","Yến","My","Thư","Diệp","Quỳnh","Ngân","Tâm"];
 const CG_KEY="q9Congrats:"+(me.id||"demo");
 let cgSeen=[];try{cgSeen=JSON.parse(localStorage.getItem(CG_KEY)||"[]")}catch{}
 function drawCongrat(g,W,H){
@@ -447,10 +453,10 @@ function drawCongrat(g,W,H){
   ["#ffb03a","#6fe0a8","#7fd3ff","#ff7a7a","#fff3dc"].forEach(c=>{g.fillStyle=c;for(let i=0;i<26;i++){const x=r()*W,y=r()*H;if(x>260&&x<W-260&&y>60&&y<H-60)continue;g.fillRect(x,y,10+r()*14,6+r()*8)}});
   g.textAlign="center";g.textBaseline="alphabetic";
   g.fillStyle="#ffb03a";g.font=F(700,104);g.shadowColor="rgba(255,150,40,.8)";g.shadowBlur=24;g.fillText("★ CHÚC MỪNG ★",W/2,150);g.shadowBlur=0;
-  g.fillStyle="#fff3dc";g.font=F(600,72);g.fillText(a?a.role:"Văn phòng Grand Park Q9",W/2,268);
-  const khu=zoneOf(u.zone).name.replace(/^The /,""),act=u.status==="rented"?"cho thuê":"bán";
-  g.fillStyle="#d9e4e1";g.font=F(400,54);g.fillText(`vừa chốt ${act} căn ${u.type} ${u.area}m² · ${khu}`,W/2,372);
-  g.fillStyle="#ffb03a";g.font=F(700,64);g.fillText(fmtPrice(u.price,u.deal),W/2,470);
+  const who=cgNow.who,khu=zoneOf(u.zone).name.replace(/^The /,""),act=u.status==="rented"?"cho thuê":"bán";
+  g.fillStyle="#fff3dc";g.font=F(600,76);g.fillText(`${who.hon} ${who.name}`,W/2,268);
+  g.fillStyle="#d9e4e1";g.font=F(400,50);g.fillText(`giao dịch thành công (${act}) căn ${shownCode(u)} · ${u.type} ${u.area}m² · ${khu}`,W/2,370);
+  g.fillStyle="#ffb03a";g.font=F(700,64);g.fillText(`với giá ${fmtPrice(u.price,u.deal)}`,W/2,470);
   g.fillStyle="#9fb3b0";g.font=F(400,40);g.fillText("Cảm ơn cả team đã cùng chăm khách. Chúc mọi người chốt thêm nhiều căn!",W/2,H-48);
   g.textAlign="left";ledGrid(g,W,H,.22);screenTex.needsUpdate=true;
 }
@@ -458,16 +464,41 @@ function checkDeals(list){
   if(IS_SAMPLE||!list)return;
   const lim=Date.now()-3*864e5,staff=AGENTS.filter(x=>x.role&&!/admin|quản trị/i.test(x.role));
   list.filter(u=>isDone(u.status)&&u.updated_at&&+new Date(u.updated_at)>lim&&!cgSeen.includes(u.id)&&cgNow?.u.id!==u.id&&!cgQueue.some(q=>q.u.id===u.id))
-    .forEach(u=>{let h=0;for(const c of String(u.id))h=(h*31+c.charCodeAt(0))>>>0;cgQueue.push({u,a:staff.length?staff[h%staff.length]:null})});
+    .forEach(u=>{let h=0;for(const c of String(u.id))h=(h*31+c.charCodeAt(0))>>>0;
+      const male=h%2===0,list=male?CG_MEN:CG_WOMEN,name=list[(h>>>3)%list.length],hon=(h>>>7)%3===0?"Em":male?"Anh":"Chị";
+      cgQueue.push({u,a:staff.length?staff[h%staff.length]:null,who:{hon,name}})});
   nextCongrat();
 }
+/* Âm thanh chúc mừng: kèn ta-da + pháo hoa, tự tạo bằng Web Audio (không tải file).
+   Trình duyệt chặn tiếng khi chưa bấm vào trang: lúc đó tiếng sẽ phát ngay khi người xem bấm/chạm lần đầu. */
+let actx=null,cheerWait=false;
+function playCheer(){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch{return}
+  if(actx.state!=="running"){actx.resume().catch(()=>{});if(actx.state!=="running"){cheerWait=true;return}}
+  const t0=actx.currentTime+.05,out=actx.createGain();out.gain.value=.5;out.connect(actx.destination);
+  const tone=(f,t,d,type="triangle",v=.35)=>{const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.05)};
+  // kèn: ta ta ta taaa
+  [[523,0,.18],[659,.16,.18],[784,.32,.18],[1047,.5,1.1]].forEach(([f,t,d])=>{tone(f,t0+t,d);tone(f*2,t0+t,d*.8,"square",.05)});
+  [523,659,784].forEach(f=>tone(f,t0+.5,1.2,"sine",.18));
+  // pháo hoa: tiếng rít bay lên rồi nổ lép bép
+  const noise=d=>{const b=actx.createBuffer(1,actx.sampleRate*d,actx.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;return b};
+  [1.3,1.9,2.4,3.0,3.5].forEach((t,i)=>{const T=t0+t;
+    const w=actx.createOscillator(),wg=actx.createGain();w.type="sine";w.frequency.setValueAtTime(700,T-.45);w.frequency.exponentialRampToValueAtTime(2400,T);
+    wg.gain.setValueAtTime(.05,T-.45);wg.gain.linearRampToValueAtTime(0,T);w.connect(wg);wg.connect(out);w.start(T-.45);w.stop(T);
+    const n=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();n.buffer=noise(1.2);f.type="lowpass";f.frequency.value=900+i*300;
+    g.gain.setValueAtTime(.9,T);g.gain.exponentialRampToValueAtTime(.001,T+1.1);n.connect(f);f.connect(g);g.connect(out);n.start(T);
+    for(let k=0;k<8;k++){const c=actx.createBufferSource(),cg=actx.createGain(),ct=T+.15+Math.random()*.8;c.buffer=noise(.03);cg.gain.value=.25;c.connect(cg);cg.connect(out);c.start(ct)}});
+}
+const unlockCheer=()=>{if(cheerWait&&cgNow){cheerWait=false;playCheer()}else if(actx&&actx.state!=="running")actx.resume().catch(()=>{})};
+["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,unlockCheer,{passive:true}));
 function nextCongrat(){
   if(cgNow||!cgQueue.length)return;
   cgNow=cgQueue.shift();cgNow.until=performance.now()+12000;
   cgSeen.push(cgNow.u.id);cgSeen=cgSeen.slice(-300);try{localStorage.setItem(CG_KEY,JSON.stringify(cgSeen))}catch{}
   listPlane.visible=false;
-  if(cgNow.a){const t=label("★ Vừa chốt giao dịch!","#ffb03a",true);t.position.y=2.45;t.scale.multiplyScalar(.8);cgNow.a.h.add(t);cgNow.tag=t}
-  cgDirty=true;drawScreen();
+  if(cgNow.a){const t=label(`★ ${cgNow.who.hon} ${cgNow.who.name} vừa chốt!`,"#ffb03a",true);t.position.y=2.45;t.scale.multiplyScalar(.8);cgNow.a.h.add(t);cgNow.tag=t}
+  cgDirty=true;drawScreen();playCheer();
 }
 function endCongrat(){
   if(cgNow.tag)cgNow.tag.parent?.remove(cgNow.tag);
@@ -656,6 +687,8 @@ const logoG=new THREE.Group();scene.add(logoG);
 }
 /* ====== Người 3D: có tóc, mặt, tay chân; biết đứng, đi, ngồi gõ máy ======
    Người đang làm việc thì ngồi ghế trước máy; xong việc đứng dậy đi lại trong văn phòng rồi quay về chỗ. */
+const XG={brim:new THREE.TorusGeometry(.112,.032,8,20),cone:new THREE.ConeGeometry(.105,.24,16),pom:new THREE.SphereGeometry(.035,10,8),
+  red:new THREE.MeshStandardMaterial({color:0xc4232f,roughness:.8}),white:new THREE.MeshStandardMaterial({color:0xf5f3ee,roughness:1})};
 const HG={
   limb:new THREE.CapsuleGeometry(.055,.3,4,10), arm:new THREE.CapsuleGeometry(.045,.22,4,8),
   torso:new THREE.CapsuleGeometry(.15,.3,6,14), hip:new THREE.CapsuleGeometry(.13,.08,4,12),
@@ -679,6 +712,8 @@ function makeHuman(shirt,opt={}){
   const headG=new THREE.Group();headG.position.set(0,1.6,0);body.add(headG);
   add(HG.head,skin,0,0,0,headG);
   const hair=add(HG.hair,hairM,0,.012,-.008,headG);hair.rotation.x=-.25;
+  if(XMAS){const hat=new THREE.Group();hat.position.set(0,.075,-.01);hat.rotation.set(-.22,0,.12);headG.add(hat);
+    add(XG.brim,XG.white,0,0,0,hat).rotation.x=Math.PI/2;const c=add(XG.cone,XG.red,0,.13,-.01,hat);c.rotation.x=-.25;add(XG.pom,XG.white,0,.25,-.05,hat)}
   if(opt.long){const back=add(new THREE.CapsuleGeometry(.1,.14,4,10),hairM,0,-.1,-.06,headG);back.scale.set(1.05,1,.6)}
   [-.042,.042].forEach(x=>add(HG.eye,HM(0x1a1a1a),x,.015,.112,headG));
   const legs=[],arms=[];
@@ -964,7 +999,49 @@ DEPTS.forEach(d=>{
 /* Cây xanh */
 function plant(x,z,s=1){cyl(.28*s,.22*s,.6*s,M(0xd8d2c4),x,.3*s,z);const f=new THREE.Mesh(new THREE.IcosahedronGeometry(.55*s,1),M(0x3f7a4f,{roughness:.9}));f.position.set(x,1*s,z);f.castShadow=true;scene.add(f)}
 setTimeout(()=>checkDeals(RAW0),2500);   // vào web: chúc các căn vừa chốt (mỗi căn 1 lần mỗi tài khoản)
-[[-12,9],[12,9],[-8.6,-8.8],[8.6,-8.8],[-6,9],[6,9]].forEach(([x,z])=>plant(x,z,1.2));
+[[-12,9],[12,9],[-8.6,-8.8],[8.6,-8.8],...(XMAS?[]:[[-6,9],[6,9]])].forEach(([x,z])=>plant(x,z,1.2));
+/* ====== Giáng sinh ====== */
+const XLIGHTS=[0xff4d4d,0xffd24d,0x5dff8a,0x5db8ff].map(c=>new THREE.MeshBasicMaterial({color:c})),XL_COL=[0xff4d4d,0xffd24d,0x5dff8a,0x5db8ff];
+let snow=null;
+if(XMAS){
+  const green=M(0x1d5c37,{roughness:.85}),bulb=new THREE.SphereGeometry(.05,8,6);
+  function xtree(x,z,s){
+    cyl(.14*s,.18*s,.5*s,M(0x5a3a22),x,.25*s,z);
+    [[1.25,1.1,.95],[1.0,1.0,1.65],[.75,.9,2.3],[.48,.75,2.9]].forEach(([r,h,y])=>{const c=new THREE.Mesh(new THREE.ConeGeometry(r*s,h*s,20),green);c.position.set(x,y*s,z);c.castShadow=true;scene.add(c)});
+    const star=new THREE.Mesh(new THREE.OctahedronGeometry(.2*s),new THREE.MeshBasicMaterial({color:0xffd24d}));star.position.set(x,3.38*s,z);star.userData.spin=1;scene.add(star);XSPIN.push(star);
+    // đèn quấn quanh cây
+    for(let i=0;i<70;i++){const t=i/70,y=(.55+t*2.55)*s,r=(1.2-t*1.0)*s*.98,a=t*Math.PI*11;
+      const m=new THREE.Mesh(bulb,XLIGHTS[i%4]);m.position.set(x+Math.cos(a)*r,y,z+Math.sin(a)*r);scene.add(m)}
+    // quả châu
+    const balls=[0xc4232f,0xd6a75c,0x2f6fbf,0xe8e8e8];
+    for(let i=0;i<26;i++){const t=hr(),y=(.6+t*2.3)*s,r=(1.15-t*.95)*s,a=hr()*Math.PI*2;
+      const m=new THREE.Mesh(new THREE.SphereGeometry(.085*s,10,8),M(balls[i%4],{metalness:.6,roughness:.25}));m.position.set(x+Math.cos(a)*r,y,z+Math.sin(a)*r);scene.add(m)}
+    // hộp quà dưới gốc
+    [[.9,.3,.5,0xc4232f,0xd6a75c],[-.8,.5,.4,0x2f6fbf,0xf5f3ee],[.2,-.95,.45,0xd6a75c,0xc4232f],[-.3,.95,.35,0x1f8a4c,0xffd24d]].forEach(([dx,dz,b,c1,c2])=>{
+      const bx=x+dx*s,bz=z+dz*s,bs=b*s;box(bs,bs*.8,bs,M(c1,{roughness:.6}),bx,bs*.4,bz);
+      box(bs*1.02,bs*.82,bs*.16,M(c2),bx,bs*.4,bz);box(bs*.16,bs*.82,bs*1.02,M(c2),bx,bs*.4,bz)});
+  }
+  var XSPIN=[];
+  xtree(-4.8,-5.4,.62);xtree(4.8,-5.4,.62);   // 2 cây thấp 2 bên quầy lễ tân, không che màn hình
+  // vòng nguyệt quế 2 bên màn hình
+  [-10,10].forEach(x=>{const w=new THREE.Mesh(new THREE.TorusGeometry(.55,.16,10,28),green);w.position.set(x,3.6,-9.85);scene.add(w);
+    box(.3,.22,.08,M(0xc4232f),x,3.12,-9.78);
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2,m=new THREE.Mesh(bulb,XLIGHTS[i%4]);m.position.set(x+Math.cos(a)*.55,3.6+Math.sin(a)*.55,-9.7);scene.add(m)}});
+  // dây đèn võng dọc tường sau và 2 tường bên
+  const sag=(a,b,n,dip)=>{for(let i=0;i<=n;i++){const t=i/n,m=new THREE.Mesh(bulb,XLIGHTS[i%4]);
+    m.position.set(a[0]+(b[0]-a[0])*t,a[1]-Math.sin(t*Math.PI*6)**2*dip,a[2]+(b[2]-a[2])*t);scene.add(m)}};
+  sag([-12.8,5.75,-9.85],[12.8,5.75,-9.85],150,.35);
+  sag([-12.85,5.75,-9.8],[-12.85,5.75,9.8],110,.35);sag([12.85,5.75,-9.8],[12.85,5.75,9.8],110,.35);
+  // tuyết rơi nhẹ trong văn phòng
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const N=MOBILE?250:700,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=(hr()-.5)*25;pos[i*3+1]=hr()*6;pos[i*3+2]=(hr()-.5)*19}
+    const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+    snow=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.06,transparent:true,opacity:.85,depthWrite:false}));scene.add(snow)}
+}
+function xmasTick(now,dt){
+  const k=Math.floor(now/550);XLIGHTS.forEach((m,i)=>m.color.setHex((k+i)%4===0?0x333333:XL_COL[i]));   // đèn nhấp nháy
+  XSPIN.forEach(o=>o.rotation.y=now/1200);
+  if(snow){const a=snow.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*.45;a[i]+=Math.sin(now/1500+i)*dt*.08;if(a[i+1]<0)a[i+1]=6}snow.geometry.attributes.position.needsUpdate=true}
+}
 /* Đèn thả */
 for(let i=-1;i<=1;i++){const l=cyl(.22,.3,.18,M(0xd6a75c,{emissive:0xd6a75c,emissiveIntensity:.8}),i*2.4,5.9,1.5);
   const p=new THREE.PointLight(0xffd59a,.5,10);p.position.set(i*2.4,5.2,1.5);scene.add(p)}
@@ -1010,6 +1087,9 @@ function highlight(){
   tags.forEach(t=>t.visible=!state.active);
   if(!state.active){mark.visible=false;floorRing.visible=false}
 }
+function focusLed(){state.dept="led";showTab("dept");renderDepts();deptMeshes.forEach(m=>m.material.opacity=.16);
+  const k=Math.max(1,(SCR_W/2+.6)/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/camera.aspect);   // lùi đủ xa để thấy trọn màn hình
+  const D=Math.min(k*1.12,19);goView(null,[0,SCR_Y+.35+.07*D,-9.6+D],[0,SCR_Y+.35,-9.6])}
 function focusDept(id){const d=DEPTS.find(x=>x.id===id),[x,z]=d.pos,face=x<0?1:-1;
   state.dept=id;showTab("dept");renderDepts();
   deptMeshes.forEach(m=>m.material.opacity=m.userData.dept===id?.42:.16);
@@ -1049,6 +1129,7 @@ let lastT=performance.now();
   if(mark.visible){const k=1+.3*Math.sin(performance.now()/180);markBox.scale.set(k,1,k)}
   if(!reduce){logoG.rotation.y=now/9000}
   if(cgNow&&now>cgNow.until)endCongrat();
+  if(XMAS)xmasTick(now,dt);
   if(listTex.userData.scroll){const o=listTex.offset.y-dt*38/listCanvas.height;listTex.offset.y=o<0?o+1:o}   // căn chạy từ dưới lên ~38 điểm ảnh/giây
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
