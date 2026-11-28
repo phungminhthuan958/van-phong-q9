@@ -386,74 +386,81 @@ box(.06,5.6,20,glass,13,2.8,0).castShadow=false;
 /* Vân gỗ tường sau */
 for(let i=0;i<26;i++) box(.5,5.4,.08,M(i%2?0x6b4a2f:0x5d4029,{roughness:.6}),-12.5+i*1,2.8,-9.86);
 
-/* Màn hình lớn trên tường: bảng tin giỏ hàng, tự cập nhật khi giỏ hàng đổi */
-const SCR_W=10.6,SCR_H=3.6,SCR_Y=3.35,TK_H=.5,TK_Y=SCR_Y+SCR_H/2+.38;
+/* Màn hình LED lớn trên tường: bên trái tổng quan, bên phải danh sách căn giá tốt chạy từ dưới lên.
+   Mã căn theo đúng quyền người xem: Admin/Sales/nhân viên thấy mã đầy đủ, khách/chủ nhà/CTV chỉ thấy toà (shownCode). */
+const SCR_W=15,SCR_H=4.7,SCR_Y=3.5;
 const scrCanvas=document.createElement("canvas");scrCanvas.width=2048;scrCanvas.height=Math.round(2048*SCR_H/SCR_W);
 const screenTex=new THREE.CanvasTexture(scrCanvas);screenTex.encoding=THREE.sRGBEncoding;screenTex.anisotropy=8;
+// vùng danh sách chạy (tính theo điểm ảnh trên màn hình)
+const LX=640,LY=132,LW=2048-LX-36,LBOT=scrCanvas.height-104,LH=LBOT-LY,ROW=74;
+const listCanvas=document.createElement("canvas");listCanvas.width=LW;listCanvas.height=LH;
+const listTex=new THREE.CanvasTexture(listCanvas);listTex.encoding=THREE.sRGBEncoding;listTex.wrapT=THREE.RepeatWrapping;listTex.anisotropy=8;
+const COLS=[["Mã / Toà",0],["Khu",250],["Loại",560],["m²",720],["Tầng",830],["View",990],["Giá",LW-24]];
+const ledGrid=(g,w,h,a=.38)=>{g.fillStyle=`rgba(4,6,7,${a})`;for(let x=0;x<w;x+=4)g.fillRect(x,0,1,h);for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1)};
 let scrSig="";
 function drawScreen(){
   const W=scrCanvas.width,H=scrCanvas.height,g=scrCanvas.getContext("2d");
   const live=UNITS.filter(u=>!isDone(u.status)),ban=live.filter(u=>u.deal!=="thue"),thue=live.filter(u=>u.deal==="thue");
   const vnDay=d=>new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Ho_Chi_Minh"}),today=vnDay(Date.now());
   const fresh=live.filter(u=>u.created_at&&vnDay(u.created_at)===today).length,pass=live.filter(u=>u.has_pass).length;
-  const order=t=>{const i=TYPES.findIndex(x=>x.n===t);return i<0?99:i};
-  const fromBy=list=>{const m={};list.forEach(u=>{if(!m[u.type]||u.price<m[u.type].price)m[u.type]=u});return Object.values(m).sort((a,b)=>order(a.type)-order(b.type)||a.type.localeCompare(b.type)).slice(0,5)};
-  const sig=JSON.stringify([live.map(u=>u.id+u.price+u.status),today,new Date().getHours()]);if(sig===scrSig)return;scrSig=sig;
+  const sig=JSON.stringify([live.map(u=>u.id+u.price+u.status+u.has_pass),today,new Date().getHours(),new Date().getMinutes()>>4]);if(sig===scrSig)return;scrSig=sig;
   const F=(w,px)=>`${w} ${px}px Lexend, 'Be Vietnam Pro', sans-serif`;
-  g.fillStyle="#0c161b";g.fillRect(0,0,W,H);
-  // dải đồng trên cùng
-  g.fillStyle="#d6a75c";g.fillRect(0,0,W,10);
-  // cột trái: tổng số
+  g.fillStyle="#06090b";g.fillRect(0,0,W,H);
+  g.fillStyle="#d6a75c";g.fillRect(0,0,W,8);
+  // cột trái: tổng quan
   g.textBaseline="alphabetic";g.textAlign="left";
-  g.fillStyle="#d6a75c";g.font=F(600,58);g.fillText("CĂN GIÁ TỐT HÔM NAY",80,150);
-  g.fillStyle="#e8efe9";g.font=F(700,210);g.fillText(live.length?String(live.length):"…",70,360);
-  const nw=g.measureText(live.length?String(live.length):"…").width;
-  g.font=F(500,72);g.fillStyle="#e8efe9";g.fillText("căn",90+nw,360);
-  g.font=F(400,48);g.fillStyle="#9fb3b0";g.fillText(`${ban.length} căn bán · ${thue.length} căn cho thuê`,80,440);
-  let y=512;
-  if(fresh){g.fillStyle="#5fc29a";g.fillText(`+${fresh} căn mới hôm nay`,80,y);y+=62}
-  if(pass){g.fillStyle="#9fb3b0";g.fillText(`🔑 ${pass} căn có pass, xem nhà ngay`,80,y)}
-  // cột phải: giá từ theo loại căn
-  const col=(title,list,x)=>{g.fillStyle="#d6a75c";g.font=F(600,46);g.fillText(title,x,150);
-    g.fillStyle="rgba(214,167,92,.35)";g.fillRect(x,172,500,3);
-    if(!list.length){g.fillStyle="#6f8583";g.font=F(400,42);g.fillText("Đang cập nhật",x,250);return}
-    list.forEach((u,i)=>{const yy=240+i*76;g.fillStyle="#e8efe9";g.font=F(500,50);g.textAlign="left";g.fillText(u.type,x,yy);
-      g.fillStyle="#f0c27a";g.font=F(700,52);g.textAlign="right";g.fillText(fmtPrice(u.price,u.deal).replace(" tr/tháng"," tr"),x+500,yy);g.textAlign="left"})};
-  col("GIÁ BÁN TỪ",fromBy(ban),900);col("CHO THUÊ TỪ (tháng)",fromBy(thue),1480);
-  // vạch chia
-  g.fillStyle="rgba(232,239,233,.12)";g.fillRect(830,110,3,H-280);
-  // dải dưới: cập nhật + liên hệ
-  g.fillStyle="#13232a";g.fillRect(0,H-130,W,130);
-  g.fillStyle="#9fb3b0";g.font=F(400,38);g.textAlign="left";
+  g.fillStyle="#ffb03a";g.font=F(600,42);g.fillText("CĂN GIÁ TỐT HÔM NAY",60,104);
+  g.fillStyle="#fff3dc";g.font=F(700,190);const n=live.length?String(live.length):"…";g.fillText(n,52,318);
+  const nw=g.measureText(n).width;g.font=F(500,66);g.fillText("căn",72+nw,318);
+  g.font=F(400,44);g.fillStyle="#b9c9c6";g.fillText(`${ban.length} bán · ${thue.length} cho thuê`,60,396);
+  let y=466;
+  if(fresh){g.fillStyle="#6fe0a8";g.fillText(`+${fresh} căn mới hôm nay`,60,y);y+=60}
+  if(pass){g.fillStyle="#b9c9c6";g.fillText(`${pass} căn có pass, xem ngay`,60,y);y+=60}
+  g.fillStyle="#6f8583";g.font=F(400,36);g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150));
+  g.fillStyle="rgba(232,239,233,.14)";g.fillRect(LX-30,40,3,H-150);
+  // tiêu đề cột danh sách
+  g.font=F(600,34);g.fillStyle="#d6a75c";
+  COLS.forEach(([t,x],i)=>{g.textAlign=i===COLS.length-1?"right":"left";g.fillText(t.toUpperCase(),LX+x+(i===COLS.length-1?0:16),104)});g.textAlign="left";
+  g.fillStyle="rgba(214,167,92,.4)";g.fillRect(LX,LY-12,LW,3);
+  // dải dưới
+  g.fillStyle="#101d23";g.fillRect(0,H-96,W,96);
   const t=new Date().toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});
-  g.fillText(`${ZONES.length} phân khu Grand Park Q9 · cập nhật ${t}${IS_SAMPLE?" · dữ liệu mẫu":""}`,80,H-48);
-  g.fillStyle="#d6a75c";g.font=F(600,50);g.textAlign="right";g.fillText(`Gọi / Zalo ${VIEW_CONTACT.phone}`,W-80,H-46);g.textAlign="left";
+  g.fillStyle="#9fb3b0";g.font=F(400,36);g.fillText(`Cập nhật ${t}${IS_SAMPLE?" · dữ liệu mẫu":""}`,60,H-36);
+  g.fillStyle="#ffb03a";g.font=F(600,44);g.textAlign="right";g.fillText(`Gọi / Zalo ${VIEW_CONTACT.phone}`,W-60,H-34);g.textAlign="left";
+  ledGrid(g,W,H,.22);
   screenTex.needsUpdate=true;
-  drawTicker(live);
+  drawList(live);
 }
-/* Bảng điện tử chạy chữ (LED) phía trên màn hình: lần lượt từng căn giá tốt, không ghi mã căn */
-const tkCanvas=document.createElement("canvas");tkCanvas.height=64;tkCanvas.width=2048;
-const tickerTex=new THREE.CanvasTexture(tkCanvas);tickerTex.encoding=THREE.sRGBEncoding;tickerTex.wrapS=THREE.RepeatWrapping;
-const TK_PX=Math.round(SCR_W/TK_H*64);   // số điểm ảnh ngang nhìn thấy trên bảng
-function drawTicker(live){
-  const tang=f=>f==null?"":f<10?" · tầng thấp":f<20?" · tầng trung":" · tầng cao";
-  const items=[...live].sort((a,b)=>(a.deal||"").localeCompare(b.deal||"")||a.price-b.price).map(u=>`${zoneOf(u.zone).name.replace(/^The /,"")} · ${u.type} ${u.area}m²${tang(u.floor)}${u.view?" · view "+u.view:""} · ${u.deal==="thue"?"thuê ":""}${fmtPrice(u.price,u.deal)}${u.has_pass?" · có pass":""}`);
-  const text=`★ CĂN GIÁ TỐT HÔM NAY ★     ${items.length?items.join("     ◆     "):"Đang cập nhật giỏ hàng"}     ★ Gọi / Zalo ${VIEW_CONTACT.phone} ★          `;
-  const g=tkCanvas.getContext("2d"),font="600 40px Lexend, 'Be Vietnam Pro', sans-serif";g.font=font;
-  const tw=Math.ceil(g.measureText(text).width),w=Math.min(16384,Math.max(TK_PX+64,tw));
-  if(tkCanvas.width!==w)tkCanvas.width=w;
-  g.fillStyle="#070605";g.fillRect(0,0,w,64);
-  g.font=font;g.textBaseline="middle";g.shadowColor="rgba(255,150,40,.9)";g.shadowBlur=10;g.fillStyle="#ffb03a";g.fillText(text,0,34);g.shadowBlur=0;
-  // lưới chấm LED
-  g.fillStyle="rgba(7,6,5,.55)";for(let x=0;x<w;x+=4)g.fillRect(x,0,1,64);for(let y=0;y<64;y+=4)g.fillRect(0,y,w,1);
-  tickerTex.repeat.x=TK_PX/w;tickerTex.needsUpdate=true;
+function drawList(live){
+  const tang=f=>f==null?"-":f<10?"Thấp":f<20?"Trung":"Cao";
+  const rows=[...live].sort((a,b)=>(a.deal==="thue")-(b.deal==="thue")||a.zone.localeCompare(b.zone)||a.price-b.price);
+  const need=Math.max(LH,rows.length*ROW+ROW);   // thêm 1 dòng trống giữa 2 vòng chạy
+  if(listCanvas.height!==need)listCanvas.height=need;
+  const g=listCanvas.getContext("2d"),F=(w,px)=>`${w} ${px}px Lexend, 'Be Vietnam Pro', sans-serif`;
+  g.fillStyle="#06090b";g.fillRect(0,0,LW,need);g.textBaseline="middle";
+  if(!rows.length){g.fillStyle="#6f8583";g.font=F(400,42);g.fillText("Đang cập nhật giỏ hàng",16,ROW/2)}
+  const fit=(txt,max)=>{let s=txt;while(s.length>1&&g.measureText(s).width>max)s=s.slice(0,-2)+"…";return s};
+  rows.forEach((u,i)=>{const y=i*ROW,cy=y+ROW/2;
+    if(i%2){g.fillStyle="rgba(255,255,255,.035)";g.fillRect(0,y,LW,ROW)}
+    g.font=F(600,38);g.fillStyle=u.deal==="thue"?"#7fd3ff":"#fff3dc";g.fillText(fit(shownCode(u),220),16,cy);
+    g.font=F(400,38);g.fillStyle="#d9e4e1";
+    g.fillText(fit(zoneOf(u.zone).name.replace(/^The /,""),290),COLS[1][1]+16,cy);
+    g.fillText(u.type,COLS[2][1]+16,cy);g.fillText(String(u.area),COLS[3][1]+16,cy);g.fillText(tang(u.floor),COLS[4][1]+16,cy);
+    g.fillStyle="#9fb3b0";g.fillText(fit((u.view||"-")+(u.has_pass?" · pass":""),COLS[6][1]-COLS[5][1]-260),COLS[5][1]+16,cy);
+    g.font=F(700,42);g.fillStyle="#ffb03a";g.textAlign="right";g.fillText(fmtPrice(u.price,u.deal).replace(" tr/tháng"," tr"),COLS[6][1],cy);g.textAlign="left";
+  });
+  ledGrid(g,LW,need,.3);
+  listTex.repeat.y=LH/need;listTex.offset.y=1-listTex.repeat.y;listTex.needsUpdate=true;
+  listTex.userData.scroll=rows.length*ROW+ROW>LH;   // ít căn, vừa màn hình thì đứng yên
 }
 drawScreen();
 box(SCR_W+.3,SCR_H+.3,.12,M(0x050708),0,SCR_Y,-9.7);
-box(SCR_W+.3,TK_H+.16,.12,M(0x050708),0,TK_Y,-9.7);
-const tk=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,TK_H),new THREE.MeshBasicMaterial({map:tickerTex}));tk.position.set(0,TK_Y,-9.62);scene.add(tk);
-
+box(SCR_W+.38,.03,.14,M(0xd6a75c,{metalness:.7,roughness:.3}),0,SCR_Y+SCR_H/2+.16,-9.69);
 const scr=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,SCR_H),new THREE.MeshBasicMaterial({map:screenTex}));scr.position.set(0,SCR_Y,-9.62);scene.add(scr);
+{ // tấm danh sách chạy, nằm đè đúng vùng bên phải màn hình
+  const k=SCR_W/scrCanvas.width,w=LW*k,h=LH*k,cx=-SCR_W/2+(LX+LW/2)*k,cy=SCR_Y+SCR_H/2-(LY+LH/2)*k;
+  const lp=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:listTex}));lp.position.set(cx,cy,-9.615);scene.add(lp);
+}
 setInterval(drawScreen,60000);
 
 /* ====== Logo Minh Thuận Group (vẽ bằng nét vector, dùng ở quầy lễ tân) ====== */
@@ -997,7 +1004,7 @@ let lastT=performance.now();
     camera.position.lerpVectors(tween.from,tween.to,e);controls.target.lerpVectors(tween.ft,tween.tt,e);if(tween.k>=1)tween=null}
   if(mark.visible){const k=1+.3*Math.sin(performance.now()/180);markBox.scale.set(k,1,k)}
   if(!reduce){logoG.rotation.y=now/9000}
-  tickerTex.offset.x=(tickerTex.offset.x+dt*130/tkCanvas.width)%1;   // chữ chạy ~130 điểm ảnh/giây
+  if(listTex.userData.scroll){const o=listTex.offset.y-dt*38/listCanvas.height;listTex.offset.y=o<0?o+1:o}   // căn chạy từ dưới lên ~38 điểm ảnh/giây
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
 /* Bản nhẹ cho điện thoại (mặc định bật, nhớ lựa chọn của người xem) */
