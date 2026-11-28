@@ -243,6 +243,8 @@ function parseRest(raw, b, rent, tower, zone, num){
 // Link do sales gửi có mã của sales (?s=...), khách đăng ký qua link sẽ tự ghi sales đó
 let SHARE_REF = "", HIDE_UNIT_CODE = false;
 export function setShareRef(id) { SHARE_REF = id || ""; }
+// Link giới thiệu chung của Sales/CTV: khách mở link sẽ vào thẳng trang Đăng ký, đăng ký xong tự gắn với người giới thiệu
+export const refLink = id => new URL("login.html", location.href.startsWith("http") ? location.href : "https://phungminhthuan958.github.io/van-phong-q9/").href + "?s=" + encodeURIComponent(id) + "&dk=1";
 // Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
 export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;

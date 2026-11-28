@@ -130,6 +130,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <header>
   <span class="brand">Văn phòng Q9 · Quản lý</span>
   <a class="btn sm" href="index.html">Vào văn phòng 3D</a>
+  <button class="btn sm" id="refCopyTop" type="button" hidden title="Gửi link này cho khách: khách đăng ký qua link sẽ gắn với bạn và thấy SĐT của bạn">🔗 Link giới thiệu của tôi</button>
   <div class="who"><span id="who"></span><button class="btn sm" id="logout">Đăng xuất</button></div>
 </header>
 <div id="demoNote" class="msg warn" style="margin:12px 16px 0" hidden>Chế độ xem thử: web chưa nối máy chủ, dữ liệu là dữ liệu mẫu và mọi thay đổi sẽ mất khi tải lại trang.</div>
@@ -284,7 +285,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone } from "./data.js?v=20261129a";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone } from "./data.js?v=20261129b";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -304,6 +305,9 @@ if (!["nhanvien","sales","ctv"].includes(me.kind) && me.role !== "admin") locati
 const isAdmin = me.role === "admin";
 if (sb && !me.demo && !isAdmin) sb.rpc("log_visit", { p_page: "quanly" }).then(() => {}, () => {});   // ghi lượt vào xem cho Admin theo dõi
 if (!me.demo) setShareRef(me.id);
+{ const b = document.querySelector("#refCopyTop"); b.hidden = false;
+  b.onclick = () => copyText(refLink(me.id || "demo")).then(() => { b.textContent = "✓ Đã chép link giới thiệu"; setTimeout(() => b.textContent = "🔗 Link giới thiệu của tôi", 1800); });
+  if (sb && !me.demo) sb.rpc("my_referrals").then(({ data }) => { if (typeof data === "number") b.title += ` · Đã giới thiệu ${data} khách`; }, () => {}); }
 // Sales/CTV gửi căn: bài đăng ghi SĐT của chính sales đó (không ghi Admin) để giữ khách cho sales.
 // Khách do sales giới thiệu: nút liên hệ trên web cũng là sales đó.
 const digits=v=>String(v||"").replace(/[^0-9]/g,"");
@@ -701,12 +705,14 @@ async function loadPeople(){
   else { const { data, error } = await sb.from("profiles").select("*").order("created_at",{ascending:false}); if (error) return toast(error.message); PEOPLE = data; }
   renderPeople();
 }
+var REFN = {};   // số khách mỗi Sales/CTV đã giới thiệu (theo sales_id)
 function renderPeople(){
   const s=$("#pStatus").value, k=$("#pKind").value;
   const pend = PEOPLE.filter(p=>p.status==="pending").length;
+  REFN = {}; PEOPLE.forEach(p => { if (p.sales_id) REFN[p.sales_id] = (REFN[p.sales_id] || 0) + 1; });
   $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend;
   $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)).map(p=>`<tr data-id="${esc(p.id)}">
-    <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
+    <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
     <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select></td>
     <td><select data-f="dept"><option value="">—</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select></td>
     <td><select data-f="role">${Object.entries(ROLES).map(([v,l])=>opt(v,l,p.role)).join("")}</select></td>

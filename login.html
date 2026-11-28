@@ -99,6 +99,7 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>tab(
 
 $("#ownPhone").textContent=CONTACT.phone; $("#ownZalo").href="https://zalo.me/"+CONTACT.phone; $("#ownTel").href="tel:"+CONTACT.phone;
 const SALES_ID=salesRefFromLink();
+if(new URLSearchParams(location.search).get("dk")==="1"){ tab("up"); const kh=document.querySelector("[name=kind][value=khach]"); if(kh){kh.checked=true;kh.dispatchEvent(new Event("change"));} }
 if(SALES_ID){ $("#salesWrap").firstChild.textContent="Sales đang làm việc với bạn: đã ghi nhận theo link sales gửi (có thể ghi thêm nếu cần)"; }
 const kindNow=()=>document.querySelector("[name=kind]:checked").value;
 document.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change",()=>{ $("#salesWrap").hidden=kindNow()!=="khach"; $("#ownerBox").hidden=kindNow()!=="chunha"; $("#salesBox").hidden=kindNow()!=="sales"; }));

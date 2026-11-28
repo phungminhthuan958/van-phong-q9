@@ -170,6 +170,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
       <details class="dd"><summary class="chip">Menu</summary><div class="dd-menu">
         <button id="spin" aria-pressed="false"><i>⟳</i><span>Tự xoay phòng: tắt</span></button>
         <a id="manage" href="app.html" hidden><i>🗂️</i>Trang quản lý</a>
+        <button id="refCopy" hidden><i>🔗</i>Chép link giới thiệu của tôi</button>
         <button id="logout"><i>⎋</i>Đăng xuất</button></div></details>
     </nav>
   </header>
@@ -191,6 +192,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
     <div class="cart-head">
       <h2>Căn giá tốt <b id="count"></b></h2>
       <div class="sample" id="roleNote" hidden></div>
+      <div class="sample" id="refBox" hidden style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"></div>
       <div class="sample" id="sampleNote">Dữ liệu mẫu để xem giao diện. Giá, mã căn và trạng thái chưa phải hàng thật.</div>
       <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🔎 Tìm: 2pn rainbow dưới 3 tỷ…"><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
       <div class="filters" id="fBox" hidden>
@@ -213,7 +215,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129a";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129b";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});   // ghi lượt vào xem cho Admin theo dõi
@@ -241,6 +243,13 @@ $("#sampleNote").hidden=!IS_SAMPLE;
 { const rn=$("#roleNote");
   if(me.kind==="chunha"){rn.innerHTML=`Bạn cần gửi căn để bán hoặc cho thuê? Liên hệ Admin: <a href="https://zalo.me/${CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">Zalo ${CONTACT.phone}</a> hoặc <a href="tel:${CONTACT.phone}" style="color:var(--brass)">gọi ${CONTACT.phone}</a>, kèm mã căn, giá và ảnh.`;rn.hidden=false}
   else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false} }
+/* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
+if(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"){
+  const link=refLink(me.id||"demo"),rb=$("#refBox"),copy=()=>copyText(link).then(()=>{const b=$("#refBtn");if(b){b.textContent="✓ Đã chép";setTimeout(()=>b.textContent="🔗 Chép link",1800)}});
+  rb.innerHTML=`<span style="flex:1;min-width:180px"><b>Link giới thiệu của bạn</b>: khách đăng ký qua link này sẽ gắn với bạn và thấy SĐT của bạn.<span id="refCount"></span></span><button class="btn sm" id="refBtn" type="button">🔗 Chép link</button>`;
+  rb.hidden=false;$("#refBtn").onclick=copy;$("#refCopy").hidden=false;$("#refCopy").onclick=copy;
+  if(sb&&!me.demo)sb.rpc("my_referrals").then(({data})=>{if(typeof data==="number")$("#refCount").textContent=` Đã giới thiệu ${data} khách.`},()=>{});
+}
 if(matchMedia("(max-width:860px)").matches)$("#hint").textContent="Kéo để xoay · chụm để phóng to";
 $("#manage").hidden=!(["nhanvien","sales","ctv"].includes(me.kind)||me.role==="admin");
 $("#logout").addEventListener("click",signOut);

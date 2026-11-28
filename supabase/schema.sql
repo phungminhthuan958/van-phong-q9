@@ -796,3 +796,45 @@ do $$ begin
     alter publication supabase_realtime add table public.activity_log;
   end if;
 end $$;
+
+-- =====================================================================
+-- 26. Link giới thiệu (29/11/2026): ghi rõ khách do Sales/CTV nào giới thiệu (sales_id) để Admin đếm, người giới thiệu tự xem số khách của mình.
+-- =====================================================================
+alter table public.profiles add column if not exists sales_id uuid references public.profiles(id) on delete set null;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  suid uuid := null;
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'sales'; end if;
+  if k not in ('khach','chunha','sales','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; suid := sp.id; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone, sales_id)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          case when first_user or k <> 'sales' then 'approved' else 'pending' end, sref, sphone, suid);
+  return new;
+end $$;
+-- khách cũ đã đăng ký qua link: gắn theo tên sales (chỉ khi tên đó là duy nhất)
+update public.profiles p set sales_id = s.id
+from public.profiles s
+where p.sales_id is null and p.sales_ref is not null and s.id <> p.id and s.full_name = p.sales_ref
+  and (s.kind in ('sales','ctv','nhanvien') or s.role = 'admin')
+  and (select count(*) from public.profiles x where x.full_name = s.full_name) = 1;
+-- người giới thiệu tự xem mình đã giới thiệu bao nhiêu khách
+create or replace function public.my_referrals() returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from profiles where sales_id = auth.uid()
+$$;
+grant execute on function public.my_referrals() to authenticated;
