@@ -320,7 +320,7 @@ async function unitSave(id,row){ const { data, error } = await sb.rpc("save_unit
 async function unitsUpsert(rows){ const { data, error } = await sb.rpc("import_units",{ p_rows: rows }); if (error) return { error };
   return { data: data.ids, rejected: data.rejected || [] }; }
 $("#demoNote").hidden = !me.demo;
-$("#who").innerHTML = `<b>${esc(me.full_name || me.email)}</b> · ${isAdmin ? "Quản trị" : esc(deptOf(me.dept)?.name || "Nhân viên")}`;
+$("#who").innerHTML = `<b>${esc(me.full_name || me.email)}</b> · ${isAdmin ? "Quản trị" : me.kind === "nhanvien" ? esc(deptOf(me.dept)?.name || "Nhân viên") : esc(KINDS[me.kind] || "Nhân viên")}`;
 $("#logout").addEventListener("click", signOut);
 $("#tabPeople").hidden = !isAdmin;
 $("#tabMine").hidden = !me.dept;
