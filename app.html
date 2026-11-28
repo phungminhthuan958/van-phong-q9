@@ -45,6 +45,8 @@ button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--brass)}
 .kpi b{font-size:22px;font-variant-numeric:tabular-nums}
 .kpi span{font-size:12px;color:var(--muted)}
 .kpi.warn b{color:#f0a35e}.kpi.good b{color:var(--ok)}
+.act{width:100%;border-collapse:collapse;font-size:13px;margin-top:8px}.act th{text-align:left;font-weight:600;color:var(--muted,#9fb3b0);font-size:12px;padding:6px 8px;border-bottom:1px solid rgba(255,255,255,.1)}
+.act td{padding:7px 8px;border-bottom:1px solid rgba(255,255,255,.06);vertical-align:top}.act .tm{font-variant-numeric:tabular-nums;color:#d6a75c;margin-right:6px}.act .ev{display:block;white-space:nowrap}
 .dcards{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:start}
 @media (max-width:1100px){.dcards{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:760px){.dcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -266,6 +268,11 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <span class="muted" id="tdUpd" style="font-size:12px"></span></div>
     <div class="kpis" id="tdKpi"></div>
     <div class="dcards" id="tdDepts"></div>
+    <div class="panel" id="actBox" hidden style="padding:12px">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:15px">Tài khoản vào xem và cập nhật hàng</h3><span class="muted" id="actSum" style="font-size:12px"></span>
+        <label style="margin-left:auto;font-size:12px" class="muted"><input type="checkbox" id="actStaff"> Chỉ người cập nhật hàng</label></div>
+      <div style="overflow-x:auto"><table class="act"><thead><tr><th>Tài khoản</th><th>Loại</th><th>Vào xem</th><th>Cập nhật hàng</th></tr></thead><tbody id="actBody"></tbody></table></div>
+    </div>
     <p class="muted" style="margin:0;font-size:12px">Số liệu phòng ban do các lịch Facebook, Zalo, Video tự ghi sau mỗi lượt. Giỏ hàng và khách được đếm thẳng từ web.</p>
   </section>
 </main>
@@ -292,6 +299,7 @@ sb?.auth.onAuthStateChange(async ev => {
 const me = await requireApproved();
 if (!["nhanvien","sales","ctv"].includes(me.kind) && me.role !== "admin") location.replace("index.html");
 const isAdmin = me.role === "admin";
+if (sb && !me.demo && !isAdmin) sb.rpc("log_visit", { p_page: "quanly" }).then(() => {}, () => {});   // ghi lượt vào xem cho Admin theo dõi
 if (!me.demo) setShareRef(me.id);
 // Sales/CTV gửi căn: bài đăng ghi SĐT của chính sales đó (không ghi Admin) để giữ khách cho sales.
 // Khách do sales giới thiệu: nút liên hệ trên web cũng là sales đó.
@@ -807,6 +815,45 @@ function renderToday(){
       ${todo.length ? `<div><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
   }).join("");
 }
+/* Nhật ký hoạt động: ai vào xem hàng, ai cập nhật hàng, giờ cụ thể (chỉ Admin) */
+let ACT = null, ACT_NAMES = {};
+const hhmm = t => new Date(t).toLocaleTimeString("vi-VN", { timeZone:"Asia/Ho_Chi_Minh", hour:"2-digit", minute:"2-digit" });
+const ACT_LBL = { them:"Thêm căn", sua:"Sửa", ban:"Đã bán", thue:"Đã cho thuê", xoa:"Xoá căn" };
+async function loadActivity(){
+  if (!isAdmin) return;
+  $("#actBox").hidden = false;
+  const day = $("#tdDay").value, from = new Date(day + "T00:00:00+07:00"), to = new Date(+from + 864e5);
+  if (me.demo) { const t = h => new Date(+from + h * 36e5).toISOString();
+    ACT = [{user_id:"a",action:"xem",page:"3d",at:t(7.3)},{user_id:"a",action:"xem",page:"quanly",at:t(7.4)},{user_id:"a",action:"them",unit_code:"S6.01.12.08",detail:"2350",at:t(7.5)},
+      {user_id:"b",action:"xem",page:"3d",at:t(9.1)},{user_id:"b",action:"xem",page:"3d",at:t(20.6)},{user_id:"c",action:"xem",page:"quanly",at:t(17.1)},{user_id:"c",action:"ban",unit_code:"GH2.08.10",at:t(17.2)}];
+    ACT_NAMES = { a:{full_name:"Phòng Zalo",kind:"nhanvien",dept:"zalo"}, b:{full_name:"Gem Nguyen",kind:"khach"}, c:{full_name:"Tuấn CTV",kind:"ctv"} };
+  } else {
+    const { data, error } = await sb.from("activity_log").select("*").gte("at", from.toISOString()).lt("at", to.toISOString()).order("at");
+    if (error) { $("#actSum").textContent = "Chưa có nhật ký (cần chạy SQL mục 25): " + error.message; ACT = []; return renderActivity(); }
+    ACT = data || [];
+    const ids = [...new Set(ACT.map(a => a.user_id))].filter(id => !ACT_NAMES[id]);
+    if (ids.length) { const { data: ps } = await sb.from("profiles").select("id,full_name,email,kind,dept,role").in("id", ids); (ps || []).forEach(p => ACT_NAMES[p.id] = p); }
+  }
+  renderActivity();
+}
+function renderActivity(){
+  if (!ACT) return;
+  const by = new Map();
+  ACT.forEach(a => { if (!by.has(a.user_id)) by.set(a.user_id, []); by.get(a.user_id).push(a); });
+  let rows = [...by.entries()].map(([id, list]) => ({ id, p: ACT_NAMES[id] || {}, xem: list.filter(a => a.action === "xem"), ups: list.filter(a => a.action !== "xem") }))
+    .filter(r => r.p.role !== "admin");
+  if ($("#actStaff").checked) rows = rows.filter(r => r.ups.length);
+  rows.sort((a, b) => (b.ups.length - a.ups.length) || ((b.xem.at(-1)?.at || "") > (a.xem.at(-1)?.at || "") ? 1 : -1));
+  const nView = rows.filter(r => r.xem.length).length, nUp = rows.filter(r => r.ups.length).length, nCh = rows.reduce((s, r) => s + r.ups.length, 0);
+  $("#actSum").textContent = `${nView} tài khoản vào xem · ${nUp} tài khoản cập nhật ${nCh} lượt`;
+  const kind = p => p.kind === "nhanvien" ? "Nhân viên " + (deptOf(p.dept)?.name || "") : (KINDS[p.kind] || p.kind || "");
+  $("#actBody").innerHTML = rows.length ? rows.map(r => `<tr><td><b>${esc(r.p.full_name || r.p.email || "Tài khoản đã xoá")}</b></td><td class="muted">${esc(kind(r.p))}</td>
+    <td>${r.xem.length ? r.xem.map(a => `<span class="ev"><span class="tm">${hhmm(a.at)}</span>${a.page === "quanly" ? "Quản lý" : "Văn phòng 3D"}</span>`).join("") : '<span class="muted">-</span>'}</td>
+    <td>${r.ups.length ? r.ups.map(a => `<span class="ev"><span class="tm">${hhmm(a.at)}</span>${ACT_LBL[a.action] || a.action} ${esc(a.unit_code || "")}${a.detail && a.action !== "them" ? ` <span class="muted">(${esc(a.detail)})</span>` : ""}</span>`).join("") : '<span class="muted">-</span>'}</td></tr>`).join("")
+    : `<tr><td colspan="4" class="muted">Chưa có ai vào trong ngày này.</td></tr>`;
+}
+$("#actStaff").addEventListener("change", renderActivity);
+$("#tdDay").addEventListener("change", loadActivity);
 $("#tdDay").addEventListener("change", loadReports);
 $("#tdKpi").addEventListener("click", e => {
   const go = e.target.closest("[data-go]")?.dataset.go; if (!go) return;
@@ -818,7 +865,8 @@ $("#tdKpi").addEventListener("click", e => {
 if (IS_STAFF) {
   await loadReports();
   if (sb && !me.demo) sb.channel("day-reports").on("postgres_changes", { event: "*", schema: "public", table: "day_reports" }, () => loadReports()).subscribe();
-  if (isAdmin) showTab("today");
+  if (isAdmin) { showTab("today"); await loadActivity();
+    if (sb && !me.demo) { let actT; sb.channel("activity").on("postgres_changes", { event: "INSERT", schema: "public", table: "activity_log" }, () => { clearTimeout(actT); actT = setTimeout(loadActivity, 1500); }).subscribe(); } }
 }
 
 /* ---------- Phòng của tôi ---------- */

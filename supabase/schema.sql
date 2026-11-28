@@ -736,3 +736,63 @@ begin
   return n;
 end $$;
 grant execute on function public.mark_checked(uuid[]) to authenticated;
+
+-- =====================================================================
+-- 25. Nhật ký hoạt động (29/11/2026): tài khoản nào vào xem hàng, ai cập nhật hàng, lúc mấy giờ. CHỈ ADMIN XEM.
+-- =====================================================================
+create table if not exists public.activity_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete cascade default auth.uid(),
+  action text not null,            -- xem | them | sua | ban | thue | xoa
+  page text,                       -- 3d | quanly (khi vào xem)
+  unit_code text,
+  detail text
+);
+create index if not exists activity_log_at on public.activity_log(at desc);
+alter table public.activity_log enable row level security;
+drop policy if exists activity_admin_read on public.activity_log;
+create policy activity_admin_read on public.activity_log for select using (public.is_admin());
+
+-- vào xem: ghi tối đa 1 dòng / 15 phút / trang cho mỗi tài khoản
+create or replace function public.log_visit(p_page text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  if exists (select 1 from activity_log where user_id = auth.uid() and action = 'xem' and page = left(p_page, 20)
+             and at > now() - interval '15 minutes') then return; end if;
+  insert into activity_log(user_id, action, page) values (auth.uid(), 'xem', left(p_page, 20));
+end $$;
+grant execute on function public.log_visit(text) to authenticated;
+
+-- cập nhật hàng: tự ghi khi thêm / sửa / đổi trạng thái / xoá căn (bỏ qua lượt tự xếp Giá tốt)
+create or replace function public.log_unit_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a text; c text; d text;
+begin
+  if auth.uid() is null then return null; end if;
+  if tg_op = 'INSERT' then a := 'them'; c := new.code; d := new.price::text;
+  elsif tg_op = 'DELETE' then a := 'xoa'; c := old.code;
+  else
+    if (to_jsonb(new) - 'hot' - 'tier' - 'updated_at' - 'updated_by' - 'checked_at')
+       = (to_jsonb(old) - 'hot' - 'tier' - 'updated_at' - 'updated_by' - 'checked_at') then return null; end if;
+    c := new.code;
+    if new.status is distinct from old.status and new.status = 'sold' then a := 'ban';
+    elsif new.status is distinct from old.status and new.status = 'rented' then a := 'thue';
+    else a := 'sua';
+      if new.price is distinct from old.price then d := 'giá ' || old.price || ' → ' || new.price;
+      elsif new.status is distinct from old.status then d := old.status || ' → ' || new.status; end if;
+    end if;
+  end if;
+  insert into activity_log(user_id, action, unit_code, detail) values (auth.uid(), a, c, d);
+  return null;
+end $$;
+drop trigger if exists units_activity on public.units;
+create trigger units_activity after insert or update or delete on public.units
+  for each row execute function public.log_unit_change();
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='activity_log') then
+    alter publication supabase_realtime add table public.activity_log;
+  end if;
+end $$;

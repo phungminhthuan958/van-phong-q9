@@ -216,6 +216,7 @@ import { CONTACT } from "./config.js";
 import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129a";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
+if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});   // ghi lượt vào xem cho Admin theo dõi
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
 const XMAS=(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
 const SHOW = u => u.hot && !isDone(u.status) && !staleForHot(u);
@@ -452,12 +453,14 @@ function drawCongrat(g,W,H){
   let s=7;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
   ["#ffb03a","#6fe0a8","#7fd3ff","#ff7a7a","#fff3dc"].forEach(c=>{g.fillStyle=c;for(let i=0;i<26;i++){const x=r()*W,y=r()*H;if(x>260&&x<W-260&&y>60&&y<H-60)continue;g.fillRect(x,y,10+r()*14,6+r()*8)}});
   g.textAlign="center";g.textBaseline="alphabetic";
-  g.fillStyle="#ffb03a";g.font=F(700,104);g.shadowColor="rgba(255,150,40,.8)";g.shadowBlur=24;g.fillText("★ CHÚC MỪNG ★",W/2,150);g.shadowBlur=0;
+  g.fillStyle="#ffb03a";g.font=F(700,104);g.shadowColor="rgba(255,150,40,.8)";g.shadowBlur=24;g.fillText("★ CHÚC MỪNG ★",W/2,128);g.shadowBlur=0;
   const who=cgNow.who,khu=zoneOf(u.zone).name.replace(/^The /,""),act=u.status==="rented"?"cho thuê":"bán";
-  g.fillStyle="#fff3dc";g.font=F(600,76);g.fillText(`${who.hon} ${who.name}`,W/2,268);
-  g.fillStyle="#d9e4e1";g.font=F(400,50);g.fillText(`giao dịch thành công (${act}) căn ${shownCode(u)} · ${u.type} ${u.area}m² · ${khu}`,W/2,370);
-  g.fillStyle="#ffb03a";g.font=F(700,64);g.fillText(`với giá ${fmtPrice(u.price,u.deal)}`,W/2,470);
-  g.fillStyle="#9fb3b0";g.font=F(400,40);g.fillText("Cảm ơn cả team đã cùng chăm khách. Chúc mọi người chốt thêm nhiều căn!",W/2,H-48);
+  g.fillStyle="#fff3dc";g.font=F(600,76);g.fillText(`${who.hon} ${who.name}`,W/2,226);
+  g.fillStyle="#d9e4e1";g.font=F(400,48);g.fillText(`giao dịch thành công (${act}) căn ${shownCode(u)} · ${u.type} ${u.area}m² · ${khu}`,W/2,312);
+  g.fillStyle="#ffb03a";g.font=F(700,64);g.fillText(`với giá ${fmtPrice(u.price,u.deal)}`,W/2,398);
+  g.fillStyle="#d6a75c";g.fillRect(W/2-260,450,520,3);
+  g.fillStyle="#fff3dc";g.font=F(600,46);g.fillText("Minh Thuận Group - Đồng Hành Trọn Niềm Tin",W/2,520);
+  g.fillStyle="#9fb3b0";g.font=`italic ${F(400,36)}`;g.fillText("“Hạt giống hạnh phúc của ngày mai được gieo trồng từ những bước chân nỗ lực bắt đầu ngày hôm nay”",W/2,586);
   g.textAlign="left";ledGrid(g,W,H,.22);screenTex.needsUpdate=true;
 }
 function checkDeals(list){
