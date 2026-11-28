@@ -697,44 +697,85 @@ const HG={
   torso:new THREE.CapsuleGeometry(.15,.3,6,14), hip:new THREE.CapsuleGeometry(.13,.08,4,12),
   head:new THREE.SphereGeometry(.12,20,16), hair:new THREE.SphereGeometry(.128,20,12,0,Math.PI*2,0,Math.PI*.55),
   neck:new THREE.CylinderGeometry(.045,.05,.08,10), hand:new THREE.SphereGeometry(.04,10,8),
-  eye:new THREE.SphereGeometry(.014,8,6), shoe:new THREE.BoxGeometry(.1,.06,.2), collar:new THREE.TorusGeometry(.085,.02,6,16)
+  eye:new THREE.SphereGeometry(.011,8,6), shoe:new THREE.BoxGeometry(.1,.06,.2), collar:new THREE.TorusGeometry(.085,.02,6,16),
+  eyeW:new THREE.SphereGeometry(.016,10,8), brow:new THREE.BoxGeometry(.04,.008,.008), lash:new THREE.BoxGeometry(.014,.004,.004),
+  ear:new THREE.SphereGeometry(.03,8,6), nose:new THREE.ConeGeometry(.016,.04,8), mouth:new THREE.BoxGeometry(.04,.009,.01),
+  bang:new THREE.SphereGeometry(.1,14,8,0,Math.PI*2,0,Math.PI*.35), longHair:new THREE.CapsuleGeometry(.11,.22,4,12),
+  sideHair:new THREE.CapsuleGeometry(.05,.14,4,8), bun:new THREE.SphereGeometry(.055,12,10), tail:new THREE.CapsuleGeometry(.035,.16,4,8),
+  sideburn:new THREE.BoxGeometry(.012,.05,.04), waist:new THREE.CylinderGeometry(.12,.13,.14,14), bust:new THREE.SphereGeometry(.07,12,10),
+  skirt:new THREE.CylinderGeometry(.15,.22,.36,16), heel:new THREE.BoxGeometry(.075,.05,.17), tie:new THREE.BoxGeometry(.04,.26,.012),
+  tieKnot:new THREE.BoxGeometry(.035,.03,.02), shoulder:new THREE.SphereGeometry(.06,10,8), cuff:new THREE.CylinderGeometry(.05,.05,.03,10)
 };
-const SKINS=[0xf1c9a5,0xe0b18c,0xc9956d,0xf5d6bb],HAIRS=[0x1d1712,0x2b1f17,0x3b2a1e,0x111111,0x5a3d29];
+const SKINS=[0xf1c9a5,0xe0b18c,0xc9956d,0xf5d6bb],HAIRS=[0x1d1712,0x2b1f17,0x3b2a1e,0x111111,0x5a3d29],HAIRS_F=[0x1d1712,0x2b1f17,0x4a2f1f,0x6b4226,0x111111];
 const PANTS=[0x2a3036,0x1f2a3a,0x3a3a40,0x26303a],matCache={};
 const HM=(c,o)=>matCache[c+":"+(o||"")]||(matCache[c+":"+(o||"")]=M(c,o==="cloth"?{roughness:.85}:o==="hair"?{roughness:.6}:{roughness:.55}));
 let humanSeed=7;const hr=()=>{humanSeed=(humanSeed*16807)%2147483647;return (humanSeed-1)/2147483646};
 const pick=a=>a[Math.floor(hr()*a.length)];
 function makeHuman(shirt,opt={}){
-  const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),cloth=HM(shirt,"cloth"),pants=HM(opt.pants??pick(PANTS),"cloth"),hairM=HM(opt.hair??pick(HAIRS),"hair"),shoeM=HM(0x15181b);
+  // Nam / nữ phân biệt rõ: nữ tóc dài (xoã hoặc buộc), vai hẹp, eo thon, váy hoặc quần tây, môi son; nam tóc ngắn, vai rộng, sơ mi cà vạt.
+  const fem=opt.female??opt.long??hr()<.45;
+  const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),cloth=HM(shirt,"cloth"),pants=HM(opt.pants??pick(PANTS),"cloth"),hairM=HM(opt.hair??pick(fem?HAIRS_F:HAIRS),"hair"),shoeM=HM(fem?pick([0x15181b,0x5a1f24,0x2b2b2b]):0x15181b);
   const add=(geo,mat,x,y,z,parent=g)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m};
   const body=new THREE.Group();g.add(body);
-  add(HG.hip,pants,0,.9,0,body).rotation.z=Math.PI/2;
-  const torso=add(HG.torso,cloth,0,1.2,0,body);torso.scale.set(1,1,.72);
+  const skirt=fem&&hr()<.55,shW=fem?.17:.215;
+  add(HG.hip,skirt?cloth:pants,0,.9,0,body).rotation.z=Math.PI/2;
+  const torso=add(HG.torso,cloth,0,1.2,0,body);torso.scale.set(fem?.86:1.16,1,fem?.7:.74);
+  if(fem){ // eo thon + ngực
+    const w=add(HG.waist,cloth,0,1.02,0,body);w.scale.set(.82,1,.7);
+    add(HG.bust,cloth,0,1.27,.055,body).scale.set(1.6,.85,.9);
+    if(skirt){const sk=add(HG.skirt,HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"),0,.74,0,body);sk.scale.z=.85}
+  }else{ // vai rộng + cà vạt
+    add(HG.tie,HM(pick([0x7a1f2b,0x1f2f5a,0x2b2b2b,0x6b4a1f]),"cloth"),0,1.24,.115,body).rotation.x=-.06;
+    add(HG.tieKnot,HM(0x1a1a1a,"cloth"),0,1.39,.1,body);
+  }
   add(HG.collar,HM(0xf2f2f2,"cloth"),0,1.42,.01,body).rotation.x=Math.PI/2;
-  add(HG.neck,skin,0,1.47,0,body);
+  add(HG.neck,skin,0,1.47,0,body).scale.set(fem?.85:1.05,1,fem?.85:1.05);
   const headG=new THREE.Group();headG.position.set(0,1.6,0);body.add(headG);
-  add(HG.head,skin,0,0,0,headG);
+  const head=add(HG.head,skin,0,0,0,headG);head.scale.set(fem?.95:1,fem?1.02:1.04,1);
+  // mặt: mắt (tròng trắng + con ngươi), lông mày, mũi, miệng, tai
+  [-.042,.042].forEach(x=>{add(HG.eyeW,HM(0xf7f7f2),x,.018,.104,headG).scale.set(1.3,fem?1.05:.85,.6);add(HG.eye,HM(0x1a1410),x,.018,.112,headG);
+    const br=add(HG.brow,hairM,x,fem?.05:.047,.117,headG);br.rotation.z=(x<0?1:-1)*(fem?.18:.06);if(!fem)br.scale.set(1.1,1.5,1);
+    if(fem)add(HG.lash,HM(0x111111),x+(x<0?-.012:.012),.03,.112,headG).rotation.z=x<0?.5:-.5;
+    add(HG.ear,skin,x<0?-.118:.118,0,0,headG).scale.set(.5,1,.8)});
+  const nose=add(HG.nose,skin,0,-.012,.12,headG);nose.rotation.x=Math.PI/2*.9;
+  const mouth=add(HG.mouth,HM(fem?0xc23b4a:0x8a5a4a),0,-.055,.108,headG);mouth.scale.set(fem?1:1.1,fem?1.5:1,1);
+  // tóc
   const hair=add(HG.hair,hairM,0,.012,-.008,headG);hair.rotation.x=-.25;
+  if(fem){
+    const style=hr();
+    add(HG.bang,hairM,0,.075,.06,headG).rotation.x=.9;
+    if(style<.55){ // tóc dài xoã qua vai
+      const back=add(HG.longHair,hairM,0,-.13,-.055,headG);back.scale.set(1.12,1,.55);
+      [-.1,.1].forEach(x=>{const sd=add(HG.sideHair,hairM,x,-.07,.0,headG);sd.scale.set(.5,1,.7)});
+    }else{ // tóc buộc đuôi ngựa
+      add(HG.bun,hairM,0,.02,-.13,headG);const pt=add(HG.tail,hairM,0,-.1,-.15,headG);pt.rotation.x=.25;
+    }
+  }else{ // tóc ngắn có mái lệch
+    hair.scale.set(1.03,1.06,1.05);const fr=add(HG.bang,hairM,.015,.095,.045,headG);fr.rotation.set(.55,0,-.18);fr.scale.set(1.05,.45,.95);
+    [-.112,.112].forEach(x=>add(HG.sideburn,hairM,x,.0,-.01,headG));
+  }
   if(XMAS){const hat=new THREE.Group();hat.position.set(0,.075,-.01);hat.rotation.set(-.22,0,.12);headG.add(hat);
     add(XG.brim,XG.white,0,0,0,hat).rotation.x=Math.PI/2;const c=add(XG.cone,XG.red,0,.13,-.01,hat);c.rotation.x=-.25;add(XG.pom,XG.white,0,.25,-.05,hat)}
-  if(opt.long){const back=add(new THREE.CapsuleGeometry(.1,.14,4,10),hairM,0,-.1,-.06,headG);back.scale.set(1.05,1,.6)}
-  [-.042,.042].forEach(x=>add(HG.eye,HM(0x1a1a1a),x,.015,.112,headG));
   const legs=[],arms=[];
   [-.085,.085].forEach(x=>{
-    const hipJ=new THREE.Group();hipJ.position.set(x,.9,0);body.add(hipJ);
-    add(HG.limb,pants,0,-.2,0,hipJ);
+    const hipJ=new THREE.Group();hipJ.position.set(fem?x*.85:x,.9,0);body.add(hipJ);
+    const up=add(HG.limb,skirt?skin:pants,0,-.2,0,hipJ);if(fem)up.scale.set(.9,1,.9);
     const knee=new THREE.Group();knee.position.y=-.42;hipJ.add(knee);
-    add(HG.limb,pants,0,-.2,0,knee);add(HG.shoe,shoeM,0,-.42,.04,knee);
+    const lo=add(HG.limb,skirt?skin:pants,0,-.2,0,knee);if(fem)lo.scale.set(.8,1,.8);
+    const sh=add(fem?HG.heel:HG.shoe,shoeM,0,-.42,.04,knee);
     legs.push({hipJ,knee});
   });
-  [-.2,.2].forEach(x=>{
+  [-shW,shW].forEach(x=>{
     const sh=new THREE.Group();sh.position.set(x,1.36,0);sh.rotation.z=x<0?-.08:.08;body.add(sh);
-    add(HG.arm,cloth,0,-.15,0,sh);
+    const ua=add(HG.arm,cloth,0,-.15,0,sh);if(fem)ua.scale.set(.85,1,.85);else ua.scale.set(1.12,1,1.12);
     const el=new THREE.Group();el.position.y=-.3;sh.add(el);
-    add(HG.arm,skin,0,-.14,0,el);add(HG.hand,skin,0,-.3,0,el);
+    const fa=add(HG.arm,fem?skin:cloth,0,-.14,0,el);if(fem)fa.scale.set(.8,1,.8);
+    if(!fem)add(HG.cuff,HM(0xf2f2f2,"cloth"),0,-.25,0,el);
+    add(HG.hand,skin,0,-.3,0,el).scale.set(fem?.85:1,1.15,fem?.75:.85);
     arms.push({sh,el});
   });
-  g.userData.rig={body,legs,arms,headG,phase:hr()*6};
+  if(fem)g.scale.setScalar(.95);
+  g.userData.rig={body,legs,arms,headG,phase:hr()*6,fem};
   return g;
 }
 function poseHuman(h,mode,t){
@@ -910,7 +951,7 @@ function drawGuests(list){
     const kd=KIND[p.kind]||KIND.khach,mine=p.id===me.id;
     let h=o?.h;
     if(!h){
-      h=makeHuman(p.role==="admin"?0x2b2f36:kd.c,{long:hr()<.45});guestG.add(h);
+      h=makeHuman(p.role==="admin"?0x2b2f36:kd.c,{female:hr()<.45});guestG.add(h);
       if(mine){const r=new THREE.Mesh(new THREE.TorusGeometry(.34,.03,8,32),new THREE.MeshBasicMaterial({color:0xd6a75c}));r.rotation.x=Math.PI/2;r.position.y=.03;h.add(r)}
       const walk=isWalker(p),start=walk?pick(WALK_PTS.slice(12)):[0,0];
       h.position.set(start[0],0,start[1]);
@@ -984,7 +1025,7 @@ DEPTS.forEach(d=>{
     const dx=x+face*(cols>1?(col?0.38:-0.38):-0.4);
     desk(dx,zp,side*face*Math.PI/2,.6);
     { const seat={x:dx+side*face*.6,z:zp,rot:-side*face*Math.PI/2},xin=x+face*(w/2-.55),zDoor=z+(zp>=z?1:-1)*(dz/2-.3),xout=x+face*(w/2+.7);
-      const h=makeHuman(d.color,{long:hr()<.45});scene.add(h);
+      const h=makeHuman(d.color,{female:hr()<.45});scene.add(h);
       { const tag=label(`${r.t} · ${d.name}`,hex(d.color),true);tag.position.y=2.0;tag.scale.multiplyScalar(.7);h.add(tag); } // tên vị trí + phòng ban đi theo người
       const working=hr()<.65,agent={role:`${r.t} · ${d.name}`,h,mode:working?"sit":"stand",timer:working?5+hr()*40:hr()*4,seat,speed:.8+hr()*.35,route:[],exit:[[seat.x,zDoor],[xin,zDoor],[xout,zDoor]]};
       if(working){h.position.set(seat.x,0,seat.z);h.rotation.y=seat.rot}
