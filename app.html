@@ -889,7 +889,7 @@ $("#leadForm").addEventListener("submit", async e => {
 if (canLeads) loadLeads();
 
 /* ---------- Hôm nay: số liệu từng phòng ---------- */
-const MLBL = { can_moi:"Căn mới", can_go:"Căn gỡ (hết hàng)", can_kiem_tra:"Căn đã hỏi lại", bai_dang:"Bài đăng", nhom:"Nhóm đã đăng", marketplace:"Marketplace", binh_luan:"Bình luận gửi căn", tin_nhan:"Tin nhắn trả lời", sdt_khach:"SĐT khách", sdt_chu:"SĐT chủ nhà", chu_nha_nhan:"Chủ nhà đã nhắn", chu_con_can:"Chủ còn căn", khach_nhan:"Khách đã nhắn", hen_xem:"Khách hẹn xem", sales_hop_tac:"Sales hợp tác", kich_ban:"Kịch bản", video_dang:"Video đã đăng", luot_xem:"Lượt xem", follow:"Người theo dõi mới" };
+const MLBL = { can_moi:"Căn mới", can_go:"Căn gỡ (hết hàng)", can_kiem_tra:"Căn đã hỏi lại", bai_dang:"Bài đăng", nhom:"Nhóm đã đăng", marketplace:"Marketplace", binh_luan:"Bình luận gửi căn", tin_nhan:"Tin nhắn trả lời", sdt_khach:"SĐT khách", sdt_chu:"SĐT chủ nhà", chu_nha_nhan:"Chủ nhà đã nhắn", chu_con_can:"Chủ còn căn", khach_nhan:"Khách đã nhắn", hen_xem:"Khách hẹn xem", sales_hop_tac:"Sales hợp tác", kich_ban:"Kịch bản", video_dang:"Video đã đăng", luot_xem:"Lượt xem", follow:"Người theo dõi mới", khach_tiktok_da:"Khách từ TikTok Dự Án" };
 var IS_STAFF = isAdmin || me.kind === "nhanvien" || me.demo;
 $("#tabToday").hidden = !IS_STAFF;
 $("#tdDay").value = vnDay(Date.now());
