@@ -582,11 +582,11 @@ const canvasTex=c=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEnco
 
 /* Quầy lễ tân */
 const recep=new THREE.Group();scene.add(recep);recep.position.set(0,0,-6.4);
-box(6,1.1,1.1,M(0xe9e4da,{roughness:.4}),0,.55,0,recep);
-box(6.2,.08,1.3,M(0x8a6a44,{roughness:.35,metalness:.2}),0,1.14,0,recep);
+box(6,.78,1.1,M(0xe9e4da,{roughness:.4}),0,.39,0,recep);
+box(6.2,.07,1.3,M(0x8a6a44,{roughness:.35,metalness:.2}),0,.81,0,recep);
 box(6.02,.05,.02,new THREE.MeshBasicMaterial({color:0xd6a75c}),0,.1,.56,recep);
 const signTex=(()=>{const c=document.createElement("canvas");c.width=1024;c.height=300;const g=c.getContext("2d");g.fillStyle="#e9e4da";g.fillRect(0,0,1024,300);g.drawImage(logoCanvas(true),92,45,840,262.5);return canvasTex(c)})();
-const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.07,.9),new THREE.MeshBasicMaterial({map:signTex}));sign.position.set(0,.62,.561);recep.add(sign);
+const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.05,.6),new THREE.MeshBasicMaterial({map:signTex}));sign.position.set(0,.42,.561);recep.add(sign);
 
 const SB0=scene.children.length;   // từ đây là sa bàn cũ: dựng xong sẽ gỡ khỏi phòng, thay bằng logo 3D
 /* ====== Sa bàn dự án: bố cục theo mặt bằng tổng thể Vinhomes Grand Park (tỉ lệ gần đúng) ====== */
@@ -720,7 +720,7 @@ const HG={
   sideHair:new THREE.CapsuleGeometry(.05,.14,4,8), bun:new THREE.SphereGeometry(.055,12,10), tail:new THREE.CapsuleGeometry(.035,.16,4,8),
   sideburn:new THREE.BoxGeometry(.012,.05,.04), waist:new THREE.CylinderGeometry(.12,.13,.14,14), bust:new THREE.SphereGeometry(.07,12,10),
   skirt:new THREE.CylinderGeometry(.15,.22,.36,16), heel:new THREE.BoxGeometry(.075,.05,.17), tie:new THREE.BoxGeometry(.04,.26,.012),
-  tieKnot:new THREE.BoxGeometry(.035,.03,.02), shoulder:new THREE.SphereGeometry(.06,10,8), cuff:new THREE.CylinderGeometry(.05,.05,.03,10)
+  tieKnot:new THREE.BoxGeometry(.035,.03,.02),placket:new THREE.BoxGeometry(.075,.2,.01),lapel:new THREE.BoxGeometry(.035,.24,.012),pencil:new THREE.CylinderGeometry(.165,.14,.42,16),bustL:new THREE.SphereGeometry(.062,14,12),hipF:new THREE.SphereGeometry(.17,16,12), shoulder:new THREE.SphereGeometry(.06,10,8), cuff:new THREE.CylinderGeometry(.05,.05,.03,10)
 };
 const SKINS=[0xf1c9a5,0xe0b18c,0xc9956d,0xf5d6bb],HAIRS=[0x1d1712,0x2b1f17,0x3b2a1e,0x111111,0x5a3d29],HAIRS_F=[0x1d1712,0x2b1f17,0x4a2f1f,0x6b4226,0x111111];
 const PANTS=[0x2a3036,0x1f2a3a,0x3a3a40,0x26303a],matCache={};
@@ -730,19 +730,27 @@ const pick=a=>a[Math.floor(hr()*a.length)];
 function makeHuman(shirt,opt={}){
   // Nam / nữ phân biệt rõ: nữ tóc dài (xoã hoặc buộc), vai hẹp, eo thon, váy hoặc quần tây, môi son; nam tóc ngắn, vai rộng, sơ mi cà vạt.
   const fem=opt.female??opt.long??hr()<.45;
-  const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),cloth=HM(shirt,"cloth"),pants=HM(opt.pants??pick(PANTS),"cloth"),hairM=HM(opt.hair??pick(fem?HAIRS_F:HAIRS),"hair"),shoeM=HM(fem?pick([0x15181b,0x5a1f24,0x2b2b2b]):0x15181b);
+  let cloth=HM(shirt,"cloth");const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),pants=HM(opt.pants??pick(PANTS),"cloth"),hairM=HM(opt.hair??pick(fem?HAIRS_F:HAIRS),"hair"),shoeM=HM(fem?pick([0x15181b,0x5a1f24,0x2b2b2b]):0x15181b);
   const add=(geo,mat,x,y,z,parent=g)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m};
   const body=new THREE.Group();g.add(body);
-  const skirt=fem&&hr()<.55,shW=fem?.17:.215;
-  add(HG.hip,skirt?cloth:pants,0,.9,0,body).rotation.z=Math.PI/2;
-  const torso=add(HG.torso,cloth,0,1.2,0,body);torso.scale.set(fem?.86:1.16,1,fem?.7:.74);
-  if(fem){ // eo thon + ngực
-    const w=add(HG.waist,cloth,0,1.02,0,body);w.scale.set(.82,1,.7);
-    add(HG.bust,cloth,0,1.27,.055,body).scale.set(1.6,.85,.9);
-    if(skirt){const sk=add(HG.skirt,HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"),0,.74,0,body);sk.scale.z=.85}
+  // Đồ công sở: áo vest (màu phòng ban, trầm) ngoài sơ mi trắng. Nam cà vạt + quần tây; nữ vest ôm + chân váy bút chì hoặc quần tây.
+  const skirt=fem&&(opt.skirt??hr()<.6),shW=fem?.17:.215,skirtM=skirt?HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"):null;
+  const darker=c=>{const k=.55,r=(c>>16&255)*k+0x22*(1-k),g2=(c>>8&255)*k+0x26*(1-k),b=(c&255)*k+0x2c*(1-k);return (r<<16)|(g2<<8)|b};
+  if(!opt.keep)cloth=HM(darker(shirt),"cloth");
+  const shirtW=HM(0xf4f4f2,"cloth");
+  {const hp=add(HG.hip,skirt?skirtM:pants,0,.9,0,body);hp.rotation.z=Math.PI/2;if(!fem)hp.scale.set(1,.95,.82)}
+  const torso=add(HG.torso,cloth,0,1.2,0,body);torso.scale.set(fem?.84:1.16,1,fem?.68:.74);
+  const front=fem?.1:.111;
+  if(!fem){add(HG.placket,shirtW,0,1.31,front,body).rotation.x=-.08;               // sơ mi trắng chữ V
+    [-1,1].forEach(sd=>{const l=add(HG.lapel,cloth,sd*.05,1.27,front+.006,body);l.rotation.set(-.08,0,sd*-.32)})}   // ve áo vest
+  if(fem){ // vòng 1 - eo thon - vòng 3
+    const w=add(HG.waist,cloth,0,1.03,0,body);w.scale.set(.74,1,.62);
+    [-.052,.052].forEach(x=>add(HG.bustL,cloth,x,1.255,.062,body).scale.set(1,.95,.9));
+    const hp=add(HG.hipF,skirt?skirtM:pants,0,.88,-.01,body);hp.scale.set(1.05,.62,.85);
+    if(skirt){const sk=add(HG.pencil,skirtM,0,.66,0,body);sk.scale.z=.82;body.userData.skirt=sk}
   }else{ // vai rộng + cà vạt
-    add(HG.tie,HM(pick([0x7a1f2b,0x1f2f5a,0x2b2b2b,0x6b4a1f]),"cloth"),0,1.24,.115,body).rotation.x=-.06;
-    add(HG.tieKnot,HM(0x1a1a1a,"cloth"),0,1.39,.1,body);
+    add(HG.tie,HM(opt.tie??pick([0x7a1f2b,0x1f2f5a,0x2b2b2b,0x6b4a1f]),"cloth"),0,1.24,.118,body).rotation.x=-.06;
+    add(HG.tieKnot,HM(0x1a1a1a,"cloth"),0,1.39,.104,body);
   }
   add(HG.collar,HM(0xf2f2f2,"cloth"),0,1.42,.01,body).rotation.x=Math.PI/2;
   add(HG.neck,skin,0,1.47,0,body).scale.set(fem?.85:1.05,1,fem?.85:1.05);
@@ -785,17 +793,18 @@ function makeHuman(shirt,opt={}){
     const sh=new THREE.Group();sh.position.set(x,1.36,0);sh.rotation.z=x<0?-.08:.08;body.add(sh);
     const ua=add(HG.arm,cloth,0,-.15,0,sh);if(fem)ua.scale.set(.85,1,.85);else ua.scale.set(1.12,1,1.12);
     const el=new THREE.Group();el.position.y=-.3;sh.add(el);
-    const fa=add(HG.arm,fem?skin:cloth,0,-.14,0,el);if(fem)fa.scale.set(.8,1,.8);
-    if(!fem)add(HG.cuff,HM(0xf2f2f2,"cloth"),0,-.25,0,el);
+    const fa=add(HG.arm,cloth,0,-.14,0,el);if(fem)fa.scale.set(.8,1,.8);
+    add(HG.cuff,HM(0xf2f2f2,"cloth"),0,-.25,0,el);
     add(HG.hand,skin,0,-.3,0,el).scale.set(fem?.85:1,1.15,fem?.75:.85);
     arms.push({sh,el});
   });
   if(fem)g.scale.setScalar(.95);
-  g.userData.rig={body,legs,arms,headG,phase:hr()*6,fem};
+  g.userData.rig={body,legs,arms,headG,phase:hr()*6,fem,skirt:body.userData.skirt};
   return g;
 }
 function poseHuman(h,mode,t){
-  const {body,legs,arms,headG,phase}=h.userData.rig,p=t+phase;
+  const {body,legs,arms,headG,phase,skirt}=h.userData.rig,p=t+phase;
+  if(skirt){const sit=mode==="sit"||mode==="rest";skirt.scale.y=sit?.32:1;skirt.position.y=sit?.84:.66}
   if(mode==="sit"){
     body.position.y=-.36;
     legs.forEach(l=>{l.hipJ.rotation.x=-Math.PI/2;l.knee.rotation.x=Math.PI/2});
@@ -891,6 +900,7 @@ function updateAgents(dt,t){
     if(!a.h.parent)return;
     if(a.cd>0)a.cd-=dt;
     if(a.mode==="idle"){poseHuman(a.h,"stand",t);return}
+    if(a.mode==="fixed"){poseHuman(a.h,"sit",t);return}
     if(a.mode==="talk"){ // đang nói chuyện (hoặc đứng chờ người kia bước tới)
       const tk=a.talk,b=tk.with,o=a.h.position,bp=b.h.position;
       if(!b.h.parent||!b.talk||b.talk.with!==a){endTalk(a);poseHuman(a.h,"stand",t);return}
@@ -960,6 +970,7 @@ function guestText(p){
 function drawGuests(list){
   const ids=new Set(list.map(p=>p.id));
   for(const [id,o] of guestMap)if(!ids.has(id)){if(o.agent.chair)o.agent.chair.busy=null;guestG.remove(o.h);const k=AGENTS.indexOf(o.agent);if(k>=0)AGENTS.splice(k,1);guestMap.delete(id)}
+  list=list.filter(p=>p.role!=="admin");
   list.forEach(p=>{
     const txt=guestText(p),o=guestMap.get(p.id);
     if(o&&o.txt===txt)return;
@@ -999,6 +1010,27 @@ else if(sb){
   lobby.on("presence",{event:"sync"},sync).on("presence",{event:"join"},async({newPresences})=>{
     if(me.role==="admin"&&newPresences?.some(p=>p.id&&!NAMES[p.id])){const {data}=await sb.from("profiles").select("id,full_name");(data||[]).forEach(r=>NAMES[r.id]=r)}sync()})
     .subscribe(st=>{if(st==="SUBSCRIBED")lobby.track(myCard)});
+}
+/* Bàn giữa: Giám đốc (nam, ngồi giữa) và Quản lý tổng (nữ, ngồi kế bên), luôn ngồi làm việc */
+{
+  const leather=M(0x16181b,{roughness:.45}),chrome=M(0xb8bec4,{metalness:.8,roughness:.25});
+  const plate=(t,x)=>{const tex=textTex([{t,s:64,x:256,y:82,a:"center",c:"#3a2a14",w:700}],{w:512,h:128,bg:"#d6a75c"});
+    const m=new THREE.Mesh(new THREE.PlaneGeometry(.5,.125),new THREE.MeshBasicMaterial({map:tex}));m.position.set(x,.9,.34);m.rotation.x=-.5;recep.add(m);
+    box(.52,.13,.03,M(0x2b2116),x,.89,.32,recep).rotation.x=-.5};
+  [[0,"GIÁM ĐỐC",{female:false,tie:0x7a1f2b,pants:0x1b1f27,keep:true},0x1b1f27,"Giám đốc · Minh Thuận","#f0cf98"],
+   [1.7,"QUẢN LÝ TỔNG",{female:true,skirt:true,skirtC:0x23272c,pants:0x23272c,hair:0x1d1712,keep:true},0x5a1f2b,"Quản lý tổng","#f3b6c0"]].forEach(([x,t,o,col,lbl,css])=>{
+    const cz=-.95,ch=new THREE.Group();ch.position.set(x,0,cz);recep.add(ch);       // ghế giám đốc lưng cao
+    box(.62,.1,.58,leather,0,.48,0,ch);box(.62,.85,.12,leather,0,.95,-.3,ch);box(.08,.2,.5,leather,-.33,.62,0,ch);box(.08,.2,.5,leather,.33,.62,0,ch);
+    box(.07,.42,.07,chrome,0,.22,0,ch);box(.6,.04,.06,chrome,0,.03,0,ch);box(.06,.04,.6,chrome,0,.03,0,ch);
+    const mon=box(.7,.42,.03,M(0x0a0c0e),x+(x?.62:-.62),1.1,-.15,recep);mon.rotation.y=x?-.35:.35;   // màn hình lệch sang bên, không che mặt
+    box(.05,.26,.05,M(0x222222),x+(x?.62:-.62),.95,-.15,recep);
+    box(.42,.015,.14,M(0x1a1a1a),x,.85,-.3,recep);   // bàn phím
+    plate(t,x);
+    const h=makeHuman(col,o);h.position.set(x,0,-6.4+cz+.08);h.rotation.y=0;scene.add(h);
+    const tag=label(lbl,css,true);tag.position.y=2.0;tag.scale.multiplyScalar(.72);h.add(tag);
+    AGENTS.push({h,mode:"fixed",exec:true});
+  });
+  box(.35,.25,.25,M(0x2f6b3c,{roughness:.9}),-1.5,.95,-.1,recep);   // chậu cây nhỏ trên bàn
 }
 /* Ghế sofa chờ + bàn tư vấn */
 const sofaM=M(0x46555c,{roughness:.95});
