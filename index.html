@@ -728,6 +728,7 @@ const PANTS=[0x2a3036,0x1f2a3a,0x3a3a40,0x26303a],matCache={};
 const HM=(c,o)=>matCache[c+":"+(o||"")]||(matCache[c+":"+(o||"")]=M(c,o==="cloth"?{roughness:.85}:o==="hair"?{roughness:.6}:{roughness:.55}));
 let humanSeed=7;const hr=()=>{humanSeed=(humanSeed*16807)%2147483647;return (humanSeed-1)/2147483646};
 const pick=a=>a[Math.floor(hr()*a.length)];
+const suitColor=c=>{const k=.78,r=(c>>16&255)*k+0x18*(1-k),g=(c>>8&255)*k+0x1a*(1-k),b=(c&255)*k+0x1e*(1-k);return (r<<16)|(g<<8)|b};   // vest theo màu phòng, hơi trầm cho ra chất vải
 function makeHuman(shirt,opt={}){
   // Nam / nữ phân biệt rõ: nữ tóc dài (xoã hoặc buộc), vai hẹp, eo thon, váy hoặc quần tây, môi son; nam tóc ngắn, vai rộng, sơ mi cà vạt.
   const fem=opt.female??opt.long??hr()<.45;
@@ -736,7 +737,7 @@ function makeHuman(shirt,opt={}){
   const body=new THREE.Group();g.add(body);
   // Đồ công sở: áo vest (màu phòng ban, trầm) ngoài sơ mi trắng. Nam cà vạt + quần tây; nữ vest ôm + chân váy bút chì hoặc quần tây.
   const skirt=fem&&!!opt.skirt,shW=fem?.17:.215,skirtM=skirt?HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"):null;
-  const darker=c=>{const k=.55,r=(c>>16&255)*k+0x22*(1-k),g2=(c>>8&255)*k+0x26*(1-k),b=(c&255)*k+0x2c*(1-k);return (r<<16)|(g2<<8)|b};
+  const darker=(c,k=.55)=>{const r=(c>>16&255)*k+0x22*(1-k),g2=(c>>8&255)*k+0x26*(1-k),b=(c&255)*k+0x2c*(1-k);return (r<<16)|(g2<<8)|b};
   const badge=HM(opt.keep?0xd6a75c:shirt);cloth=HM(opt.suit??0x17181c,"cloth");const vestM=HM(0x232429,"cloth");
   const shirtW=HM(0xf4f4f2,"cloth");
   {const hp=add(HG.hip,skirt?skirtM:pants,0,.9,0,body);hp.rotation.z=Math.PI/2;if(!fem)hp.scale.set(1,.95,.82)}
@@ -989,7 +990,7 @@ function drawGuests(list){
     const kd=KIND[p.kind]||KIND.khach,mine=p.id===me.id;
     let h=o?.h;
     if(!h){
-      h=makeHuman(kd.c,{female:hr()<.45,...(isWalker(p)?{}:{suit:kd.c})});   // khách/chủ nhà: áo màu theo loại tài khoản; nhân viên: vest đenguestG.add(h);
+      h=makeHuman(kd.c,{female:hr()<.45,...(isWalker(p)?(p.kind==="nhanvien"&&DEPTS.find(d=>d.id===p.dept)?{suit:suitColor(DEPTS.find(d=>d.id===p.dept).color)}:{}):{suit:kd.c})});   // khách/chủ nhà: áo màu theo loại tài khoản; nhân viên: vest đenguestG.add(h);
       if(mine){const r=new THREE.Mesh(new THREE.TorusGeometry(.34,.03,8,32),new THREE.MeshBasicMaterial({color:0xd6a75c}));r.rotation.x=Math.PI/2;r.position.y=.03;h.add(r)}
       const walk=isWalker(p),start=walk?pick(WALK_PTS.slice(12)):[0,0];
       h.position.set(start[0],0,start[1]);
@@ -1084,7 +1085,7 @@ DEPTS.forEach(d=>{
     const pc=cols>2?(Math.floor(col/2)?1.4:-1.4):0,dx=x+face*(cols>1?pc+(col%2?0.38:-0.38):-0.4);   // nhiều dãy: từng cặp bàn ghép
     desk(dx,zp,side*face*Math.PI/2,.6);
     { const seat={x:dx+side*face*.6,z:zp,rot:-side*face*Math.PI/2},xin=x+face*(w/2-.55),zDoor=z+(zp>=z?1:-1)*(dz/2-.3),xout=x+face*(w/2+.7);
-      const h=makeHuman(d.color,{female:hr()<.45});scene.add(h);
+      const h=makeHuman(d.color,{female:hr()<.45,suit:suitColor(d.color)});scene.add(h);   // vest màu phòng ban
       { const tag=label(`${r.t} · ${d.name}`,hex(d.color),true);tag.position.y=2.0;tag.scale.multiplyScalar(.7);h.add(tag); } // tên vị trí + phòng ban đi theo người
       const working=hr()<.65,agent={role:`${r.t} · ${d.name}`,h,mode:working?"sit":"stand",timer:working?5+hr()*40:hr()*4,seat,speed:.8+hr()*.35,route:[],exit:[[seat.x,zDoor],[xin,zDoor],[xout,zDoor]]};
       if(working){h.position.set(seat.x,0,seat.z);h.rotation.y=seat.rot}
