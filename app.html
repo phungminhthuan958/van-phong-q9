@@ -61,6 +61,12 @@ button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--brass)}
 .dcard dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:4px 12px;font-size:13px}
 .dcard dd{margin:0;text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
 .dcard dt{color:var(--muted)}
+details.fold>summary{cursor:pointer;list-style:none;display:flex;align-items:center;gap:6px;user-select:none}
+details.fold>summary::-webkit-details-marker{display:none}
+details.fold>summary::after{content:"▾";margin-left:auto;color:var(--muted);font-size:13px;transition:transform .15s}
+details.fold:not([open])>summary::after{transform:rotate(-90deg)}
+details.fold[open]>summary{margin-bottom:6px}
+.act details.fold>summary{font-size:13px}.act details.fold>summary::after{margin-left:6px}
 .todo{margin:0;padding:8px 10px 8px 26px;border-radius:8px;background:rgba(240,163,94,.08);border:1px solid rgba(240,163,94,.35);font-size:13px;display:grid;gap:4px}
 td input.assignee{padding:5px 6px;width:120px}
 main>section{min-width:0;display:grid;gap:14px}
@@ -828,11 +834,17 @@ function renderToday(){
     const rows = Object.entries(m).filter(([, v]) => typeof v === "number").map(([key, v]) => `<dt>${esc(MLBL[key] || key.replace(/_/g, " "))}</dt><dd>${v.toLocaleString("vi-VN")}</dd>`).join("")
       + (leadsD ? `<dt>SĐT ghi vào web</dt><dd>${leadsD}</dd>` : "");
     const todo = (r?.todo || "").split("\n").map(t => t.trim()).filter(Boolean);
-    return `<div class="dcard"><h3><i style="background:${hex(d.color)}"></i>${esc(d.name)}</h3>
+    const nRows = Object.values(m).filter(v => typeof v === "number").length + (leadsD ? 1 : 0), key = "d:" + d.id;
+    const sumTxt = nRows ? `${nRows} số liệu` : "trống";
+    return `<div class="dcard"><details class="fold" data-k="${key}"${FOLD.has(key) ? " open" : ""}><summary><h3 style="flex:1"><i style="background:${hex(d.color)}"></i>${esc(d.name)}</h3>
+        ${todo.length ? `<span style="font-size:11.5px;color:#f0a35e;white-space:nowrap">⚠ ${todo.length} việc</span>` : `<span class="muted" style="font-size:11.5px">${sumTxt}</span>`}</summary>
       ${rows ? `<dl>${rows}</dl>` : `<p class="muted" style="margin:0;font-size:12px">Chưa có số liệu</p>`}
-      ${todo.length ? `<div><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
+      ${todo.length ? `<div style="margin-top:8px"><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</details></div>`;
   }).join("");
 }
+/* Ô thu gọn / mở rộng (bấm mũi tên): nhớ ô nào đang mở để tự cập nhật không bị đóng lại */
+var FOLD = new Set();
+document.addEventListener("toggle", e => { const k = e.target?.dataset?.k; if (k) e.target.open ? FOLD.add(k) : FOLD.delete(k); }, true);
 /* Nhật ký hoạt động: ai vào xem hàng, ai cập nhật hàng, giờ cụ thể (chỉ Admin) */
 let ACT = null, ACT_NAMES = {};
 const hhmm = t => new Date(t).toLocaleTimeString("vi-VN", { timeZone:"Asia/Ho_Chi_Minh", hour:"2-digit", minute:"2-digit" });
@@ -844,6 +856,7 @@ async function loadActivity(){
   if (me.demo) { const t = h => new Date(+from + h * 36e5).toISOString();
     ACT = [{user_id:"a",action:"xem",page:"3d",at:t(7.3)},{user_id:"a",action:"xem",page:"quanly",at:t(7.4)},{user_id:"a",action:"them",unit_code:"S6.01.12.08",detail:"2350",at:t(7.5)},
       {user_id:"b",action:"xem",page:"3d",at:t(9.1)},{user_id:"b",action:"xem",page:"3d",at:t(20.6)},{user_id:"c",action:"xem",page:"quanly",at:t(17.1)},{user_id:"c",action:"ban",unit_code:"GH2.08.10",at:t(17.2)}];
+    for (let i = 0; i < 14; i++) ACT.push({ user_id:"a", action: i % 4 ? "sua" : "them", unit_code:`S5.0${i % 9 + 1}.1${i % 7}.08`, at:t(8.5 + i * .08) }); ACT.sort((x, y) => x.at < y.at ? -1 : 1);
     ACT_NAMES = { a:{full_name:"Phòng Zalo",kind:"nhanvien",dept:"zalo"}, b:{full_name:"Gem Nguyen",kind:"khach"}, c:{full_name:"Tuấn CTV",kind:"ctv"} };
   } else {
     const { data, error } = await sb.from("activity_log").select("*").gte("at", from.toISOString()).lt("at", to.toISOString()).order("at");
@@ -854,6 +867,17 @@ async function loadActivity(){
   }
   renderActivity();
 }
+// danh sách dài thì gom thành 1 dòng tóm tắt, bấm mũi tên để xem từng lượt
+function fold(key, list, sum, line){
+  if (!list.length) return '<span class="muted">-</span>';
+  const items = list.map(a => `<span class="ev">${line(a)}</span>`).join("");
+  if (list.length <= 3) return items;
+  const span = `<span class="tm" style="margin:0 0 0 6px">${hhmm(list[0].at)}–${hhmm(list.at(-1).at)}</span>`;
+  return `<details class="fold" data-k="${key}"${FOLD.has(key) ? " open" : ""}><summary><span>${sum}</span>${span}</summary>${items}</details>`;
+}
+const upSum = ups => { const c = {}; ups.forEach(a => c[a.action] = (c[a.action] || 0) + 1);
+  const L = { them:"thêm", sua:"sửa", ban:"bán", thue:"thuê", xoa:"xoá", ha_ctv:"hạ CTV" };
+  return `<b>${ups.length} lượt</b> <span class="muted">· ${Object.entries(c).map(([k, n]) => `${L[k] || k} ${n}`).join(" · ")}</span>`; };
 function renderActivity(){
   if (!ACT) return;
   const by = new Map();
@@ -866,8 +890,8 @@ function renderActivity(){
   $("#actSum").textContent = `${nView} tài khoản vào xem · ${nUp} tài khoản cập nhật ${nCh} lượt`;
   const kind = p => p.role === "admin" ? "Admin (anh / lịch tự động)" : p.kind === "nhanvien" ? "Nhân viên " + (deptOf(p.dept)?.name || "") : (KINDS[p.kind] || p.kind || "");
   $("#actBody").innerHTML = rows.length ? rows.map(r => `<tr><td><b>${esc(r.p.full_name || r.p.email || "Tài khoản đã xoá")}</b></td><td class="muted">${esc(kind(r.p))}</td>
-    <td>${r.xem.length ? r.xem.map(a => `<span class="ev"><span class="tm">${hhmm(a.at)}</span>${a.page === "quanly" ? "Quản lý" : "Văn phòng 3D"}</span>`).join("") : '<span class="muted">-</span>'}</td>
-    <td>${r.ups.length ? r.ups.map(a => `<span class="ev"><span class="tm">${hhmm(a.at)}</span>${ACT_LBL[a.action] || a.action} ${esc(a.unit_code || "")}${a.detail && a.action !== "them" ? ` <span class="muted">(${esc(a.detail)})</span>` : ""}</span>`).join("") : '<span class="muted">-</span>'}</td></tr>`).join("")
+    <td>${fold("x:" + r.id, r.xem, `${r.xem.length} lượt`, a => `<span class="tm">${hhmm(a.at)}</span>${a.page === "quanly" ? "Quản lý" : "Văn phòng 3D"}`)}</td>
+    <td>${fold("u:" + r.id, r.ups, upSum(r.ups), a => `<span class="tm">${hhmm(a.at)}</span>${ACT_LBL[a.action] || a.action} ${esc(a.unit_code || "")}${a.detail && a.action !== "them" ? ` <span class="muted">(${esc(a.detail)})</span>` : ""}`)}</td></tr>`).join("")
     : `<tr><td colspan="4" class="muted">Chưa có ai vào trong ngày này.</td></tr>`;
 }
 $("#actStaff").addEventListener("change", renderActivity);
