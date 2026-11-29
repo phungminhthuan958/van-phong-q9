@@ -708,6 +708,7 @@ const logoG=new THREE.Group();scene.add(logoG);
    Người đang làm việc thì ngồi ghế trước máy; xong việc đứng dậy đi lại trong văn phòng rồi quay về chỗ. */
 const XG={brim:new THREE.TorusGeometry(.112,.032,8,20),cone:new THREE.ConeGeometry(.105,.24,16),pom:new THREE.SphereGeometry(.035,10,8),
   red:new THREE.MeshStandardMaterial({color:0xc4232f,roughness:.8}),white:new THREE.MeshStandardMaterial({color:0xf5f3ee,roughness:1})};
+const BLUSH=new THREE.MeshBasicMaterial({color:0xf08a8a,transparent:true,opacity:.35,depthWrite:false});
 const HG={
   limb:new THREE.CapsuleGeometry(.055,.3,4,10), arm:new THREE.CapsuleGeometry(.045,.22,4,8),
   torso:new THREE.CapsuleGeometry(.15,.3,6,14), hip:new THREE.CapsuleGeometry(.13,.08,4,12),
@@ -720,7 +721,7 @@ const HG={
   sideHair:new THREE.CapsuleGeometry(.05,.14,4,8), bun:new THREE.SphereGeometry(.055,12,10), tail:new THREE.CapsuleGeometry(.035,.16,4,8),
   sideburn:new THREE.BoxGeometry(.012,.05,.04), waist:new THREE.CylinderGeometry(.12,.13,.14,14), bust:new THREE.SphereGeometry(.07,12,10),
   skirt:new THREE.CylinderGeometry(.15,.22,.36,16), heel:new THREE.BoxGeometry(.075,.05,.17), tie:new THREE.BoxGeometry(.04,.26,.012),
-  tieKnot:new THREE.BoxGeometry(.035,.03,.02),placket:new THREE.BoxGeometry(.075,.2,.01),lapel:new THREE.BoxGeometry(.035,.24,.012),pencil:new THREE.CylinderGeometry(.165,.14,.42,16),bustL:new THREE.SphereGeometry(.062,14,12),hipF:new THREE.SphereGeometry(.17,16,12), shoulder:new THREE.SphereGeometry(.06,10,8), cuff:new THREE.CylinderGeometry(.05,.05,.03,10)
+  tieKnot:new THREE.BoxGeometry(.035,.03,.02),placket:new THREE.BoxGeometry(.075,.2,.01),lapel:new THREE.BoxGeometry(.035,.24,.012),pencil:new THREE.CylinderGeometry(.165,.14,.42,16),bustL:new THREE.SphereGeometry(.062,14,12),hipF:new THREE.SphereGeometry(.17,16,12), shoulder:new THREE.SphereGeometry(.06,10,8), cuff:new THREE.CylinderGeometry(.05,.05,.03,10),iris:new THREE.SphereGeometry(.0105,10,8),glint:new THREE.SphereGeometry(.0035,6,4),cheek:new THREE.SphereGeometry(.022,10,8),earring:new THREE.SphereGeometry(.009,8,6),pocket:new THREE.BoxGeometry(.045,.012,.006),watch:new THREE.CylinderGeometry(.048,.048,.02,12)
 };
 const SKINS=[0xf1c9a5,0xe0b18c,0xc9956d,0xf5d6bb],HAIRS=[0x1d1712,0x2b1f17,0x3b2a1e,0x111111,0x5a3d29],HAIRS_F=[0x1d1712,0x2b1f17,0x4a2f1f,0x6b4226,0x111111];
 const PANTS=[0x2a3036,0x1f2a3a,0x3a3a40,0x26303a],matCache={};
@@ -730,34 +731,40 @@ const pick=a=>a[Math.floor(hr()*a.length)];
 function makeHuman(shirt,opt={}){
   // Nam / nữ phân biệt rõ: nữ tóc dài (xoã hoặc buộc), vai hẹp, eo thon, váy hoặc quần tây, môi son; nam tóc ngắn, vai rộng, sơ mi cà vạt.
   const fem=opt.female??opt.long??hr()<.45;
-  let cloth=HM(shirt,"cloth");const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),pants=HM(opt.pants??pick(PANTS),"cloth"),hairM=HM(opt.hair??pick(fem?HAIRS_F:HAIRS),"hair"),shoeM=HM(fem?pick([0x15181b,0x5a1f24,0x2b2b2b]):0x15181b);
+  let cloth=HM(shirt,"cloth");const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),pants=HM(opt.pants??0x141518,"cloth"),hairM=HM(opt.hair??pick(fem?HAIRS_F:HAIRS),"hair"),shoeM=HM(0x0e0f11,{roughness:.25});
   const add=(geo,mat,x,y,z,parent=g)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m};
   const body=new THREE.Group();g.add(body);
   // Đồ công sở: áo vest (màu phòng ban, trầm) ngoài sơ mi trắng. Nam cà vạt + quần tây; nữ vest ôm + chân váy bút chì hoặc quần tây.
-  const skirt=fem&&(opt.skirt??hr()<.6),shW=fem?.17:.215,skirtM=skirt?HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"):null;
+  const skirt=fem&&!!opt.skirt,shW=fem?.17:.215,skirtM=skirt?HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"):null;
   const darker=c=>{const k=.55,r=(c>>16&255)*k+0x22*(1-k),g2=(c>>8&255)*k+0x26*(1-k),b=(c&255)*k+0x2c*(1-k);return (r<<16)|(g2<<8)|b};
-  if(!opt.keep)cloth=HM(darker(shirt),"cloth");
+  const badge=HM(opt.keep?0xd6a75c:shirt);cloth=HM(opt.suit??0x17181c,"cloth");const vestM=HM(0x232429,"cloth");
   const shirtW=HM(0xf4f4f2,"cloth");
   {const hp=add(HG.hip,skirt?skirtM:pants,0,.9,0,body);hp.rotation.z=Math.PI/2;if(!fem)hp.scale.set(1,.95,.82)}
   const torso=add(HG.torso,cloth,0,1.2,0,body);torso.scale.set(fem?.84:1.16,1,fem?.68:.74);
   const front=fem?.1:.111;
-  if(!fem){add(HG.placket,shirtW,0,1.31,front,body).rotation.x=-.08;               // sơ mi trắng chữ V
-    [-1,1].forEach(sd=>{const l=add(HG.lapel,cloth,sd*.05,1.27,front+.006,body);l.rotation.set(-.08,0,sd*-.32)})}   // ve áo vest
+  // Vest đen + gi-lê + sơ mi trắng + cà vạt đen cho cả nam và nữ (như ảnh mẫu anh gửi 30/11)
+  const fz=fem?.128:front;
+  {const pk=add(HG.placket,shirtW,0,fem?1.345:1.31,fz,body);pk.rotation.x=fem?-.35:-.08;if(fem)pk.scale.set(.9,.5,1)}
+  if(!fem){add(HG.placket,vestM,0,1.17,front+.001,body).scale.set(1.25,.9,1);                       // gi-lê
+    [-1,1].forEach(sd=>{const l=add(HG.lapel,cloth,sd*.05,1.27,front+.006,body);l.rotation.set(-.08,0,sd*-.32)})}
+  add(HG.tie,HM(opt.tie??0x0c0c0e,"cloth"),0,fem?1.3:1.24,fem?.133:.118,body).scale.set(fem?.8:1,fem?.45:1,1);
+  add(HG.tieKnot,HM(0x0c0c0e,"cloth"),0,1.39,fem?.122:.104,body).scale.setScalar(fem?.85:1);
+  add(HG.earring,badge,fem?-.07:-.075,fem?1.33:1.33,fem?.11:.118,body).scale.setScalar(1.3);                        // huy hiệu màu phòng ban
   if(fem){ // vòng 1 - eo thon - vòng 3
     const w=add(HG.waist,cloth,0,1.03,0,body);w.scale.set(.74,1,.62);
     [-.052,.052].forEach(x=>add(HG.bustL,cloth,x,1.255,.062,body).scale.set(1,.95,.9));
     const hp=add(HG.hipF,skirt?skirtM:pants,0,.88,-.01,body);hp.scale.set(1.05,.62,.85);
     if(skirt){const sk=add(HG.pencil,skirtM,0,.66,0,body);sk.scale.z=.82;body.userData.skirt=sk}
   }else{ // vai rộng + cà vạt
-    add(HG.tie,HM(opt.tie??pick([0x7a1f2b,0x1f2f5a,0x2b2b2b,0x6b4a1f]),"cloth"),0,1.24,.118,body).rotation.x=-.06;
-    add(HG.tieKnot,HM(0x1a1a1a,"cloth"),0,1.39,.104,body);
+    add(HG.pocket,HM(0xfbfbf8,"cloth"),.1,1.31,.1,body).rotation.y=-.35;
   }
   add(HG.collar,HM(0xf2f2f2,"cloth"),0,1.42,.01,body).rotation.x=Math.PI/2;
   add(HG.neck,skin,0,1.47,0,body).scale.set(fem?.85:1.05,1,fem?.85:1.05);
   const headG=new THREE.Group();headG.position.set(0,1.6,0);body.add(headG);
   const head=add(HG.head,skin,0,0,0,headG);head.scale.set(fem?.95:1,fem?1.02:1.04,1);
   // mặt: mắt (tròng trắng + con ngươi), lông mày, mũi, miệng, tai
-  [-.042,.042].forEach(x=>{add(HG.eyeW,HM(0xf7f7f2),x,.018,.104,headG).scale.set(1.3,fem?1.05:.85,.6);add(HG.eye,HM(0x1a1410),x,.018,.112,headG);
+  [-.042,.042].forEach(x=>{add(HG.eyeW,HM(0xf7f7f2),x,.018,.104,headG).scale.set(fem?1.45:1.35,fem?1.2:1.0,.6);add(HG.iris,HM(0x4a2c1e),x,.018,.111,headG).scale.set(1,fem?1.15:.9,.6);add(HG.eye,HM(0x0d0a08),x,.018,.116,headG).scale.setScalar(.75);add(HG.glint,HM(0xffffff),x+.004,.023,.12,headG);
+    if(fem){const ck=new THREE.Mesh(HG.cheek,BLUSH);ck.position.set(x*1.45,-.03,.092);ck.scale.set(1.2,.7,.4);headG.add(ck);add(HG.earring,HM(0xd6a75c),x<0?-.12:.12,-.04,.005,headG)}
     const br=add(HG.brow,hairM,x,fem?.05:.047,.117,headG);br.rotation.z=(x<0?1:-1)*(fem?.18:.06);if(!fem)br.scale.set(1.1,1.5,1);
     if(fem)add(HG.lash,HM(0x111111),x+(x<0?-.012:.012),.03,.112,headG).rotation.z=x<0?.5:-.5;
     add(HG.ear,skin,x<0?-.118:.118,0,0,headG).scale.set(.5,1,.8)});
@@ -768,7 +775,11 @@ function makeHuman(shirt,opt={}){
   if(fem){
     const style=hr();
     add(HG.bang,hairM,0,.075,.06,headG).rotation.x=.9;
-    if(style<.55){ // tóc dài xoã qua vai
+    if(style<.75){ // tóc xoăn sóng ngang vai
+      const back=add(HG.longHair,hairM,0,-.08,-.06,headG);back.scale.set(1.25,.62,.62);
+      for(let k=0;k<9;k++){const a=-Math.PI*.95+k/8*Math.PI*.9,cx=Math.cos(a)*.13,cz=Math.sin(a)*.09-.02;add(HG.bun,hairM,cx,-.17+(k%2)*.02,cz,headG).scale.set(.9,1.1,.9)}
+      [-.115,.115].forEach(x=>{add(HG.sideHair,hairM,x,-.06,.01,headG).scale.set(.55,.85,.75);add(HG.bun,hairM,x*1.05,-.15,.02,headG).scale.setScalar(.8)});
+    }else if(false){
       const back=add(HG.longHair,hairM,0,-.13,-.055,headG);back.scale.set(1.12,1,.55);
       [-.1,.1].forEach(x=>{const sd=add(HG.sideHair,hairM,x,-.07,.0,headG);sd.scale.set(.5,1,.7)});
     }else{ // tóc buộc đuôi ngựa
@@ -794,7 +805,7 @@ function makeHuman(shirt,opt={}){
     const ua=add(HG.arm,cloth,0,-.15,0,sh);if(fem)ua.scale.set(.85,1,.85);else ua.scale.set(1.12,1,1.12);
     const el=new THREE.Group();el.position.y=-.3;sh.add(el);
     const fa=add(HG.arm,cloth,0,-.14,0,el);if(fem)fa.scale.set(.8,1,.8);
-    add(HG.cuff,HM(0xf2f2f2,"cloth"),0,-.25,0,el);
+    add(HG.cuff,HM(0xf2f2f2,"cloth"),0,-.25,0,el);if(!fem&&x>0)add(HG.watch,HM(0xc9cdd2),0,-.235,0,el).scale.set(1,1,1);
     add(HG.hand,skin,0,-.3,0,el).scale.set(fem?.85:1,1.15,fem?.75:.85);
     arms.push({sh,el});
   });
@@ -978,7 +989,7 @@ function drawGuests(list){
     const kd=KIND[p.kind]||KIND.khach,mine=p.id===me.id;
     let h=o?.h;
     if(!h){
-      h=makeHuman(p.role==="admin"?0x2b2f36:kd.c,{female:hr()<.45});guestG.add(h);
+      h=makeHuman(kd.c,{female:hr()<.45,...(isWalker(p)?{}:{suit:kd.c})});   // khách/chủ nhà: áo màu theo loại tài khoản; nhân viên: vest đenguestG.add(h);
       if(mine){const r=new THREE.Mesh(new THREE.TorusGeometry(.34,.03,8,32),new THREE.MeshBasicMaterial({color:0xd6a75c}));r.rotation.x=Math.PI/2;r.position.y=.03;h.add(r)}
       const walk=isWalker(p),start=walk?pick(WALK_PTS.slice(12)):[0,0];
       h.position.set(start[0],0,start[1]);
@@ -1018,7 +1029,7 @@ else if(sb){
     const m=new THREE.Mesh(new THREE.PlaneGeometry(.5,.125),new THREE.MeshBasicMaterial({map:tex}));m.position.set(x,.9,.34);m.rotation.x=-.5;recep.add(m);
     box(.52,.13,.03,M(0x2b2116),x,.89,.32,recep).rotation.x=-.5};
   [[0,"GIÁM ĐỐC",{female:false,tie:0x7a1f2b,pants:0x1b1f27,keep:true},0x1b1f27,"Giám đốc · Minh Thuận","#f0cf98"],
-   [1.7,"QUẢN LÝ TỔNG",{female:true,skirt:true,skirtC:0x23272c,pants:0x23272c,hair:0x1d1712,keep:true},0x5a1f2b,"Quản lý tổng","#f3b6c0"]].forEach(([x,t,o,col,lbl,css])=>{
+   [1.7,"QUẢN LÝ TỔNG",{female:true,hair:0x1d1712,keep:true},0x5a1f2b,"Quản lý tổng","#f3b6c0"]].forEach(([x,t,o,col,lbl,css])=>{
     const cz=-.95,ch=new THREE.Group();ch.position.set(x,0,cz);recep.add(ch);       // ghế giám đốc lưng cao
     box(.62,.1,.58,leather,0,.48,0,ch);box(.62,.85,.12,leather,0,.95,-.3,ch);box(.08,.2,.5,leather,-.33,.62,0,ch);box(.08,.2,.5,leather,.33,.62,0,ch);
     box(.07,.42,.07,chrome,0,.22,0,ch);box(.6,.04,.06,chrome,0,.03,0,ch);box(.06,.04,.6,chrome,0,.03,0,ch);
