@@ -226,7 +226,33 @@ if (sb && !me.demo && me.kind === "sales" && me.role !== "admin") sb.rpc("sales_
   const sl=document.querySelector("#salesLeft");if(sl){sl.textContent=` · Sales còn ${left} ngày`;sl.parentElement.title+=` · Quyền Sales còn ${left} ngày, mỗi lần cập nhật/sửa hàng tự gia hạn 15 ngày`;if(left<=3)sl.style.color="#f0a35e"}
 }, () => {});   // ghi lượt vào xem cho Admin theo dõi
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
-const XMAS=(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
+const LE_TEST=(()=>{try{return window.__LE||new URLSearchParams(location.search).get("le")}catch{return null}})();   // xem thử: ?le=tet, ?le=quockhanh...
+const XMAS=LE_TEST?LE_TEST==="xmas":(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
+/* Các ngày lễ trong năm: tự bật trước lễ 6 ngày, gỡ sau lễ 3 ngày (anh chốt 30/11/2026).
+   Lễ âm lịch tra bảng (Tết, Giỗ Tổ 10/3, Trung thu 15/8) cho 2026-2030. */
+const FEST=(()=>{
+  const LUNAR={2026:["02-17","04-26","09-25","Bính Ngọ"],2027:["02-06","04-16","09-15","Đinh Mùi"],2028:["01-26","04-04","10-03","Mậu Thân"],2029:["02-13","04-23","09-22","Kỷ Dậu"],2030:["02-03","04-12","09-12","Canh Tuất"],2031:["01-23","04-01","10-01","Tân Hợi"]};
+  const now=new Date(),Y=now.getFullYear(),day=d=>Math.floor(new Date(d.getFullYear(),d.getMonth(),d.getDate())/864e5),T=day(now);
+  const list=[];
+  for(const y of [Y-1,Y,Y+1]){
+    const L=LUNAR[y],at=(m,d)=>new Date(y,m-1,d),md=s=>{const [m,d]=s.split("-").map(Number);return at(m,d)};
+    list.push({id:"tetduong",from:at(1,1),to:at(1,1),led:`Chúc mừng năm mới ${y}`,c:"#ffd24d",pal:[0xffd24d,0xe8e8f0,0xff5a5a,0x5db8ff],decor:["bunting","confetti","balloon"]});
+    if(L){const t=md(L[0]),t2=new Date(t);t2.setDate(t2.getDate()+2);
+      list.push({id:"tet",from:t,to:t2,led:`Xuân ${L[3]} · Vạn sự như ý`,c:"#ffd24d",pal:[0xd61f26,0xffc61a],decor:["bunting","lantern","mai","petal"]});
+      list.push({id:"giotohungvuong",from:md(L[1]),to:md(L[1]),led:"Giỗ Tổ Hùng Vương 10/3",c:"#ffd24d",pal:[0xd61f26,0xffc61a],decor:["bunting","flag"]});
+      list.push({id:"trungthu",from:md(L[2]),to:md(L[2]),led:"Trung thu đoàn viên",c:"#ffcf5a",pal:[0xff4d4d,0xffc61a,0xff8a3d,0x5db8ff,0xc77dd8],decor:["lantern","bunting","moon"]});}
+    list.push({id:"valentine",from:at(2,14),to:at(2,14),led:"Happy Valentine ♥",c:"#ff7aa8",pal:[0xff4d7d,0xff9ec0,0xffffff],decor:["heart","rose","bunting"]});
+    list.push({id:"phunu83",from:at(3,8),to:at(3,8),led:"Chúc mừng ngày 8/3",c:"#ff8ac2",pal:[0xff6fae,0xc77dd8,0xffd1e6],decor:["rose","heart","bunting"]});
+    list.push({id:"thongnhat",from:at(4,30),to:at(5,1),led:"Mừng 30/4 & 1/5",c:"#ffd24d",pal:[0xd61f26,0xffc61a],decor:["flag","bunting"]});
+    list.push({id:"thieunhi",from:at(6,1),to:at(6,1),led:"Vui Tết Thiếu nhi 1/6",c:"#7fd3ff",pal:[0xff5a5a,0xffd24d,0x5dff8a,0x5db8ff,0xc77dd8],decor:["balloon","confetti","bunting"]});
+    list.push({id:"quockhanh",from:at(9,2),to:at(9,2),led:"Mừng Quốc khánh 2/9",c:"#ffd24d",pal:[0xd61f26,0xffc61a],decor:["flag","bunting"]});
+    list.push({id:"phunuvn",from:at(10,20),to:at(10,20),led:"Chúc mừng ngày 20/10",c:"#ff8ac2",pal:[0xff6fae,0xc77dd8,0xffd1e6],decor:["rose","heart","bunting"]});
+    list.push({id:"halloween",from:at(10,31),to:at(10,31),led:"Happy Halloween",c:"#ff9a3d",pal:[0xff8a1f,0x8a3dd6,0x222222],decor:["pumpkin","bunting"]});
+    list.push({id:"nhagiao",from:at(11,20),to:at(11,20),led:"Tri ân Nhà giáo 20/11",c:"#ffd24d",pal:[0xffc61a,0xff6fae,0x5db8ff],decor:["rose","bunting","balloon"]});
+  }
+  if(LE_TEST)return list.find(f=>f.id===LE_TEST)||null;
+  return list.find(f=>T>=day(f.from)-6&&T<=day(f.to)+3)||null;
+})();
 const SHOW = u => u.hot && !isDone(u.status) && !staleForHot(u);
 const IS_SAMPLE = !!me.demo;
 const HIDE_CODE = ["ctv","khach","chunha"].includes(me.kind) && me.role!=="admin"; // Khách, chủ nhà, CTV không xem mã căn
@@ -439,7 +465,7 @@ function drawScreen(){
   let y=466;
   if(fresh){g.fillStyle="#6fe0a8";g.fillText(`+${fresh} căn mới hôm nay`,60,y);y+=60}
   if(pass){g.fillStyle="#b9c9c6";g.fillText(`${pass} căn có pass, xem ngay`,60,y);y+=60}
-  g.font=F(400,36);if(XMAS){g.fillStyle="#ff6b6b";g.fillText("★ Giáng sinh an lành ★",60,Math.max(y,H-150))}else{g.fillStyle="#6f8583";g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150))}
+  g.font=F(400,36);if(FEST){g.fillStyle=FEST.c;g.fillText(`★ ${FEST.led} ★`,60,Math.max(y,H-150))}else if(XMAS){g.fillStyle="#ff6b6b";g.fillText("★ Giáng sinh an lành ★",60,Math.max(y,H-150))}else{g.fillStyle="#6f8583";g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150))}
   g.fillStyle="rgba(232,239,233,.14)";g.fillRect(LX-30,40,3,H-150);
   // tiêu đề cột danh sách
   g.font=F(600,34);g.fillStyle="#d6a75c";
@@ -1146,6 +1172,66 @@ function xmasTick(now,dt){
   XSPIN.forEach(o=>o.rotation.y=now/1200);
   if(snow){const a=snow.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*.45;a[i]+=Math.sin(now/1500+i)*dt*.08;if(a[i+1]<0)a[i+1]=6}snow.geometry.attributes.position.needsUpdate=true}
 }
+/* ====== Trang trí ngày lễ (FEST) ====== */
+const FX={sway:[],bob:[],parts:null,spin:[]};
+if(FEST){
+  const P=FEST.pal,D=new Set(FEST.decor),pm=c=>M(c,{roughness:.6}),RM=!matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // dây cờ đuôi nheo dọc tường sau và 2 tường bên
+  if(D.has("bunting")){const tri=new THREE.ShapeGeometry(new THREE.Shape([new THREE.Vector2(-.18,0),new THREE.Vector2(.18,0),new THREE.Vector2(0,-.42)]));
+    const line=(a,b,n,rot)=>{for(let i=0;i<n;i++){const t=(i+.5)/n,y=a[1]-Math.sin(t*Math.PI*5)**2*.3;
+      const m=new THREE.Mesh(tri,new THREE.MeshBasicMaterial({color:P[i%P.length],side:THREE.DoubleSide}));m.position.set(a[0]+(b[0]-a[0])*t,y,a[2]+(b[2]-a[2])*t);m.rotation.y=rot;scene.add(m)}};
+    line([-12.8,5.4,-9.78],[12.8,5.4,-9.78],56,0);line([-12.78,5.4,-9.6],[-12.78,5.4,9.6],42,Math.PI/2);line([12.78,5.4,-9.6],[12.78,5.4,9.6],42,-Math.PI/2)}
+  // đèn lồng treo trần (Tết: lồng đèn đỏ; Trung thu: lồng đèn ngôi sao nhiều màu)
+  if(D.has("lantern")){const tet=FEST.id==="tet";
+    [[-8,-6],[-8,-1],[-8,4],[8,-6],[8,-1],[8,4],[-4,6.5],[4,6.5],[0,7.5]].forEach   // treo trên các phòng và sảnh trước, không che màn hình LED
+      (([x,z],i)=>{
+      const g=new THREE.Group();g.position.set(x,6.1,z);scene.add(g);
+      box(.015,.9,.015,M(0x222222),0,-.45,0,g);
+      const c=tet?0xd61f26:P[i%P.length],mat=new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.55,roughness:.5});
+      if(tet){const b=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),mat);b.scale.y=.8;b.position.y=-1.15;g.add(b);
+        [-.88,-1.42].forEach(y=>{const r=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.07,14),M(0xffc61a,{metalness:.5,roughness:.3}));r.position.y=y;g.add(r)});
+        const ts=new THREE.Mesh(new THREE.CylinderGeometry(.02,.06,.35,8),M(0xffc61a));ts.position.y=-1.62;g.add(ts)}
+      else{const st=new THREE.Mesh(new THREE.OctahedronGeometry(.34,0),mat);st.scale.set(1,1,.45);st.position.y=-1.15;g.add(st);FX.spin.push(st)}
+      FX.sway.push(g)})}
+  // cây mai / cây hoa 2 bên bàn Giám đốc (chỗ cây thông khi Giáng sinh)
+  const blossom=(x,z,col,s)=>{const pot=cyl(.38*s,.28*s,.5*s,M(0xb8462e,{roughness:.6}),x,.25*s,z);
+    const br=M(0x4a3020,{roughness:.9});
+    for(let k=0;k<7;k++){const a=k/7*Math.PI*2,len=(1.1+hr()*.6)*s,b=new THREE.Mesh(new THREE.CylinderGeometry(.03*s,.06*s,len,6),br);
+      b.position.set(x+Math.cos(a)*len*.28,(.5+len*.45)*s/s,z+Math.sin(a)*len*.28);b.rotation.set(Math.sin(a)*.55,0,-Math.cos(a)*.55);b.castShadow=true;scene.add(b)}
+    const fl=new THREE.SphereGeometry(.07*s,8,6),fm=new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.15,roughness:.7});
+    for(let k=0;k<140;k++){const a=hr()*Math.PI*2,r=(.2+hr()*.75)*s,y=(1.0+hr()*1.3)*s,m=new THREE.Mesh(fl,fm);m.position.set(x+Math.cos(a)*r,y,z+Math.sin(a)*r);scene.add(m)}};
+  if(D.has("mai")&&!XMAS){blossom(-4.8,-5.4,0xffc61a,1);blossom(4.8,-5.4,0xff9ec0,1);   // mai vàng + đào hồng
+    [[-4.8,-5.4],[4.8,-5.4]].forEach(([x,z])=>{for(let k=0;k<6;k++){const e=new THREE.Mesh(new THREE.BoxGeometry(.12,.18,.02),new THREE.MeshBasicMaterial({color:0xd61f26}));e.position.set(x+(hr()-.5)*1.2,1.2+hr()*.9,z+(hr()-.5)*1.2);scene.add(e)}})}   // bao lì xì treo cành
+  if(D.has("rose")){[[-4.8,-5.4],[4.8,-5.4],[-3.4,-6.4],[3.4,-6.4]].forEach(([x,z],i)=>{
+    cyl(.22,.16,.45,M(0xf5f3ee),x,.22,z);const fm=M(P[i%P.length]),fl=new THREE.SphereGeometry(.09,10,8);
+    for(let k=0;k<18;k++){const a=hr()*Math.PI*2,r=hr()*.3,m=new THREE.Mesh(fl,fm);m.position.set(x+Math.cos(a)*r,.6+hr()*.35,z+Math.sin(a)*r);scene.add(m)}})}
+  // cờ đỏ sao vàng 2 bên bàn Giám đốc
+  if(D.has("flag")){const c=document.createElement("canvas");c.width=300;c.height=200;const g=c.getContext("2d");g.fillStyle="#da251d";g.fillRect(0,0,300,200);
+    g.fillStyle="#ffde00";g.beginPath();for(let k=0;k<10;k++){const r=k%2?24:60,a=-Math.PI/2+k*Math.PI/5;g.lineTo(150+Math.cos(a)*r,100+Math.sin(a)*r)}g.fill();
+    const tex=canvasTex(c);[[-4.8,-5.4],[4.8,-5.4],[-10.5,-9.4],[10.5,-9.4]].forEach(([x,z])=>{cyl(.03,.03,3,M(0xd6d6d6,{metalness:.7,roughness:.3}),x,1.5,z,8);
+      const f=new THREE.Mesh(new THREE.PlaneGeometry(1.2,.8,12,1),new THREE.MeshStandardMaterial({map:tex,side:THREE.DoubleSide,roughness:.8}));f.position.set(x+.62,2.55,z);scene.add(f);FX.sway.push(f)})}
+  // bóng bay
+  if(D.has("balloon")){const bg=new THREE.SphereGeometry(.22,14,12);
+    [[-4.8,-5.4],[4.8,-5.4],[-3.8,7.6],[3.8,7.6],[0,4.6]].forEach(([x,z])=>{for(let k=0;k<6;k++){const g=new THREE.Group();g.position.set(x+(hr()-.5)*.6,0,z+(hr()-.5)*.6);scene.add(g);
+      const h=1.6+hr()*.8,b=new THREE.Mesh(bg,M(P[k%P.length],{roughness:.25,metalness:.1}));b.scale.y=1.18;b.position.y=h;g.add(b);
+      box(.006,h,.006,M(0xeeeeee),0,h/2,0,g);g.userData.ph=hr()*6;FX.bob.push(g)}})}
+  if(D.has("pumpkin")){[[-4.8,-5.4],[4.8,-5.4],[-3.4,-6.2],[3.4,-6.2],[-2,7.2],[2,7.2]].forEach(([x,z])=>{const p=new THREE.Mesh(new THREE.SphereGeometry(.35,16,12),M(0xff8a1f,{roughness:.6}));p.scale.y=.75;p.position.set(x,.26,z);scene.add(p);
+    box(.06,.16,.06,M(0x3a5a20),x,.56,z);const e=new THREE.MeshBasicMaterial({color:0xffd24d});[-.11,.11].forEach(dx=>{const m=new THREE.Mesh(new THREE.ConeGeometry(.05,.08,3),e);m.position.set(x+dx,.32,z+.33);m.rotation.z=Math.PI;scene.add(m)})})}
+  if(D.has("moon")){const m=new THREE.Mesh(new THREE.CircleGeometry(.9,40),new THREE.MeshBasicMaterial({color:0xfff1b8}));m.position.set(-10,3.7,-9.84);scene.add(m);const m2=m.clone();m2.position.x=10;scene.add(m2)}
+  // hạt bay: tim (Valentine, 8/3, 20/10), cánh hoa (Tết), giấy màu (Năm mới, 1/6)
+  if(RM&&(D.has("heart")||D.has("petal")||D.has("confetti"))){const N=MOBILE?180:500,pos=new Float32Array(N*3),col=new Float32Array(N*3),cc=new THREE.Color();
+    const pal=D.has("petal")?[0xff9ec0,0xffc61a]:P;
+    for(let i=0;i<N;i++){pos[i*3]=(hr()-.5)*25;pos[i*3+1]=hr()*6;pos[i*3+2]=(hr()-.5)*19;cc.setHex(pal[i%pal.length]);col[i*3]=cc.r;col[i*3+1]=cc.g;col[i*3+2]=cc.b}
+    const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pos,3));geo.setAttribute("color",new THREE.BufferAttribute(col,3));
+    let map=null;if(D.has("heart")){const c=document.createElement("canvas");c.width=c.height=64;const g=c.getContext("2d");g.fillStyle="#fff";g.font="56px sans-serif";g.textAlign="center";g.textBaseline="middle";g.fillText("♥",32,36);map=canvasTex(c)}
+    FX.parts=new THREE.Points(geo,new THREE.PointsMaterial({size:D.has("heart")?.22:.08,vertexColors:true,map,transparent:true,alphaTest:.3,depthWrite:false}));scene.add(FX.parts)}
+}
+function festTick(now,dt){
+  FX.sway.forEach((o,i)=>o.rotation.z=Math.sin(now/900+i)*.06);
+  FX.spin.forEach(o=>o.rotation.y=now/1500);
+  FX.bob.forEach(g=>g.position.y=Math.sin(now/700+g.userData.ph)*.06);
+  if(FX.parts){const a=FX.parts.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*.35;a[i]+=Math.sin(now/1300+i)*dt*.12;if(a[i+1]<0)a[i+1]=6}FX.parts.geometry.attributes.position.needsUpdate=true}
+}
 /* Đèn thả */
 for(let i=-1;i<=1;i++){const l=cyl(.22,.3,.18,M(0xd6a75c,{emissive:0xd6a75c,emissiveIntensity:.8}),i*2.4,5.9,1.5);
   const p=new THREE.PointLight(0xffd59a,.5,10);p.position.set(i*2.4,5.2,1.5);scene.add(p)}
@@ -1234,6 +1320,7 @@ let lastT=performance.now();
   if(!reduce){logoG.rotation.y=now/9000}
   if(cgNow&&now>cgNow.until)endCongrat();
   if(XMAS)xmasTick(now,dt);
+  if(FEST)festTick(now,dt);
   if(listTex.userData.scroll){const o=listTex.offset.y-dt*38/listCanvas.height;listTex.offset.y=o<0?o+1:o}   // căn chạy từ dưới lên ~38 điểm ảnh/giây
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
