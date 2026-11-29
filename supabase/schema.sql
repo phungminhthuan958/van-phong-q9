@@ -885,3 +885,31 @@ begin
 end $$;
 grant execute on function public.demote_idle_sales() to authenticated;
 grant execute on function public.sales_last_work(uuid) to authenticated;
+
+-- =====================================================================
+-- 28. Phòng TikTok Dự Án (30/11/2026, anh yêu cầu): kênh TikTok dự án Vinhomes Cần Giờ - Long An - Hóc Môn.
+--     Cho phép mã phòng 'tiktokda' ở tài khoản nhân viên, báo cáo ngày và bảng Khách.
+--     Người hỏi trên kênh: ghi leads (dept 'tiktokda') + báo phòng CSKH qua report_add('cskh', ...).
+-- =====================================================================
+do $$ declare r record; begin   -- gỡ mọi ràng buộc dept cũ (tên nào cũng gỡ) rồi tạo lại có 'tiktokda'
+  for r in select c.conrelid::regclass as t, c.conname from pg_constraint c
+           where c.contype='c' and c.conrelid in ('public.profiles'::regclass,'public.day_reports'::regclass,'public.leads'::regclass)
+             and pg_get_constraintdef(c.oid) like '%dept%' and pg_get_constraintdef(c.oid) like '%cskh%' loop
+    execute format('alter table %s drop constraint %I', r.t, r.conname);
+  end loop;
+end $$;
+alter table public.profiles add constraint profiles_dept_check check (dept in ('nguon','zalo','facebook','video','cskh','tiktokda'));
+alter table public.day_reports add constraint day_reports_dept_check check (dept in ('nguon','zalo','facebook','video','cskh','tiktokda'));
+alter table public.leads add constraint leads_dept_check check (dept in ('nguon','zalo','facebook','video','cskh','tiktokda'));
+create or replace function public.can_work_leads() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or (kind = 'nhanvien' and dept in ('nguon','zalo','facebook','video','cskh','tiktokda'))))
+$$;
+do $$ declare src text; begin
+  select pg_get_functiondef('public.handle_new_user()'::regprocedure) into src;
+  if position('tiktokda' in src) = 0 then
+    execute replace(src, $q$('nguon','zalo','facebook','video','cskh')$q$, $q$('nguon','zalo','facebook','video','cskh','tiktokda')$q$);
+  end if;
+end $$;
+select 'ok 28' as ket_qua, (select count(*) from pg_constraint where conname in ('profiles_dept_check','day_reports_dept_check','leads_dept_check')) as so_rang_buoc;

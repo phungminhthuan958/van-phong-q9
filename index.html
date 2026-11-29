@@ -185,7 +185,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
   <aside aria-label="Bảng điều khiển">
     <div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="dept" aria-selected="true">Phòng ban</button><button class="tab" role="tab" data-tab="cart" aria-selected="false">Giỏ hàng</button></div>
     <div id="deptPane" class="pane">
-      <div class="flow"><b>Luồng việc:</b> Nguồn hàng xác minh và cập nhật giỏ hàng. Zalo, Facebook và Video đăng bán cùng một thông tin. Chăm sóc khách &amp; chủ nhà theo khách đến khi giao dịch xong.</div>
+      <div class="flow"><b>Luồng việc:</b> Nguồn hàng xác minh và cập nhật giỏ hàng. Zalo, Facebook, Video và TikTok Dự Án đăng bán cùng một thông tin; ai hỏi đều chuyển về Chăm sóc khách &amp; chủ nhà, theo khách đến khi giao dịch xong.</div>
       <div class="list" id="deptList"></div>
     </div>
     <div id="cartPane" class="pane" hidden>
@@ -215,7 +215,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129b";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261130a";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -1091,6 +1091,11 @@ DEPTS.forEach(d=>{
       else{const p=pick(WALK_PTS);h.position.set(p[0],0,p[1]);agent.mode="walk";agent.route=[...routeTo(p,agent.exit[2]),agent.exit[1],agent.exit[0],[seat.x,seat.z]]}
       AGENTS.push(agent); }
   });
+  if(d.id==="tiktokda"){   // đèn ring + máy quay cho phòng TikTok Dự Án
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.04,12,40),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1}));
+    ring.position.set(x+2.4,1.6,z+2.0);ring.rotation.y=-Math.PI/4;scene.add(ring);cyl(.02,.02,1.6,M(0x111111),x+2.4,.8,z+2.0,8);
+    box(.3,.22,.4,M(0x111111),x+2.4,1.45,z-2.0);cyl(.02,.02,1.4,M(0x111111),x+2.4,.7,z-2.0,8);
+  }
   if(d.id==="video"){
     box(3,2.6,.05,M(0x3d8a5a,{roughness:.9}),x+1,1.4,-9.82);
     const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.04,12,40),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1}));

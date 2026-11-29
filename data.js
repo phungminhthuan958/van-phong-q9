@@ -91,7 +91,7 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;",
 
 // Phòng ban & vị trí. Anh sửa tên vị trí / nhiệm vụ tại đây.
 export const DEPTS = [
-  {id:"nguon",name:"Nguồn hàng",sign:"NGUỒN HÀNG",tag:"Tìm căn · Xác minh · Giỏ hàng",color:0xe0a84a,pos:[9.5,-5],size:[6,7.4],
+  {id:"nguon",name:"Nguồn hàng",sign:"NGUỒN HÀNG",tag:"Tìm căn · Xác minh · Giỏ hàng",color:0xe0a84a,pos:[9.5,-6.6],size:[6,5.2],
    desc:"Nơi giữ một bảng giỏ hàng chuẩn duy nhất. Các phòng khác chỉ lấy thông tin từ đây.",
    roles:[{t:"Trưởng nhóm nguồn hàng",d:"Duyệt giá, quyết định căn nào được đưa lên giỏ hàng."},
           {t:"Khai thác nguồn",d:"Tìm căn từ chủ nhà, đối tác, các sàn khác."},
@@ -126,12 +126,25 @@ export const DEPTS = [
           {g:"Phân phối",t:"Đăng bài & nhân bản",d:"Đăng TikTok, Reels, Shorts, Threads đúng giờ vàng, hashtag, tag đối tác."},
           {g:"Phân phối",t:"Chăm bình luận",d:"Trả lời bình luận và tin nhắn, lấy SĐT chuyển phòng Zalo."},
           {g:"Đo và cải thiện",t:"Phân tích",d:"Số liệu cuối tuần, rút ra kiểu nội dung nào ra khách để tuần sau làm tốt hơn."}]},
-  {id:"cskh",name:"Chăm sóc khách & chủ nhà",sign:"CHĂM SÓC KHÁCH",tag:"Khách mua/thuê · Chủ nhà",color:0x4fbf8f,pos:[9.5,3.6],size:[6,7.4],
+  {id:"cskh",name:"Chăm sóc khách & chủ nhà",sign:"CHĂM SÓC KHÁCH",tag:"Khách mua/thuê · Chủ nhà",color:0x4fbf8f,pos:[9.5,-1],size:[6,5.2],
    desc:"Theo khách và chủ nhà từ lần liên hệ đầu tiên đến khi giao dịch xong.",
    roles:[{t:"Chăm sóc khách mua/thuê",d:"Gọi lại, theo dõi khách tiềm năng, nhắc lịch xem nhà."},
           {t:"Khai thác khách mới",d:"Lọc data, gọi điện, đặt lịch tư vấn."},
           {t:"Chăm sóc chủ nhà",d:"Giữ quan hệ, cập nhật giá ký gửi, nhận căn mới."},
-          {t:"Hỗ trợ giao dịch",d:"Đặt cọc, hợp đồng, bàn giao."}]},
+          {t:"Hỗ trợ giao dịch",d:"Đặt cọc, hợp đồng, bàn giao."},
+          {t:"Nhận khách từ TikTok Dự Án",d:"Người hỏi trên kênh TikTok Dự Án (Cần Giờ, Long An, Hóc Môn) được chuyển về đây: gọi lại, tư vấn, hẹn xem dự án."}]},
+  {id:"tiktokda",name:"TikTok Dự Án",sign:"TIKTOK DỰ ÁN",tag:"Vinhomes Cần Giờ · Long An · Hóc Môn",color:0xd94f9c,pos:[9.5,4.6],size:[6,5.2],
+   desc:"Kênh TikTok về các dự án mới Vinhomes Cần Giờ, Long An, Hóc Môn. Ai hỏi trên kênh thì chuyển ngay về phòng Chăm sóc khách.",
+   roles:[{g:"Lên ý tưởng",t:"Nghiên cứu dự án",d:"Theo dõi tiến độ, pháp lý, chính sách bán hàng 3 dự án, trend TikTok và câu khách hay hỏi."},
+          {g:"Lên ý tưởng",t:"Lên kế hoạch",d:"Chọn đề tài, xếp lịch đăng theo tuần cho từng dự án. Anh duyệt 1 lần/tuần."},
+          {g:"Sản xuất",t:"Biên kịch",d:"Viết kịch bản bảng 4 cột, câu mở đầu 3 giây, lời kêu gọi bình luận."},
+          {g:"Sản xuất",t:"Kiểm duyệt nội dung",d:"Soát giá, số liệu, thông tin dự án đúng nguồn chính thức, không hứa lợi nhuận."},
+          {g:"Sản xuất",t:"Người quay / gương mặt kênh",d:"Quay tại dự án, sa bàn, nhà mẫu theo kịch bản."},
+          {g:"Sản xuất",t:"Dựng video",d:"Giữ đủ ý, nhịp vừa phải, phụ đề, lọc ồn, nhạc thịnh hành."},
+          {g:"Sản xuất",t:"Thiết kế ảnh bìa",d:"Ảnh bìa chữ đặt giữa khung, tên dự án rõ ràng."},
+          {g:"Phân phối",t:"Đăng bài & nhân bản",d:"Đăng TikTok đúng giờ vàng, hashtag dự án, nhân bản sang Reels, Shorts nếu anh muốn."},
+          {g:"Phân phối",t:"Chăm bình luận → chuyển CSKH",d:"Trả lời bình luận, tin nhắn. Ai hỏi giá, xin thông tin thì ghi vào bảng Khách và báo phòng Chăm sóc khách ngay."},
+          {g:"Đo và cải thiện",t:"Phân tích",d:"Số liệu cuối tuần: view, follow, số người hỏi, số khách chuyển CSKH."}]},
 ];
 export const deptOf = id => DEPTS.find(d => d.id === id);
 
