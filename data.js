@@ -18,14 +18,64 @@ export const ZONES = [
     tf:{"BE1":[34,"T"],"BE2":[34,"T"],"BE3":[34,"T"],"BE5":[32,"T"],"BE6":[32,"T"],"BE7":[32,"T"]} },
   { id:"opus",    name:"The Opus One", color:0xe07a6a, ppm:[70,82], c:[.72,-.95], ang:0, cols:2, sp:[.34,.32],
     tf:{"OS1":[34,"T"],"OS2":[32,"T"],"OS3":[32,"T"],"OS5":[34,"T"]} },
+  // Thêm 27/11 theo yêu cầu anh Thuận. Masteri Centre Point: 10 toà 22–39 tầng; LUMIÈRE Boulevard: 5 toà 22–30 tầng (Angelica, Banyan, Camellia, Daisy, Erica).
+  // Masteri Centre Point theo mặt bằng tổng thể anh gửi 27/11: 6 block A, B, C, D, E1, E2; vị trí căn trên tầng A.01–A.13, B.01–B.13, C.01–C.17, D.01–D.17, E1.01–E1.11, E2.01–E2.11.
+  // LUMIÈRE Boulevard theo mặt bằng anh gửi 27/11: Toà A Angelica, B Banyan, C Camellia, D Daisy (D1, D2), E Erica (E1, E2).
+  // Hai khu dùng trùng tên block (A, B, C...), nên khi đọc tin Zalo phải dựa vào chữ "Masteri"/"Lumière" trong tin. Số tầng từng toà chưa có nguồn chính xác.
+  { id:"masteri", name:"Masteri Centre Point", color:0x8fa7c9, ppm:[60,75], c:[.25,-.45], ang:0, cols:5, sp:[.3,.3],
+    tf:{"A":[30,"T"],"B":[30,"T"],"C":[30,"T"],"D":[30,"T"],"E1":[30,"T"],"E2":[30,"T"]} },
+  { id:"lumiere", name:"LUMIÈRE Boulevard", color:0x9fd36b, ppm:[62,78], c:[-.7,.75], ang:0, cols:5, sp:[.3,.3],
+    tf:{"A":[28,"T"],"B":[28,"T"],"C":[28,"T"],"D1":[30,"T"],"D2":[30,"T"],"E1":[30,"T"],"E2":[30,"T"]} },
 ];
 ZONES.forEach(z => z.towers = Object.keys(z.tf));
+/* Mẫu mã căn chuẩn (anh Thuận chốt 27/11): TOÀ.TẦNG.CĂN, tầng và căn luôn 2 chữ số.
+   VD: S1.02.03.04 · S10.03.09.23 · BS10.12.32.09 · GH1.21.32 · E1.22.11 · OS1.23.21 · BE2.14.04
+   Masteri và Lumière trùng tên toà (A, B, E1...) nên phân biệt bằng phân khu (zone), không thêm tiền tố. */
+export const CODE_RE = /^[A-Z]{1,3}\d{0,2}(\.\d{1,2})?\.\d{2}\.\d{2}$/;
+export function normCode(c){
+  let s = String(c||"").trim().toUpperCase().replace(/\s+/g,"").replace(/^(MCP|LB)-/,"").replace(/,/g,".");
+  const old = s.match(/^(.+)-(\d{1,2})(\d{2})$/);                      // mẫu cũ S1.06-1713 → S1.06.17.13
+  if (old) s = `${old[1]}.${old[2]}.${old[3]}`;
+  s = s.replace(/-/g,".").replace(/^OP(?=\d)/,"OS").replace(/^B(?=\d)/,"BE");
+  const p = s.split(".");
+  if (p.length >= 3 && p.slice(-2).every(x=>/^\d{1,2}$/.test(x))) { p[p.length-1]=p.at(-1).padStart(2,"0"); p[p.length-2]=p.at(-2).padStart(2,"0"); }
+  return p.join(".");
+}
+export const codeOK = c => CODE_RE.test(c);
+// Hiểu cả mã viết liền / có tiền tố khu: "LBVE21805" → Lumière, E2.18.05 · "MCP A 1207" → Masteri, A.12.07 · "s1021805" → S1.02.18.05
+const ZONE_PRE = [[/^(LUMIERE|LUMIÈRE|LBV|LB)/, "lumiere"], [/^(MASTERI|MCP)/, "masteri"]];
+export function parseCode(raw){
+  let s = String(raw||"").trim().toUpperCase().replace(/[\s\-_,]+/g, ""), hint = null;
+  for (const [re, z] of ZONE_PRE) if (re.test(s)) { s = s.replace(re, "").replace(/^[.]/, ""); hint = z; break; }
+  if (!s) return null;
+  const zones = hint ? ZONES.filter(z=>z.id===hint) : ZONES;
+  const flat = s.replace(/\./g, "");
+  const all = zones.flatMap(z => z.towers.map(t => ({ t, z: z.id, c: t.replace(/\./g, "") }))).sort((a,b)=>b.c.length-a.c.length);
+  for (const x of all) {
+    if (!flat.startsWith(x.c)) continue;
+    const rest = flat.slice(x.c.length); if (!/^\d{3,4}$/.test(rest)) continue;
+    const fl = rest.slice(0, -2).padStart(2, "0"), no = rest.slice(-2);
+    return { code: `${x.t}.${fl}.${no}`, zone: hint || x.z, tower: x.t, floor: +fl, known: true };
+  }
+  const c = normCode(s); const cp = codeParts(c);
+  return codeOK(c) ? { code: c, zone: hint || zoneOfTower(cp.tower), tower: cp.tower, floor: cp.floor, known: zones.some(z=>z.towers.includes(cp.tower)) } : null;
+}
+export const codeParts = c => { const p = String(c||"").split("."); return p.length>=3 ? { tower:p.slice(0,-2).join("."), floor:+p.at(-2), no:p.at(-1) } : null; };
 export const towerInfo = t => { for (const z of ZONES) if (z.tf[t]) return { zone:z, floors:z.tf[t][0], shape:z.tf[t][1] }; return null; };
 export const TYPES = [{n:"Studio",a:[28,35]},{n:"1PN+",a:[43,50]},{n:"2PN",a:[59,70]},{n:"2PN+",a:[69,76]},{n:"3PN",a:[80,98]}];
 export const DIRS = ["Đông Nam","Tây Bắc","Đông Bắc","Tây Nam","Nam","Bắc","Đông","Tây"];
-export const VIEWS = ["Nội khu","Công viên 36ha","Hồ bơi","Thành phố","Sông"];
-export const ST = { ok:"Còn hàng", hold:"Đang giữ chỗ", sold:"Đã bán" };
-export const KINDS = { khach:"Khách hàng", ctv:"Cộng tác viên", nhanvien:"Nhân viên" };
+export const VIEWS = ["Nội khu","Ngoại khu","Công viên 36ha","Hồ bơi","Thành phố","Sông"];
+export const ST = { ok:"Còn hàng", hold:"Đang giữ chỗ", sold:"Đã bán", rented:"Đã cho thuê" };
+export const isDone = s => s==="sold" || s==="rented";   // hết hàng: đã bán hoặc đã cho thuê
+// Căn cũ: quá mốc ngày (từ lần hỏi còn/hết gần nhất, chưa hỏi thì từ ngày đăng) thì "cần kiểm tra".
+export const STALE_DAYS = { tot:{thue:2,ban:7}, thitruong:{thue:7,ban:15}, cao:{thue:15,ban:90} };
+export const ageDays = u => { const t = u.checked_at || u.posted_at || u.created_at; return t ? (Date.now() - new Date(t)) / 864e5 : 0; };
+const lim = (tier, deal) => (STALE_DAYS[tier] || STALE_DAYS.tot)[deal === "thue" ? "thue" : "ban"];
+export const isStale = u => !isDone(u.status) && ageDays(u) > lim(u.tier, u.deal);
+export const staleForHot = u => ageDays(u) > lim("tot", u.deal);   // quá mốc Giá tốt thì không hiện ở giỏ hàng 3D
+export const stOf = status => ST[status] || status;
+export const stList = () => Object.entries(ST);
+export const KINDS = { khach:"Khách hàng", chunha:"Chủ nhà", sales:"Sales", ctv:"Cộng tác viên", nhanvien:"Nhân viên" };
 export const ROLES = { member:"Thành viên", lead:"Trưởng phòng", admin:"Quản trị" };
 export const STATUSES = { pending:"Chờ duyệt", approved:"Đã duyệt", blocked:"Đã chặn" };
 
@@ -47,22 +97,35 @@ export const DEPTS = [
           {t:"Khai thác nguồn",d:"Tìm căn từ chủ nhà, đối tác, các sàn khác."},
           {t:"Xác minh căn",d:"Kiểm tra pháp lý, hiện trạng, chụp ảnh thực tế."},
           {t:"Cập nhật giỏ hàng",d:"Nhập căn mới, đổi trạng thái còn / giữ chỗ / đã bán mỗi ngày."},
-          {t:"Nhập căn tự động (Zalo)",d:"Đọc tin các nhóm Zalo nguồn hàng, tự tách thành căn. Người kiểm tra lại rồi bấm nhập."}]},
-  {id:"zalo",name:"Zalo",sign:"ZALO",tag:"OA · Nhóm khách · Chat",color:0x2f8cff,pos:[-9.5,-1],size:[6,5.2],
-   desc:"Giữ liên lạc với khách qua Zalo OA, nhóm Zalo và chat 1-1.",
-   roles:[{t:"Quản lý Zalo OA & nhóm",d:"Duy trì nhóm khách, tin nhắn tự động, gắn nhãn khách."},
-          {t:"Nhân viên chat Zalo",d:"Trả lời khách, gửi bảng giá, hẹn lịch xem nhà."},
-          {t:"Đăng tin Zalo",d:"Đăng căn mới từ giỏ hàng vào nhóm và nhật ký mỗi ngày."}]},
-  {id:"facebook",name:"Facebook",sign:"FACEBOOK",tag:"Fanpage · Group · Quảng cáo",color:0x8f7cf2,pos:[-9.5,4.6],size:[6,5.2],
-   desc:"Kéo khách mới về qua fanpage, group và quảng cáo.",
-   roles:[{t:"Quản trị fanpage & group",d:"Duyệt bài, trả lời bình luận, inbox Messenger."},
-          {t:"Viết nội dung",d:"Viết bài bán căn theo đúng thông tin giỏ hàng."},
-          {t:"Chạy quảng cáo",d:"Lên chiến dịch, theo dõi chi phí trên mỗi khách."}]},
-  {id:"video",name:"Video",sign:"VIDEO",tag:"Kịch bản · Quay · Dựng",color:0xe0645c,pos:[-9.5,-6.6],size:[6,5.2],
-   desc:"Làm video review căn, tiện ích nội khu cho Facebook, Zalo, TikTok.",
-   roles:[{t:"Kịch bản",d:"Lên ý tưởng video review, Reels, TikTok theo căn đang bán."},
-          {t:"Quay phim",d:"Quay căn thực tế, tiện ích, toàn cảnh dự án."},
-          {t:"Dựng video",d:"Cắt dựng, phụ đề, xuất bản lên các kênh."}]},
+          {t:"Nhập căn tự động (Zalo)",d:"7:16 mỗi sáng đọc 3 nhóm An Tín Gia: nhập căn mới kèm ảnh, gỡ căn hết / đã bán / đã cho thuê."},
+          {t:"Nhận hàng sales hợp tác",d:"Hàng sales gửi qua phòng Facebook đạt mức phí Admin chốt thì nhập lên web."}]},
+  {id:"zalo",name:"Zalo",sign:"ZALO",tag:"Giỏ hàng · Chủ nhà · Chăm khách",color:0x2f8cff,pos:[-9.5,-1],size:[6,5.2],
+   desc:"Giữ giỏ hàng luôn đúng và chăm khách, chủ nhà qua Zalo. 3 lịch mỗi ngày: 7:16, 9:02, 17:02.",
+   roles:[{g:"Sáng 7:16",t:"Cập nhật giỏ hàng",d:"Nhập căn mới từ 3 nhóm An Tín Gia kèm ảnh, gỡ căn đã hết, xếp lại Giá tốt."},
+          {g:"Sáng 7:16",t:"Gửi căn mới đúng khách",d:"Căn mới hợp nhu cầu khách nào thì nhắn riêng khách đó."},
+          {g:"Sáng 9:02",t:"Khai thác chủ nhà",d:"Nhắn 30 chủ nhà mỗi ngày như người thật. Chủ còn căn thì lưu tên \"CN - Tên - SĐT\" và đưa căn lên web."},
+          {g:"Chiều 17:02",t:"Chăm khách & hỏi còn/hết",d:"Trả lời tin chờ, hỏi người đăng căn còn hay hết, nhắn số khách từ Facebook, hỏi thăm khách cũ."},
+          {g:"Chiều 17:02",t:"Báo cáo cuối ngày",d:"Tổng hợp người đã nhắn, căn đã gỡ, khách có nhu cầu."}]},
+  {id:"facebook",name:"Facebook",sign:"FACEBOOK",tag:"Đăng căn · Săn khách · Inbox · Sales",color:0x8f7cf2,pos:[-9.5,4.6],size:[6,5.2],
+   desc:"Kéo khách mới và nguồn hàng về từ nhóm, Marketplace và Messenger. Làm 6h-21h, liên hệ chung 0933114527.",
+   roles:[{g:"Đăng bài",t:"Đăng căn Giá tốt",d:"4 khung 7:30, 11:30, 15:30, 19:30. Mỗi khung 5 căn thuê và bán, mỗi căn 1 bài kèm ảnh, đăng 5-9 nhóm xoay vòng."},
+          {g:"Đăng bài",t:"Marketplace & trang cá nhân",d:"14:10 và 17:10 đăng căn lên Marketplace, 1 bài trang cá nhân, xin vào 2-3 nhóm mới mỗi ngày."},
+          {g:"Tìm khách",t:"Săn khách theo từ khóa",d:"6:10, 9:15, 13:10, 18:10 tìm \"cần thuê, tìm mua, cần bán, ký gửi\" trong 15-20 nhóm, gửi căn hợp, lấy SĐT khách và chủ."},
+          {g:"Tìm khách",t:"Trực inbox & bình luận",d:"10:40, 20:40 và đầu mỗi lượt dạo nhóm: trả lời Messenger, bình luận, xin SĐT rồi chuyển phòng Zalo."},
+          {g:"Hợp tác",t:"Kết nối sales",d:"Chỉ hỏi căn sales khi đang có khách cần. Nói rõ phí hợp tác ngay từ đầu, sales làm tốt thì mời tham gia web."},
+          {g:"Đo lường",t:"Tổng kết ngày",d:"Cuối lượt 19:30: số bài, nhóm, bình luận, tin nhắn, SĐT, khách hẹn xem, việc cần Admin."}]},
+  {id:"video",name:"Video",sign:"VIDEO",tag:"Ý tưởng · Sản xuất · Phân phối · Đo lường",color:0xe0645c,pos:[-9.5,-6.6],size:[6,5.2],
+   desc:"Kênh video cá nhân của anh Thuận (TikTok, Reels, Shorts, Threads): 4 series, anh là gương mặt kênh.",
+   roles:[{g:"Lên ý tưởng",t:"Nghiên cứu",d:"Theo dõi trend, kênh đối thủ, câu hỏi khách hay hỏi."},
+          {g:"Lên ý tưởng",t:"Lên kế hoạch",d:"Chọn đề tài, xếp lịch tuần theo 4 series. Anh duyệt 1 lần/tuần."},
+          {g:"Sản xuất",t:"Biên kịch",d:"Viết kịch bản, câu mở đầu 3 giây, lời kêu gọi."},
+          {g:"Sản xuất",t:"Kiểm duyệt nội dung",d:"Soát giá, số liệu, chấm điểm kịch bản trước khi quay."},
+          {g:"Sản xuất",t:"Người quay (anh Thuận)",d:"Gương mặt kênh, chỉ việc làm theo kịch bản."},
+          {g:"Sản xuất",t:"Dựng video",d:"Cắt nhịp nhanh, phụ đề, nhạc, logo."},
+          {g:"Sản xuất",t:"Thiết kế ảnh bìa",d:"Ảnh bìa và tiêu đề trên ảnh cho từng nền tảng."},
+          {g:"Phân phối",t:"Đăng bài & nhân bản",d:"Đăng TikTok, Reels, Shorts, Threads đúng giờ vàng, hashtag, tag đối tác."},
+          {g:"Phân phối",t:"Chăm bình luận",d:"Trả lời bình luận và tin nhắn, lấy SĐT chuyển phòng Zalo."},
+          {g:"Đo và cải thiện",t:"Phân tích",d:"Số liệu cuối tuần, rút ra kiểu nội dung nào ra khách để tuần sau làm tốt hơn."}]},
   {id:"cskh",name:"Chăm sóc khách & chủ nhà",sign:"CHĂM SÓC KHÁCH",tag:"Khách mua/thuê · Chủ nhà",color:0x4fbf8f,pos:[9.5,3.6],size:[6,7.4],
    desc:"Theo khách và chủ nhà từ lần liên hệ đầu tiên đến khi giao dịch xong.",
    roles:[{t:"Chăm sóc khách mua/thuê",d:"Gọi lại, theo dõi khách tiềm năng, nhắc lịch xem nhà."},
@@ -75,14 +138,15 @@ export const deptOf = id => DEPTS.find(d => d.id === id);
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
 export function postText(u, contact) {
   return [
-    `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower} · Căn ${u.code}`,
+    HIDE_UNIT_CODE ? `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower} · Căn ${u.code}`,
     `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
     `🛋️ ${u.furnish || "Bàn giao cơ bản"}`,
     u.deal === "thue" ? `💰 Giá thuê: ${fmtPrice(u.price, u.deal)}` : `💰 Giá: ${fmtPrice(u.price)} (~${Math.round(u.price * 1000 / u.area)} tr/m²)`,
-    `📌 Tình trạng: ${ST[u.status]}`,
-    `📞 Liên hệ: ${contact.phone} (Zalo)`,
-  ].join("\n");
+    `📌 Tình trạng: ${stOf(u.status,u.deal)}`,
+    u.has_pass ? "🔑 Có pass, xem nhà dễ dàng bất cứ lúc nào" : "",
+    contact.phone ? `📞 Liên hệ${contact.label ? " " + contact.label : ""}: ${contact.phone} (Zalo)` : "",
+  ].filter(Boolean).join("\n");
 }
 
 // Dữ liệu mẫu, chỉ dùng khi chưa nối Supabase hoặc giỏ hàng còn trống.
@@ -98,7 +162,7 @@ export function sampleUnits() {
       const floor = 3 + Math.floor(rnd() * (z.tf[t][0] - 3)), no = 1 + Math.floor(rnd() * 20);
       const ppm = z.ppm[0] + rnd() * (z.ppm[1] - z.ppm[0]);
       const r = rnd(), status = r < .6 ? "ok" : r < .82 ? "hold" : "sold";
-      out.push({ code:`${t}-${String(floor).padStart(2,"0")}${String(no).padStart(2,"0")}`, zone:z.id, tower:t, type:ty.n, area,
+      out.push({ code:`${t}.${String(floor).padStart(2,"0")}.${String(no).padStart(2,"0")}`, zone:z.id, tower:t, type:ty.n, area,
         floor, dir:pick(DIRS), view:pick(VIEWS), price:Math.round(area * ppm / 10) * 10 / 1000, status,
         furnish: rnd() < .5 ? "Bàn giao cơ bản" : "Full nội thất" });
     }
@@ -108,54 +172,88 @@ export function sampleUnits() {
 
 // Đọc tin nhắn dán từ nhóm Zalo nguồn hàng → danh sách căn (cần người kiểm tra lại trước khi nhập).
 const DIR_WORDS = [["đông nam","Đông Nam"],["đông bắc","Đông Bắc"],["tây nam","Tây Nam"],["tây bắc","Tây Bắc"],["đn","Đông Nam"],["đb","Đông Bắc"],["tn","Tây Nam"],["tb","Tây Bắc"],["đông","Đông"],["tây","Tây"],["nam","Nam"],["bắc","Bắc"]];
-function zoneOfTower(t){
+export function zoneOfTower(t, b=""){
+  if (/lumi[eè]re/.test(b) && /^(A|B|C|D[12]|E[12])$/i.test(t)) return "lumiere";
   const u=t.toUpperCase(), n=parseInt(u.replace(/^S/,""));
   if (/^S\d/.test(u)) return n<=5 ? "rainbow" : "origami";
-  if (/^GH/.test(u)) return "glory"; if (/^O[PS]/.test(u)) return "opus"; if (/^BS/.test(u)) return "solari"; if (/^B/.test(u)) return "beverly";
+  if (/^GH/.test(u)) return "glory"; if (/^O[PS]/.test(u)) return "opus"; if (/^BS/.test(u)) return "solari"; if (/^BE?\d/.test(u)) return "beverly";
+  if (/^(A|B|C|D|E[12])$/.test(u)) return "masteri";
   return null;
 }
 export function parseZalo(text){
   // Tách từng tin: theo dòng trống, hoặc dòng bắt đầu bằng giờ / tên người gửi kiểu Zalo ("10:32"), hoặc từ khoá bán/cho thuê.
   const blocks = text.replace(/\r/g,"").split(/\n\s*\n|\n(?=\s*(?:\[?\d{1,2}:\d{2}|[-•*🔥🏢✅📣]|bán|cần bán|chính chủ|giỏ hàng)\b)/i).map(b=>b.trim()).filter(b=>b.length>10);
   const out = [];
-  for (const raw of blocks) {
+  for (const raw of blocks) { const r = parseBlock(raw, false); if (r) out.push(r); }
+  return out;
+}
+// Dán nhanh 1 tin (hoặc chỉ 1 mã căn) vào form Thêm căn: nhận cả tin cho thuê
+export function parseOne(text){
+  const raw = String(text||"").trim(); if (!raw) return null;
+  const r = parseBlock(raw, true) || {};
+  // mã căn viết liền / có tiền tố khu: "LBV E2 18 05", "LBVE21805", "MCP-A-1207", "s1.02 1805"
+  if (!r.code || /\?/.test(r.code)) {
+    const toks = raw.split(/[\s,;:]+/).filter(Boolean);
+    for (let i = 0; i < toks.length; i++) for (let k = Math.min(4, toks.length - i); k >= 1; k--) {
+      const pc = parseCode(toks.slice(i, i + k).join(""));
+      if (pc && pc.known) { Object.assign(r, { code: pc.code, tower: pc.tower, zone: pc.zone || r.zone, floor: r.floor || pc.floor }); i = toks.length; break; }
+    }
+  }
+  return r.code || r.price || r.area ? r : null;
+}
+function parseBlock(raw, allowRent){
     const b = raw.toLowerCase();
-    if (/cho thuê|thuê\b/.test(b) && !/bán/.test(b)) continue;                 // tạm bỏ tin cho thuê
-    const tm = raw.match(/\b(S\s?\d{1,2}\.\d{2}|GH\s?\d{1,2}|O[PS]\s?\d|BS\s?\d{1,2}|BE\s?\d{1,2}|B\s?\d{1,2})\b/i);
-    if (!tm) continue;
+    const rent = /cho thuê|thuê\b/.test(b) && !/bán/.test(b);
+    if (rent && !allowRent) return null;                 // đọc nhóm Zalo: tạm bỏ tin cho thuê
+    const tm = raw.match(/\b(S\s?\d{1,2}\.\d{2}|GH\s?\d{1,2}|O[PS]\s?\d|BS\s?\d{1,2}|BE\s?\d{1,2}|B\s?\d{1,2})\b/i)
+      || (/masteri|mcp|centre point/.test(b) && raw.match(/\b(E\s?[12]|[A-D])(?=\s?[.\-]\s?\d|\s+\d)/i))      // Masteri: block A–D, E1, E2 (vd "A.12.07", "E1-1508"), chỉ khi tin có nhắc Masteri
+      || (/lumi[eè]re/.test(b) && raw.match(/\b(D\s?[12]|E\s?[12]|[A-C])(?=\s?[.\-]\s?\d|\s+\d)/i));   // Lumière: A, B, C, D1, D2, E1, E2
+    if (!tm && !allowRent) return null;
+    if (!tm) return parseRest(raw, b, rent, null, null, null);
     let tower = tm[1].replace(/\s/g,"").toUpperCase().replace(/^OP/,"OS").replace(/^B(\d)/,"BE$1");
-    const zone = zoneOfTower(tower) || zoneOfTower(tower);
+    const zone = zoneOfTower(tower, b);
     const after = raw.slice(tm.index + tm[0].length);
-    const num = (after.match(/^\s*[-.\s]\s*(\d{3,4})\b/) || raw.match(/căn\s*(?:số\s*)?(\d{3,4})\b/i) || [])[1];
+    const dot = after.match(/^\s?[.\-]\s?(\d{1,2})[.\-](\d{2})\b/);           // kiểu Masteri "A.12.07" = block A, tầng 12, căn 07
+    const num = dot ? dot[1].padStart(2,"0")+dot[2] : (after.match(/^\s*[-.\s]\s*(\d{3,4})\b/) || raw.match(/căn\s*(?:số\s*)?(\d{3,4})\b/i) || [])[1];
+    return parseRest(raw, b, rent, tower, zone, num);
+}
+function parseRest(raw, b, rent, tower, zone, num){
     let floor = (b.match(/tầng\s*(\d{1,2})\b/) || [])[1]; floor = floor ? +floor : (num ? Math.floor(+num/100) : null);
     const ty = (b.match(/studio|[123]\s?pn\s?\+?\s?1?|[123]\s?(?:phòng ngủ|pn)/) || [""])[0];
     const type = /studio/.test(ty) ? "Studio" : ty ? `${ty.match(/\d/)[0]}PN${/\+|\d\s?pn\s?1/.test(ty.replace(/^\d/,""))?"+":""}` : "";
     const area = (b.match(/(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m2|m²|m\b|met)/) || [])[1];
     let price = null, pm;
     if ((pm = b.match(/(\d+(?:[.,]\d+)?)\s*(?:tỷ|tỉ|ty|ti)\s*(\d{1,3})?/))) price = parseFloat(pm[1].replace(",",".")) + (pm[2] ? +pm[2] / Math.pow(10, pm[2].length) : 0);
+    else if (rent && (pm = b.match(/(\d+(?:[.,]\d+)?)\s*(?:tr|triệu)/))) price = parseFloat(pm[1].replace(",","."));   // thuê: triệu/tháng
     else if ((pm = b.match(/(\d{3,5})\s*(?:tr|triệu)\b/))) price = +pm[1] / 1000;
     const dm = b.match(/(?:bc|ban công|hướng|h\.)\s*:?\s*(đông nam|đông bắc|tây nam|tây bắc|đn|đb|tn|tb|đông|tây|nam|bắc)\b/);
     const dir = dm ? DIR_WORDS.find(([k])=>k===dm[1])[1] : "";
-    const vm = b.match(/view\s*:?\s*(công viên|hồ bơi|nội khu|sông|thành phố|landmark|trực diện[^,.\n]*)/);
+    const vm = b.match(/view\s*:?\s*(công viên|hồ bơi|nội khu|ngoại khu|sông|thành phố|landmark|trực diện[^,.\n]*)/);
     const view = vm ? vm[1].replace(/^./, c => c.toUpperCase()) : "";
-    const furnish = /full|nội thất đầy đủ|ntđđ/.test(b) ? "Full nội thất" : "Bàn giao cơ bản";
-    const status = /đã bán|đã cọc|đã chốt|out\b/.test(b) ? (/cọc/.test(b) ? "hold" : "sold") : "ok";
+    const furnish = /full|nội thất đầy đủ|ntđđ/.test(b) ? "Full nội thất" : /ntcb|nội thất cơ bản/.test(b) ? "Nội thất cơ bản" : /nhà trống|trống/.test(b) ? "Nhà trống" : "Bàn giao cơ bản";
+    const status = /đã cho thuê|đã thuê/.test(b) ? "rented" : /đã bán|đã cọc|đã chốt|out\b/.test(b) ? (/cọc/.test(b) ? "hold" : "sold") : "ok";
     const phone = (raw.match(/(?:\+?84|0)[\s.]?\d{2,3}[\s.]?\d{3}[\s.]?\d{3,4}/) || [""])[0].replace(/[\s.]/g,"");
-    const code = num ? `${tower}-${String(num).padStart(4,"0")}` : `${tower}-??`;
-    out.push({ code, zone, tower, type, area: area ? area.replace(".",",") : "", floor: floor ?? "", dir, view,
-      price: price ? String(Math.round(price*100)/100).replace(".",",") : "", status: ST[status], furnish, holder: phone, raw });
-  }
-  return out;
+    const code = !tower ? "" : num ? `${tower}.${String(num).padStart(4,"0").slice(0,2)}.${String(num).padStart(4,"0").slice(2)}` : `${tower}.??.??`;
+    return { code, zone, tower, type, area: area ? area.replace(".",",") : "", floor: floor ?? "", dir, view, deal: rent ? "thue" : "ban", statusKey: status,
+      price: price ? String(Math.round(price*100)/100).replace(".",",") : "", status: ST[status], furnish, holder: phone, raw };
 }
 
 /* ---------- Chia sẻ căn qua Zalo / Messenger ---------- */
 // Link mở thẳng căn đó trên web (người nhận phải đăng ký tài khoản mới xem được)
-export function unitLink(code) {
+// Link do sales gửi có mã của sales (?s=...), khách đăng ký qua link sẽ tự ghi sales đó
+let SHARE_REF = "", HIDE_UNIT_CODE = false;
+export function setShareRef(id) { SHARE_REF = id || ""; }
+// Link giới thiệu chung của Sales/CTV: khách mở link sẽ vào thẳng trang Đăng ký, đăng ký xong tự gắn với người giới thiệu
+export const refLink = id => new URL("login.html", location.href.startsWith("http") ? location.href : "https://phungminhthuan958.github.io/van-phong-q9/").href + "?s=" + encodeURIComponent(id) + "&dk=1";
+// Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
+export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
+export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
+export function unitLink(u) {
   const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
-  return base + "index.html#can=" + encodeURIComponent(code);
+  return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
 }
 export function shareText(u, contact) {
-  return postText(u, contact) + "\n👉 Xem ảnh và vị trí trên sa bàn: " + unitLink(u.code);
+  return postText(u, contact) + "\n👉 Xem ảnh và thông tin căn: " + unitLink(u);
 }
 const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || matchMedia("(max-width:860px)").matches;
 export async function copyText(t) {
@@ -167,10 +265,10 @@ export async function copyText(t) {
 }
 // via: "zalo" | "messenger" | "native" | "copy"
 export async function shareUnit(u, contact, via, toast) {
-  const text = shareText(u, contact), link = unitLink(u.code);
-  if (via === "native" && navigator.share) { try { await navigator.share({ title: "Căn " + u.code, text }); } catch {} return; }
+  const text = shareText(u, contact), link = unitLink(u);
+  if (via === "native" && navigator.share) { try { await navigator.share({ title: "Căn " + shownCode(u), text }); } catch {} return; }
   if (via === "zalo" && onPhone() && navigator.share) {
-    try { await navigator.share({ title: "Căn " + u.code, text }); return; } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.share({ title: "Căn " + shownCode(u), text }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
   const ok = await copyText(text);
   const pasted = ok ? "Đã chép bài đăng kèm link." : "Trình duyệt chưa cho chép, anh bấm Chép bài đăng thử lại.";
@@ -207,4 +305,52 @@ export function initMenus() {
     const r = d.querySelector("summary").getBoundingClientRect();
     if (r.bottom < 0 || r.top > innerHeight) d.open = false; else placeMenu(d);
   }), { passive: true, capture: true });
+}
+
+/* ---------- Ô tìm hàng: gõ tự nhiên, vd "2pn rainbow dưới 3 tỷ đông nam có pass", "thuê 1pn+ 8tr", "s1.02", "full nội thất view sông" ---------- */
+export const deaccent = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"d").toLowerCase();
+const ZONE_WORDS = [["beverly solari","solari"],["solari","solari"],["bs","solari"],["rainbow","rainbow"],["origami","origami"],["glory heights","glory"],["glory","glory"],["gh","glory"],
+  ["beverly","beverly"],["be","beverly"],["opus one","opus"],["opus","opus"],["os","opus"],["masteri centre point","masteri"],["masteri","masteri"],["mcp","masteri"],["lumiere boulevard","lumiere"],["lumiere","lumiere"],["lbv","lumiere"]];
+const DIR_SEARCH = [["dong nam","Đông Nam"],["dong bac","Đông Bắc"],["tay nam","Tây Nam"],["tay bac","Tây Bắc"],["dn","Đông Nam"],["db","Đông Bắc"],["tn","Tây Nam"],["tb","Tây Bắc"],["dong","Đông"],["tay","Tây"],["nam","Nam"],["bac","Bắc"]];
+const VIEW_SEARCH = [["cong vien","Công viên 36ha"],["36ha","Công viên 36ha"],["ho boi","Hồ bơi"],["noi khu","Nội khu"],["ngoai khu","Ngoại khu"],["thanh pho","Thành phố"],["song","Sông"]];
+export function makeSearch(q, codeOf = u => u.code){
+  let s = " " + deaccent(q).replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim() + " ";
+  if (!s.trim()) return () => true;
+  const f = {}, num = x => parseFloat(String(x).replace(",", ".")), cut = m => { s = s.replace(m, " "); };
+  const unitOf = u => /^(tr|trieu)/.test(u||"") ? "tr" : u ? "ty" : null;
+  let m;
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(?:-|den|toi)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)?\b/))) { f.pmin = num(m[1]); f.pmax = num(m[2]); f.unit = unitOf(m[3]); cut(m[0]); }
+  if ((m = s.match(/(?:duoi|<|toi da|max)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)?\b/))) { f.pmax = num(m[1]); f.unit = unitOf(m[2]) || f.unit; cut(m[0]); }
+  if ((m = s.match(/(?:tren|>|tu|min)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)?\b/))) { f.pmin = num(m[1]); f.unit = unitOf(m[2]) || f.unit; cut(m[0]); }
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)\b/))) { const v = num(m[1]); f.pmin = v * .9; f.pmax = v * 1.1; f.unit = unitOf(m[2]); cut(m[0]); }
+  if ((m = s.match(/(\d{2,3}(?:[.,]\d+)?)\s*(?:m2|m²|met)\b/))) { const v = num(m[1]); f.amin = v - 5; f.amax = v + 5; cut(m[0]); }
+  if ((m = s.match(/\bstudio\b/))) { f.type = "Studio"; cut(m[0]); }
+  else if ((m = s.match(/\b([123])\s*(?:pn|phong ngu)\s*(\+|plus)?/))) { f.type = `${m[1]}PN${m[2] ? "+" : ""}`; f.typeLoose = !m[2]; cut(m[0]); }
+  if ((m = s.match(/\b(?:cho thue|thue)\b/))) { f.deal = "thue"; cut(m[0]); } else if ((m = s.match(/ ban (?!cong)/))) { f.deal = "ban"; cut(m[0]); }
+  if ((m = s.match(/\b(?:co pass|pass)\b/))) { f.pass = true; cut(m[0]); }
+  if ((m = s.match(/\bcon hang\b|\bcon\b/))) { f.status = "ok"; cut(m[0]); }
+  if ((m = s.match(/\b(?:gia tot|hot)\b/))) { f.hot = true; cut(m[0]); }
+  for (const [w, v] of VIEW_SEARCH) if ((m = s.match(new RegExp("(?:view )?\\b" + w + "\\b")))) { f.view = v; cut(m[0]); break; }
+  for (const [w, v] of DIR_SEARCH) if ((m = s.match(new RegExp("(?:huong |bc |ban cong )?\\b" + w + "\\b")))) { f.dir = v; cut(m[0]); break; }
+  for (const [w, v] of ZONE_WORDS) if ((m = s.match(new RegExp("\\b" + w + "\\b(?![.\\d])")))) { f.zone = v; cut(m[0]); break; }
+  if (f.unit === "tr" && !f.deal) f.deal = "thue";
+  if (f.unit === "ty" && !f.deal) f.deal = "ban";
+  const words = s.replace(/\b(can|toa|tang|view|huong|gia|co|noi that|nt|khu|phan)\b/g, " ").split(" ").filter(Boolean);
+  return u => {
+    const deal = u.deal || "ban";
+    if (f.deal && deal !== f.deal) return false;
+    if (f.zone && u.zone !== f.zone) return false;
+    if (f.type && !(u.type === f.type || (f.typeLoose && u.type === f.type + "+"))) return false;
+    if (f.dir && u.dir !== f.dir) return false;
+    if (f.view && u.view !== f.view) return false;
+    if (f.pass && !u.has_pass) return false;
+    if (f.hot && !u.hot) return false;
+    if (f.status && u.status !== f.status) return false;
+    if (f.pmin != null && !(u.price >= f.pmin)) return false;
+    if (f.pmax != null && !(u.price <= f.pmax)) return false;
+    if (f.amin != null && !(u.area >= f.amin && u.area <= f.amax)) return false;
+    if (!words.length) return true;
+    const hay = deaccent([codeOf(u), zoneOf(u.zone).name, u.tower, u.type, u.dir, u.view, u.furnish, u.note, u.floor ? "t" + u.floor : ""].join(" "));
+    return words.every(w => hay.includes(w));
+  };
 }

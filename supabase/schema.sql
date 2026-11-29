@@ -212,3 +212,676 @@ alter table public.leads enable row level security;
 drop policy if exists "leads_all" on public.leads;
 create policy "leads_all" on public.leads for all using (public.can_work_leads()) with check (public.can_work_leads());
 grant select, insert, update, delete on public.leads to authenticated;
+
+-- 11. (2026-11-27) Thông tin người đăng / người nắm hàng / chủ nhà: CHỈ QUẢN TRỊ xem.
+--     Phòng Nguồn hàng vẫn ghi được khi thêm căn mới, nhưng không xem lại hay sửa được.
+drop policy if exists "unit_private_all" on public.unit_private;
+drop policy if exists "unit_private_insert" on public.unit_private;
+drop policy if exists "unit_private_admin_select" on public.unit_private;
+drop policy if exists "unit_private_admin_update" on public.unit_private;
+drop policy if exists "unit_private_admin_delete" on public.unit_private;
+create policy "unit_private_insert" on public.unit_private for insert with check (public.can_edit_units());
+create policy "unit_private_admin_select" on public.unit_private for select using (public.is_admin());
+create policy "unit_private_admin_update" on public.unit_private for update using (public.is_admin()) with check (public.is_admin());
+create policy "unit_private_admin_delete" on public.unit_private for delete using (public.is_admin());
+
+-- 12. (2026-11-27) Đăng ký hỏi "Bạn là ai": Khách hàng / Chủ nhà / Sales - CTV. Ai đăng ký cũng vào ngay.
+--     Sales - CTV (và nhân viên) được nhập, sửa, gửi hàng. Chỉ quản trị xoá căn và xem người đăng.
+alter table public.profiles add column if not exists sales_ref text;   -- khách ghi sales đang làm việc với mình
+do $$ declare c text; begin
+  for c in select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%kind%' loop
+    execute format('alter table public.profiles drop constraint %I', c);
+  end loop;
+end $$;
+alter table public.profiles add constraint profiles_kind_check check (kind in ('khach','chunha','ctv','nhanvien'));
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'ctv'; end if;              -- nhân viên do quản trị tự đổi trong trang Quản lý
+  if k not in ('khach','chunha','ctv') then k := 'khach'; end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          'approved',
+          nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),''));
+  return new;
+end $$;
+
+create or replace function public.can_edit_units() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or kind in ('ctv','nhanvien')))
+$$;
+drop policy if exists "units_delete" on public.units;
+create policy "units_delete" on public.units for delete using (public.is_admin());
+
+-- 13. (2026-11-27) Link căn do sales gửi có mã sales (?s=<id>). Khách đăng ký qua link đó tự ghi sales_ref = tên sales (không ghi SĐT).
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sid text := new.raw_user_meta_data->>'sales_id';
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'ctv'; end if;
+  if k not in ('khach','chunha','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          'approved', sref);
+  return new;
+end $$;
+
+-- 14. (2026-11-27) Khách do sales giới thiệu: lưu SĐT sales để nút liên hệ trên web của khách là sales đó (không phải Admin).
+alter table public.profiles add column if not exists sales_phone text;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'ctv'; end if;
+  if k not in ('khach','chunha','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          'approved', sref, sphone);
+  return new;
+end $$;
+
+-- 15. (2026-11-27) Tách Sales và Cộng tác viên.
+--     Sales: xem mã căn, nhập, sửa, gửi hàng. CTV: chỉ xem toà, KHÔNG xem mã căn (đọc qua hàm units_for_ctv, mã căn bị thay bằng mã ẩn).
+do $$ declare c text; begin
+  for c in select conname from pg_constraint where conrelid = 'public.profiles'::regclass and contype = 'c' and pg_get_constraintdef(oid) like '%kind%' loop
+    execute format('alter table public.profiles drop constraint %I', c);
+  end loop;
+end $$;
+alter table public.profiles add constraint profiles_kind_check check (kind in ('khach','chunha','sales','ctv','nhanvien'));
+
+create or replace function public.is_ctv() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and kind = 'ctv' and role <> 'admin')
+$$;
+grant execute on function public.is_ctv() to authenticated;
+
+create or replace function public.can_edit_units() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or kind in ('sales','nhanvien')))
+$$;
+
+drop policy if exists "units_select" on public.units;
+create policy "units_select" on public.units for select using (public.is_approved() and not public.is_ctv());
+
+create or replace function public.units_for_ctv() returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select to_jsonb(u) - 'updated_by' || jsonb_build_object('code', 'Toà ' || u.tower || ' · ' || upper(substr(md5(u.id::text), 1, 5)))
+  from units u where public.is_approved() order by u.price
+$$;
+grant execute on function public.units_for_ctv() to authenticated;
+
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'sales'; end if;
+  if k not in ('khach','chunha','sales','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          'approved', sref, sphone);
+  return new;
+end $$;
+
+-- 16. (2026-11-27) CTV vẫn nhập, sửa, gửi hàng như Sales nhưng KHÔNG thấy mã căn.
+--     CTV không đọc thẳng bảng units, nên ghi qua hàm ctv_save_unit (không cho đổi mã căn khi sửa).
+create or replace function public.can_edit_units() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or kind in ('sales','ctv','nhanvien')))
+$$;
+
+create or replace function public.ctv_save_unit(p_id uuid, p jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid := p_id;
+  cols text;
+  q jsonb := p - 'id' - 'updated_by' - 'updated_at' - 'created_at';
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  -- thêm mới: nếu mã căn + thuê/bán đã có thì cập nhật căn đó
+  if rid is null and q ? 'code' then
+    select id into rid from units where code = q->>'code' and deal = coalesce(q->>'deal', 'ban');
+  end if;
+  if rid is not null then q := q - 'code' - 'deal'; end if;
+  select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+    where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+  if rid is null then
+    if cols is null then raise exception 'Thiếu thông tin căn'; end if;
+    execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+  elsif cols is not null then
+    execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)) where id = $2', cols, cols) using q, rid;
+  end if;
+  return rid;
+end $$;
+grant execute on function public.ctv_save_unit(uuid, jsonb) to authenticated;
+
+-- 17. (2026-11-27) Đăng ký Sales (xem được mã căn) phải chờ Admin duyệt. Các loại khác vào ngay.
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'sales'; end if;
+  if k not in ('khach','chunha','sales','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          case when first_user or k <> 'sales' then 'approved' else 'pending' end, sref, sphone);
+  return new;
+end $$;
+
+-- 18. (2026-11-27) Khách hàng và chủ nhà cũng KHÔNG xem mã căn (như CTV). Chỉ Sales, nhân viên, Admin thấy mã căn.
+create or replace function public.is_ctv() returns boolean   -- tên cũ, nghĩa: tài khoản không được xem mã căn
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and kind in ('ctv','khach','chunha') and role <> 'admin')
+$$;
+
+-- 19. (2026-11-27) Thông báo "đã có nguồn hàng mới" cho mọi tài khoản.
+create table if not exists public.notices (
+  id bigserial primary key,
+  body text not null,
+  new_count int,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid()
+);
+alter table public.notices enable row level security;
+drop policy if exists "notices_select" on public.notices;
+drop policy if exists "notices_insert" on public.notices;
+drop policy if exists "notices_delete" on public.notices;
+create policy "notices_select" on public.notices for select using (public.is_approved());
+create policy "notices_insert" on public.notices for insert with check (public.is_admin());
+create policy "notices_delete" on public.notices for delete using (public.is_admin());
+grant select, insert, delete on public.notices to authenticated;
+grant usage on sequence public.notices_id_seq to authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'notices') then
+    alter publication supabase_realtime add table public.notices;
+  end if;
+end $$;
+-- ngày căn được đưa vào giỏ hàng (để đếm "căn mới hôm nay")
+alter table public.units add column if not exists created_at timestamptz;
+update public.units set created_at = least(posted_at, updated_at) where created_at is null;
+alter table public.units alter column created_at set default now();
+alter table public.units alter column created_at set not null;
+
+-- 20. (2026-11-27) Trùng mã căn: chỉ nhận giá TỐT HƠN (thấp hơn). Áp dụng cho MỌI tài khoản, kể cả Admin và lịch Zalo 7h.
+--     Giá bằng thì vẫn cập nhật các thông tin khác. Giá cao hơn thì từ chối: "Căn này đã có người cập nhật giá tốt hơn".
+--     Ngoại lệ duy nhất: Admin bấm Sửa đúng căn đó trong trang Quản lý (save_unit với p_force = true) để sửa giá khi chủ nhà tăng giá.
+create or replace function public.units_price_guard() returns trigger
+language plpgsql as $$
+begin
+  if new.price > old.price and coalesce(current_setting('q9.force_price', true), '') <> '1' then
+    raise exception 'GIA_KHONG_TOT_HON' using hint = 'Căn này đã có người cập nhật giá tốt hơn';
+  end if;
+  return new;
+end $$;
+drop trigger if exists units_price_guard on public.units;
+create trigger units_price_guard before update on public.units
+  for each row execute function public.units_price_guard();
+
+create or replace function public.save_unit(p_id uuid, p jsonb, p_force boolean default false) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid := p_id;
+  cols text;
+  q jsonb := p - 'id' - 'updated_by' - 'updated_at' - 'created_at';
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  if p_force and p_id is not null and public.is_admin() then perform set_config('q9.force_price', '1', true); end if;
+  if rid is null and q ? 'code' then
+    select id into rid from units where code = q->>'code' and deal = coalesce(q->>'deal', 'ban');
+  end if;
+  -- Sales/Admin sửa đúng căn (có p_id) thì được đổi mã; CTV/khách không bao giờ được đổi mã (họ chỉ thấy mã che)
+  if rid is not null and (p_id is null or public.is_ctv()) then q := q - 'code' - 'deal'; end if;
+  select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+    where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+  if rid is null then
+    if cols is null then raise exception 'Thiếu thông tin căn'; end if;
+    execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+  elsif cols is not null then
+    execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)) where id = $2', cols, cols) using q, rid;
+  end if;
+  perform set_config('q9.force_price', '', true);
+  return rid;
+end $$;
+grant execute on function public.save_unit(uuid, jsonb, boolean) to authenticated;
+
+create or replace function public.ctv_save_unit(p_id uuid, p jsonb) returns uuid
+language sql security definer set search_path = public as $$ select public.save_unit(p_id, p, false) $$;
+
+-- Nhập nhiều căn (dán Excel, dán tin Zalo, lịch Zalo 7h): từng căn một, căn giá không tốt hơn thì bỏ qua và báo lại.
+create or replace function public.import_units(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb; rid uuid; ids jsonb := '[]'; rejected jsonb := '[]'; hide boolean := public.is_ctv();
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    begin
+      rid := public.save_unit(null, r, false);
+      ids := ids || jsonb_build_object('code', r->>'code', 'id', rid);
+    exception when others then
+      if sqlerrm = 'GIA_KHONG_TOT_HON' then
+        rejected := rejected || jsonb_build_object('code', case when hide then null else r->>'code' end, 'tower', r->>'tower', 'price', r->'price');
+      else raise; end if;
+    end;
+  end loop;
+  return jsonb_build_object('saved', jsonb_array_length(ids), 'ids', ids, 'rejected', rejected);
+end $$;
+grant execute on function public.import_units(jsonb) to authenticated;
+
+-- 21. (2026-11-27) Thêm trạng thái "Đã cho thuê" (rented) riêng, bên cạnh "Đã bán" (sold). Căn đã cho thuê cũng không tính giá tốt.
+alter table public.units drop constraint if exists units_status_check;
+alter table public.units add constraint units_status_check check (status in ('ok','hold','sold','rented'));
+update public.units set status = 'rented' where status = 'sold' and deal = 'thue';
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  with g as (
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as med
+    from units where status not in ('sold','rented') and area > 0 group by zone, type, deal
+  ), r as (
+    select u.id, u.price / u.area as ppm, g.med,
+           row_number() over (partition by u.zone, u.type, u.deal order by u.price / u.area, u.posted_at) as rn
+    from units u join g using (zone, type, deal)
+    where u.status not in ('sold','rented') and u.area > 0
+  )
+  update units u set
+    tier = case when r.rn <= 3 then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = (r.rn <= 3)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+grant execute on function public.recompute_tiers() to authenticated;
+
+-- 22. (2026-11-27) Pass nhà (mật khẩu cửa / khoá số): căn có pass thì dễ dẫn khách xem, dễ chốt.
+--     Mọi người thấy nhãn "🔑 Có pass" (units.has_pass). Bản thân mật khẩu chỉ Admin và Sales/nhân viên xem được;
+--     CTV vẫn nhập/đổi được pass nhưng không xem lại được; khách và chủ nhà không bao giờ thấy.
+alter table public.units add column if not exists has_pass boolean not null default false;
+create table if not exists public.unit_pass (
+  unit_id uuid primary key references public.units(id) on delete cascade,
+  pass text not null,
+  updated_at timestamptz not null default now(),
+  updated_by uuid default auth.uid()
+);
+alter table public.unit_pass enable row level security;
+create or replace function public.can_see_pass() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or kind in ('sales','nhanvien')))
+$$;
+grant execute on function public.can_see_pass() to authenticated;
+drop policy if exists "unit_pass_select" on public.unit_pass;
+create policy "unit_pass_select" on public.unit_pass for select using (public.can_see_pass());
+grant select on public.unit_pass to authenticated;
+create or replace function public.set_unit_pass(p_unit uuid, p_pass text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  if coalesce(trim(p_pass), '') = '' then
+    delete from unit_pass where unit_id = p_unit;
+    update units set has_pass = false where id = p_unit and has_pass;
+  else
+    insert into unit_pass(unit_id, pass, updated_at, updated_by) values (p_unit, trim(p_pass), now(), auth.uid())
+      on conflict (unit_id) do update set pass = excluded.pass, updated_at = now(), updated_by = auth.uid();
+    update units set has_pass = true where id = p_unit and not has_pass;
+  end if;
+end $$;
+grant execute on function public.set_unit_pass(uuid, text) to authenticated;
+
+-- 23. (2026-11-27) Mã căn theo mẫu chuẩn TOÀ.TẦNG.CĂN (vd S1.02.03.04, BS10.12.32.09, GH1.21.32, E1.22.11).
+--     Masteri và Lumière trùng tên toà nên mã căn là duy nhất theo (phân khu, mã, thuê/bán).
+alter table public.units drop constraint if exists units_code_deal_key;
+update public.units set code = regexp_replace(code, '^(MCP|LB)-', '') where code ~ '^(MCP|LB)-';
+update public.units u set code = s.m[1] || '.' || lpad(s.m[2], 2, '0') || '.' || s.m[3]
+  from (select id, regexp_match(upper(code), '^(.+)-(\d{1,2})(\d{2})$') as m from public.units) s
+  where s.id = u.id and s.m is not null;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'units_zone_code_deal_key') then
+    alter table public.units add constraint units_zone_code_deal_key unique (zone, code, deal);
+  end if;
+end $$;
+create or replace function public.save_unit(p_id uuid, p jsonb, p_force boolean default false) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid := p_id;
+  cols text;
+  q jsonb := p - 'id' - 'updated_by' - 'updated_at' - 'created_at';
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  if p_force and p_id is not null and public.is_admin() then perform set_config('q9.force_price', '1', true); end if;
+  if rid is null and q ? 'code' then
+    select id into rid from units where code = q->>'code' and deal = coalesce(q->>'deal', 'ban')
+      and (not (q ? 'zone') or zone = q->>'zone') limit 1;
+  end if;
+  -- Sales/Admin sửa đúng căn (có p_id) thì được đổi mã; CTV/khách không bao giờ được đổi mã (họ chỉ thấy mã che)
+  if rid is not null and (p_id is null or public.is_ctv()) then q := q - 'code' - 'deal'; end if;
+  select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+    where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+  if rid is null then
+    if cols is null then raise exception 'Thiếu thông tin căn'; end if;
+    execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+  elsif cols is not null then
+    execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)) where id = $2', cols, cols) using q, rid;
+  end if;
+  perform set_config('q9.force_price', '', true);
+  return rid;
+end $$;
+grant execute on function public.save_unit(uuid, jsonb, boolean) to authenticated;
+
+-- 24. (2026-11-29) Bảng "Hôm nay" + gom khách về một chỗ + cảnh báo căn cũ.
+-- 24a. Số liệu từng phòng mỗi ngày (giờ VN). Lịch FB/Zalo/Video gọi rpc report_add để CỘNG thêm số, không ghi đè.
+create or replace function public.is_staff() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved' and (role = 'admin' or kind = 'nhanvien'))
+$$;
+grant execute on function public.is_staff() to authenticated;
+create table if not exists public.day_reports (
+  day date not null,
+  dept text not null check (dept in ('nguon','zalo','facebook','video','cskh')),
+  metrics jsonb not null default '{}'::jsonb,   -- VD {"bai_dang":5,"sdt_khach":2}
+  todo text,                                    -- việc cần Admin xử lý (mỗi dòng 1 việc)
+  updated_at timestamptz not null default now(),
+  primary key (day, dept)
+);
+alter table public.day_reports enable row level security;
+drop policy if exists "day_reports_select" on public.day_reports;
+create policy "day_reports_select" on public.day_reports for select using (public.is_staff());
+grant select on public.day_reports to authenticated;
+create or replace function public.report_add(p_dept text, p_metrics jsonb default '{}'::jsonb, p_todo text default null)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare d date := (now() at time zone 'Asia/Ho_Chi_Minh')::date; cur jsonb; k text; v jsonb;
+begin
+  if not public.is_staff() then raise exception 'Không có quyền ghi báo cáo'; end if;
+  insert into day_reports(day, dept) values (d, p_dept) on conflict do nothing;
+  select metrics into cur from day_reports where day = d and dept = p_dept for update;
+  for k, v in select * from jsonb_each(coalesce(p_metrics,'{}'::jsonb)) loop
+    if jsonb_typeof(v) = 'number' then
+      cur := jsonb_set(cur, array[k], to_jsonb(coalesce((cur->>k)::numeric, 0) + (v#>>'{}')::numeric));
+    end if;
+  end loop;
+  update day_reports set metrics = cur,
+    todo = case when nullif(trim(coalesce(p_todo,'')),'') is null then todo
+                else concat_ws(E'\n', nullif(todo,''), trim(p_todo)) end,
+    updated_at = now()
+  where day = d and dept = p_dept;
+  return cur;
+end $$;
+grant execute on function public.report_add(text, jsonb, text) to authenticated;
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='day_reports') then
+    alter publication supabase_realtime add table public.day_reports;
+  end if;
+end $$;
+
+-- 24b. Khách & chủ nhà: biết phòng nào đưa về, ai đang chăm, thêm trạng thái Hẹn xem / Đã chốt. Phòng Video cũng ghi được.
+alter table public.leads add column if not exists dept text check (dept in ('nguon','zalo','facebook','video','cskh'));
+alter table public.leads add column if not exists assignee text;     -- ai đang chăm (tên)
+alter table public.leads add column if not exists updated_at timestamptz;
+alter table public.leads drop constraint if exists leads_status_check;
+alter table public.leads add constraint leads_status_check check (status in ('moi','da_nhan','dang_cham','co_nhu_cau','hen_xem','da_chot','khong_nhu_cau'));
+update public.leads set dept = case when source ilike '%facebook%' or source ilike 'fb%' then 'facebook' when source ilike '%zalo%' or source ilike '%nhóm%' then 'zalo' else dept end where dept is null;
+create or replace function public.can_work_leads() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or (kind = 'nhanvien' and dept in ('nguon','zalo','facebook','video','cskh'))))
+$$;
+create or replace function public.touch_lead() returns trigger language plpgsql as $$
+begin new.updated_at := now(); return new; end $$;
+drop trigger if exists leads_touch on public.leads;
+create trigger leads_touch before insert or update on public.leads for each row execute function public.touch_lead();
+
+-- 24c. Căn cũ: quá mốc ngày (tính từ lần hỏi còn/hết gần nhất, chưa hỏi thì từ ngày đăng) thì "cần kiểm tra".
+--      Giá tốt: thuê 2 ngày, bán 7 ngày. Giá thị trường: thuê 7, bán 15. Giá cao: thuê 15, bán 90.
+--      Căn cần kiểm tra KHÔNG được xếp Giá tốt cho tới khi có người hỏi lại (checked_at).
+create or replace function public.unit_stale(p_deal text, p_tier text, p_checked timestamptz, p_posted timestamptz)
+returns boolean language sql stable as $$
+  select coalesce(p_checked, p_posted) < now() - make_interval(days =>
+    case coalesce(p_tier,'tot') when 'tot' then case when p_deal='thue' then 2 else 7 end
+                                when 'thitruong' then case when p_deal='thue' then 7 else 15 end
+                                else case when p_deal='thue' then 15 else 90 end end)
+$$;
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  with g as (
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as med
+    from units where status not in ('sold','rented') and area > 0 group by zone, type, deal
+  ), b as (
+    select u.*, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot
+    from units u where u.status not in ('sold','rented') and u.area > 0
+  ), r as (
+    select b.id, b.price / b.area as ppm, g.med,
+           row_number() over (partition by b.zone, b.type, b.deal order by b.price / b.area, b.posted_at) as rn,
+           case when b.stale_tot then null else
+             row_number() over (partition by b.zone, b.type, b.deal, b.stale_tot order by b.price / b.area, b.posted_at) end as rn_fresh
+    from b join g using (zone, type, deal)
+  )
+  update units u set
+    tier = case when r.rn <= 3 then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= 3, false)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+grant execute on function public.recompute_tiers() to authenticated;
+-- Đánh dấu "đã hỏi lại, căn còn" (nút Đã kiểm tra trong Quản lý, lịch Zalo 17h)
+create or replace function public.mark_checked(p_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  update units set checked_at = now() where id = any(p_ids);
+  get diagnostics n = row_count;
+  perform public.recompute_tiers();
+  return n;
+end $$;
+grant execute on function public.mark_checked(uuid[]) to authenticated;
+
+-- =====================================================================
+-- 25. Nhật ký hoạt động (29/11/2026): tài khoản nào vào xem hàng, ai cập nhật hàng, lúc mấy giờ. CHỈ ADMIN XEM.
+-- =====================================================================
+create table if not exists public.activity_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  user_id uuid references auth.users(id) on delete cascade default auth.uid(),
+  action text not null,            -- xem | them | sua | ban | thue | xoa
+  page text,                       -- 3d | quanly (khi vào xem)
+  unit_code text,
+  detail text
+);
+create index if not exists activity_log_at on public.activity_log(at desc);
+alter table public.activity_log enable row level security;
+drop policy if exists activity_admin_read on public.activity_log;
+create policy activity_admin_read on public.activity_log for select using (public.is_admin());
+
+-- vào xem: ghi tối đa 1 dòng / 15 phút / trang cho mỗi tài khoản
+create or replace function public.log_visit(p_page text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  if exists (select 1 from activity_log where user_id = auth.uid() and action = 'xem' and page = left(p_page, 20)
+             and at > now() - interval '15 minutes') then return; end if;
+  insert into activity_log(user_id, action, page) values (auth.uid(), 'xem', left(p_page, 20));
+end $$;
+grant execute on function public.log_visit(text) to authenticated;
+
+-- cập nhật hàng: tự ghi khi thêm / sửa / đổi trạng thái / xoá căn (bỏ qua lượt tự xếp Giá tốt)
+create or replace function public.log_unit_change() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a text; c text; d text;
+begin
+  if auth.uid() is null then return null; end if;
+  if tg_op = 'INSERT' then a := 'them'; c := new.code; d := new.price::text;
+  elsif tg_op = 'DELETE' then a := 'xoa'; c := old.code;
+  else
+    if (to_jsonb(new) - 'hot' - 'tier' - 'updated_at' - 'updated_by' - 'checked_at')
+       = (to_jsonb(old) - 'hot' - 'tier' - 'updated_at' - 'updated_by' - 'checked_at') then return null; end if;
+    c := new.code;
+    if new.status is distinct from old.status and new.status = 'sold' then a := 'ban';
+    elsif new.status is distinct from old.status and new.status = 'rented' then a := 'thue';
+    else a := 'sua';
+      if new.price is distinct from old.price then d := 'giá ' || old.price || ' → ' || new.price;
+      elsif new.status is distinct from old.status then d := old.status || ' → ' || new.status; end if;
+    end if;
+  end if;
+  insert into activity_log(user_id, action, unit_code, detail) values (auth.uid(), a, c, d);
+  return null;
+end $$;
+drop trigger if exists units_activity on public.units;
+create trigger units_activity after insert or update or delete on public.units
+  for each row execute function public.log_unit_change();
+
+do $$ begin
+  if not exists (select 1 from pg_publication_tables where pubname='supabase_realtime' and schemaname='public' and tablename='activity_log') then
+    alter publication supabase_realtime add table public.activity_log;
+  end if;
+end $$;
+
+-- =====================================================================
+-- 26. Link giới thiệu (29/11/2026): ghi rõ khách do Sales/CTV nào giới thiệu (sales_id) để Admin đếm, người giới thiệu tự xem số khách của mình.
+-- =====================================================================
+alter table public.profiles add column if not exists sales_id uuid references public.profiles(id) on delete set null;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  suid uuid := null;
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'sales'; end if;
+  if k not in ('khach','chunha','sales','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; suid := sp.id; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone, sales_id)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          case when first_user or k <> 'sales' then 'approved' else 'pending' end, sref, sphone, suid);
+  return new;
+end $$;
+-- khách cũ đã đăng ký qua link: gắn theo tên sales (chỉ khi tên đó là duy nhất)
+update public.profiles p set sales_id = s.id
+from public.profiles s
+where p.sales_id is null and p.sales_ref is not null and s.id <> p.id and s.full_name = p.sales_ref
+  and (s.kind in ('sales','ctv','nhanvien') or s.role = 'admin')
+  and (select count(*) from public.profiles x where x.full_name = s.full_name) = 1;
+-- người giới thiệu tự xem mình đã giới thiệu bao nhiêu khách
+create or replace function public.my_referrals() returns int
+language sql stable security definer set search_path = public as $$
+  select count(*)::int from profiles where sales_id = auth.uid()
+$$;
+grant execute on function public.my_referrals() to authenticated;
+
+-- =====================================================================
+-- 27. Sales 15 ngày không cập nhật hàng thì tự chuyển thành CTV (29/11/2026, anh yêu cầu).
+--     "Cập nhật hàng" = thêm / sửa / đổi trạng thái / xoá căn (activity_log, hoặc units.updated_by).
+--     Mốc tính từ lúc thành Sales (sales_since). Admin chuyển lại thành Sales thì tính lại 15 ngày từ đầu.
+-- =====================================================================
+alter table public.profiles add column if not exists sales_since timestamptz;
+alter table public.profiles add column if not exists demoted_at timestamptz;
+update public.profiles set sales_since = coalesce(sales_since, created_at, now()) where kind = 'sales';
+
+create or replace function public.profiles_sales_since() returns trigger
+language plpgsql as $$
+begin
+  if new.kind = 'sales' and (tg_op = 'INSERT' or old.kind is distinct from 'sales') then
+    new.sales_since := now(); new.demoted_at := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists profiles_sales_since on public.profiles;
+create trigger profiles_sales_since before insert or update of kind on public.profiles
+  for each row execute function public.profiles_sales_since();
+
+create or replace function public.sales_last_work(p_id uuid) returns timestamptz
+language sql stable security definer set search_path = public as $$
+  select greatest(
+    (select sales_since from profiles where id = p_id),
+    (select max(at) from activity_log where user_id = p_id and action <> 'xem'),
+    (select max(updated_at) from units where updated_by = p_id))
+$$;
+
+-- chạy mỗi khi có người vào web (nhẹ, không cần lịch): hạ các Sales quá 15 ngày không cập nhật hàng
+create or replace function public.demote_idle_sales() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int := 0; r record;
+begin
+  for r in select id from profiles
+           where kind = 'sales' and role <> 'admin' and status = 'approved'
+             and coalesce(public.sales_last_work(id), created_at) < now() - interval '15 days'
+  loop
+    update profiles set kind = 'ctv', demoted_at = now() where id = r.id;
+    insert into activity_log(user_id, action, detail) values (r.id, 'ha_ctv', '15 ngày không cập nhật hàng: Sales → CTV');
+    n := n + 1;
+  end loop;
+  return n;
+end $$;
+grant execute on function public.demote_idle_sales() to authenticated;
+grant execute on function public.sales_last_work(uuid) to authenticated;

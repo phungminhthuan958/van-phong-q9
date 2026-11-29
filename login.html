@@ -20,7 +20,10 @@
 .tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;padding:10px 8px;font-family:var(--display);font-weight:600;color:var(--muted)}
 .tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--brass)}
 form{display:grid;gap:12px}
-.kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media (max-width:420px){.kinds{grid-template-columns:repeat(2,1fr)}}
+.ownerbox{border:1px solid rgba(214,167,92,.45);background:rgba(214,167,92,.08);border-radius:10px;padding:10px 12px;font-size:13.5px;display:grid;gap:8px}
+.ownerbox .acts{display:flex;gap:8px;flex-wrap:wrap}
 .kinds label{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;font-size:13px;cursor:pointer}
 .kinds input{position:absolute;opacity:0;width:1px;height:1px}
 .kinds label:has(input:checked){border-color:var(--brass);background:rgba(214,167,92,.12);font-weight:600}
@@ -37,8 +40,8 @@ form{display:grid;gap:12px}
     <h1>Văn phòng 3D và giỏ hàng Grand Park Q9</h1>
     <p>Đăng ký tài khoản để xem giỏ hàng căn hộ cập nhật mỗi ngày: giá, toà, tầng, hướng và tình trạng còn hàng.</p>
     <ul>
-      <li>Khách hàng và cộng tác viên xem giỏ hàng ngay sau khi đăng ký</li>
-      <li>Nhân viên chờ quản trị duyệt để vào phòng ban</li>
+      <li>Đăng ký xong là xem giỏ hàng ngay</li>
+      <li>Mỗi ngày chỉ cần đăng nhập một lần</li>
     </ul>
   </section>
 
@@ -51,21 +54,26 @@ form{display:grid;gap:12px}
       <div id="msg" class="msg" hidden></div>
 
       <form id="fIn">
-        <label class="f">Email<input id="inEmail" type="email" autocomplete="email" required></label>
+        <label class="f">Email<input id="inEmail" type="email" autocomplete="username" required></label>
         <label class="f">Mật khẩu<input id="inPass" type="password" autocomplete="current-password" required></label>
+        <label class="small" style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:left;margin:2px 0 4px;cursor:pointer"><input id="inKeep" type="checkbox" style="margin:3px 0 0;width:18px;height:18px;flex:none"> <span>Ghi nhớ máy này (máy làm việc của Admin / nhân viên phòng ban, không phải đăng nhập lại mỗi ngày)</span></label>
         <button class="btn primary" type="submit">Đăng nhập</button>
         <div class="small">Quên mật khẩu? <button class="linkbtn" type="button" id="forgot">Gửi email đặt lại</button></div>
       </form>
 
       <form id="fUp" hidden>
-        <div class="f">Bạn là
+        <div class="f">Bạn là ai?
           <div class="kinds">
             <label><input type="radio" name="kind" value="khach" checked>Khách hàng</label>
+            <label><input type="radio" name="kind" value="chunha">Chủ nhà</label>
+            <label><input type="radio" name="kind" value="sales">Sales</label>
             <label><input type="radio" name="kind" value="ctv">Cộng tác viên</label>
-            <label><input type="radio" name="kind" value="nhanvien">Nhân viên</label>
           </div>
         </div>
-        <label class="f" id="deptWrap" hidden>Phòng ban<select id="upDept"></select></label>
+        <label class="f" id="salesWrap">Sales đang làm việc với bạn (tên hoặc SĐT, nếu có)<input id="upSales" autocomplete="off" maxlength="120"></label>
+        <div class="ownerbox" id="salesBox" hidden><div>Tài khoản <b>Sales</b> được xem mã căn nên cần Admin duyệt. Đăng ký xong bạn chờ Admin duyệt rồi đăng nhập lại. Nếu cần vào ngay, bạn chọn Cộng tác viên (xem hàng, không xem mã căn).</div></div>
+        <div class="ownerbox" id="ownerBox" hidden><div>Bạn cần gửi căn để bán hoặc cho thuê? Liên hệ Admin qua Zalo hoặc số điện thoại <b id="ownPhone"></b>, kèm mã căn, giá và ảnh.</div>
+          <div class="acts"><a class="btn sm" id="ownZalo" target="_blank" rel="noopener">💬 Nhắn Zalo Admin</a><a class="btn sm" id="ownTel">📞 Gọi Admin</a></div></div>
         <label class="f">Họ và tên<input id="upName" autocomplete="name" required></label>
         <div class="row2">
           <label class="f">Số điện thoại<input id="upPhone" type="tel" autocomplete="tel" pattern="[0-9 +.]{9,15}" required></label>
@@ -81,16 +89,20 @@ form{display:grid;gap:12px}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script type="module">
-import { DEPTS } from "./data.js";
-import { sb, configured, currentProfile } from "./supa.js";
+import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261128a";
+import { CONTACT } from "./config.js";
 const $ = s => document.querySelector(s);
 const appUrl = new URL("app.html", location.href).href;
 function say(text, type="err"){ const m=$("#msg"); m.textContent=text; m.className="msg "+type; m.hidden=false; }
 function tab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#fIn").hidden=t!=="in"; $("#fUp").hidden=t!=="up"; $("#msg").hidden=true; }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
-DEPTS.forEach(d=>$("#upDept").insertAdjacentHTML("beforeend",`<option value="${d.id}">${d.name}</option>`));
-document.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change",()=>{$("#deptWrap").hidden=document.querySelector("[name=kind]:checked").value!=="nhanvien"}));
 
+$("#ownPhone").textContent=CONTACT.phone; $("#ownZalo").href="https://zalo.me/"+CONTACT.phone; $("#ownTel").href="tel:"+CONTACT.phone;
+const SALES_ID=salesRefFromLink();
+if(new URLSearchParams(location.search).get("dk")==="1"){ tab("up"); const kh=document.querySelector("[name=kind][value=khach]"); if(kh){kh.checked=true;kh.dispatchEvent(new Event("change"));} }
+if(SALES_ID){ $("#salesWrap").firstChild.textContent="Sales đang làm việc với bạn: đã ghi nhận theo link sales gửi (có thể ghi thêm nếu cần)"; }
+const kindNow=()=>document.querySelector("[name=kind]:checked").value;
+document.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change",()=>{ $("#salesWrap").hidden=kindNow()!=="khach"; $("#ownerBox").hidden=kindNow()!=="chunha"; $("#salesBox").hidden=kindNow()!=="sales"; }));
 if(!configured) say("Web chưa nối máy chủ đăng nhập. Đang ở chế độ xem thử, bấm Đăng nhập để vào xem.","warn");
 
 const VN = {
@@ -107,10 +119,12 @@ async function goIfApproved(){
   const p = await currentProfile();
   if(!p) return;
   if(p.status==="approved"){ let next="app.html"; try{ next=sessionStorage.getItem("afterLogin")||next; sessionStorage.removeItem("afterLogin"); }catch{} location.replace(next); }
-  else if(p.status==="pending") say("Tài khoản nhân viên của bạn đang chờ quản trị duyệt. Khi được duyệt bạn đăng nhập lại là vào được.","warn");
+  else if(p.status==="pending") say("Tài khoản Sales của bạn đã đăng ký xong và đang chờ Admin duyệt. Khi được duyệt, bạn đăng nhập lại là vào được. Cần gấp thì liên hệ Admin 0933114527.","warn");
   else { say("Tài khoản này đã bị khoá. Bạn liên hệ quản trị nhé."); await sb.auth.signOut(); }
 }
 if(configured) goIfApproved();
+// Nhớ sẵn email lần đăng nhập trước (không lưu mật khẩu: mật khẩu do trình duyệt tự nhớ nếu người dùng chọn Lưu)
+try { const em = localStorage.getItem("q9LastEmail"); if (em) { if (!$("#inEmail").value) $("#inEmail").value = em; $("#inKeep").checked = true; } } catch {}
 
 $("#fIn").addEventListener("submit", async e=>{
   e.preventDefault();
@@ -119,6 +133,8 @@ $("#fIn").addEventListener("submit", async e=>{
   const { error } = await sb.auth.signInWithPassword({ email:$("#inEmail").value.trim(), password:$("#inPass").value });
   delete f.dataset.busy; busy(f,false);
   if(error) return say(vn(error));
+  markLoginToday(); setKeepLogin($("#inKeep").checked);
+  try { localStorage.setItem("q9LastEmail", $("#inEmail").value.trim()); } catch {}
   goIfApproved();
 });
 $("#forgot").addEventListener("click", async ()=>{
@@ -132,15 +148,15 @@ $("#fUp").addEventListener("submit", async e=>{
   e.preventDefault();
   if(!configured) return say("Chế độ xem thử chưa đăng ký được. Khi web nối máy chủ thì đăng ký sẽ hoạt động.","warn");
   const f=e.currentTarget; if(f.dataset.busy) return; f.dataset.busy=1; busy(f,true);
-  const kind=document.querySelector("[name=kind]:checked").value;
+  const kind=kindNow();
   const { data, error } = await sb.auth.signUp({
     email:$("#upEmail").value.trim(), password:$("#upPass").value,
-    options:{ emailRedirectTo: appUrl, data:{ full_name:$("#upName").value.trim(), phone:$("#upPhone").value.trim(), kind, dept: kind==="nhanvien"?$("#upDept").value:null } }
+    options:{ emailRedirectTo: appUrl, data:{ full_name:$("#upName").value.trim(), phone:$("#upPhone").value.trim(), kind, sales_ref: kind==="khach"?$("#upSales").value.trim():null, sales_id: kind==="khach"&&SALES_ID?SALES_ID:null } }
   });
   delete f.dataset.busy; busy(f,false);
   if(error) return say(vn(error));
-  if(!data.session) say("Đăng ký xong. Bạn mở email và bấm link xác nhận để kích hoạt tài khoản."+(kind==="nhanvien"?" Sau đó chờ quản trị duyệt.":""),"ok");
-  else goIfApproved();
+  if(!data.session) say("Đăng ký xong. Bạn mở email và bấm link xác nhận để kích hoạt tài khoản."+(kind==="sales"?" Sau đó chờ Admin duyệt.":""),"ok");
+  else { markLoginToday(); goIfApproved(); }
 });
 </script>
 </body>

@@ -51,7 +51,14 @@ aside{background:var(--panel);border-left:1px solid var(--line);display:flex;fle
 .cart-head h2{margin:0;font-family:var(--display);font-size:18px;font-weight:600;display:flex;align-items:baseline;gap:8px}
 .cart-head h2 b{font-size:13px;font-weight:500;color:var(--muted);font-family:var(--body)}
 .sample{font-size:12px;color:var(--hold);background:rgba(226,178,74,.1);border:1px solid rgba(226,178,74,.35);border-radius:6px;padding:6px 8px}
-.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
+.filters[hidden]{display:none}
+.filters select{padding:6px 8px;font-size:13px}
+.qrow{display:flex;gap:6px}
+.qrow input{flex:1;min-width:0;padding:7px 10px;font-size:14px;border-color:rgba(214,167,92,.55)}
+.fbtn{flex:none;padding:0 12px;border-radius:8px;border:1px solid var(--line,#2c3e46);background:transparent;color:inherit;font-size:13px;cursor:pointer}
+.fbtn[aria-expanded="true"]{border-color:#d6a75c;color:#f0cf98}
+#fCount b{display:inline-block;margin-left:5px;min-width:17px;padding:0 4px;border-radius:9px;background:#d6a75c;color:#12212a;font-size:11px}
 select{font:inherit;color:var(--text);background:var(--ink);border:1px solid var(--line);border-radius:6px;padding:7px 8px;width:100%}
 label.f{display:grid;gap:3px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
 .tower-pill{display:flex;align-items:center;gap:8px;font-size:13px}
@@ -68,7 +75,7 @@ label.f{display:grid;gap:3px;font-size:11px;text-transform:uppercase;letter-spac
 .u-meta{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
 .u-meta b{color:var(--text);font-weight:500}
 .st{font-size:11px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid currentColor}
-.st.ok{color:var(--ok)} .st.hold{color:var(--hold)} .st.sold{color:var(--sold)}
+.st.ok{color:var(--ok)} .st.hold{color:var(--hold)} .st.sold,.st.rented{color:var(--sold)}
 .u-act{display:flex;gap:6px;flex-wrap:wrap}
 .btn{border-radius:6px;padding:6px 10px;font-size:12.5px;border:1px solid var(--line);background:transparent;text-decoration:none;color:var(--text);display:inline-flex;align-items:center}
 .btn.zalo{background:#0068ff;border-color:#0068ff;color:#fff;font-weight:600}
@@ -94,6 +101,7 @@ label.f{display:grid;gap:3px;font-size:11px;text-transform:uppercase;letter-spac
 .roles{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .roles li{font-size:12.5px;display:grid;gap:1px;padding-left:10px;border-left:2px solid var(--line)}
 .roles b{font-weight:600}
+.roles li.rg{border:0;padding:4px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--brass,#d6a75c)}
 .roles span{color:var(--muted)}
 .u-photos{position:relative;display:grid;grid-template-columns:2fr 1fr;gap:4px;height:150px;border-radius:8px;overflow:hidden;cursor:zoom-in}
 .u-photos.one{grid-template-columns:1fr}
@@ -139,6 +147,10 @@ details.dd[open]>summary{border-color:var(--brass)}
 .dd-menu .sep{height:1px;background:var(--line);margin:4px 6px}
 .dd-menu .danger{color:var(--sold)}
 .dd-menu i{font-style:normal;width:20px;text-align:center;flex:none}
+/* Bản nhẹ cho điện thoại: mở thẳng giỏ hàng, bấm "Xem 3D" mới hiện văn phòng */
+body.lite .stage{display:none}
+body.lite .views .chip[data-view]{display:none}
+@media (max-width:860px){body.lite .app{grid-template-rows:auto auto}}
 /* Điện thoại: không tự phóng to khi bấm vào ô chọn, không phóng to khi chạm 2 lần */
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 @media (max-width:860px){select,input{font-size:16px}}
@@ -149,14 +161,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <div class="app">
   <header>
     <div class="brand">Văn phòng 3D · Giỏ hàng Grand Park Q9
-      <small>Liên hệ: 0933114527 (gọi hoặc Zalo)</small></div>
+      <small id="hdrContact">Liên hệ Admin: 0933114527 (gọi hoặc Zalo)</small></div>
     <nav class="views" aria-label="Góc nhìn">
+      <button class="chip" id="liteBtn" type="button" hidden>🏢 Xem 3D</button>
       <button class="chip" data-view="lobby" aria-pressed="true">Sảnh đón</button>
-      <button class="chip" data-view="model" aria-pressed="false">Sa bàn dự án</button>
+      <button class="chip" data-view="model" aria-pressed="false">Logo 3D</button>
       <button class="chip" data-view="top" aria-pressed="false">Toàn cảnh</button>
       <details class="dd"><summary class="chip">Menu</summary><div class="dd-menu">
-        <button id="spin" aria-pressed="false"><i>⟳</i><span>Tự xoay sa bàn: tắt</span></button>
+        <button id="spin" aria-pressed="false"><i>⟳</i><span>Tự xoay phòng: tắt</span></button>
         <a id="manage" href="app.html" hidden><i>🗂️</i>Trang quản lý</a>
+        <button id="refCopy" hidden><i>🔗</i>Chép link giới thiệu của tôi</button>
         <button id="logout"><i>⎋</i>Đăng xuất</button></div></details>
     </nav>
   </header>
@@ -165,7 +179,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
     <canvas id="scene"></canvas>
     <div class="legend" id="legend"></div>
     <div class="tip" id="tip" hidden></div>
-    <div class="hint" id="hint">Kéo để xoay · cuộn/chụm để phóng to · bấm vào một căn trong giỏ hàng để xem vị trí trên sa bàn</div>
+    <div class="hint" id="hint">Kéo để xoay · cuộn/chụm để phóng to</div>
   </section>
 
   <aside aria-label="Bảng điều khiển">
@@ -177,12 +191,16 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
     <div id="cartPane" class="pane" hidden>
     <div class="cart-head">
       <h2>Căn giá tốt <b id="count"></b></h2>
+      <div class="sample" id="roleNote" hidden></div>
+      <div id="refBox" hidden style="display:flex;gap:6px;align-items:center;font-size:12px;color:var(--muted,#9fb3b0);margin:2px 0 6px"></div>
       <div class="sample" id="sampleNote">Dữ liệu mẫu để xem giao diện. Giá, mã căn và trạng thái chưa phải hàng thật.</div>
-      <div class="filters">
-        <label class="f">Phân khu<select id="fZone"><option value="">Tất cả</option></select></label>
-        <label class="f">Loại căn<select id="fType"><option value="">Tất cả</option></select></label>
-        <label class="f">Trạng thái<select id="fStatus"><option value="">Tất cả</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option></select></label>
-        <label class="f">Sắp xếp<select id="fSort"><option value="price">Giá tăng dần</option><option value="-price">Giá giảm dần</option><option value="area">Diện tích</option></select></label>
+      <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🔎 Tìm: 2pn rainbow dưới 3 tỷ…"><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
+      <div class="filters" id="fBox" hidden>
+        <select id="fZone" aria-label="Phân khu"><option value="">Mọi phân khu</option></select>
+        <select id="fType" aria-label="Loại căn"><option value="">Mọi loại căn</option></select>
+        <select id="fStatus" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select>
+        <select id="fPass" aria-label="Pass nhà"><option value="">🔑 Pass: tất cả</option><option value="1">🔑 Có pass</option><option value="0">Chưa có pass</option></select>
+        <select id="fSort" aria-label="Sắp xếp"><option value="price">Giá tăng dần</option><option value="-price">Giá giảm dần</option><option value="area">Diện tích</option></select>
       </div>
       <div class="tower-pill" id="towerPill" hidden>Đang lọc toà <b id="towerName"></b> <button id="clearTower">Bỏ lọc</button></div>
     </div>
@@ -197,29 +215,60 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus } from "./data.js?v=20261127";
-import { sb, requireApproved, loadUnits, signOut } from "./supa.js";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261129b";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
+if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
+if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
+/* Sales: hạn giữ quyền Sales còn bao nhiêu ngày (mỗi lần cập nhật / sửa hàng tự gia hạn lại 15 ngày) */
+if (sb && !me.demo && me.kind === "sales" && me.role !== "admin") sb.rpc("sales_last_work", { p_id: me.id }).then(({ data }) => {
+  if (!data) return; const left = Math.max(0, Math.ceil(15 - (Date.now() - new Date(data)) / 864e5));
+  const sl=document.querySelector("#salesLeft");if(sl){sl.textContent=` · Sales còn ${left} ngày`;sl.parentElement.title+=` · Quyền Sales còn ${left} ngày, mỗi lần cập nhật/sửa hàng tự gia hạn 15 ngày`;if(left<=3)sl.style.color="#f0a35e"}
+}, () => {});   // ghi lượt vào xem cho Admin theo dõi
 // Giỏ hàng văn phòng 3D chỉ hiện căn được đánh dấu "Giá tốt" ở trang Quản lý (căn đã bán thì ẩn).
-const SHOW = u => u.hot && u.status !== "sold";
+const XMAS=(()=>{const d=new Date(),m=d.getMonth(),day=d.getDate();return (m===10&&day>=25)||m===11||(m===0&&day<=6)})();   // trang trí Giáng sinh 25/11 - 6/1
+const SHOW = u => u.hot && !isDone(u.status) && !staleForHot(u);
 const IS_SAMPLE = !!me.demo;
-let UNITS = (IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,hot:i%3===0})) : (await loadUnits()) || []).filter(SHOW);
+const HIDE_CODE = ["ctv","khach","chunha"].includes(me.kind) && me.role!=="admin"; // Khách, chủ nhà, CTV không xem mã căn
+setHideCode(HIDE_CODE);
+// Sales/CTV gửi căn: bài đăng ghi SĐT của chính sales đó (không ghi Admin) để giữ khách cho sales.
+// Khách do sales giới thiệu: nút liên hệ trên web cũng là sales đó.
+const digits=v=>String(v||"").replace(/[^0-9]/g,"");
+const IS_SELLER = me.role!=="admin" && ["sales","ctv","nhanvien"].includes(me.kind);
+const SHARE_CONTACT = IS_SELLER ? { phone: digits(me.phone), facebook: CONTACT.facebook, label: "" } : { ...CONTACT, label: "Admin" };
+const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: digits(me.sales_phone), facebook: CONTACT.facebook, label: "Sales" + (me.sales_ref ? " " + me.sales_ref : "") } : { ...CONTACT, label: "Admin" };
+{const h=document.querySelector("#hdrContact");if(h)h.textContent=`Liên hệ ${VIEW_CONTACT.label}: ${VIEW_CONTACT.phone} (gọi hoặc Zalo)`;}
+
+if(!me.demo&&(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"))setShareRef(me.id);
+const RAW0 = IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,hot:i%3===0})) : (await loadUnits(HIDE_CODE)) || [];
+let UNITS = RAW0.filter(SHOW);
 
 /* ====== Giỏ hàng UI ====== */
 const $=s=>document.querySelector(s);
 $("#sampleNote").hidden=!IS_SAMPLE;
-if(matchMedia("(max-width:860px)").matches)$("#hint").textContent="Chạm một căn bên dưới để xem vị trí trên sa bàn";
-$("#manage").hidden=!(me.kind==="nhanvien"||me.role==="admin");
+{ const rn=$("#roleNote");
+  if(me.kind==="chunha"){rn.innerHTML=`Bạn cần gửi căn để bán hoặc cho thuê? Liên hệ Admin: <a href="https://zalo.me/${CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">Zalo ${CONTACT.phone}</a> hoặc <a href="tel:${CONTACT.phone}" style="color:var(--brass)">gọi ${CONTACT.phone}</a>, kèm mã căn, giá và ảnh.`;rn.hidden=false}
+  else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false}
+  else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
+/* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
+if(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"){
+  const link=refLink(me.id||"demo"),rb=$("#refBox"),copy=()=>copyText(link).then(()=>{const b=$("#refBtn");if(b){b.textContent="✓ Đã chép";setTimeout(()=>b.textContent="🔗 Chép link",1800)}});
+  rb.innerHTML=`<span style="flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="Gửi link này cho khách: khách đăng ký qua link sẽ gắn với bạn và thấy SĐT của bạn">🔗 Link giới thiệu<span id="refCount"></span><span id="salesLeft"></span></span><button class="btn sm" id="refBtn" type="button" style="padding:3px 9px;font-size:12px">Chép link</button>`;
+  rb.hidden=false;$("#refBtn").onclick=copy;$("#refCopy").hidden=false;$("#refCopy").onclick=copy;
+  if(sb&&!me.demo)sb.rpc("my_referrals").then(({data})=>{if(typeof data==="number")$("#refCount").textContent=` · ${data} khách`},()=>{});
+}
+if(matchMedia("(max-width:860px)").matches)$("#hint").textContent="Kéo để xoay · chụm để phóng to";
+$("#manage").hidden=!(["nhanvien","sales","ctv"].includes(me.kind)||me.role==="admin");
 $("#logout").addEventListener("click",signOut);
 const state={zone:"",type:"",status:"",sort:"price",tower:"",active:""};
 ZONES.forEach(z=>$("#fZone").insertAdjacentHTML("beforeend",`<option value="${z.id}">${z.name}</option>`));
 TYPES.forEach(t=>$("#fType").insertAdjacentHTML("beforeend",`<option>${t.n}</option>`));
-$("#legend").innerHTML=`<span style="color:var(--muted)">Sa bàn theo mặt bằng tổng thể, tỉ lệ gần đúng</span>`+ZONES.map(z=>`<span><i style="background:#${z.color.toString(16).padStart(6,"0")}"></i>${z.name}</span>`).join("");
+$("#legend").hidden=true;$("#legend").innerHTML=`<span style="color:var(--muted)">Sa bàn theo mặt bằng tổng thể, tỉ lệ gần đúng</span>`+ZONES.map(z=>`<span><i style="background:#${z.color.toString(16).padStart(6,"0")}"></i>${z.name}</span>`).join("");
 
 const escA=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function photosHtml(u){
   const p=u.photos||[]; if(!p.length) return "";
-  const img=(x,i)=>`<img src="${escA(x)}" alt="Ảnh căn ${escA(u.code)} số ${i+1}" loading="lazy">`;
+  const img=(x,i)=>`<img src="${escA(x)}" alt="Ảnh căn ${escA(shownCode(u))} số ${i+1}" loading="lazy">`;
   if(p.length<3) return `<div class="u-photos one" data-photos="${escA(u.code)}">${img(p[0],0)}${p.length>1?`<span class="more">+${p.length-1} ảnh</span>`:""}</div>`;
   return `<div class="u-photos" data-photos="${escA(u.code)}">${img(p[0],0)}<div class="side">${img(p[1],1)}${img(p[2],2)}${p.length>3?`<span class="more">+${p.length-3} ảnh</span>`:""}</div></div>`;
 }
@@ -229,8 +278,8 @@ function openAlbum(u,i=0){
   const p=u.photos||[]; if(!p.length) return;
   closeAlbum();
   LB={u,i,el:document.createElement("div")};
-  LB.el.className="lb"; LB.el.setAttribute("role","dialog"); LB.el.setAttribute("aria-label","Ảnh căn "+u.code);
-  LB.el.innerHTML=`<div class="lb-top"><div><b>${escA(u.code)}</b> <span class="u-zone" id="lbN"></span></div><button class="btn" id="lbX">Đóng</button></div>
+  LB.el.className="lb"; LB.el.setAttribute("role","dialog"); LB.el.setAttribute("aria-label","Ảnh căn "+shownCode(u));
+  LB.el.innerHTML=`<div class="lb-top"><div><b>${escA(shownCode(u))}</b> <span class="u-zone" id="lbN"></span></div><button class="btn" id="lbX">Đóng</button></div>
     <div class="lb-img"><img id="lbImg" alt=""></div>
     ${p.length>1?`<button class="lb-nav lb-prev" aria-label="Ảnh trước">‹</button><button class="lb-nav lb-next" aria-label="Ảnh sau">›</button>`:""}
     <div class="lb-dots">${p.length>1?p.map((x,k)=>`<img src="${escA(x)}" data-k="${k}" alt="">`).join(""):""}</div>`;
@@ -245,33 +294,33 @@ function openAlbum(u,i=0){
   LB.el.addEventListener("touchend",e=>{if(x0==null)return;const dx=e.changedTouches[0].clientX-x0;if(Math.abs(dx)>40)goAlbum(dx<0?1:-1);x0=null});
   LB.i=i; drawAlbum(); LB.el.querySelector("#lbX").focus();
 }
-function drawAlbum(){const p=LB.u.photos;LB.el.querySelector("#lbImg").src=p[LB.i];LB.el.querySelector("#lbImg").alt=`Ảnh ${LB.i+1} căn ${LB.u.code}`;LB.el.querySelector("#lbN").textContent=`· ảnh ${LB.i+1}/${p.length}`;LB.el.querySelectorAll(".lb-dots img").forEach((d,k)=>d.classList.toggle("on",k===LB.i))}
+function drawAlbum(){const p=LB.u.photos;LB.el.querySelector("#lbImg").src=p[LB.i];LB.el.querySelector("#lbImg").alt=`Ảnh ${LB.i+1} căn ${shownCode(LB.u)}`;LB.el.querySelector("#lbN").textContent=`· ảnh ${LB.i+1}/${p.length}`;LB.el.querySelectorAll(".lb-dots img").forEach((d,k)=>d.classList.toggle("on",k===LB.i))}
 function goAlbum(d){const n=LB.u.photos.length;LB.i=(LB.i+d+n)%n;drawAlbum()}
 function closeAlbum(){if(!LB)return;LB.el.remove();LB=null;document.body.style.overflow=""}
 addEventListener("keydown",e=>{if(!LB)return;if(e.key==="Escape")closeAlbum();if(e.key==="ArrowRight")goAlbum(1);if(e.key==="ArrowLeft")goAlbum(-1)});
-function msgFor(u){return `Chào anh/chị, em quan tâm căn ${u.code} (${zoneOf(u.zone).name}, ${u.type}, ${u.area}m², ${fmtPrice(u.price,u.deal)}). Anh/chị tư vấn giúp em nhé.`}
+function msgFor(u){return HIDE_CODE?`Chào anh/chị, em có khách quan tâm căn ở Toà ${u.tower} (${zoneOf(u.zone).name}, ${u.type}, ${u.area}m², ${fmtPrice(u.price,u.deal)}). Link căn: ${unitLink(u)}`:`Chào anh/chị, em quan tâm căn ${u.code} (${zoneOf(u.zone).name}, ${u.type}, ${u.area}m², ${fmtPrice(u.price,u.deal)}). Anh/chị tư vấn giúp em nhé.`}
 function render(){
-  let rows=UNITS.filter(u=>(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower));
+  const qf=makeSearch(state.q||"",shownCode);
+  let rows=UNITS.filter(u=>qf(u)&&(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1")));
   const k=state.sort.replace("-",""), d=state.sort.startsWith("-")?-1:1;
   rows.sort((a,b)=>(a[k]-b[k])*d);
   const avail=rows.filter(u=>u.status==="ok").length;
   $("#count").textContent=`${rows.length} căn · ${avail} còn hàng`;
-  if(!UNITS.length){$("#list").innerHTML=`<div class="empty">Hiện chưa có căn giá tốt.<br>Nhắn Zalo <a href="https://zalo.me/${CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">${CONTACT.phone}</a> để nhận giỏ hàng đầy đủ.</div>`;return}
+  if(!UNITS.length){$("#list").innerHTML=`<div class="empty">Hiện chưa có căn giá tốt.<br>Nhắn Zalo <a href="https://zalo.me/${VIEW_CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">${VIEW_CONTACT.phone}</a> để nhận giỏ hàng đầy đủ.</div>`;return}
   $("#towerPill").hidden=!state.tower; $("#towerName").textContent=state.tower;
   $("#list").innerHTML=rows.length?rows.map(u=>`
-    <article class="unit ${u.status==="sold"?"sold-out":""} ${state.active===u.code?"active":""}" data-code="${u.code}">
-      <div class="u-top"><div><div class="u-code">${u.code}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div></div>
+    <article class="unit ${isDone(u.status)?"sold-out":""} ${state.active===u.code?"active":""}" data-code="${u.code}">
+      <div class="u-top"><div><div class="u-code">${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div></div>
         <div class="u-price">${u.deal==="thue"?"Cho thuê · ":""}${fmtPrice(u.price,u.deal)}</div></div>
       ${photosHtml(u)}
       <div class="u-meta"><span><b>${u.type}</b></span><span><b>${u.area}</b> m²</span><span>Tầng <b>${u.floor}</b></span>
-        <span>BC <b>${u.dir}</b></span><span>View <b>${u.view}</b></span>${u.deal==="thue"?"":`<span>~<b>${Math.round(u.price*1000/u.area)}</b> tr/m²</span>`}<span>${u.furnish}</span>
-        <span class="st ${u.status}">${ST[u.status]}</span></div>
+        <span>BC <b>${u.dir}</b></span><span>View <b>${u.view}</b></span>${u.deal==="thue"?"":`<span>≈ <b>${Math.round(u.price*1000/u.area)}</b> tr/m²</span>`}<span>${u.furnish}</span>
+        <span class="st ${u.status}">${stOf(u.status,u.deal)}</span>${u.has_pass?`<span class="st ok" title="Có pass, xem nhà dễ dàng">🔑 Có pass · xem nhà dễ</span>`:""}</div>
       <div class="u-act">
-        <button class="btn" data-show="${u.code}">Xem trên sa bàn</button>
-        ${u.status==="sold"?"":`<details class="dd"><summary class="btn zalo">Liên hệ tư vấn</summary><div class="dd-menu">
-          <a href="https://zalo.me/${CONTACT.phone}" target="_blank" rel="noopener" data-copy="${u.code}"><i>💬</i>Nhắn Zalo ${CONTACT.phone}</a>
-          <a href="${CONTACT.facebook}" target="_blank" rel="noopener" data-copy="${u.code}"><i>✉️</i>Nhắn Messenger</a>
-          <a href="tel:${CONTACT.phone}"><i>📞</i>Gọi ${CONTACT.phone}</a>
+        ${isDone(u.status)?"":`<details class="dd"><summary class="btn zalo">Liên hệ tư vấn</summary><div class="dd-menu">
+          <a href="https://zalo.me/${VIEW_CONTACT.phone}" target="_blank" rel="noopener" data-copy="${u.code}"><i>💬</i>Nhắn Zalo ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
+          <a href="${VIEW_CONTACT.facebook}" target="_blank" rel="noopener" data-copy="${u.code}"><i>✉️</i>Nhắn Messenger</a>
+          <a href="tel:${VIEW_CONTACT.phone}"><i>📞</i>Gọi ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
           <button data-copyonly="${u.code}"><i>📋</i>Chép tin nhắn hỏi căn này</button></div></details>`}
         <details class="dd"><summary class="btn">Chia sẻ</summary><div class="dd-menu">
           <button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
@@ -285,35 +334,43 @@ function copy(text){ copyText(text).then(ok=>toast(ok?"Đã chép tin nhắn, d�
 initMenus();
 $("#list").addEventListener("click",e=>{
   const sh=e.target.closest("[data-share]");
-  if(sh){shareUnit(UNITS.find(x=>x.code===sh.dataset.code),CONTACT,sh.dataset.share,toast);return}
+  if(sh){shareUnit(UNITS.find(x=>x.code===sh.dataset.code),SHARE_CONTACT,sh.dataset.share,toast);return}
   if(e.target.closest("summary")||(e.target.closest(".dd-menu")&&!e.target.closest("[data-copy],[data-copyonly]")))return;
   const ph=e.target.closest("[data-photos]");
-  if(ph){const u=UNITS.find(x=>x.code===ph.dataset.photos);const imgs=[...ph.querySelectorAll("img")];const k=Math.max(0,imgs.indexOf(e.target));openAlbum(u,k);showUnit(u);return}
+  if(ph){const u=UNITS.find(x=>x.code===ph.dataset.photos);const imgs=[...ph.querySelectorAll("img")];const k=Math.max(0,imgs.indexOf(e.target));openAlbum(u,k);return}
   const c=e.target.closest("[data-copy],[data-copyonly],[data-show]");
   if(!c){const card=e.target.closest(".unit");if(card)showUnit(UNITS.find(x=>x.code===card.dataset.code));return}
   const code=c.dataset.copy||c.dataset.copyonly||c.dataset.show, u=UNITS.find(x=>x.code===code);
   if(c.dataset.show){showUnit(u);return}
   copy(msgFor(u));
 });
-["zone","type","status","sort"].forEach(k=>$("#f"+k[0].toUpperCase()+k.slice(1)).addEventListener("change",e=>{state[k]=e.target.value;render();highlight()}));
+$("#fQ").addEventListener("input",e=>{state.q=e.target.value;render();highlight()});
+$("#fToggle").addEventListener("click",e=>{const box=$("#fBox"),open=box.hidden;box.hidden=!open;e.currentTarget.setAttribute("aria-expanded",open)});
+const fCount=()=>{const n=["#fZone","#fType","#fStatus","#fPass"].filter(s=>$(s).value).length+($("#fSort").value!=="price"?1:0);$("#fCount").innerHTML=n?`<b>${n}</b>`:""};
+["#fZone","#fType","#fStatus","#fPass","#fSort"].forEach(s=>$(s).addEventListener("change",fCount));
+["zone","type","status","pass","sort"].forEach(k=>$("#f"+k[0].toUpperCase()+k.slice(1)).addEventListener("change",e=>{state[k]=e.target.value;render();highlight()}));
 $("#clearTower").addEventListener("click",()=>{state.tower="";state.active="";render();highlight()});
 render();
 
 function showTab(t){document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));$("#deptPane").hidden=t!=="dept";$("#cartPane").hidden=t!=="cart"}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
-function renderDepts(){$("#deptList").innerHTML=DEPTS.map(d=>`<article class="dept ${state.dept===d.id?"active":""}" id="d-${d.id}">
+function renderDepts(){$("#deptList").innerHTML=`<article class="dept ${state.dept==="led"?"active":""}" id="d-led">
+  <div class="d-top"><i style="background:#ffb03a"></i><span class="d-name">Bảng điện tử</span><span class="u-zone">Căn giá tốt</span></div>
+  <p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>
+  <div class="u-act"><button class="btn" data-go="led">Đi tới bảng điện tử</button></div></article>`+DEPTS.map(d=>`<article class="dept ${state.dept===d.id?"active":""}" id="d-${d.id}">
   <div class="d-top"><i style="background:${hex(d.color)}"></i><span class="d-name">${d.name}</span><span class="u-zone">${d.roles.length} vị trí</span></div>
   <p class="d-desc">${d.desc}</p>
-  <ul class="roles">${d.roles.map(r=>`<li><b>${r.t}</b><span>${r.d}</span></li>`).join("")}</ul>
+  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li><b>${k+1}. ${r.t}</b><span>${r.d}</span></li>`).join("")}</ul>
   <div class="u-act"><button class="btn" data-go="${d.id}">Đi tới phòng</button></div></article>`).join("")}
-$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b)focusDept(b.dataset.go)});
+$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(document.body.classList.contains("lite"))setLite(false);b.dataset.go==="led"?focusLed():focusDept(b.dataset.go)}});
 renderDepts();
 
 /* ====== Văn phòng 3D ====== */
 const canvas=$("#scene");
-const renderer=new THREE.WebGLRenderer({canvas,antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const MOBILE=matchMedia("(max-width:860px)").matches;
+const renderer=new THREE.WebGLRenderer({canvas,antialias:!MOBILE});
+renderer.setPixelRatio(Math.min(devicePixelRatio,MOBILE?1.5:2));
+renderer.shadowMap.enabled=!MOBILE; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene(); scene.background=new THREE.Color(0x0f1a1f); scene.fog=new THREE.Fog(0x0f1a1f,28,55);
 const camera=new THREE.PerspectiveCamera(50,1,.1,200);
@@ -351,18 +408,157 @@ box(.06,5.6,20,glass,13,2.8,0).castShadow=false;
 /* Vân gỗ tường sau */
 for(let i=0;i<26;i++) box(.5,5.4,.08,M(i%2?0x6b4a2f:0x5d4029,{roughness:.6}),-12.5+i*1,2.8,-9.86);
 
-/* Màn hình lớn trên tường */
-const avail=UNITS.filter(u=>u.status==="ok").length;
-const screenTex=textTex([
-  {t:"CĂN GIÁ TỐT HÔM NAY",s:54,x:60,y:110},
-  {t:UNITS.length?`${avail} căn giá tốt`:"Đang cập nhật",s:110,x:60,y:250,c:"#e8efe9",w:700},
-  {t:`${ZONES.length} phân khu · Grand Park Q9 ${IS_SAMPLE?"(dữ liệu mẫu)":""}`,s:38,x:60,y:330,c:"#93a9a6",w:400},
-  {t:"Quét QR / nhắn Zalo để nhận bảng giá mới nhất",s:36,x:60,y:440,c:"#d6a75c",w:500}]);
-box(7.3,3.7,.12,M(0x050708),0,2.55,-9.7);
-const scr=new THREE.Mesh(new THREE.PlaneGeometry(7,3.5),new THREE.MeshBasicMaterial({map:screenTex}));scr.position.set(0,2.55,-9.62);scene.add(scr);
+/* Màn hình LED lớn trên tường: bên trái tổng quan, bên phải danh sách căn giá tốt chạy từ dưới lên.
+   Mã căn theo đúng quyền người xem: Admin/Sales/nhân viên thấy mã đầy đủ, khách/chủ nhà/CTV chỉ thấy toà (shownCode). */
+const SCR_W=15,SCR_H=4.7,SCR_Y=3.5;
+const scrCanvas=document.createElement("canvas");scrCanvas.width=2048;scrCanvas.height=Math.round(2048*SCR_H/SCR_W);
+const screenTex=new THREE.CanvasTexture(scrCanvas);screenTex.encoding=THREE.sRGBEncoding;screenTex.anisotropy=8;
+// vùng danh sách chạy (tính theo điểm ảnh trên màn hình)
+const LX=640,LY=132,LW=2048-LX-36,LBOT=scrCanvas.height-104,LH=LBOT-LY,ROW=74;
+const listCanvas=document.createElement("canvas");listCanvas.width=LW;listCanvas.height=LH;
+const listTex=new THREE.CanvasTexture(listCanvas);listTex.encoding=THREE.sRGBEncoding;listTex.wrapT=THREE.RepeatWrapping;listTex.anisotropy=8;
+const COLS=[["Mã / Toà",0],["Khu",250],["Loại",560],["m²",720],["Tầng",830],["View",990],["Giá",LW-24]];
+const ledGrid=(g,w,h,a=.38)=>{g.fillStyle=`rgba(4,6,7,${a})`;for(let x=0;x<w;x+=4)g.fillRect(x,0,1,h);for(let y=0;y<h;y+=4)g.fillRect(0,y,w,1)};
+let scrSig="";
+function drawScreen(){
+  const W=scrCanvas.width,H=scrCanvas.height,g=scrCanvas.getContext("2d");
+  const live=UNITS.filter(u=>!isDone(u.status)),ban=live.filter(u=>u.deal!=="thue"),thue=live.filter(u=>u.deal==="thue");
+  const vnDay=d=>new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Ho_Chi_Minh"}),today=vnDay(Date.now());
+  const fresh=live.filter(u=>u.created_at&&vnDay(u.created_at)===today).length,pass=live.filter(u=>u.has_pass).length;
+  const sig=JSON.stringify([live.map(u=>u.id+u.price+u.status+u.has_pass),today,new Date().getHours(),new Date().getMinutes()>>4]);if(sig===scrSig&&!cgDirty)return;scrSig=sig;cgDirty=false;
+  if(cgNow){drawCongrat(g,W,H);return}
+  const F=(w,px)=>`${w} ${px}px Lexend, 'Be Vietnam Pro', sans-serif`;
+  g.fillStyle="#06090b";g.fillRect(0,0,W,H);
+  g.fillStyle="#d6a75c";g.fillRect(0,0,W,8);
+  // cột trái: tổng quan
+  g.textBaseline="alphabetic";g.textAlign="left";
+  g.fillStyle="#ffb03a";g.font=F(600,42);g.fillText("CĂN GIÁ TỐT HÔM NAY",60,104);
+  g.fillStyle="#fff3dc";g.font=F(700,190);const n=live.length?String(live.length):"…";g.fillText(n,52,318);
+  const nw=g.measureText(n).width;g.font=F(500,66);g.fillText("căn",72+nw,318);
+  g.font=F(400,44);g.fillStyle="#b9c9c6";g.fillText(`${ban.length} bán · ${thue.length} cho thuê`,60,396);
+  let y=466;
+  if(fresh){g.fillStyle="#6fe0a8";g.fillText(`+${fresh} căn mới hôm nay`,60,y);y+=60}
+  if(pass){g.fillStyle="#b9c9c6";g.fillText(`${pass} căn có pass, xem ngay`,60,y);y+=60}
+  g.font=F(400,36);if(XMAS){g.fillStyle="#ff6b6b";g.fillText("★ Giáng sinh an lành ★",60,Math.max(y,H-150))}else{g.fillStyle="#6f8583";g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150))}
+  g.fillStyle="rgba(232,239,233,.14)";g.fillRect(LX-30,40,3,H-150);
+  // tiêu đề cột danh sách
+  g.font=F(600,34);g.fillStyle="#d6a75c";
+  COLS.forEach(([t,x],i)=>{g.textAlign=i===COLS.length-1?"right":"left";g.fillText(t.toUpperCase(),LX+x+(i===COLS.length-1?0:16),104)});g.textAlign="left";
+  g.fillStyle="rgba(214,167,92,.4)";g.fillRect(LX,LY-12,LW,3);
+  // dải dưới
+  g.fillStyle="#101d23";g.fillRect(0,H-96,W,96);
+  const t=new Date().toLocaleString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"});
+  g.fillStyle="#9fb3b0";g.font=F(400,36);g.fillText(`Cập nhật ${t}${IS_SAMPLE?" · dữ liệu mẫu":""}`,60,H-36);
+  g.fillStyle="#ffb03a";g.font=F(600,44);g.textAlign="right";g.fillText(`Gọi / Zalo ${VIEW_CONTACT.phone}`,W-60,H-34);g.textAlign="left";
+  ledGrid(g,W,H,.22);
+  screenTex.needsUpdate=true;
+  drawList(live);
+}
+/* Chúc mừng giao dịch: căn vừa chuyển sang Đã bán / Đã cho thuê thì mỗi tài khoản thấy 1 lần trên màn hình LED.
+   Người được chúc là 1 vị trí trong văn phòng 3D (không bao giờ là Admin), chọn theo mã căn nên mọi máy thấy cùng 1 người. */
+let cgNow=null,cgDirty=false;const cgQueue=[];
+// người được chúc: 1 người bất kỳ (anh/chị/em + tên), không bao giờ là Admin
+const CG_MEN=["Minh","Hoàng","Quân","Tuấn","Phúc","Khang","Long","Đạt","Huy","Nam","Bảo","Khoa","Trí","Vinh","Tài","Hải"],CG_WOMEN=["Linh","Trang","Ngọc Anh","Thảo","Vy","Hương","Mai","Nhi","Hà","Yến","My","Thư","Diệp","Quỳnh","Ngân","Tâm"];
+const CG_KEY="q9Congrats:"+(me.id||"demo");
+let cgSeen=[];try{cgSeen=JSON.parse(localStorage.getItem(CG_KEY)||"[]")}catch{}
+function drawCongrat(g,W,H){
+  const {u,a}=cgNow,F=(w,px)=>`${w} ${px}px Lexend, 'Be Vietnam Pro', sans-serif`;
+  const gr=g.createLinearGradient(0,0,0,H);gr.addColorStop(0,"#1a1206");gr.addColorStop(1,"#06090b");g.fillStyle=gr;g.fillRect(0,0,W,H);
+  g.fillStyle="#d6a75c";g.fillRect(0,0,W,8);g.fillRect(0,H-8,W,8);
+  // pháo giấy
+  let s=7;const r=()=>{s=(s*16807)%2147483647;return s/2147483647};
+  ["#ffb03a","#6fe0a8","#7fd3ff","#ff7a7a","#fff3dc"].forEach(c=>{g.fillStyle=c;for(let i=0;i<26;i++){const x=r()*W,y=r()*H;if(x>260&&x<W-260&&y>60&&y<H-60)continue;g.fillRect(x,y,10+r()*14,6+r()*8)}});
+  g.textAlign="center";g.textBaseline="alphabetic";
+  g.fillStyle="#ffb03a";g.font=F(700,104);g.shadowColor="rgba(255,150,40,.8)";g.shadowBlur=24;g.fillText("★ CHÚC MỪNG ★",W/2,128);g.shadowBlur=0;
+  const who=cgNow.who,khu=zoneOf(u.zone).name.replace(/^The /,""),act=u.status==="rented"?"cho thuê":"bán";
+  g.fillStyle="#fff3dc";g.font=F(600,76);g.fillText(`${who.hon} ${who.name}`,W/2,226);
+  g.fillStyle="#d9e4e1";g.font=F(400,48);g.fillText(`giao dịch thành công (${act}) căn ${shownCode(u)} · ${u.type} ${u.area}m² · ${khu}`,W/2,312);
+  g.fillStyle="#ffb03a";g.font=F(700,64);g.fillText(`với giá ${fmtPrice(u.price,u.deal)}`,W/2,398);
+  g.fillStyle="#d6a75c";g.fillRect(W/2-260,450,520,3);
+  g.fillStyle="#fff3dc";g.font=F(600,46);g.fillText("Minh Thuận Group - Đồng Hành Trọn Niềm Tin",W/2,520);
+  g.fillStyle="#9fb3b0";g.font=`italic ${F(400,36)}`;g.fillText("“Hạt giống hạnh phúc của ngày mai được gieo trồng từ những bước chân nỗ lực bắt đầu ngày hôm nay”",W/2,586);
+  g.textAlign="left";ledGrid(g,W,H,.22);screenTex.needsUpdate=true;
+}
+function checkDeals(list){
+  if(IS_SAMPLE||!list)return;
+  const lim=Date.now()-3*864e5,staff=AGENTS.filter(x=>x.role&&!/admin|quản trị/i.test(x.role));
+  list.filter(u=>isDone(u.status)&&u.updated_at&&+new Date(u.updated_at)>lim&&!cgSeen.includes(u.id)&&cgNow?.u.id!==u.id&&!cgQueue.some(q=>q.u.id===u.id))
+    .forEach(u=>{let h=0;for(const c of String(u.id))h=(h*31+c.charCodeAt(0))>>>0;
+      const male=h%2===0,list=male?CG_MEN:CG_WOMEN,name=list[(h>>>3)%list.length],hon=(h>>>7)%3===0?"Em":male?"Anh":"Chị";
+      cgQueue.push({u,a:staff.length?staff[h%staff.length]:null,who:{hon,name}})});
+  nextCongrat();
+}
+/* Âm thanh chúc mừng: kèn ta-da + pháo hoa, tự tạo bằng Web Audio (không tải file).
+   Trình duyệt chặn tiếng khi chưa bấm vào trang: lúc đó tiếng sẽ phát ngay khi người xem bấm/chạm lần đầu. */
+let actx=null,cheerWait=false;
+function playCheer(){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)()}catch{return}
+  if(actx.state!=="running"){actx.resume().catch(()=>{});if(actx.state!=="running"){cheerWait=true;return}}
+  const t0=actx.currentTime+.05,out=actx.createGain();out.gain.value=.5;out.connect(actx.destination);
+  const tone=(f,t,d,type="triangle",v=.35)=>{const o=actx.createOscillator(),g=actx.createGain();o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(out);o.start(t);o.stop(t+d+.05)};
+  // kèn: ta ta ta taaa
+  [[523,0,.18],[659,.16,.18],[784,.32,.18],[1047,.5,1.1]].forEach(([f,t,d])=>{tone(f,t0+t,d);tone(f*2,t0+t,d*.8,"square",.05)});
+  [523,659,784].forEach(f=>tone(f,t0+.5,1.2,"sine",.18));
+  // pháo hoa: tiếng rít bay lên rồi nổ lép bép
+  const noise=d=>{const b=actx.createBuffer(1,actx.sampleRate*d,actx.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=Math.random()*2-1;return b};
+  [1.3,1.9,2.4,3.0,3.5].forEach((t,i)=>{const T=t0+t;
+    const w=actx.createOscillator(),wg=actx.createGain();w.type="sine";w.frequency.setValueAtTime(700,T-.45);w.frequency.exponentialRampToValueAtTime(2400,T);
+    wg.gain.setValueAtTime(.05,T-.45);wg.gain.linearRampToValueAtTime(0,T);w.connect(wg);wg.connect(out);w.start(T-.45);w.stop(T);
+    const n=actx.createBufferSource(),f=actx.createBiquadFilter(),g=actx.createGain();n.buffer=noise(1.2);f.type="lowpass";f.frequency.value=900+i*300;
+    g.gain.setValueAtTime(.9,T);g.gain.exponentialRampToValueAtTime(.001,T+1.1);n.connect(f);f.connect(g);g.connect(out);n.start(T);
+    for(let k=0;k<8;k++){const c=actx.createBufferSource(),cg=actx.createGain(),ct=T+.15+Math.random()*.8;c.buffer=noise(.03);cg.gain.value=.25;c.connect(cg);cg.connect(out);c.start(ct)}});
+}
+const unlockCheer=()=>{if(cheerWait&&cgNow){cheerWait=false;playCheer()}else if(actx&&actx.state!=="running")actx.resume().catch(()=>{})};
+["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,unlockCheer,{passive:true}));
+function nextCongrat(){
+  if(cgNow||!cgQueue.length)return;
+  cgNow=cgQueue.shift();cgNow.until=performance.now()+12000;
+  cgSeen.push(cgNow.u.id);cgSeen=cgSeen.slice(-300);try{localStorage.setItem(CG_KEY,JSON.stringify(cgSeen))}catch{}
+  listPlane.visible=false;
+  if(cgNow.a){const t=label(`★ ${cgNow.who.hon} ${cgNow.who.name} vừa chốt!`,"#ffb03a",true);t.position.y=2.45;t.scale.multiplyScalar(.8);cgNow.a.h.add(t);cgNow.tag=t}
+  cgDirty=true;drawScreen();playCheer();
+}
+function endCongrat(){
+  if(cgNow.tag)cgNow.tag.parent?.remove(cgNow.tag);
+  cgNow=null;listPlane.visible=true;cgDirty=true;drawScreen();setTimeout(nextCongrat,1500);
+}
+function drawList(live){
+  const tang=f=>f==null?"-":f<10?"Thấp":f<20?"Trung":"Cao";
+  const rows=[...live].sort((a,b)=>(a.deal==="thue")-(b.deal==="thue")||a.zone.localeCompare(b.zone)||a.price-b.price);
+  const need=Math.max(LH,rows.length*ROW+ROW);   // thêm 1 dòng trống giữa 2 vòng chạy
+  if(listCanvas.height!==need)listCanvas.height=need;
+  const g=listCanvas.getContext("2d"),F=(w,px)=>`${w} ${px}px Lexend, 'Be Vietnam Pro', sans-serif`;
+  g.fillStyle="#06090b";g.fillRect(0,0,LW,need);g.textBaseline="middle";
+  if(!rows.length){g.fillStyle="#6f8583";g.font=F(400,42);g.fillText("Đang cập nhật giỏ hàng",16,ROW/2)}
+  const fit=(txt,max)=>{let s=txt;while(s.length>1&&g.measureText(s).width>max)s=s.slice(0,-2)+"…";return s};
+  rows.forEach((u,i)=>{const y=i*ROW,cy=y+ROW/2;
+    if(i%2){g.fillStyle="rgba(255,255,255,.035)";g.fillRect(0,y,LW,ROW)}
+    g.font=F(600,38);g.fillStyle=u.deal==="thue"?"#7fd3ff":"#fff3dc";g.fillText(fit(shownCode(u),220),16,cy);
+    g.font=F(400,38);g.fillStyle="#d9e4e1";
+    g.fillText(fit(zoneOf(u.zone).name.replace(/^The /,""),290),COLS[1][1]+16,cy);
+    g.fillText(u.type,COLS[2][1]+16,cy);g.fillText(String(u.area),COLS[3][1]+16,cy);g.fillText(tang(u.floor),COLS[4][1]+16,cy);
+    g.fillStyle="#9fb3b0";g.fillText(fit((u.view||"-")+(u.has_pass?" · pass":""),COLS[6][1]-COLS[5][1]-260),COLS[5][1]+16,cy);
+    g.font=F(700,42);g.fillStyle="#ffb03a";g.textAlign="right";g.fillText(fmtPrice(u.price,u.deal).replace(" tr/tháng"," tr"),COLS[6][1],cy);g.textAlign="left";
+  });
+  ledGrid(g,LW,need,.3);
+  listTex.repeat.y=LH/need;listTex.offset.y=1-listTex.repeat.y;listTex.needsUpdate=true;
+  listTex.userData.scroll=rows.length*ROW+ROW>LH;   // ít căn, vừa màn hình thì đứng yên
+}
+let listPlane;
+drawScreen();
+box(SCR_W+.3,SCR_H+.3,.12,M(0x050708),0,SCR_Y,-9.7);
+box(SCR_W+.38,.03,.14,M(0xd6a75c,{metalness:.7,roughness:.3}),0,SCR_Y+SCR_H/2+.16,-9.69);
+const scr=new THREE.Mesh(new THREE.PlaneGeometry(SCR_W,SCR_H),new THREE.MeshBasicMaterial({map:screenTex}));scr.position.set(0,SCR_Y,-9.62);scene.add(scr);
+{ // tấm danh sách chạy, nằm đè đúng vùng bên phải màn hình
+  const k=SCR_W/scrCanvas.width,w=LW*k,h=LH*k,cx=-SCR_W/2+(LX+LW/2)*k,cy=SCR_Y+SCR_H/2-(LY+LH/2)*k;
+  listPlane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:listTex}));listPlane.position.set(cx,cy,-9.615);scene.add(listPlane);
+}
+setInterval(drawScreen,60000);
 
-/* ====== Logo Minh Thuận Group: bảng hiệu 3D nổi khối ====== */
+/* ====== Logo Minh Thuận Group (vẽ bằng nét vector, dùng ở quầy lễ tân) ====== */
 try{await Promise.race([Promise.all(["400 168px Lexend","400 78px Lexend"].map(f=>document.fonts.load(f))),new Promise(r=>setTimeout(r,2500))])}catch{}
+scrSig="";drawScreen();   // vẽ lại khi font đã tải xong
 // Vẽ lại logo bằng nét vector để bảng hiệu sắc nét ở mọi cỡ. dark=true: chữ tối (nền sáng), false: chữ sáng (tường gỗ tối)
 function logoCanvas(dark,solid){
   const c=document.createElement("canvas");c.width=2048;c.height=640;const g=c.getContext("2d");
@@ -383,24 +579,6 @@ function logoCanvas(dark,solid){
   return c;
 }
 const canvasTex=c=>{const t=new THREE.CanvasTexture(c);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t};
-{
-  const W=4.5,H=W*640/2048,Y=5.2,N=14,STEP=.006;
-  // tấm nền tối viền đồng, nổi khỏi tường; logo nổi thêm một lớp nữa phía trước
-  box(5.3,1.5,.08,M(0x111b20,{roughness:.35,metalness:.3}),0,Y,-9.78);
-  box(5.38,.03,.1,M(0xd6a75c,{metalness:.7,roughness:.3}),0,Y+.765,-9.78);box(5.38,.03,.1,M(0xd6a75c,{metalness:.7,roughness:.3}),0,Y-.765,-9.78);
-  box(.03,1.56,.1,M(0xd6a75c,{metalness:.7,roughness:.3}),-2.675,Y,-9.78);box(.03,1.56,.1,M(0xd6a75c,{metalness:.7,roughness:.3}),2.675,Y,-9.78);
-  const Z=-9.70;
-  const front=canvasTex(logoCanvas(false)), side=canvasTex(logoCanvas(false,"#6e5229"));
-  // quầng sáng ấm phía sau bảng hiệu
-  const gc=document.createElement("canvas");gc.width=gc.height=256;const gg=gc.getContext("2d"),gr=gg.createRadialGradient(128,128,10,128,128,128);
-  gr.addColorStop(0,"rgba(255,196,120,.55)");gr.addColorStop(1,"rgba(255,196,120,0)");gg.fillStyle=gr;gg.fillRect(0,0,256,256);
-  const halo=new THREE.Mesh(new THREE.PlaneGeometry(W*1.25,H*2.1),new THREE.MeshBasicMaterial({map:canvasTex(gc),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending}));
-  halo.position.set(0,Y,Z+.002);scene.add(halo);
-  const sideM=new THREE.MeshBasicMaterial({map:side,alphaTest:.45});
-  for(let i=0;i<N;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(W,H),sideM);m.position.set(0,Y,Z+.006+i*STEP);scene.add(m)}
-  const face=new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:front,alphaTest:.45}));
-  face.position.set(0,Y,Z+.006+N*STEP);scene.add(face);
-}
 
 /* Quầy lễ tân */
 const recep=new THREE.Group();scene.add(recep);recep.position.set(0,0,-6.4);
@@ -410,6 +588,7 @@ box(6.02,.05,.02,new THREE.MeshBasicMaterial({color:0xd6a75c}),0,.1,.56,recep);
 const signTex=(()=>{const c=document.createElement("canvas");c.width=1024;c.height=300;const g=c.getContext("2d");g.fillStyle="#e9e4da";g.fillRect(0,0,1024,300);g.drawImage(logoCanvas(true),92,45,840,262.5);return canvasTex(c)})();
 const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.07,.9),new THREE.MeshBasicMaterial({map:signTex}));sign.position.set(0,.62,.561);recep.add(sign);
 
+const SB0=scene.children.length;   // từ đây là sa bàn cũ: dựng xong sẽ gỡ khỏi phòng, thay bằng logo 3D
 /* ====== Sa bàn dự án: bố cục theo mặt bằng tổng thể Vinhomes Grand Park (tỉ lệ gần đúng) ====== */
 const texCache={};
 const TOP=.78, FH=.03;                        // mặt sa bàn, chiều cao 1 tầng
@@ -491,6 +670,7 @@ const floorRing=new THREE.Mesh(new THREE.BoxGeometry(.32,FH*.9,.32),new THREE.Me
 const beam=new THREE.Mesh(new THREE.CylinderGeometry(.006,.006,1,6),new THREE.MeshBasicMaterial({color:0xffc861}));mark.add(beam);
 let markLabel=null;
 function showUnit(u){
+  if(!SABAN){state.active=u.code;render();document.querySelector(`.unit[data-code="${CSS.escape(u.code)}"]`)?.scrollIntoView({block:"nearest",behavior:reduce?"auto":"smooth"});return}
   const g=towers.find(x=>x.userData.tower===u.tower);if(!g){toast("Toà này chưa có trên sa bàn");return}
   state.active=u.code;state.focus=u.tower;render();highlight();
   const f=Math.min(Math.max(u.floor||1,1),g.userData.floors),y=TOP+.03+(f-.5)*FH,v=dirVec(u.dir);
@@ -504,10 +684,334 @@ function showUnit(u){
   goView(null,[cam.x,cam.y,cam.z],[p.x,(y+TOP+Hh)/2+.15,p.z]);
   document.querySelector(`[data-code="${CSS.escape(u.code)}"]`)?.scrollIntoView({block:"nearest",behavior:reduce?"auto":"smooth"});
 }
+/* ====== Bỏ sa bàn, giữa phòng là logo Minh Thuận Group 3D nổi khối ====== */
+const SABAN=false;
+if(!SABAN){scene.children.slice(SB0).forEach(o=>scene.remove(o));towerMeshes.length=0}
+const logoG=new THREE.Group();scene.add(logoG);
+{
+  // bục tròn viền đồng
+  cyl(2.6,2.75,.3,M(0x141e23,{roughness:.35,metalness:.4}),0,.15,0,64);
+  const ring=new THREE.Mesh(new THREE.TorusGeometry(2.62,.025,8,96),new THREE.MeshBasicMaterial({color:0xd6a75c}));ring.rotation.x=Math.PI/2;ring.position.y=.3;scene.add(ring);
+  // logo nằm ngang trên mặt bục, nổi khối (các lớp chồng lên theo chiều cao), xoay tròn chậm
+  const W=4.7,H=W*640/2048,Y0=.32,N=12,STEP=.008;
+  const front=canvasTex(logoCanvas(false)),side=canvasTex(logoCanvas(false,"#8a6532"));
+  const gc=document.createElement("canvas");gc.width=gc.height=256;const gg=gc.getContext("2d"),gr=gg.createRadialGradient(128,128,8,128,128,128);
+  gr.addColorStop(0,"rgba(255,190,110,.35)");gr.addColorStop(1,"rgba(255,190,110,0)");gg.fillStyle=gr;gg.fillRect(0,0,256,256);
+  const flat=m=>{m.rotation.x=-Math.PI/2;return m};
+  const halo=flat(new THREE.Mesh(new THREE.CircleGeometry(2.5,64),new THREE.MeshBasicMaterial({map:canvasTex(gc),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending})));
+  halo.position.y=.305;scene.add(halo);
+  const sideM=new THREE.MeshBasicMaterial({map:side,alphaTest:.5});
+  for(let i=0;i<N;i++){const m=flat(new THREE.Mesh(new THREE.PlaneGeometry(W,H),sideM));m.position.y=Y0+i*STEP;logoG.add(m)}
+  const face=flat(new THREE.Mesh(new THREE.PlaneGeometry(W,H),new THREE.MeshBasicMaterial({map:front,alphaTest:.5})));face.position.y=Y0+N*STEP;logoG.add(face);
+}
+/* ====== Người 3D: có tóc, mặt, tay chân; biết đứng, đi, ngồi gõ máy ======
+   Người đang làm việc thì ngồi ghế trước máy; xong việc đứng dậy đi lại trong văn phòng rồi quay về chỗ. */
+const XG={brim:new THREE.TorusGeometry(.112,.032,8,20),cone:new THREE.ConeGeometry(.105,.24,16),pom:new THREE.SphereGeometry(.035,10,8),
+  red:new THREE.MeshStandardMaterial({color:0xc4232f,roughness:.8}),white:new THREE.MeshStandardMaterial({color:0xf5f3ee,roughness:1})};
+const HG={
+  limb:new THREE.CapsuleGeometry(.055,.3,4,10), arm:new THREE.CapsuleGeometry(.045,.22,4,8),
+  torso:new THREE.CapsuleGeometry(.15,.3,6,14), hip:new THREE.CapsuleGeometry(.13,.08,4,12),
+  head:new THREE.SphereGeometry(.12,20,16), hair:new THREE.SphereGeometry(.128,20,12,0,Math.PI*2,0,Math.PI*.55),
+  neck:new THREE.CylinderGeometry(.045,.05,.08,10), hand:new THREE.SphereGeometry(.04,10,8),
+  eye:new THREE.SphereGeometry(.011,8,6), shoe:new THREE.BoxGeometry(.1,.06,.2), collar:new THREE.TorusGeometry(.085,.02,6,16),
+  eyeW:new THREE.SphereGeometry(.016,10,8), brow:new THREE.BoxGeometry(.04,.008,.008), lash:new THREE.BoxGeometry(.014,.004,.004),
+  ear:new THREE.SphereGeometry(.03,8,6), nose:new THREE.ConeGeometry(.016,.04,8), mouth:new THREE.BoxGeometry(.04,.009,.01),
+  bang:new THREE.SphereGeometry(.1,14,8,0,Math.PI*2,0,Math.PI*.35), longHair:new THREE.CapsuleGeometry(.11,.22,4,12),
+  sideHair:new THREE.CapsuleGeometry(.05,.14,4,8), bun:new THREE.SphereGeometry(.055,12,10), tail:new THREE.CapsuleGeometry(.035,.16,4,8),
+  sideburn:new THREE.BoxGeometry(.012,.05,.04), waist:new THREE.CylinderGeometry(.12,.13,.14,14), bust:new THREE.SphereGeometry(.07,12,10),
+  skirt:new THREE.CylinderGeometry(.15,.22,.36,16), heel:new THREE.BoxGeometry(.075,.05,.17), tie:new THREE.BoxGeometry(.04,.26,.012),
+  tieKnot:new THREE.BoxGeometry(.035,.03,.02), shoulder:new THREE.SphereGeometry(.06,10,8), cuff:new THREE.CylinderGeometry(.05,.05,.03,10)
+};
+const SKINS=[0xf1c9a5,0xe0b18c,0xc9956d,0xf5d6bb],HAIRS=[0x1d1712,0x2b1f17,0x3b2a1e,0x111111,0x5a3d29],HAIRS_F=[0x1d1712,0x2b1f17,0x4a2f1f,0x6b4226,0x111111];
+const PANTS=[0x2a3036,0x1f2a3a,0x3a3a40,0x26303a],matCache={};
+const HM=(c,o)=>matCache[c+":"+(o||"")]||(matCache[c+":"+(o||"")]=M(c,o==="cloth"?{roughness:.85}:o==="hair"?{roughness:.6}:{roughness:.55}));
+let humanSeed=7;const hr=()=>{humanSeed=(humanSeed*16807)%2147483647;return (humanSeed-1)/2147483646};
+const pick=a=>a[Math.floor(hr()*a.length)];
+function makeHuman(shirt,opt={}){
+  // Nam / nữ phân biệt rõ: nữ tóc dài (xoã hoặc buộc), vai hẹp, eo thon, váy hoặc quần tây, môi son; nam tóc ngắn, vai rộng, sơ mi cà vạt.
+  const fem=opt.female??opt.long??hr()<.45;
+  const g=new THREE.Group(),skin=HM(opt.skin??pick(SKINS)),cloth=HM(shirt,"cloth"),pants=HM(opt.pants??pick(PANTS),"cloth"),hairM=HM(opt.hair??pick(fem?HAIRS_F:HAIRS),"hair"),shoeM=HM(fem?pick([0x15181b,0x5a1f24,0x2b2b2b]):0x15181b);
+  const add=(geo,mat,x,y,z,parent=g)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;parent.add(m);return m};
+  const body=new THREE.Group();g.add(body);
+  const skirt=fem&&hr()<.55,shW=fem?.17:.215;
+  add(HG.hip,skirt?cloth:pants,0,.9,0,body).rotation.z=Math.PI/2;
+  const torso=add(HG.torso,cloth,0,1.2,0,body);torso.scale.set(fem?.86:1.16,1,fem?.7:.74);
+  if(fem){ // eo thon + ngực
+    const w=add(HG.waist,cloth,0,1.02,0,body);w.scale.set(.82,1,.7);
+    add(HG.bust,cloth,0,1.27,.055,body).scale.set(1.6,.85,.9);
+    if(skirt){const sk=add(HG.skirt,HM(opt.skirtC??pick([0x23272c,0x2c2f4a,0x4a2c35,0x3a3a40]),"cloth"),0,.74,0,body);sk.scale.z=.85}
+  }else{ // vai rộng + cà vạt
+    add(HG.tie,HM(pick([0x7a1f2b,0x1f2f5a,0x2b2b2b,0x6b4a1f]),"cloth"),0,1.24,.115,body).rotation.x=-.06;
+    add(HG.tieKnot,HM(0x1a1a1a,"cloth"),0,1.39,.1,body);
+  }
+  add(HG.collar,HM(0xf2f2f2,"cloth"),0,1.42,.01,body).rotation.x=Math.PI/2;
+  add(HG.neck,skin,0,1.47,0,body).scale.set(fem?.85:1.05,1,fem?.85:1.05);
+  const headG=new THREE.Group();headG.position.set(0,1.6,0);body.add(headG);
+  const head=add(HG.head,skin,0,0,0,headG);head.scale.set(fem?.95:1,fem?1.02:1.04,1);
+  // mặt: mắt (tròng trắng + con ngươi), lông mày, mũi, miệng, tai
+  [-.042,.042].forEach(x=>{add(HG.eyeW,HM(0xf7f7f2),x,.018,.104,headG).scale.set(1.3,fem?1.05:.85,.6);add(HG.eye,HM(0x1a1410),x,.018,.112,headG);
+    const br=add(HG.brow,hairM,x,fem?.05:.047,.117,headG);br.rotation.z=(x<0?1:-1)*(fem?.18:.06);if(!fem)br.scale.set(1.1,1.5,1);
+    if(fem)add(HG.lash,HM(0x111111),x+(x<0?-.012:.012),.03,.112,headG).rotation.z=x<0?.5:-.5;
+    add(HG.ear,skin,x<0?-.118:.118,0,0,headG).scale.set(.5,1,.8)});
+  const nose=add(HG.nose,skin,0,-.012,.12,headG);nose.rotation.x=Math.PI/2*.9;
+  const mouth=add(HG.mouth,HM(fem?0xc23b4a:0x8a5a4a),0,-.055,.108,headG);mouth.scale.set(fem?1:1.1,fem?1.5:1,1);
+  // tóc
+  const hair=add(HG.hair,hairM,0,.012,-.008,headG);hair.rotation.x=-.25;
+  if(fem){
+    const style=hr();
+    add(HG.bang,hairM,0,.075,.06,headG).rotation.x=.9;
+    if(style<.55){ // tóc dài xoã qua vai
+      const back=add(HG.longHair,hairM,0,-.13,-.055,headG);back.scale.set(1.12,1,.55);
+      [-.1,.1].forEach(x=>{const sd=add(HG.sideHair,hairM,x,-.07,.0,headG);sd.scale.set(.5,1,.7)});
+    }else{ // tóc buộc đuôi ngựa
+      add(HG.bun,hairM,0,.02,-.13,headG);const pt=add(HG.tail,hairM,0,-.1,-.15,headG);pt.rotation.x=.25;
+    }
+  }else{ // tóc ngắn có mái lệch
+    hair.scale.set(1.03,1.06,1.05);const fr=add(HG.bang,hairM,.015,.095,.045,headG);fr.rotation.set(.55,0,-.18);fr.scale.set(1.05,.45,.95);
+    [-.112,.112].forEach(x=>add(HG.sideburn,hairM,x,.0,-.01,headG));
+  }
+  if(XMAS){const hat=new THREE.Group();hat.position.set(0,.075,-.01);hat.rotation.set(-.22,0,.12);headG.add(hat);
+    add(XG.brim,XG.white,0,0,0,hat).rotation.x=Math.PI/2;const c=add(XG.cone,XG.red,0,.13,-.01,hat);c.rotation.x=-.25;add(XG.pom,XG.white,0,.25,-.05,hat)}
+  const legs=[],arms=[];
+  [-.085,.085].forEach(x=>{
+    const hipJ=new THREE.Group();hipJ.position.set(fem?x*.85:x,.9,0);body.add(hipJ);
+    const up=add(HG.limb,skirt?skin:pants,0,-.2,0,hipJ);if(fem)up.scale.set(.9,1,.9);
+    const knee=new THREE.Group();knee.position.y=-.42;hipJ.add(knee);
+    const lo=add(HG.limb,skirt?skin:pants,0,-.2,0,knee);if(fem)lo.scale.set(.8,1,.8);
+    const sh=add(fem?HG.heel:HG.shoe,shoeM,0,-.42,.04,knee);
+    legs.push({hipJ,knee});
+  });
+  [-shW,shW].forEach(x=>{
+    const sh=new THREE.Group();sh.position.set(x,1.36,0);sh.rotation.z=x<0?-.08:.08;body.add(sh);
+    const ua=add(HG.arm,cloth,0,-.15,0,sh);if(fem)ua.scale.set(.85,1,.85);else ua.scale.set(1.12,1,1.12);
+    const el=new THREE.Group();el.position.y=-.3;sh.add(el);
+    const fa=add(HG.arm,fem?skin:cloth,0,-.14,0,el);if(fem)fa.scale.set(.8,1,.8);
+    if(!fem)add(HG.cuff,HM(0xf2f2f2,"cloth"),0,-.25,0,el);
+    add(HG.hand,skin,0,-.3,0,el).scale.set(fem?.85:1,1.15,fem?.75:.85);
+    arms.push({sh,el});
+  });
+  if(fem)g.scale.setScalar(.95);
+  g.userData.rig={body,legs,arms,headG,phase:hr()*6,fem};
+  return g;
+}
+function poseHuman(h,mode,t){
+  const {body,legs,arms,headG,phase}=h.userData.rig,p=t+phase;
+  if(mode==="sit"){
+    body.position.y=-.36;
+    legs.forEach(l=>{l.hipJ.rotation.x=-Math.PI/2;l.knee.rotation.x=Math.PI/2});
+    arms.forEach((a,i)=>{a.sh.rotation.x=-.75;a.el.rotation.x=-.85+Math.sin(p*9+i*1.7)*.07});
+    headG.rotation.x=.12;headG.rotation.y=Math.sin(p*.4)*.15;
+  }else if(mode==="walk"){
+    const s=Math.sin(p*7);body.position.y=Math.abs(Math.cos(p*7))*.025;
+    legs[0].hipJ.rotation.x=s*.5;legs[1].hipJ.rotation.x=-s*.5;
+    legs[0].knee.rotation.x=Math.max(0,-s)*.6;legs[1].knee.rotation.x=Math.max(0,s)*.6;
+    arms[0].sh.rotation.x=-s*.45;arms[1].sh.rotation.x=s*.45;arms.forEach(a=>a.el.rotation.x=-.25);
+    headG.rotation.x=0;headG.rotation.y=0;
+  }else if(mode==="rest"){ // ngồi nghỉ ở ghế phòng chờ: tay đặt lên đùi, nhìn quanh
+    body.position.y=-.36;
+    legs.forEach(l=>{l.hipJ.rotation.x=-Math.PI/2;l.knee.rotation.x=Math.PI/2});
+    arms.forEach(a=>{a.sh.rotation.x=-.4;a.el.rotation.x=-.7});
+    headG.rotation.x=Math.sin(p*.3)*.05;headG.rotation.y=Math.sin(p*.35)*.5;
+  }else if(mode==="talk"){ // đứng nói: một tay ra hiệu, đầu hơi lắc
+    body.position.y=Math.sin(p*1.6)*.006;
+    legs.forEach(l=>{l.hipJ.rotation.x=0;l.knee.rotation.x=0});
+    arms[0].sh.rotation.x=-.15+Math.sin(p*2.2)*.08;arms[0].el.rotation.x=-.3;
+    arms[1].sh.rotation.x=-.65+Math.sin(p*3.1)*.22;arms[1].el.rotation.x=-.9+Math.sin(p*2.6)*.25;
+    headG.rotation.x=Math.sin(p*2.4)*.05;headG.rotation.y=Math.sin(p*1.3)*.12;
+  }else if(mode==="listen"){ // đứng nghe: khoanh nhẹ tay, gật đầu
+    body.position.y=Math.sin(p*1.6)*.006;
+    legs.forEach(l=>{l.hipJ.rotation.x=0;l.knee.rotation.x=0});
+    arms.forEach(a=>{a.sh.rotation.x=-.35;a.el.rotation.x=-1.1});
+    headG.rotation.x=Math.max(0,Math.sin(p*2.8))*.12;headG.rotation.y=0;
+  }else{ // đứng
+    body.position.y=Math.sin(p*1.6)*.006;
+    legs.forEach(l=>{l.hipJ.rotation.x=0;l.knee.rotation.x=0});
+    arms.forEach((a,i)=>{a.sh.rotation.x=Math.sin(p*.8+i)*.05;a.el.rotation.x=-.12});
+    headG.rotation.x=0;headG.rotation.y=Math.sin(p*.5)*.25;
+  }
+}
+/* Đường đi trong văn phòng: các điểm quanh thảm (né bục logo), sảnh trước, lối vào các phòng ban */
+const WALK_PTS=[];
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;WALK_PTS.push([Math.cos(a)*4.4,Math.sin(a)*4.4])}
+[[-5.6,6.2],[5.6,6.2],[0,7.4],[-2.2,7.6],[2.2,7.6],[-5.8,-6],[5.8,-6],[-5.8,0],[5.8,0],[0,-5.4]].forEach(p=>WALK_PTS.push(p));
+const segClear=(a,b)=>{ // đoạn a→b không cắt qua bục logo (bán kính 3.1)
+  const dx=b[0]-a[0],dz=b[1]-a[1],L=dx*dx+dz*dz||1,t=Math.max(0,Math.min(1,-(a[0]*dx+a[1]*dz)/L));
+  const x=a[0]+dx*t,z=a[1]+dz*t;return x*x+z*z>3.1*3.1};
+function nextWalkPt(from){for(let k=0;k<20;k++){const p=pick(WALK_PTS);if(Math.hypot(p[0]-from[0],p[1]-from[1])>1.5&&segClear(from,p))return p}
+  // không có đường thẳng: đi vòng theo điểm gần nhất trên vòng thảm
+  let best=WALK_PTS[0],bd=1e9;WALK_PTS.slice(0,12).forEach(p=>{const d=Math.hypot(p[0]-from[0],p[1]-from[1]);if(d<bd&&segClear(from,p)){bd=d;best=p}});return best}
+const AGENTS=[];
+// Ghế phòng chờ giữa văn phòng (quanh nửa trước bục logo + 2 sofa): người đi lại ghé ngồi nghỉ rồi đi tiếp
+const LOUNGE=[];
+const freeChair=()=>{const f=LOUNGE.filter(c=>!c.busy);return f.length?pick(f):null};
+function goSitLounge(a,from){ // 45% ghé ngồi ghế trống ở phòng chờ
+  if(hr()>.45)return null;const c=freeChair();if(!c)return null;
+  c.busy=a;a.chair=c;return routeTo(from,[c.x,c.z]);
+}
+// agent: {h, mode:"sit"|"walk"|"stand", seat:{x,z,rot}|null, route:[[x,z]...], timer, exit:[[x,z]...] (đường từ ghế ra lối đi)}
+function moveAgent(a,dt){
+  const tgt=a.route[0],o=a.h.position,dx=tgt[0]-o.x,dz=tgt[1]-o.z,d=Math.hypot(dx,dz),sp=a.speed*dt;
+  const want=Math.atan2(dx,dz);let dr=want-a.h.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));a.h.rotation.y+=dr*Math.min(1,dt*8);
+  if(d<=sp){o.x=tgt[0];o.z=tgt[1];a.route.shift();return true}
+  o.x+=dx/d*sp;o.z+=dz/d*sp;return false;
+}
+// Đường từ from tới to, đi vòng quanh thảm nếu đường thẳng cắt qua bục logo
+function routeTo(from,to){
+  if(segClear(from,to))return [to];
+  const ring=WALK_PTS.slice(0,12),ang=p=>Math.atan2(p[1],p[0]);
+  let i=0,bd=1e9;ring.forEach((p,k)=>{const d=Math.hypot(p[0]-from[0],p[1]-from[1]);if(d<bd){bd=d;i=k}});
+  const dir=Math.sin(ang(to)-ang(ring[i]))>0?1:-1,out=[];
+  for(let n=0;n<12;n++){const p=ring[(i+n*dir+12)%12];out.push(p);if(segClear(p,to))break}
+  out.push(to);return out;
+}
+/* Nói chuyện: 2 người đi gần nhau thì dừng lại, quay mặt vào nhau nói vài câu; người ngồi cạnh ở phòng chờ cũng tám chuyện */
+const bubbleTex=(()=>{const c=document.createElement("canvas");c.width=128;c.height=96;const g=c.getContext("2d");
+  g.fillStyle="rgba(255,255,255,.95)";g.beginPath();g.roundRect?g.roundRect(6,6,116,62,26):g.rect(6,6,116,62);g.fill();
+  g.beginPath();g.moveTo(40,64);g.lineTo(34,90);g.lineTo(62,66);g.fill();
+  g.fillStyle="#2b3a40";[38,64,90].forEach(x=>{g.beginPath();g.arc(x,37,8,0,Math.PI*2);g.fill()});
+  const t=new THREE.CanvasTexture(c);return t})();
+function bubbleOf(a){if(!a.bub){a.bub=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleTex,depthTest:false}));a.bub.scale.set(.42,.32,1);a.bub.position.set(.22,2.42,0);a.bub.visible=false;a.h.add(a.bub)}return a.bub}
+const canChat=b=>b.h.parent&&(b.mode==="walk"||b.mode==="stand")&&!b.talk&&!(b.cd>0)&&!b.chair;
+function tryChat(a){ // a vừa tới 1 điểm trên đường đi: tìm người đi gần để dừng lại nói chuyện
+  if(a.cd>0||a.chair||hr()>.55)return false;
+  const o=a.h.position;let b=null,bd=3.2;
+  AGENTS.forEach(x=>{if(x===a||!canChat(x))return;const d=Math.hypot(x.h.position.x-o.x,x.h.position.z-o.z);if(d<bd&&d>.4){bd=d;b=x}});
+  if(!b)return false;
+  const len=5+hr()*7,bp=b.h.position,dx=o.x-bp.x,dz=o.z-bp.z,d=Math.hypot(dx,dz)||1;
+  // b đứng lại chờ, a bước tới đứng cách b khoảng 0,95m
+  b.talk={with:a,until:null,len,first:false,resume:b.mode};b.mode="talk";
+  a.talk={with:b,until:null,len,first:true,resume:"walk",meet:true};a.mode="talk";a.saved=a.route;a.route=[[bp.x+dx/d*.95,bp.z+dz/d*.95]];
+  return true;
+}
+function endTalk(a){const r=a.talk.resume;a.talk=null;a.cd=18+hr()*25;if(a.bub)a.bub.visible=false;
+  if(r==="walk"&&a.route.length){a.mode="walk"}else{a.mode="stand";a.timer=1+hr()*3}}
+function wander(from,n){const out=[];let last=from;for(let i=0;i<n;i++){const p=nextWalkPt(last);out.push(...routeTo(last,p));last=p}return {pts:out,last}}
+function updateAgents(dt,t){
+  AGENTS.forEach(a=>{
+    if(!a.h.parent)return;
+    if(a.cd>0)a.cd-=dt;
+    if(a.mode==="idle"){poseHuman(a.h,"stand",t);return}
+    if(a.mode==="talk"){ // đang nói chuyện (hoặc đứng chờ người kia bước tới)
+      const tk=a.talk,b=tk.with,o=a.h.position,bp=b.h.position;
+      if(!b.h.parent||!b.talk||b.talk.with!==a){endTalk(a);poseHuman(a.h,"stand",t);return}
+      if(tk.meet){ // người chủ động: bước tới chỗ đứng
+        if(a.route.length){moveAgent(a,dt);poseHuman(a.h,"walk",t);return}
+        tk.meet=false;a.route=a.saved||[];a.saved=null;tk.until=t+tk.len;b.talk.until=t+tk.len;
+      }
+      const want=Math.atan2(bp.x-o.x,bp.z-o.z);let dr=want-a.h.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));a.h.rotation.y+=dr*Math.min(1,dt*5);
+      if(tk.until==null){poseHuman(a.h,"stand",t);return}   // chờ người kia tới
+      if(t>tk.until){endTalk(a);return}
+      const speaking=(Math.floor((t-tk.until+tk.len)/1.8)%2===0)===tk.first;   // thay phiên nhau nói, mỗi lượt ~1,8 giây
+      bubbleOf(a).visible=speaking;poseHuman(a.h,speaking?"talk":"listen",t);return;
+    }
+    if(a.mode==="rest"&&a.buddy){ // ngồi cạnh nhau ở phòng chờ: thay phiên tám chuyện
+      const b=a.buddy;if(b.mode!=="rest"||b.buddy!==a){a.buddy=null;if(a.bub)a.bub.visible=false}
+      else{const on=Math.floor(t/2.2+a.bp)%2===0;bubbleOf(a).visible=on;
+        const ang=Math.atan2(b.h.position.x-a.h.position.x,b.h.position.z-a.h.position.z)-a.h.rotation.y,hy=Math.max(-.9,Math.min(.9,Math.atan2(Math.sin(ang),Math.cos(ang))));
+        a.timer-=dt;poseHuman(a.h,"rest",t);a.h.userData.rig.headG.rotation.y=hy;
+        if(on){const r=a.h.userData.rig;r.arms[1].sh.rotation.x=-.7+Math.sin(t*3)*.2;r.arms[1].el.rotation.x=-1+Math.sin(t*2.5)*.2}
+        if(a.timer>0)return;a.buddy=null;if(a.bub)a.bub.visible=false}
+    }
+    if(a.mode==="sit"||a.mode==="stand"||a.mode==="rest"){
+      a.timer-=dt;
+      if(a.timer<=0){
+        const wasRest=a.mode==="rest";
+        if(a.pause){a.pause=false;a.mode="walk";poseHuman(a.h,"walk",t);return}   // đứng nghỉ giữa đường xong thì đi tiếp
+        a.mode="walk";a.h.position.y=0;
+        if(wasRest){ // đứng dậy khỏi ghế phòng chờ: đi dạo thêm rồi (nếu là nhân viên) về chỗ làm
+          const c=a.chair;c.busy=null;a.chair=null;const w=wander([c.x,c.z],1+Math.floor(hr()*2));
+          a.route=a.seat?[...w.pts,...routeTo(w.last,a.exit[a.exit.length-1]),...[...a.exit].reverse().slice(1),[a.seat.x,a.seat.z]]:w.pts;
+        }else if(a.seat){ // đứng dậy: ra cửa phòng ban, đi dạo 2-4 điểm, có khi ghé phòng chờ ngồi, rồi quay về đúng ghế
+          const ex=a.exit,w=wander(ex[ex.length-1],1+Math.floor(hr()*3)),lg=goSitLounge(a,w.last);
+          a.route=lg?[...ex,...w.pts,...lg]:[...ex,...w.pts,...routeTo(w.last,ex[ex.length-1]),...[...ex].reverse().slice(1),[a.seat.x,a.seat.z]];
+        }else{const w=wander([a.h.position.x,a.h.position.z],1+Math.floor(hr()*3)),lg=goSitLounge(a,w.last);a.route=lg?[...w.pts,...lg]:w.pts}
+      }
+    }
+    if(a.mode==="walk"){
+      if(!a.route.length){
+        if(a.chair){a.mode="rest";a.h.position.set(a.chair.x,0,a.chair.z);a.h.rotation.y=a.chair.rot;a.timer=8+hr()*16;
+          // có người đang ngồi ghế bên cạnh thì tám chuyện
+          const nb=AGENTS.find(x=>x!==a&&x.mode==="rest"&&!x.buddy&&x.chair&&Math.hypot(x.chair.x-a.chair.x,x.chair.z-a.chair.z)<2.4);
+          if(nb&&hr()<.8){a.buddy=nb;nb.buddy=a;a.bp=0;nb.bp=1;a.timer=nb.timer=Math.max(a.timer,nb.timer,10)}}
+        else if(a.seat){a.mode="sit";a.h.position.set(a.seat.x,0,a.seat.z);a.h.rotation.y=a.seat.rot;a.timer=20+hr()*40}
+        else{a.mode="stand";a.timer=3+hr()*6}
+      }else if(moveAgent(a,dt)&&a.route.length){ // tới 1 điểm giữa đường: có khi gặp người nói chuyện, có khi đứng lại nhìn quanh
+        if(!tryChat(a)&&hr()<.18){a.mode="stand";a.pause=true;a.timer=1.5+hr()*3}
+      }
+    }
+    poseHuman(a.h,a.mode,t);
+  });
+}
+/* ====== Quầy tiếp khách quanh logo: ai đang đăng nhập thì có một người đại diện ======
+   Khách và chủ nhà đứng ở quầy tiếp khách quanh bục logo. Sales/CTV, nhân viên và quản trị đi lại trong văn phòng.
+   Dùng Realtime Presence (không lưu gì vào cơ sở dữ liệu). Gói tin chỉ có id + loại tài khoản, KHÔNG có tên/SĐT/email.
+   Quản trị thấy tên (tự tra trong profiles), người khác chỉ thấy tên của chính mình. */
+const guestG=new THREE.Group();scene.add(guestG);
+const KIND={khach:{t:"Khách",c:0x4aa3df,css:"#8fd0ff"},chunha:{t:"Chủ nhà",c:0xc77dd8,css:"#e6b8f0"},sales:{t:"Sales",c:0x4cbf86,css:"#9be8bf"},ctv:{t:"CTV",c:0x2fb3a8,css:"#8fe3dc"},nhanvien:{t:"Nhân viên",c:0xd6a75c,css:"#f0cf98"}};
+const givenName=p=>((p?.full_name||"").trim().split(/\s+/).pop()||"");
+const isWalker=p=>p.role==="admin"||["sales","ctv","nhanvien"].includes(p.kind);
+let NAMES={};const guestMap=new Map();let moreLbl=null;
+function guestText(p){
+  const kd=KIND[p.kind]||KIND.khach,mine=p.id===me.id;
+  const role=p.role==="admin"?"Quản trị":p.kind==="nhanvien"?(DEPTS.find(d=>d.id===p.dept)?.name||kd.t):kd.t;
+  const nm=mine?givenName(me):(me.role==="admin"?givenName(NAMES[p.id]):"");
+  return (mine?"Bạn":"")+(nm?(mine?" · ":"")+nm:"")+((mine||nm)?" · ":"")+role;
+}
+function drawGuests(list){
+  const ids=new Set(list.map(p=>p.id));
+  for(const [id,o] of guestMap)if(!ids.has(id)){if(o.agent.chair)o.agent.chair.busy=null;guestG.remove(o.h);const k=AGENTS.indexOf(o.agent);if(k>=0)AGENTS.splice(k,1);guestMap.delete(id)}
+  list.forEach(p=>{
+    const txt=guestText(p),o=guestMap.get(p.id);
+    if(o&&o.txt===txt)return;
+    if(o){o.h.remove(o.lbl)}
+    const kd=KIND[p.kind]||KIND.khach,mine=p.id===me.id;
+    let h=o?.h;
+    if(!h){
+      h=makeHuman(p.role==="admin"?0x2b2f36:kd.c,{female:hr()<.45});guestG.add(h);
+      if(mine){const r=new THREE.Mesh(new THREE.TorusGeometry(.34,.03,8,32),new THREE.MeshBasicMaterial({color:0xd6a75c}));r.rotation.x=Math.PI/2;r.position.y=.03;h.add(r)}
+      const walk=isWalker(p),start=walk?pick(WALK_PTS.slice(12)):[0,0];
+      h.position.set(start[0],0,start[1]);
+      const agent={h,mode:walk?"stand":"idle",timer:hr()*2,seat:null,route:[],speed:.85+hr()*.3};AGENTS.push(agent);
+      guestMap.set(p.id,{h,agent,p});
+    }
+    const lbl=label(txt,mine?"#f0cf98":kd.css,true);lbl.position.y=2.02;lbl.scale.multiplyScalar(mine?.75:.6);h.add(lbl);
+    Object.assign(guestMap.get(p.id),{lbl,txt});
+  });
+  // quầy tiếp khách: khách và chủ nhà đứng thành vòng ở nửa sau bục, mình đứng giữa
+  const rec=[...guestMap.values()].filter(o=>!isWalker(o.p)).sort((a,b)=>(b.p.id===me.id)-(a.p.id===me.id));
+  const R=[3.35,4.25],PER=[18,24],max=PER[0]+PER[1];
+  rec.forEach((o,i)=>{
+    o.h.visible=i<max;if(i>=max)return;
+    const ring=i<PER[0]?0:1,k=ring?i-PER[0]:i,n=Math.min(ring?rec.length-PER[0]:rec.length,PER[ring]);
+    const step=n<6?Math.PI/5:Math.PI*2/Math.max(n,PER[ring]),ang=-Math.PI/2+(k-(n-1)/2)*step;
+    o.h.position.set(Math.cos(ang)*R[ring],0,Math.sin(ang)*R[ring]);o.h.lookAt(0,0,0);
+  });
+  if(moreLbl){guestG.remove(moreLbl);moreLbl=null}
+  if(rec.length>max){moreLbl=label(`+${rec.length-max} người nữa`,"#e8efe9",true);moreLbl.position.set(0,1.6,-4.6);moreLbl.scale.multiplyScalar(.45);guestG.add(moreLbl)}
+}
+const myCard={id:me.id,kind:me.kind,dept:me.kind==="nhanvien"?me.dept:null,role:me.role==="admin"?"admin":"member"};
+if(me.demo){me.id=myCard.id="demo";drawGuests([myCard,{id:"a",kind:"khach"},{id:"b",kind:"khach"},{id:"c",kind:"ctv"},{id:"d",kind:"ctv"},{id:"e",kind:"khach"},{id:"f",kind:"nhanvien",dept:"zalo"}])}
+else if(sb){
+  drawGuests([myCard]);
+  if(me.role==="admin"){const {data}=await sb.from("profiles").select("id,full_name");(data||[]).forEach(r=>NAMES[r.id]=r)}
+  const lobby=sb.channel("le-tan",{config:{presence:{key:me.id}}});
+  const sync=()=>{const st=lobby.presenceState(),seen={};Object.values(st).flat().forEach(p=>{if(p.id)seen[p.id]=p});seen[me.id]=myCard;drawGuests(Object.values(seen))};
+  lobby.on("presence",{event:"sync"},sync).on("presence",{event:"join"},async({newPresences})=>{
+    if(me.role==="admin"&&newPresences?.some(p=>p.id&&!NAMES[p.id])){const {data}=await sb.from("profiles").select("id,full_name");(data||[]).forEach(r=>NAMES[r.id]=r)}sync()})
+    .subscribe(st=>{if(st==="SUBSCRIBED")lobby.track(myCard)});
+}
 /* Ghế sofa chờ + bàn tư vấn */
 const sofaM=M(0x46555c,{roughness:.95});
 function sofa(x,z,rot){const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);box(2.2,.45,.9,sofaM,0,.25,0,g);box(2.2,.6,.2,sofaM,0,.75,-.35,g);box(.2,.35,.9,sofaM,-1.1,.6,0,g);box(.2,.35,.9,sofaM,1.1,.6,0,g)}
 sofa(-3.8,7.6,Math.PI*.85); sofa(3.8,7.6,-Math.PI*.85);
+// 2 chỗ ngồi trên mỗi sofa
+[[-3.8,7.6,Math.PI*.85],[3.8,7.6,-Math.PI*.85]].forEach(([x,z,r])=>[-.5,.5].forEach(lx=>LOUNGE.push({x:x+lx*Math.cos(r)+.08*Math.sin(r),z:z-lx*Math.sin(r)+.08*Math.cos(r),rot:r,busy:null})));
+// Ghế bành phòng chờ quanh nửa trước bục logo, quay mặt vào logo
+const chairM=M(0x5a4232,{roughness:.9}),cushM=M(0xc9a46a,{roughness:.95});
+[50,70,90,110,130].forEach(deg=>{const a=deg*Math.PI/180,x=Math.cos(a)*5.6,z=Math.sin(a)*5.6,rot=Math.atan2(-x,-z);
+  const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
+  box(.72,.42,.66,cushM,0,.21,0,g);box(.72,.52,.14,chairM,0,.66,-.3,g);box(.12,.24,.66,chairM,-.36,.52,0,g);box(.12,.24,.66,chairM,.36,.52,0,g);
+  LOUNGE.push({x,z,rot,busy:null});});
 function desk(x,z,rot=0,s=1){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;g.scale.set(s,1,s);scene.add(g);
   box(2.2,.06,1.1,M(0x8a6a44,{roughness:.4}),0,.76,0,g);
@@ -515,13 +1019,10 @@ function desk(x,z,rot=0,s=1){
   box(.8,.5,.04,M(0x050708),0,1.05,-.3,g);
   const mon=new THREE.Mesh(new THREE.PlaneGeometry(.74,.44),new THREE.MeshBasicMaterial({color:0x2e6a8e}));mon.position.set(0,1.05,-.275);g.add(mon);
   box(.6,.08,.6,M(0x2b3a40),0,.48,1.0,g);box(.6,.5,.06,M(0x2b3a40),0,.75,1.3,g);
-  box(.6,.08,.6,M(0x2b3a40),0,.48,-1.0,g);
   return g;
 }
 /* Khu phòng ban */
 const deptMeshes=[];
-function person(x,z,color){cyl(.17,.2,.55,M(color,{roughness:.8}),x,.8,z,16);
-  const h=new THREE.Mesh(new THREE.SphereGeometry(.14,16,12),M(0xe2c4a6,{roughness:.8}));h.position.set(x,1.22,z);h.castShadow=true;scene.add(h)}
 DEPTS.forEach(d=>{
   const [x,z]=d.pos,[w,dz]=d.size,face=x<0?1:-1;
   const tile=new THREE.Mesh(new THREE.PlaneGeometry(w,dz),new THREE.MeshStandardMaterial({color:d.color,transparent:true,opacity:.16,roughness:.8}));
@@ -532,42 +1033,93 @@ DEPTS.forEach(d=>{
   const tex=textTex([{t:d.sign,s:84,x:512,y:120,a:"center",c:hex(d.color),w:700},{t:d.tag,s:40,x:512,y:195,a:"center",w:400}],{w:1024,h:240});
   const sg=new THREE.Mesh(new THREE.PlaneGeometry(3,.7),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
   sg.position.set(x+face*w/2,1.75,z);sg.rotation.y=face*Math.PI/2;scene.add(sg);
-  const n=d.roles.length,gap=(dz-1)/n;
-  d.roles.forEach((r,i)=>{
-    const zp=z+(i-(n-1)/2)*gap,dx=x-face*1.0;
-    desk(dx,zp,face*Math.PI/2,.6);
-    person(dx+face*.6,zp,d.color);
-    const lb=label(r.t,hex(d.color),true);lb.position.set(dx,2.05,zp);lb.scale.multiplyScalar(.7);scene.add(lb);
+  const n=d.roles.length,cols=n>5?2:1,per=Math.ceil(n/cols),gap=(dz-1)/per;   // phòng đông người: 2 dãy bàn
+  d.roles.forEach((r,ii)=>{
+    const col=Math.floor(ii/per),i=ii%per,nn=col<cols-1?per:n-per*(cols-1);
+    // Ngồi quay mặt vào trung tâm văn phòng. Phòng 2 dãy: 2 dãy bàn ghép, người ngồi đối diện nhau.
+    const zp=z+(i-(nn-1)/2)*gap, toCenter=cols===1||col===0, side=toCenter?-1:1;   // side: ghế nằm phía tường (-1) hay phía trung tâm (+1)
+    const dx=x+face*(cols>1?(col?0.38:-0.38):-0.4);
+    desk(dx,zp,side*face*Math.PI/2,.6);
+    { const seat={x:dx+side*face*.6,z:zp,rot:-side*face*Math.PI/2},xin=x+face*(w/2-.55),zDoor=z+(zp>=z?1:-1)*(dz/2-.3),xout=x+face*(w/2+.7);
+      const h=makeHuman(d.color,{female:hr()<.45});scene.add(h);
+      { const tag=label(`${r.t} · ${d.name}`,hex(d.color),true);tag.position.y=2.0;tag.scale.multiplyScalar(.7);h.add(tag); } // tên vị trí + phòng ban đi theo người
+      const working=hr()<.65,agent={role:`${r.t} · ${d.name}`,h,mode:working?"sit":"stand",timer:working?5+hr()*40:hr()*4,seat,speed:.8+hr()*.35,route:[],exit:[[seat.x,zDoor],[xin,zDoor],[xout,zDoor]]};
+      if(working){h.position.set(seat.x,0,seat.z);h.rotation.y=seat.rot}
+      else{const p=pick(WALK_PTS);h.position.set(p[0],0,p[1]);agent.mode="walk";agent.route=[...routeTo(p,agent.exit[2]),agent.exit[1],agent.exit[0],[seat.x,seat.z]]}
+      AGENTS.push(agent); }
   });
   if(d.id==="video"){
     box(3,2.6,.05,M(0x3d8a5a,{roughness:.9}),x+1,1.4,-9.82);
     const ring=new THREE.Mesh(new THREE.TorusGeometry(.35,.04,12,40),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0xffffff,emissiveIntensity:1}));
-    ring.position.set(x+2,1.6,z-.8);ring.rotation.y=-Math.PI/4;scene.add(ring);
-    cyl(.02,.02,1.6,M(0x111111),x+2,.8,z-.8,8);
-    box(.3,.22,.4,M(0x111111),x+2.1,1.45,z+.6);cyl(.02,.02,1.4,M(0x111111),x+2.1,.7,z+.6,8);
+    ring.position.set(x-2.55,1.6,z+2.2);ring.rotation.y=Math.PI/4;scene.add(ring);
+    cyl(.02,.02,1.6,M(0x111111),x-2.55,.8,z+2.2,8);
+    box(.3,.22,.4,M(0x111111),x-2.55,1.45,z-2.2);cyl(.02,.02,1.4,M(0x111111),x-2.55,.7,z-2.2,8);
   }
 });
 /* Cây xanh */
 function plant(x,z,s=1){cyl(.28*s,.22*s,.6*s,M(0xd8d2c4),x,.3*s,z);const f=new THREE.Mesh(new THREE.IcosahedronGeometry(.55*s,1),M(0x3f7a4f,{roughness:.9}));f.position.set(x,1*s,z);f.castShadow=true;scene.add(f)}
-[[-12,9],[12,9],[-4.6,-8.8],[4.6,-8.8],[-6,9],[6,9]].forEach(([x,z])=>plant(x,z,1.2));
+setTimeout(()=>checkDeals(RAW0),2500);   // vào web: chúc các căn vừa chốt (mỗi căn 1 lần mỗi tài khoản)
+[[-12,9],[12,9],[-8.6,-8.8],[8.6,-8.8],...(XMAS?[]:[[-6,9],[6,9]])].forEach(([x,z])=>plant(x,z,1.2));
+/* ====== Giáng sinh ====== */
+const XLIGHTS=[0xff4d4d,0xffd24d,0x5dff8a,0x5db8ff].map(c=>new THREE.MeshBasicMaterial({color:c})),XL_COL=[0xff4d4d,0xffd24d,0x5dff8a,0x5db8ff];
+let snow=null;
+if(XMAS){
+  const green=M(0x1d5c37,{roughness:.85}),bulb=new THREE.SphereGeometry(.05,8,6);
+  function xtree(x,z,s){
+    cyl(.14*s,.18*s,.5*s,M(0x5a3a22),x,.25*s,z);
+    [[1.25,1.1,.95],[1.0,1.0,1.65],[.75,.9,2.3],[.48,.75,2.9]].forEach(([r,h,y])=>{const c=new THREE.Mesh(new THREE.ConeGeometry(r*s,h*s,20),green);c.position.set(x,y*s,z);c.castShadow=true;scene.add(c)});
+    const star=new THREE.Mesh(new THREE.OctahedronGeometry(.2*s),new THREE.MeshBasicMaterial({color:0xffd24d}));star.position.set(x,3.38*s,z);star.userData.spin=1;scene.add(star);XSPIN.push(star);
+    // đèn quấn quanh cây
+    for(let i=0;i<70;i++){const t=i/70,y=(.55+t*2.55)*s,r=(1.2-t*1.0)*s*.98,a=t*Math.PI*11;
+      const m=new THREE.Mesh(bulb,XLIGHTS[i%4]);m.position.set(x+Math.cos(a)*r,y,z+Math.sin(a)*r);scene.add(m)}
+    // quả châu
+    const balls=[0xc4232f,0xd6a75c,0x2f6fbf,0xe8e8e8];
+    for(let i=0;i<26;i++){const t=hr(),y=(.6+t*2.3)*s,r=(1.15-t*.95)*s,a=hr()*Math.PI*2;
+      const m=new THREE.Mesh(new THREE.SphereGeometry(.085*s,10,8),M(balls[i%4],{metalness:.6,roughness:.25}));m.position.set(x+Math.cos(a)*r,y,z+Math.sin(a)*r);scene.add(m)}
+    // hộp quà dưới gốc
+    [[.9,.3,.5,0xc4232f,0xd6a75c],[-.8,.5,.4,0x2f6fbf,0xf5f3ee],[.2,-.95,.45,0xd6a75c,0xc4232f],[-.3,.95,.35,0x1f8a4c,0xffd24d]].forEach(([dx,dz,b,c1,c2])=>{
+      const bx=x+dx*s,bz=z+dz*s,bs=b*s;box(bs,bs*.8,bs,M(c1,{roughness:.6}),bx,bs*.4,bz);
+      box(bs*1.02,bs*.82,bs*.16,M(c2),bx,bs*.4,bz);box(bs*.16,bs*.82,bs*1.02,M(c2),bx,bs*.4,bz)});
+  }
+  var XSPIN=[];
+  xtree(-4.8,-5.4,.62);xtree(4.8,-5.4,.62);   // 2 cây thấp 2 bên quầy lễ tân, không che màn hình
+  // vòng nguyệt quế 2 bên màn hình
+  [-10,10].forEach(x=>{const w=new THREE.Mesh(new THREE.TorusGeometry(.55,.16,10,28),green);w.position.set(x,3.6,-9.85);scene.add(w);
+    box(.3,.22,.08,M(0xc4232f),x,3.12,-9.78);
+    for(let i=0;i<12;i++){const a=i/12*Math.PI*2,m=new THREE.Mesh(bulb,XLIGHTS[i%4]);m.position.set(x+Math.cos(a)*.55,3.6+Math.sin(a)*.55,-9.7);scene.add(m)}});
+  // dây đèn võng dọc tường sau và 2 tường bên
+  const sag=(a,b,n,dip)=>{for(let i=0;i<=n;i++){const t=i/n,m=new THREE.Mesh(bulb,XLIGHTS[i%4]);
+    m.position.set(a[0]+(b[0]-a[0])*t,a[1]-Math.sin(t*Math.PI*6)**2*dip,a[2]+(b[2]-a[2])*t);scene.add(m)}};
+  sag([-12.8,5.75,-9.85],[12.8,5.75,-9.85],150,.35);
+  sag([-12.85,5.75,-9.8],[-12.85,5.75,9.8],110,.35);sag([12.85,5.75,-9.8],[12.85,5.75,9.8],110,.35);
+  // tuyết rơi nhẹ trong văn phòng
+  if(!matchMedia("(prefers-reduced-motion: reduce)").matches){const N=MOBILE?250:700,pos=new Float32Array(N*3);for(let i=0;i<N;i++){pos[i*3]=(hr()-.5)*25;pos[i*3+1]=hr()*6;pos[i*3+2]=(hr()-.5)*19}
+    const geo=new THREE.BufferGeometry();geo.setAttribute("position",new THREE.BufferAttribute(pos,3));
+    snow=new THREE.Points(geo,new THREE.PointsMaterial({color:0xffffff,size:.06,transparent:true,opacity:.85,depthWrite:false}));scene.add(snow)}
+}
+function xmasTick(now,dt){
+  const k=Math.floor(now/550);XLIGHTS.forEach((m,i)=>m.color.setHex((k+i)%4===0?0x333333:XL_COL[i]));   // đèn nhấp nháy
+  XSPIN.forEach(o=>o.rotation.y=now/1200);
+  if(snow){const a=snow.geometry.attributes.position.array;for(let i=0;i<a.length;i+=3){a[i+1]-=dt*.45;a[i]+=Math.sin(now/1500+i)*dt*.08;if(a[i+1]<0)a[i+1]=6}snow.geometry.attributes.position.needsUpdate=true}
+}
 /* Đèn thả */
 for(let i=-1;i<=1;i++){const l=cyl(.22,.3,.18,M(0xd6a75c,{emissive:0xd6a75c,emissiveIntensity:.8}),i*2.4,5.9,1.5);
   const p=new THREE.PointLight(0xffd59a,.5,10);p.position.set(i*2.4,5.2,1.5);scene.add(p)}
 
 /* Camera presets */
-const VIEWSET={lobby:{p:[0,5.2,9.2],t:[0,1.6,-2]},model:{p:[0,5.2,5.8],t:[0,.8,0]},top:{p:[0,21,11],t:[0,0,0]}};
+const VIEWSET={lobby:{p:[0,5.2,9.2],t:[0,1.6,-2]},model:{p:[0,5.4,5.2],t:[0,.3,0]},top:{p:[0,21,11],t:[0,0,0]}};
 let tween=null;
 function goView(name,p,t){const v=p?{p,t}:VIEWSET[name];tween={from:camera.position.clone(),ft:controls.target.clone(),to:new THREE.Vector3(...v.p),tt:new THREE.Vector3(...v.t),k:0};
   document.querySelectorAll("[data-view]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.view===name))}
 camera.position.set(0,12,22);controls.target.set(0,1,0);goView("lobby");
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>goView(b.dataset.view)));
-$("#spin").addEventListener("click",e=>{controls.autoRotate=!controls.autoRotate;controls.autoRotateSpeed=.8;e.currentTarget.setAttribute("aria-pressed",controls.autoRotate);e.currentTarget.querySelector("span").textContent="Tự xoay sa bàn: "+(controls.autoRotate?"bật":"tắt")});
+$("#spin").addEventListener("click",e=>{controls.autoRotate=!controls.autoRotate;controls.autoRotateSpeed=.8;e.currentTarget.setAttribute("aria-pressed",controls.autoRotate);e.currentTarget.querySelector("span").textContent="Tự xoay phòng: "+(controls.autoRotate?"bật":"tắt")});
 /* Mở thẳng một căn từ link chia sẻ: index.html#can=S9.03-1205 */
 function openFromHash(){
-  const m=location.hash.match(/^#can=(.+)$/); if(!m) return;
-  const u=UNITS.find(x=>x.code===decodeURIComponent(m[1]));
+  const m=location.hash.match(/^#(can|u)=(.+)$/); if(!m) return;
+  const v=decodeURIComponent(m[2]),u=UNITS.find(x=>m[1]==="u"?String(x.id)===v:(x.code===v||x.code===normCode(v)));
   if(!u){toast("Căn này không còn trong giỏ hàng");return}
-  showTab("cart");state.zone="";state.type="";state.status="";state.tower="";["#fZone","#fType","#fStatus"].forEach(s=>$(s).value="");
+  showTab("cart");state.zone="";state.type="";state.status="";state.pass="";state.q="";state.tower="";["#fZone","#fType","#fStatus","#fPass","#fQ"].forEach(s=>$(s).value="");fCount();
   state.active=u.code;render();
   document.querySelector(`.unit[data-code="${CSS.escape(u.code)}"]`)?.scrollIntoView({block:"center"});
   showUnit(u);
@@ -576,13 +1128,14 @@ addEventListener("hashchange",openFromHash);
 /* Đồng bộ với trang Quản lý: có ai thêm/sửa/xoá căn là giỏ hàng tự cập nhật */
 let reloadT;
 async function reloadUnits(){
-  const d=await loadUnits(); if(!d) return;
-  UNITS=d.filter(SHOW); render();
+  const d=await loadUnits(HIDE_CODE); if(!d) return;
+  UNITS=d.filter(SHOW); render(); drawScreen(); checkDeals(d);
   if(state.active&&!UNITS.some(u=>u.code===state.active)){state.active="";highlight()}
 }
 if(sb&&!me.demo){
   sb.channel("units-live").on("postgres_changes",{event:"*",schema:"public",table:"units"},()=>{clearTimeout(reloadT);reloadT=setTimeout(reloadUnits,400)}).subscribe();
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)reloadUnits()});
+  if(HIDE_CODE)setInterval(()=>{if(!document.hidden)reloadUnits()},60000); // CTV không nhận realtime trực tiếp từ bảng căn
 }
 
 function highlight(){
@@ -594,6 +1147,9 @@ function highlight(){
   tags.forEach(t=>t.visible=!state.active);
   if(!state.active){mark.visible=false;floorRing.visible=false}
 }
+function focusLed(){state.dept="led";showTab("dept");renderDepts();deptMeshes.forEach(m=>m.material.opacity=.16);
+  const k=Math.max(1,(SCR_W/2+.6)/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/camera.aspect);   // lùi đủ xa để thấy trọn màn hình
+  const D=Math.min(k*1.12,19);goView(null,[0,SCR_Y+.35+.07*D,-9.6+D],[0,SCR_Y+.35,-9.6])}
 function focusDept(id){const d=DEPTS.find(x=>x.id===id),[x,z]=d.pos,face=x<0?1:-1;
   state.dept=id;showTab("dept");renderDepts();
   deptMeshes.forEach(m=>m.material.opacity=m.userData.dept===id?.42:.16);
@@ -627,13 +1183,23 @@ new ResizeObserver(resize).observe(canvas.parentElement);resize();
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastT=performance.now();
 (function loop(){requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.1,(now-lastT)/1000);lastT=now;
+  if(document.body.classList.contains("lite"))return;   // bản nhẹ: không vẽ 3D cho đỡ nóng máy, đỡ pin
   if(tween){tween.k=Math.min(1,tween.k+(reduce?1:dt/1.1));const e=1-Math.pow(1-tween.k,3);
     camera.position.lerpVectors(tween.from,tween.to,e);controls.target.lerpVectors(tween.ft,tween.tt,e);if(tween.k>=1)tween=null}
   if(mark.visible){const k=1+.3*Math.sin(performance.now()/180);markBox.scale.set(k,1,k)}
+  if(!reduce){logoG.rotation.y=now/9000}
+  if(cgNow&&now>cgNow.until)endCongrat();
+  if(XMAS)xmasTick(now,dt);
+  if(listTex.userData.scroll){const o=listTex.offset.y-dt*38/listCanvas.height;listTex.offset.y=o<0?o+1:o}   // căn chạy từ dưới lên ~38 điểm ảnh/giây
+  updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
-/* Khách và cộng tác viên chỉ xem giỏ hàng, không xem thông tin phòng ban nội bộ */
-if(!(me.kind==="nhanvien"||me.role==="admin")){document.querySelector('[data-tab="dept"]').hidden=true;showTab("cart")}
+/* Bản nhẹ cho điện thoại (mặc định bật, nhớ lựa chọn của người xem) */
+function setLite(on){document.body.classList.toggle("lite",on);$("#liteBtn").textContent=on?"🏢 Xem 3D":"📋 Chỉ giỏ hàng";try{localStorage.setItem("q9Lite",on?"1":"0")}catch{}if(on)showTab("cart");else requestAnimationFrame(resize)}
+if(MOBILE){$("#liteBtn").hidden=false;let on=true;try{on=localStorage.getItem("q9Lite")!=="0"}catch{}setLite(on);
+  $("#liteBtn").addEventListener("click",()=>{setLite(!document.body.classList.contains("lite"));scrollTo({top:0})})}
+/* Mọi tài khoản (khách, chủ nhà, sales, CTV) đều xem được tab Phòng ban */
 openFromHash();
+if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 </body>
 </html>
