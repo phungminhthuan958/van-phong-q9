@@ -214,8 +214,14 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <div class="ph-head"><b>Hình ảnh căn</b> <span class="muted">Khách thấy ảnh này trong giỏ hàng. Ảnh đầu tiên là ảnh bìa.</span></div>
         <div class="ph-grid" id="phGrid"></div>
         <div class="ph-acts"><label class="btn" id="phAdd">📁 Tải ảnh lên<input type="file" id="phFile" accept="image/*" multiple hidden></label>
+          <label class="btn" id="vidAdd" title="Căn chỉ có video: chọn video, web tự chụp 5 khung hình rõ nhất, khác nhau nhất để làm ảnh">🎞 Lấy ảnh từ video<input type="file" id="vidFile" accept="video/*" hidden></label>
           <div class="ph-paste" id="phPaste" contenteditable="true" spellcheck="false" aria-label="Dán ảnh vào đây"></div></div>
         <span class="muted" id="phBusy" hidden>Đang tải ảnh lên…</span>
+        <div id="vidPick" hidden style="display:grid;gap:8px;border-top:1px solid var(--line);padding-top:8px">
+          <div><b>Ảnh chụp từ video</b> <span class="muted" id="vidMsg" style="font-size:12px"></span></div>
+          <div class="ph-grid" id="vidGrid"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="vidOk">Thêm ảnh đã chọn</button><button class="btn" type="button" id="vidMore">Chụp lại khung khác</button><button class="btn" type="button" id="vidCancel">Bỏ</button></div>
+        </div>
       </div>
       <div class="msg warn" id="privNote">Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy "Liên hệ Admin".</div>
       <div class="grid" id="privGrid">
@@ -475,7 +481,7 @@ function openForm(u){
   $("#u_pass").checked = !!u?.has_pass;
   const privOk = isAdmin || !u; $("#privGrid").hidden = !privOk;
   $("#privNote").textContent = isAdmin ? "Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy \"Liên hệ Admin\"." : (u ? "Zalo sale, SĐT sales và SĐT chủ nhà của căn này chỉ quản trị xem và sửa được." : "Bạn có thể ghi Zalo sale, SĐT sales và SĐT chủ nhà bên dưới. Sau khi lưu, chỉ quản trị xem được, kể cả bạn cũng không xem lại được.");
-  PHOTOS = [...(u?.photos || [])]; renderPhotos();
+  PHOTOS = [...(u?.photos || [])]; renderPhotos(); $("#vidPick").hidden = true;
   // Căn nhập từ nhóm Zalo có thể ghi loại căn, hướng, view, nội thất khác danh sách sẵn: thêm vào lựa chọn để không bị mất khi sửa
   ["type","dir","view"].forEach(k => { const v = u?.[k], el = $("#u_"+k); if (v && ![...el.options].some(o=>o.value===v)) { el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; } });
   $("#u_hot").checked = !!u?.hot; if (!u) $("#u_deal").value = "ban"; setPriceLbl();
@@ -522,7 +528,65 @@ $("#phPaste").addEventListener("input", () => { $("#phPaste").innerHTML = ""; })
 const phBox = $("#phGrid").closest(".photos-box");
 ["dragenter","dragover"].forEach(ev => phBox.addEventListener(ev, e => { e.preventDefault(); phBox.classList.add("drag"); }));
 ["dragleave","drop"].forEach(ev => phBox.addEventListener(ev, e => { e.preventDefault(); phBox.classList.remove("drag"); }));
-phBox.addEventListener("drop", e => { const files = [...(e.dataTransfer?.files || [])].filter(f => f.type.startsWith("image/")); if (files.length) addPhotos(files); });
+phBox.addEventListener("drop", e => { const all = [...(e.dataTransfer?.files || [])], files = all.filter(f => f.type.startsWith("image/")); if (files.length) addPhotos(files);
+  const v = all.find(f => f.type.startsWith("video/")); if (v) videoFrames(v); });
+/* ---------- Lấy ảnh từ video (căn chỉ có video, không có ảnh) ----------
+   Chụp khoảng 14 khung hình rải đều trong video (bỏ đầu/cuối), loại khung tối, mờ hoặc trùng cảnh,
+   giữ 5 khung rõ nhất theo thứ tự thời gian. Người nhập bấm vào ảnh để bỏ chọn, rồi bấm "Thêm ảnh đã chọn". */
+let VID = null;   // { file, frames:[{blob,url,on}], round }
+$("#vidFile").addEventListener("change", e => { const f = e.target.files[0]; e.target.value = ""; if (f) videoFrames(f); });
+function seekTo(v, t){ return new Promise((ok, bad) => { const done = () => { v.removeEventListener("seeked", done); clearTimeout(to); ok(); }; const to = setTimeout(() => { v.removeEventListener("seeked", done); bad(new Error("seek")); }, 8000); v.addEventListener("seeked", done); v.currentTime = t; }); }
+function frameStats(c){ // độ sáng, độ nét (biến thiên cạnh) và "vân tay" 16x9 để so cảnh trùng
+  const s = document.createElement("canvas"); s.width = 160; s.height = 90; const g = s.getContext("2d"); g.drawImage(c, 0, 0, 160, 90);
+  const d = g.getImageData(0, 0, 160, 90).data, gray = new Float32Array(160*90); let sum = 0;
+  for (let i = 0; i < gray.length; i++) { gray[i] = d[i*4]*.299 + d[i*4+1]*.587 + d[i*4+2]*.114; sum += gray[i]; }
+  let edge = 0; for (let y = 1; y < 89; y++) for (let x = 1; x < 159; x++) { const i = y*160+x; edge += Math.abs(4*gray[i]-gray[i-1]-gray[i+1]-gray[i-160]-gray[i+160]); }
+  const fp = []; for (let y = 0; y < 9; y++) for (let x = 0; x < 16; x++) { let a = 0; for (let yy = 0; yy < 10; yy++) for (let xx = 0; xx < 10; xx++) a += gray[(y*10+yy)*160 + x*10+xx]; fp.push(a/100); }
+  return { light: sum/gray.length, sharp: edge/(158*88), fp };
+}
+async function videoFrames(file, round = 0){
+  if (file.size > 300 * 1048576) return toast("Video quá lớn (trên 300MB), anh cắt ngắn bớt rồi thử lại");
+  VID?.frames?.forEach(f => URL.revokeObjectURL(f.url));
+  VID = { file, frames: [], round }; $("#vidPick").hidden = false; $("#vidGrid").innerHTML = ""; $("#vidMsg").textContent = "Đang chụp ảnh từ video…";
+  const v = document.createElement("video"), src = URL.createObjectURL(file);
+  v.muted = true; v.playsInline = true; v.preload = "auto"; v.src = src;
+  try {
+    await new Promise((ok, bad) => { v.onloadeddata = ok; v.onerror = () => bad(new Error("decode")); setTimeout(() => bad(new Error("timeout")), 15000); });
+    const dur = v.duration; if (!isFinite(dur) || dur <= 0) throw new Error("decode");
+    const N = 14, cand = [], off = round ? .5 / N : 0;   // "Chụp lại" lệch nửa khoảng để ra khung khác
+    for (let i = 0; i < N; i++) {
+      const t = dur * (.06 + .88 * (((i + .5) / N + off) % 1));
+      await seekTo(v, Math.min(dur - .05, t));
+      const k = Math.min(1, 1600 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement("canvas");
+      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height);
+      cand.push({ t, c, ...frameStats(c) });
+      $("#vidMsg").textContent = `Đang chụp ảnh từ video… ${i + 1}/${N}`;
+    }
+    // bỏ khung quá tối / cháy sáng, ưu tiên khung nét, không lấy 2 cảnh giống nhau
+    const ok = cand.filter(f => f.light > 35 && f.light < 225).sort((a, b) => b.sharp - a.sharp), pick = [];
+    const diff = (a, b) => a.fp.reduce((s, x, i) => s + Math.abs(x - b.fp[i]), 0) / a.fp.length;
+    for (const f of ok) { if (pick.length >= 5) break; if (pick.every(p => diff(p, f) > 14)) pick.push(f); }
+    for (const f of ok) { if (pick.length >= 3) break; if (!pick.includes(f)) pick.push(f); }   // video ít cảnh: vẫn lấy đủ 3 tấm
+    pick.sort((a, b) => a.t - b.t);
+    for (const f of pick) { const blob = await new Promise(r => f.c.toBlob(r, "image/jpeg", .85)); if (blob) VID.frames.push({ blob, url: URL.createObjectURL(blob), on: true }); }
+    if (!VID.frames.length) throw new Error("empty");
+    renderVid(); $("#vidMsg").textContent = `Chụp được ${VID.frames.length} ảnh. Bấm vào ảnh để bỏ chọn ảnh không đẹp.`;
+  } catch (err) {
+    console.error(err); $("#vidMsg").textContent = "";
+    $("#vidPick").hidden = true; toast("Trình duyệt này không đọc được video. Anh thử trên điện thoại hoặc gửi video dạng MP4.");
+  } finally { URL.revokeObjectURL(src); }
+}
+function renderVid(){
+  $("#vidGrid").innerHTML = VID.frames.map((f, i) => `<div class="ph" data-vi="${i}" style="cursor:pointer;opacity:${f.on ? 1 : .35};outline:${f.on ? "2px solid var(--brass)" : "none"};border-radius:8px"><img src="${f.url}" alt="Khung ${i + 1}">${f.on ? '<span class="cover">✓</span>' : ""}</div>`).join("");
+  const n = VID.frames.filter(f => f.on).length; $("#vidOk").textContent = n ? `Thêm ${n} ảnh đã chọn` : "Chưa chọn ảnh nào"; $("#vidOk").disabled = !n;
+}
+$("#vidGrid").addEventListener("click", e => { const d = e.target.closest("[data-vi]"); if (!d) return; const f = VID.frames[+d.dataset.vi]; f.on = !f.on; renderVid(); });
+$("#vidCancel").addEventListener("click", () => { VID?.frames?.forEach(f => URL.revokeObjectURL(f.url)); VID = null; $("#vidPick").hidden = true; });
+$("#vidMore").addEventListener("click", () => { if (VID) videoFrames(VID.file, VID.round + 1); });
+$("#vidOk").addEventListener("click", async () => {
+  const files = VID.frames.filter(f => f.on).map((f, i) => new File([f.blob], `video-${i + 1}.jpg`, { type: "image/jpeg" }));
+  $("#vidCancel").click(); await addPhotos(files);
+});
 async function addPhotos(files){
   if (!files.length) return;
   if ($("#phBusy").hidden === false) return toast("Đang tải ảnh trước, anh đợi chút rồi dán tiếp");
