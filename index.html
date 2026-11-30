@@ -325,6 +325,7 @@ const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: di
 if(!me.demo&&(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"))setShareRef(me.id);
 const RAW0 = IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,hot:i%3===0})) : (await loadUnits(HIDE_CODE)) || [];
 let UNITS = RAW0.filter(SHOW);
+let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng điện tử đếm tổng căn còn hàng
 
 /* ====== Giỏ hàng UI ====== */
 const $=s=>document.querySelector(s);
@@ -568,21 +569,27 @@ function drawScreen(){
   const live=UNITS.filter(u=>!isDone(u.status)),ban=live.filter(u=>u.deal!=="thue"),thue=live.filter(u=>u.deal==="thue");
   const vnDay=d=>new Date(d).toLocaleDateString("en-CA",{timeZone:"Asia/Ho_Chi_Minh"}),today=vnDay(Date.now());
   const fresh=live.filter(u=>u.created_at&&vnDay(u.created_at)===today).length,pass=live.filter(u=>u.has_pass).length;
-  const sig=JSON.stringify([live.map(u=>u.id+u.price+u.status+u.has_pass),today,new Date().getHours(),new Date().getMinutes()>>4]);if(sig===scrSig&&!cgDirty)return;scrSig=sig;cgDirty=false;
+  const all=ALLU.filter(u=>!isDone(u.status)),aBan=all.filter(u=>u.deal!=="thue").length,aThue=all.length-aBan;
+  const sig=JSON.stringify([live.map(u=>u.id+u.price+u.status+u.has_pass),all.length,aBan,today,new Date().getHours(),new Date().getMinutes()>>4]);if(sig===scrSig&&!cgDirty)return;scrSig=sig;cgDirty=false;
   if(cgNow){drawCongrat(g,W,H);return}
   const F=(w,px)=>`${w} ${px}px Lexend, 'Be Vietnam Pro', sans-serif`;
   g.fillStyle="#06090b";g.fillRect(0,0,W,H);
   g.fillStyle="#d6a75c";g.fillRect(0,0,W,8);
   // cột trái: tổng quan
   g.textBaseline="alphabetic";g.textAlign="left";
-  g.fillStyle="#ffb03a";g.font=F(600,42);g.fillText("CĂN GIÁ TỐT HÔM NAY",60,104);
-  g.fillStyle="#fff3dc";g.font=F(700,190);const n=live.length?String(live.length):"…";g.fillText(n,52,318);
-  const nw=g.measureText(n).width;g.font=F(500,66);g.fillText("căn",72+nw,318);
-  g.font=F(400,44);g.fillStyle="#b9c9c6";g.fillText(`${ban.length} bán · ${thue.length} cho thuê`,60,396);
-  let y=466;
-  if(fresh){g.fillStyle="#6fe0a8";g.fillText(`+${fresh} căn mới hôm nay`,60,y);y+=60}
-  if(pass){g.fillStyle="#b9c9c6";g.fillText(`${pass} căn có pass, xem ngay`,60,y);y+=60}
-  g.font=F(400,36);if(FEST){g.fillStyle=FEST.c;g.fillText(`★ ${FEST.led} ★`,60,Math.max(y,H-150))}else if(XMAS){g.fillStyle="#ff6b6b";g.fillText("★ Giáng sinh an lành ★",60,Math.max(y,H-150))}else{g.fillStyle="#6f8583";g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150))}
+  // khối số liệu: tiêu đề + số lớn + dòng bán/thuê
+  const block=(title,col,n,b,t,y0)=>{
+    g.fillStyle=col;g.font=F(600,36);g.fillText(title,60,y0);
+    g.fillStyle="#fff3dc";g.font=F(700,112);const s=String(n);g.fillText(s,54,y0+112);
+    const w=g.measureText(s).width;g.font=F(500,46);g.fillText("căn",72+w,y0+112);
+    g.font=F(500,40);g.fillStyle="#b9c9c6";g.fillText(`Bán ${b}  ·  Thuê ${t}`,60,y0+170)};
+  block("TỔNG CĂN CÒN HÀNG","#7fd3ff",all.length,aBan,aThue,92);
+  g.fillStyle="rgba(232,239,233,.14)";g.fillRect(60,288,LX-120,2);
+  block("CĂN GIÁ TỐT","#ffb03a",live.length,ban.length,thue.length,340);
+  let y=566;g.font=F(400,34);
+  const extra=[fresh?`+${fresh} căn mới hôm nay`:"",pass?`${pass} căn có pass`:""].filter(Boolean).join(" · ");
+  if(extra){g.fillStyle="#6fe0a8";g.fillText(extra,60,y);y+=46}
+  g.font=F(400,32);if(FEST){g.fillStyle=FEST.c;g.fillText(`★ ${FEST.led} ★`,60,Math.max(y,H-150))}else if(XMAS){g.fillStyle="#ff6b6b";g.fillText("★ Giáng sinh an lành ★",60,Math.max(y,H-150))}else{g.fillStyle="#6f8583";g.fillText(`${ZONES.length} phân khu · Grand Park Q9`,60,Math.max(y,H-150))}
   g.fillStyle="rgba(232,239,233,.14)";g.fillRect(LX-30,40,3,H-150);
   // tiêu đề cột danh sách
   g.font=F(600,34);g.fillStyle="#d6a75c";
@@ -1492,7 +1499,7 @@ addEventListener("hashchange",openFromHash);
 let reloadT;
 async function reloadUnits(){
   const d=await loadUnits(HIDE_CODE); if(!d) return;
-  UNITS=d.filter(SHOW); render(); drawScreen(); checkDeals(d);
+  ALLU=d; UNITS=d.filter(SHOW); render(); drawScreen(); checkDeals(d);
   if(state.active&&!UNITS.some(u=>u.code===state.active)){state.active="";highlight()}
 }
 if(sb&&!me.demo){
