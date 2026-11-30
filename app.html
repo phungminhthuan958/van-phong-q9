@@ -450,7 +450,7 @@ function renderUnits(){
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
-    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isStale(u)?` <span class="st stale" title="${Math.floor(ageDays(u))} ngày chưa hỏi lại người đăng. Hỏi xong bấm Thao tác → Đã hỏi lại, căn còn">⚠ Cần kiểm tra</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
+    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
     <td>${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
     <td>${esc(u.type)}</td><td class="num" data-u="m²">${u.area}</td><td class="num" data-u="">Tầng ${u.floor ?? "-"}</td>
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
