@@ -164,9 +164,9 @@ export const DEPTS = [
 export const deptOf = id => DEPTS.find(d => d.id === id);
 
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
-export function postText(u, contact) {
+export function postText(u, contact, hide = false) {
   return [
-    HIDE_UNIT_CODE ? `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower} · Căn ${u.code}`,
+    HIDE_UNIT_CODE || hide ? `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower} · Căn ${u.code}`,
     `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
     `🛋️ ${u.furnish || "Bàn giao cơ bản"}`,
@@ -276,12 +276,12 @@ export const refLink = id => new URL("login.html", location.href.startsWith("htt
 // Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
 export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
-export function unitLink(u) {
+export function unitLink(u, hide = false) {
   const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
-  return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
+  return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
 }
-export function shareText(u, contact) {
-  return postText(u, contact) + "\n👉 Xem ảnh và thông tin căn: " + unitLink(u);
+export function shareText(u, contact, hide = false) {
+  return postText(u, contact, hide) + "\n👉 Xem ảnh và thông tin căn: " + unitLink(u, hide);
 }
 const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || matchMedia("(max-width:860px)").matches;
 export async function copyText(t) {
@@ -293,8 +293,10 @@ export async function copyText(t) {
 }
 // via: "zalo" | "messenger" | "native" | "copy"
 export async function shareUnit(u, contact, via, toast) {
-  const text = shareText(u, contact), link = unitLink(u);
-  if (via === "native" && navigator.share) { try { await navigator.share({ title: "Căn " + shownCode(u), text }); } catch {} return; }
+  // Zalo / Messenger: gửi đủ thông tin (có mã căn). "Ứng dụng khác" và "Chép bài đăng kèm link": chỉ ghi toà, không ghi mã căn.
+  const hide = via === "native" || via === "copy";
+  const text = shareText(u, contact, hide), link = unitLink(u, hide);
+  if (via === "native" && navigator.share) { try { await navigator.share({ title: (hide ? "" : "Căn ") + (hide ? "Toà " + u.tower : shownCode(u)), text }); } catch {} return; }
   if (via === "zalo" && onPhone() && navigator.share) {
     try { await navigator.share({ title: "Căn " + shownCode(u), text }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
