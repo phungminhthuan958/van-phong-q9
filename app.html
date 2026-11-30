@@ -161,7 +161,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">Thuê / bán<select id="fDeal"><option value="">Tất cả</option><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
       <label class="f">Phân khu<select id="fZone"><option value="">Tất cả</option></select></label>
       <label class="f">Văn phòng 3D<select id="fHot"><option value="">Tất cả căn</option><option value="1">Chỉ căn giá tốt</option><option value="0">Căn chưa đánh dấu</option></select></label>
-      <label class="f">Trạng thái<select id="fStatus"><option value="">Tất cả</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option><option value="stale">⚠ Cần kiểm tra</option></select></label>
+      <label class="f">Trạng thái<select id="fStatus"><option value="">Tất cả</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option><option value="stale">⚠ Tới hạn hỏi lại</option><option value="due1">⏳ Tới hạn trong 24 giờ</option></select></label>
       <label class="f">🔑 Pass nhà<select id="fPass"><option value="">Tất cả</option><option value="1">Có pass (xem nhà dễ)</option><option value="0">Chưa có pass</option></select></label>
       <button class="btn primary" id="addBtn" hidden>+ Nhập 1 căn</button>
       <button class="btn" id="bulkBtn" hidden>Nhập nhiều căn từ Excel</button>
@@ -238,7 +238,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <div class="acts"><button class="btn primary" type="submit">Lưu</button><button class="btn" type="button" id="cancelForm">Huỷ</button></div>
     </form>
     <div class="tablewrap"><table>
-      <thead><tr><th>Mã căn</th><th>Phân khu · Toà</th><th>Loại</th><th>DT m²</th><th>Tầng</th><th>Hướng · View</th><th>Giá</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Mã căn</th><th>Phân khu · Toà</th><th>Loại</th><th>DT m²</th><th>Tầng</th><th>Hướng · View</th><th>Giá</th><th>Còn lại khai thác</th><th>Trạng thái</th><th></th></tr></thead>
       <tbody id="units"></tbody>
     </table></div>
   </section>
@@ -317,7 +317,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone } from "./data.js?v=20261130d";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone, STALE_DAYS } from "./data.js?v=20261130d";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -427,12 +427,26 @@ $("#u_zone").addEventListener("change", ()=>fillTowers()); fillTowers();
 const setPriceLbl = () => { const t=$("#u_deal").value==="thue"; $("#priceLbl").textContent = t ? "Giá thuê (triệu/tháng)" : "Giá (tỷ)"; };
 $("#u_deal").addEventListener("change", setPriceLbl);
 
+/* Còn lại khai thác: còn bao lâu tới hạn hỏi lại còn/hết (khung: Giá tốt thuê 2 / bán 7 ngày, thị trường 7 / 15, cao 15 / 90) */
+const leftDays = u => (STALE_DAYS[u.tier] || STALE_DAYS.tot)[u.deal === "thue" ? "thue" : "ban"] - ageDays(u);
+var FMAP = {};
+function khaiCell(u){
+  if (isDone(u.status)) return `<span class="muted">-</span>`;
+  const L = leftDays(u), f = FMAP[u.id], cls = L <= 0 ? "late" : L <= 1 ? "today" : "soon";
+  const txt = L <= -1 ? `Quá hạn ${Math.floor(-L)} ngày` : L <= 0 ? "Tới hạn hỏi lại" : L <= 1 ? `Còn ${Math.max(1, Math.round(L*24))} giờ` : `Còn ${Math.floor(L)} ngày`;
+  const ph = (f?.ask_phone || "").replace(/[^\d]/g, ""), wait = f?.last_result && new Date(f.last_result_at) > new Date(f.last_at);
+  const who = isAdmin && f ? `<div class="muted" style="font-size:12px">Hỏi: ${f.ask_name ? esc(f.ask_name) : "chưa rõ người nắm"}${ph ? ` · <a href="https://zalo.me/${ph}" target="_blank" rel="noopener">Zalo</a>` : ""}</div>` : "";
+  const st = wait ? `<div style="font-size:12px;color:#f0a35e">${f.last_result === "da_hoi" ? "Đã nhắn, chờ trả lời" : "Không trả lời"}${f.tries > 1 ? ` (${f.tries} lần)` : ""}</div>` : "";
+  const can = canEdit && (isAdmin || me.demo || f);
+  const btn = can && L <= 1 ? `<div class="fw-btns" style="margin-top:4px"><button class="btn sm ok" data-fr="con">✓ Còn</button><button class="btn sm no" data-fr="het">✕ Hết</button></div>` : "";
+  return `<span class="fw-due ${cls}">${txt}</span>${who}${st}${btn}`;
+}
 function renderUnits(){
   const qf=makeSearch($("#q").value, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value;
-  const rows = UNITS.filter(u=>qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl))
+  const rows = UNITS.filter(u=>qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl))
     .sort((a,b)=>(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);
   if (!UNITS.length) {
-    $("#units").innerHTML = `<tr><td colspan="9" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
+    $("#units").innerHTML = `<tr><td colspan="10" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
@@ -441,16 +455,18 @@ function renderUnits(){
     <td>${esc(u.type)}</td><td class="num" data-u="m²">${u.area}</td><td class="num" data-u="">Tầng ${u.floor ?? "-"}</td>
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
     <td class="price">${fmtPrice(u.price,u.deal)}${u.tier?`<div class="muted" style="font-size:12px;font-weight:400">${esc(TIERS[u.tier]||"")}</div>`:""}</td>
+    <td class="khai">${khaiCell(u)}</td>
     <td>${canEdit ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
     <td><div class="acts">${canEdit?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button><button class="btn sm" data-edit>Sửa</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
       ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
+      ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
       <button data-post><i>📋</i>Chép bài đăng</button>
       <button data-share="zalo"><i>💬</i>Chia sẻ qua Zalo</button>
       <button data-share="messenger"><i>✉️</i>Chia sẻ qua Messenger</button>
       ${navigator.share?`<button data-share="native"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}
       ${isAdmin?`<div class="sep"></div><button class="danger" data-del>Xoá căn này</button>`:""}</div></details></div></td>
-  </tr>`).join("") || `<tr><td colspan="9" class="empty">Không có căn phù hợp bộ lọc.</td></tr>`;
+  </tr>`).join("") || `<tr><td colspan="10" class="empty">Không có căn phù hợp bộ lọc.</td></tr>`;
 }
 async function seed(){
   const rows = sampleUnits();
@@ -474,10 +490,22 @@ $("#units").addEventListener("click", async e => {
     u.hot = hot; renderUnits(); toast(hot ? `${shownCode(u)}: đã đưa lên văn phòng 3D` : `${shownCode(u)}: đã gỡ khỏi văn phòng 3D`);
   }
   else if (b.hasAttribute("data-view")) openView(u);
-  else if (b.hasAttribute("data-checked")) {
-    if (me.demo) u.checked_at = new Date().toISOString();
-    else { const { error } = await sb.rpc("mark_checked", { p_ids: [id] }); if (error) return toast("Không lưu được: "+error.message); const d = await loadUnits(HIDE); if (d) UNITS = d; }
-    renderUnits(); toast(`${shownCode(u)}: đã ghi nhận còn hàng hôm nay`);
+  else if (b.hasAttribute("data-checked") || b.dataset.fr) {
+    const r = b.dataset.fr || "con";
+    if (r === "het" && !confirm(`${shownCode(u)}: ghi "Hết hàng"? Căn sẽ được gỡ khỏi giỏ hàng.`)) return;
+    if (me.demo) { if (r === "con") u.checked_at = new Date().toISOString(); else if (r === "het") u.status = u.deal === "thue" ? "rented" : "sold";
+      else { const f = FMAP[u.id] || (FMAP[u.id] = { last_at: u.checked_at || u.posted_at || new Date(Date.now()-9e8).toISOString(), tries: 0 }); f.last_result = r; f.last_result_at = new Date().toISOString(); f.tries = (f.tries||0) + 1; } }
+    else {
+      let { error } = await sb.rpc("check_result", { p_id: id, p_result: r, p_note: null });
+      if (error && r === "con" && !FMAP[id]) ({ error } = await sb.rpc("mark_checked", { p_ids: [id] }));   // căn không thuộc mình: dùng cách cũ
+      if (error) return toast("Không lưu được: "+error.message);
+      const d = await loadUnits(HIDE); if (d) UNITS = d; loadFollow();
+    }
+    renderUnits(); toast(`${shownCode(u)}: ${{con:"đã ghi nhận còn hàng hôm nay",het:"hết hàng, đã gỡ khỏi giỏ",da_hoi:"đã nhắn, chờ trả lời",khong_tra_loi:"nhắn không trả lời"}[r]}`);
+  }
+  else if (b.hasAttribute("data-fcopy")) {
+    const t = `Căn ${u.code} ${zoneOf(u.zone)?.name||""} mình còn ${u.deal==="thue"?"cho thuê":"bán"} không, còn thì cho em xin lại thông tin để chào khách nha`;
+    toast(await copyText(t) ? "Đã chép câu hỏi, dán vào Zalo người nắm căn" : "Trình duyệt chặn chép, bạn thử lại");
   }
   else if (b.dataset.share) shareUnit(u, SHARE_CONTACT, b.dataset.share, toast);
   else if (b.hasAttribute("data-post")) {
@@ -912,7 +940,7 @@ if (canLeads) loadLeads();
 /* ---------- Hỏi lại còn/hết: căn nào tới hạn, hỏi ai, ghi kết quả ---------- */
 const FW_SRC = { sales:"Sales nhập web", nhom:"Người đăng nhóm Zalo", chu:"Chủ nhà", khac:"Người nắm hàng", khong_ro:"Chưa rõ người nắm" };
 const FW_RES = { con:"✓ Còn", het:"✕ Hết", ban:"Đã bán", thue:"Đã cho thuê", doi_gia:"Còn, đổi giá", da_hoi:"Đã nhắn, chờ trả lời", khong_tra_loi:"Không trả lời" };
-$("#tabFollow").hidden = !canEdit;
+$("#tabFollow").hidden = true;   // anh muốn gộp vào Giỏ hàng: cột "Còn lại khai thác"
 if (!isAdmin) $("#fwHelp").textContent = "Căn do bạn nhập lên web: tới hạn thì xác nhận lại còn hay hết để căn tiếp tục hiện trong giỏ hàng. Hạn theo khung: Giá tốt thuê 2 ngày, bán 7 ngày · Giá thị trường thuê 7, bán 15 · Giá cao thuê 15, bán 90.";
 let FOLLOW = [];
 const dayMs = 864e5, fwLeft = f => (new Date(f.due_at) - Date.now()) / dayMs;
@@ -929,7 +957,9 @@ async function loadFollow(){
     if (error) { $("#follow").innerHTML = `<tr><td colspan="5" class="empty">Chưa tải được danh sách hỏi lại: ${esc(error.message)}</td></tr>`; return; }
     FOLLOW = data || [];
   }
-  renderFollow();
+  FMAP = {}; FOLLOW.forEach(f => FMAP[f.id] = f);
+  if (me.demo) FOLLOW.forEach(f => { const u = UNITS.find(x => x.id === f.id); if (u && !u._fw) { u._fw = 1; u.posted_at = f.last_at; u.checked_at = null; u.tier = f.tier; } });
+  renderFollow(); renderUnits();
 }
 function renderFollow(){
   const late = FOLLOW.filter(f => fwLeft(f) <= 0), today = FOLLOW.filter(f => fwLeft(f) > 0 && fwLeft(f) <= 1);
