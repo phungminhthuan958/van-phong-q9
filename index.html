@@ -103,6 +103,25 @@ label.f{display:grid;gap:3px;font-size:11px;text-transform:uppercase;letter-spac
 .roles b{font-weight:600}
 .roles li.rg{border:0;padding:4px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--brass,#d6a75c)}
 .roles span{color:var(--muted)}
+details.dept{padding:0;gap:0}
+details.dept>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:9px 12px;user-select:none}
+details.dept>summary::-webkit-details-marker{display:none}
+details.dept>summary i{width:10px;height:10px;border-radius:3px;flex:none}
+details.dept>summary .d-name{font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.dept>summary .d-n{font-size:11px;color:var(--muted);flex:none}
+details.dept>summary .chev{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:rgba(255,255,255,.06);transition:transform .2s;font-size:11px}
+details.dept[open]>summary .chev{transform:rotate(180deg)}
+details.dept .d-body{display:grid;gap:8px;padding:0 12px 12px}
+.d-run{flex:none;font-size:10.5px;font-weight:600;color:#6fe0a8;background:rgba(111,224,168,.12);border-radius:999px;padding:1px 7px;display:none}
+.d-run.on{display:inline-block;animation:runP 1.6s infinite}
+@keyframes runP{50%{opacity:.55}}
+.roles li .r-h{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.roles li em{font-style:normal;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px}
+.roles li.on{border-left-color:#6fe0a8}
+.roles li.on .live{display:inline}
+.roles li .live{display:none;font-size:10.5px;font-weight:600;color:#6fe0a8}
+.d-tools{display:flex;gap:6px;padding:8px 16px 0}
+.d-tools button{font:inherit;font-size:11.5px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer}
 .u-photos{position:relative;display:grid;grid-template-columns:2fr 1fr;gap:4px;height:150px;border-radius:8px;overflow:hidden;cursor:zoom-in}
 .u-photos.one{grid-template-columns:1fr}
 .u-photos img{width:100%;height:100%;object-fit:cover;display:block;min-height:0}
@@ -186,6 +205,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
     <div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="dept" aria-selected="true">Phòng ban</button><button class="tab" role="tab" data-tab="cart" aria-selected="false">Giỏ hàng</button></div>
     <div id="deptPane" class="pane">
       <div class="flow"><b>Luồng việc:</b> Nguồn hàng xác minh và cập nhật giỏ hàng. Zalo, Facebook, Video và TikTok Dự Án đăng bán cùng một thông tin; ai hỏi đều chuyển về Chăm sóc khách &amp; chủ nhà, theo khách đến khi giao dịch xong.</div>
+      <div class="d-tools"><button type="button" id="dOpenAll">▾ Mở hết</button><button type="button" id="dCloseAll">▴ Thu gọn hết</button></div>
       <div class="list" id="deptList"></div>
     </div>
     <div id="cartPane" class="pane" hidden>
@@ -215,7 +235,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261130c";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch } from "./data.js?v=20261130d";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -380,15 +400,27 @@ render();
 
 function showTab(t){document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t));$("#deptPane").hidden=t!=="dept";$("#cartPane").hidden=t!=="cart"}
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
-function renderDepts(){$("#deptList").innerHTML=`<article class="dept ${state.dept==="led"?"active":""}" id="d-led">
-  <div class="d-top"><i style="background:#ffb03a"></i><span class="d-name">Bảng điện tử</span><span class="u-zone">Căn giá tốt</span></div>
-  <p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>
-  <div class="u-act"><button class="btn" data-go="led">Đi tới bảng điện tử</button></div></article>`+DEPTS.map(d=>`<article class="dept ${state.dept===d.id?"active":""}" id="d-${d.id}">
-  <div class="d-top"><i style="background:${hex(d.color)}"></i><span class="d-name">${d.name}</span><span class="u-zone">${d.roles.length} vị trí</span></div>
-  <p class="d-desc">${d.desc}</p>
-  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li><b>${k+1}. ${r.t}</b><span>${r.d}</span></li>`).join("")}</ul>
-  <div class="u-act"><button class="btn" data-go="${d.id}">Đi tới phòng</button></div></article>`).join("")}
+/* Bảng Phòng ban: mỗi phòng 1 thẻ gọn, bấm mũi tên để mở/đóng; nhớ phòng nào đang mở trên máy này */
+const OPEN_D=new Set((()=>{try{return JSON.parse(localStorage.getItem("q9DeptOpen")||"[]")}catch{return []}})());
+const saveOpen=()=>{try{localStorage.setItem("q9DeptOpen",JSON.stringify([...OPEN_D]))}catch{}};
+// "HH:MM" = mỗi ngày, "d:HH:MM" = thứ trong tuần (0 = Chủ nhật, 1 = Thứ 2 ...)
+const DOW_T=["CN","T2","T3","T4","T5","T6","T7"];
+const slotTxt=x=>{const p=x.split(":");return p.length===3?`${DOW_T[+p[0]]} ${+p[1]}:${p[2]}`:`${+p[0]}:${p[1]}`};
+const chips=r=>r.at?(r.at.length>4?`<em>${r.at.length} buổi/tuần</em>`:r.at.map(x=>`<em>${slotTxt(x)}</em>`).join("")):"";
+function renderDepts(){
+  const card=(id,color,name,count,body,open)=>`<details class="dept ${state.dept===id?"active":""}" id="d-${id}" data-id="${id}" ${open?"open":""}>
+  <summary><i style="background:${color}"></i><span class="d-name">${name}</span><span class="d-run" data-run="${id}"></span><span class="d-n">${count}</span><span class="chev" aria-hidden="true">▾</span></summary>
+  <div class="d-body">${body}</div></details>`;
+  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>
+  <div class="u-act"><button class="btn" data-go="led">Đi tới bảng điện tử</button></div>`,OPEN_D.has("led")||state.dept==="led")+DEPTS.map(d=>card(d.id,hex(d.color),d.name,`${d.roles.length} vị trí`,`<p class="d-desc">${d.desc}</p>
+  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li data-r="${d.id}:${k}"><div class="r-h"><b>${k+1}. ${r.t}</b>${chips(r)}<span class="live">● Đang chạy</span></div><span>${r.d}</span></li>`).join("")}</ul>
+  <div class="u-act"><button class="btn" data-go="${d.id}">Đi tới phòng</button></div>`,OPEN_D.has(d.id)||state.dept===d.id)).join("");
+  window.deptStatus?.();
+}
 $("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(document.body.classList.contains("lite"))setLite(false);b.dataset.go==="led"?focusLed():focusDept(b.dataset.go)}});
+$("#deptList").addEventListener("toggle",e=>{const el=e.target;if(!el.dataset?.id)return;el.open?OPEN_D.add(el.dataset.id):OPEN_D.delete(el.dataset.id);saveOpen()},true);
+$("#dOpenAll").addEventListener("click",()=>document.querySelectorAll("#deptList details").forEach(x=>x.open=true));
+$("#dCloseAll").addEventListener("click",()=>document.querySelectorAll("#deptList details").forEach(x=>x.open=false));
 renderDepts();
 
 /* ====== Văn phòng 3D ====== */
@@ -897,7 +929,7 @@ function goSitLounge(a,from){ // 45% ghé ngồi ghế trống ở phòng chờ
 }
 // agent: {h, mode:"sit"|"walk"|"stand", seat:{x,z,rot}|null, route:[[x,z]...], timer, exit:[[x,z]...] (đường từ ghế ra lối đi)}
 function moveAgent(a,dt){
-  const tgt=a.route[0],o=a.h.position,dx=tgt[0]-o.x,dz=tgt[1]-o.z,d=Math.hypot(dx,dz),sp=a.speed*dt;
+  const tgt=a.route[0],o=a.h.position,dx=tgt[0]-o.x,dz=tgt[1]-o.z,d=Math.hypot(dx,dz),sp=a.speed*dt*(a.busy?1.45:1);   // tới giờ lịch thì đi nhanh về máy
   const want=Math.atan2(dx,dz);let dr=want-a.h.rotation.y;dr=Math.atan2(Math.sin(dr),Math.cos(dr));a.h.rotation.y+=dr*Math.min(1,dt*8);
   if(d<=sp){o.x=tgt[0];o.z=tgt[1];a.route.shift();return true}
   o.x+=dx/d*sp;o.z+=dz/d*sp;return false;
@@ -918,9 +950,9 @@ const bubbleTex=(()=>{const c=document.createElement("canvas");c.width=128;c.hei
   g.fillStyle="#2b3a40";[38,64,90].forEach(x=>{g.beginPath();g.arc(x,37,8,0,Math.PI*2);g.fill()});
   const t=new THREE.CanvasTexture(c);return t})();
 function bubbleOf(a){if(!a.bub){a.bub=new THREE.Sprite(new THREE.SpriteMaterial({map:bubbleTex,depthTest:false}));a.bub.scale.set(.42,.32,1);a.bub.position.set(.22,2.42,0);a.bub.visible=false;a.h.add(a.bub)}return a.bub}
-const canChat=b=>b.h.parent&&(b.mode==="walk"||b.mode==="stand")&&!b.talk&&!(b.cd>0)&&!b.chair;
+const canChat=b=>b.h.parent&&!b.busy&&(b.mode==="walk"||b.mode==="stand")&&!b.talk&&!(b.cd>0)&&!b.chair;
 function tryChat(a){ // a vừa tới 1 điểm trên đường đi: tìm người đi gần để dừng lại nói chuyện
-  if(a.cd>0||a.chair||hr()>.55)return false;
+  if(a.busy||a.cd>0||a.chair||hr()>.55)return false;
   const o=a.h.position;let b=null,bd=3.2;
   AGENTS.forEach(x=>{if(x===a||!canChat(x))return;const d=Math.hypot(x.h.position.x-o.x,x.h.position.z-o.z);if(d<bd&&d>.4){bd=d;b=x}});
   if(!b)return false;
@@ -961,6 +993,7 @@ function updateAgents(dt,t){
         if(a.timer>0)return;a.buddy=null;if(a.bub)a.bub.visible=false}
     }
     if(a.mode==="sit"||a.mode==="stand"||a.mode==="rest"){
+      if(a.busy&&a.mode==="sit")a.timer=60;   // đang chạy lịch: ngồi máy tới khi xong việc
       a.timer-=dt;
       if(a.timer<=0){
         const wasRest=a.mode==="rest";
@@ -984,7 +1017,7 @@ function updateAgents(dt,t){
         else if(a.seat){a.mode="sit";a.h.position.set(a.seat.x,0,a.seat.z);a.h.rotation.y=a.seat.rot;a.timer=20+hr()*40}
         else{a.mode="stand";a.timer=3+hr()*6}
       }else if(moveAgent(a,dt)&&a.route.length){ // tới 1 điểm giữa đường: có khi gặp người nói chuyện, có khi đứng lại nhìn quanh
-        if(!tryChat(a)&&hr()<.18){a.mode="stand";a.pause=true;a.timer=1.5+hr()*3}
+        if(!a.busy&&!tryChat(a)&&hr()<.18){a.mode="stand";a.pause=true;a.timer=1.5+hr()*3}
       }
     }
     poseHuman(a.h,a.mode,t);
@@ -1049,22 +1082,100 @@ else if(sb){
     if(me.role==="admin"&&newPresences?.some(p=>p.id&&!NAMES[p.id])){const {data}=await sb.from("profiles").select("id,full_name");(data||[]).forEach(r=>NAMES[r.id]=r)}sync()})
     .subscribe(st=>{if(st==="SUBSCRIBED")lobby.track(myCard)});
 }
-/* Máy tính để bàn: màn hình 16:9 có viền + chân đế, màn hình hiện giao diện làm việc, bàn phím, chuột.
+/* Máy tính để bàn: màn hình 16:9 có viền + chân đế, bàn phím, chuột.
+   Màn hình chạy động như thật theo loại việc (giỏ hàng, Zalo, Facebook, dựng video, TikTok, báo cáo, khách hàng).
+   Tới giờ lịch của vị trí: màn hình người đó đổi sang "ĐANG CHẠY" với tên việc, các bước và thanh tiến độ.
    s = tỉ lệ thu nhỏ của bàn (chỉ theo x/z), nên kích thước ngang chia s để máy tính luôn đúng cỡ thật. */
-const SCREEN_MATS=[0,1,2].map(v=>{const c=document.createElement("canvas");c.width=320;c.height=180;const g=c.getContext("2d");
-  g.fillStyle="#0f1a24";g.fillRect(0,0,320,180);g.fillStyle="#1d3446";g.fillRect(0,0,320,16);g.fillStyle="#d6a75c";g.fillRect(6,4,40,8);
-  if(v===0){g.fillStyle="#2a4a62";for(let i=0;i<7;i++){g.fillRect(10,26+i*21,300,15)}g.fillStyle="#6fe0a8";for(let i=0;i<7;i++)g.fillRect(250,30+i*21,50,7)}
-  else if(v===1){g.fillStyle="#22303c";g.fillRect(10,26,190,144);g.fillStyle="#e0645c";g.fillRect(20,36,170,96);g.fillStyle="#3b5a72";for(let i=0;i<3;i++)g.fillRect(212,26+i*49,98,42);g.fillStyle="#d6a75c";g.fillRect(20,142,120,8)}
-  else{g.fillStyle="#2e4d63";[40,90,60,120,80,140,100].forEach((h,i)=>g.fillRect(20+i*40,165-h,26,h));g.fillStyle="#7fd3ff";g.fillRect(10,24,120,8)}
-  return new THREE.MeshBasicMaterial({map:canvasTex(c)})});
+const PCW=384,PCH=216;
+const PC_APP={table:["Web quản lý hàng","#d6a75c"],chat:["Zalo","#2f8cff"],feed:["Facebook","#8f7cf2"],editor:["Dựng video","#e0645c"],tiktok:["TikTok · Reels · Shorts · Threads","#ff3b6b"],dash:["Báo cáo","#6fe0a8"],crm:["Khách & chủ nhà","#4fbf8f"]};
+const pcRR=(g,x,y,w,h,r)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h);g.fill()};
+function drawWork(g,kind,x0,y0,W,H,t,ph){ // vẽ nội dung việc đang làm trong khung (x0,y0,W,H); t giây, ph lệch pha
+  const T=t+ph,ac=PC_APP[kind][1];
+  if(kind==="table"){ // bảng giỏ hàng: dòng sáng chạy dọc, trạng thái đổi màu
+    const n=Math.floor(H/17),hl=Math.floor(T*1.6)%n;
+    for(let i=0;i<n;i++){const y=y0+4+i*17;g.fillStyle=i===hl?"#3d6a8a":(i%2?"#1b2c3a":"#213646");g.fillRect(x0+4,y,W-8,14);
+      g.fillStyle="#9fb6c8";g.fillRect(x0+10,y+4,W*.18,6);g.fillRect(x0+14+W*.22,y+4,W*.25,6);
+      const st=(i*7+Math.floor(T/3))%5;g.fillStyle=st===0?"#e0645c":st===1?"#d6a75c":"#6fe0a8";pcRR(g,x0+W-52,y+2,40,10,5)}
+  }else if(kind==="chat"){ // Zalo: danh bạ trái, tin nhắn hiện dần, đang gõ ...
+    const lw=W*.3;g.fillStyle="#16232e";g.fillRect(x0,y0,lw,H);
+    const act=Math.floor(T/6)%6;
+    for(let i=0;i<6;i++){const y=y0+6+i*(H-8)/6;g.fillStyle=i===act?"#2a4a62":"#16232e";g.fillRect(x0+2,y-2,lw-4,(H-8)/6-2);
+      g.fillStyle=["#f0cf98","#8fd0ff","#e6b8f0","#9be8bf","#ffb03a","#7fd3ff"][i];g.beginPath();g.arc(x0+12,y+8,6,0,7);g.fill();g.fillStyle="#9fb6c8";g.fillRect(x0+22,y+5,lw-30,5)}
+    const k=(T%6)/6,m=Math.floor(k*6);
+    for(let i=0;i<Math.min(m,5);i++){const me=i%2===1,bw=W*.25+((i*37)%40),y=y0+8+i*(H-30)/5,bx=me?x0+W-bw-8:x0+lw+8;
+      g.fillStyle=me?ac:"#2a3c4a";pcRR(g,bx,y,bw,(H-30)/5-6,6)}
+    g.fillStyle="#2a3c4a";pcRR(g,x0+lw+8,y0+H-20,W-lw-16,14,7);
+    g.fillStyle="#cfe";for(let i=0;i<3;i++){g.globalAlpha=.4+.6*Math.abs(Math.sin(T*5+i));g.beginPath();g.arc(x0+lw+20+i*9,y0+H-13,2.5,0,7);g.fill()}g.globalAlpha=1;
+  }else if(kind==="feed"){ // Facebook: bài đăng trôi lên, nút thích nhấp nháy
+    const ph2=H*.62,off=(T*22)%(ph2+8);g.save();g.beginPath();g.rect(x0,y0,W,H);g.clip();
+    for(let i=-1;i<3;i++){const y=y0+4+i*(ph2+8)-off+ph2;g.fillStyle="#1f2f3c";pcRR(g,x0+W*.12,y,W*.76,ph2,6);
+      g.fillStyle="#8fd0ff";g.beginPath();g.arc(x0+W*.12+12,y+12,6,0,7);g.fill();g.fillStyle="#9fb6c8";g.fillRect(x0+W*.12+24,y+8,60,6);
+      g.fillStyle=["#4a7a5a","#7a5a3a","#3a5a7a"][(i+9+Math.floor(T*22/(ph2+8)))%3];g.fillRect(x0+W*.12+6,y+24,W*.76-12,ph2-44);
+      g.fillStyle=ac;g.fillRect(x0+W*.12+6,y+ph2-14,30,6)}g.restore();
+  }else if(kind==="editor"){ // dựng video: khung xem trước + timeline nhiều lớp + đầu phát chạy
+    const vh=H*.58,vw=vh*16/9,vx=x0+(W-vw)/2;const gr=g.createLinearGradient(vx,0,vx+vw,0),q=(T*.2)%1;
+    gr.addColorStop(0,`hsl(${(q*360)|0},45%,35%)`);gr.addColorStop(1,`hsl(${((q*360+120)|0)%360},45%,25%)`);g.fillStyle=gr;g.fillRect(vx,y0+4,vw,vh);
+    g.fillStyle="rgba(255,255,255,.85)";g.fillRect(vx+vw*.2,y0+vh-10,vw*.6,6);
+    const ty=y0+vh+10,tw=W-12;[["#e0645c",.9],["#7fd3ff",.7],["#d6a75c",.5]].forEach(([c,k],i)=>{g.fillStyle="#1b2c3a";g.fillRect(x0+6,ty+i*((H-vh-14)/3),tw,(H-vh-14)/3-3);
+      g.fillStyle=c;for(let j=0;j<5;j++)g.fillRect(x0+8+j*tw/5,ty+i*((H-vh-14)/3)+1,tw/5*k-4,(H-vh-14)/3-5)});
+    g.fillStyle="#fff";g.fillRect(x0+6+((T*.08)%1)*tw,ty-3,2,H-vh-8);
+  }else if(kind==="tiktok"){ // đăng video dọc: điện thoại, tim bay lên, thanh tải lên
+    const pw=H*.5,px=x0+W*.22-pw/2;g.fillStyle="#000";pcRR(g,px,y0+4,pw,H-8,8);
+    const gr=g.createLinearGradient(0,y0,0,y0+H);gr.addColorStop(0,"#3a2a4a");gr.addColorStop(1,"#1a3a4a");g.fillStyle=gr;g.fillRect(px+3,y0+8,pw-6,H-16);
+    for(let i=0;i<4;i++){const k=((T*.5+i/4)%1);g.globalAlpha=1-k;g.fillStyle="#ff3b6b";g.beginPath();g.arc(px+pw-10,y0+H-20-k*(H-40),4,0,7);g.fill()}g.globalAlpha=1;
+    const rx=x0+W*.45,rw=W*.5;["TikTok","Reels","Shorts","Threads"].forEach((nm,i)=>{const y=y0+10+i*(H-16)/4,k=Math.min(1,Math.max(0,(T*.12)%1.6-i*.25));
+      g.fillStyle="#1b2c3a";pcRR(g,rx,y,rw,(H-16)/4-8,5);g.fillStyle=k>=1?"#6fe0a8":ac;g.fillRect(rx+4,y+(H-16)/4-18,(rw-8)*k,5);
+      g.fillStyle="#cfe";g.font="600 11px Lexend, sans-serif";g.fillText(nm+(k>=1?" ✓":""),rx+6,y+14)});
+  }else if(kind==="dash"){ // báo cáo: cột số liệu nhấp nhô + đường biểu đồ vẽ dần
+    const n=8,bw=(W-20)/n;for(let i=0;i<n;i++){const h=(H*.35)*(.45+.55*Math.abs(Math.sin(T*.6+i*.8)));g.fillStyle=i%2?"#2e4d63":"#3d6a8a";g.fillRect(x0+10+i*bw,y0+H-6-h,bw-6,h)}
+    g.strokeStyle=ac;g.lineWidth=2;g.beginPath();const pts=Math.floor(((T*.25)%1)*20)+2;
+    for(let i=0;i<pts;i++){const px=x0+10+i*(W-20)/21,py=y0+H*.42-Math.sin(i*.7+T*.1)*H*.12-i*H*.008;i?g.lineTo(px,py):g.moveTo(px,py)}g.stroke();
+    [0,1,2].forEach(i=>{g.fillStyle="#1b2c3a";pcRR(g,x0+10+i*(W-20)/3,y0+4,(W-20)/3-6,24,5);g.fillStyle="#cfe";g.font="700 13px Lexend, sans-serif";g.fillText(String(((T*3+i*17)|0)%90+10),x0+18+i*(W-20)/3,y0+21)});
+  }else{ // crm: danh sách khách, biểu tượng gọi nhấp nháy
+    const n=Math.floor(H/22),hl=Math.floor(T/2.5)%n;
+    for(let i=0;i<n;i++){const y=y0+4+i*22;g.fillStyle=i===hl?"#24493c":"#1b2c3a";pcRR(g,x0+4,y,W-8,18,5);
+      g.fillStyle="#9be8bf";g.beginPath();g.arc(x0+14,y+9,5,0,7);g.fill();g.fillStyle="#9fb6c8";g.fillRect(x0+26,y+6,W*.3,6);
+      if(i===hl){g.globalAlpha=.5+.5*Math.sin(T*8);g.fillStyle=ac;g.beginPath();g.arc(x0+W-20,y+9,6,0,7);g.fill();g.globalAlpha=1}}
+  }
+}
+function drawPC(g,kind,t,ph,job){
+  g.fillStyle="#0d1720";g.fillRect(0,0,PCW,PCH);
+  const [app,ac]=PC_APP[kind];g.fillStyle="#1d3446";g.fillRect(0,0,PCW,20);g.fillStyle=ac;pcRR(g,6,5,10,10,3);
+  g.fillStyle="#e8efe9";g.font="600 12px Lexend, sans-serif";g.textAlign="left";g.fillText(app,22,14);
+  const nv=nowVN().min,clk=`${String(Math.floor(nv/60)%24).padStart(2,"0")}:${String(Math.floor(nv%60)).padStart(2,"0")}`;g.textAlign="right";g.fillStyle="#9fb6c8";g.fillText(clk,PCW-8,14);g.textAlign="left";
+  if(!job){drawWork(g,kind,0,22,PCW,PCH-22,t,ph);return}
+  // ĐANG CHẠY LỊCH: dải xanh + tên việc, bên trái là việc đang chạy, bên phải các bước, dưới là tiến độ
+  const on=Math.floor(t*2)%2===0;g.fillStyle="#123a2a";g.fillRect(0,20,PCW,22);
+  g.fillStyle=on?"#6fe0a8":"#2f8a5e";g.beginPath();g.arc(12,31,5,0,7);g.fill();
+  g.fillStyle="#6fe0a8";g.font="700 12px Lexend, sans-serif";g.fillText(`ĐANG CHẠY · LỊCH ${job.slot}`,22,35);
+  g.fillStyle="#e8efe9";g.font="600 13px Lexend, sans-serif";g.fillText(job.title.length>46?job.title.slice(0,45)+"…":job.title,8,60);
+  drawWork(g,kind,0,68,PCW*.58,PCH-68-20,t,ph);
+  const st=job.steps,cur=Math.min(st.length-1,Math.floor(job.prog*st.length));g.font="500 10.5px Lexend, sans-serif";
+  st.slice(0,6).forEach((x,i)=>{const y=82+i*19;g.fillStyle=i<cur?"#6fe0a8":i===cur?"#ffd24d":"#6b8294";
+    g.fillText((i<cur?"✓ ":i===cur?(on?"▶ ":"▷ "):"○ ")+(x.length>22?x.slice(0,21)+"…":x),PCW*.6,y)});
+  g.fillStyle="#1b2c3a";g.fillRect(8,PCH-14,PCW-60,8);g.fillStyle="#6fe0a8";g.fillRect(8,PCH-14,(PCW-60)*job.prog,8);
+  g.fillStyle="#cfe";g.font="700 11px Lexend, sans-serif";g.textAlign="right";g.fillText(Math.round(job.prog*100)+"%",PCW-8,PCH-6);g.textAlign="left";
+}
+// Màn hình rảnh: mỗi loại việc 2 bản lệch pha, dùng chung cho cả phòng (vẽ lại ~4 lần/giây)
+const SCR_IDLE={};
+function idleMat(kind){const key=kind+(hr()<.5?0:1);if(!SCR_IDLE[key]){const c=document.createElement("canvas");c.width=PCW;c.height=PCH;
+  const tex=canvasTex(c);SCR_IDLE[key]={kind,g:c.getContext("2d"),tex,ph:key.endsWith("1")?3.3:0,mat:new THREE.MeshBasicMaterial({map:tex})}}return SCR_IDLE[key].mat}
+const BUSY_SCR=new Set();
+function busyMat(a){if(!a.bscr){const c=document.createElement("canvas");c.width=PCW;c.height=PCH;const tex=canvasTex(c);a.bscr={g:c.getContext("2d"),tex,mat:new THREE.MeshBasicMaterial({map:tex})}}return a.bscr.mat}
+let scrAcc=0;
+function screensTick(dt,t){scrAcc+=dt;if(scrAcc<.25)return;scrAcc=0;
+  Object.values(SCR_IDLE).forEach(s=>{drawPC(s.g,s.kind,t,s.ph,null);s.tex.needsUpdate=true});
+  BUSY_SCR.forEach(a=>{const b=a.busy;b.prog=Math.min(1,Math.max(0,(nowVN().min-b.start)/b.dur));
+    drawPC(a.bscr.g,b.kind,t,0,b);a.bscr.tex.needsUpdate=true});
+}
 const PC_M={frame:M(0x111316,{roughness:.4}),stand:M(0x9aa1a8,{metalness:.7,roughness:.3}),key:M(0x1c1f23,{roughness:.6})};
-function computer(g,x,z,s=1,rotY=0){
+function computer(g,x,z,s=1,rotY=0,kind="table"){
   const k=1/s,c=new THREE.Group();c.position.set(x,0,z);c.rotation.y=rotY;c.scale.set(k,1,k);g.add(c);   // bù tỉ lệ bàn
   box(.6,.36,.025,PC_M.frame,0,1.08,0,c);                                        // màn hình 24 inch
-  const scr=new THREE.Mesh(new THREE.PlaneGeometry(.57,.32),SCREEN_MATS[Math.floor(hr()*3)]);scr.position.set(0,1.08,.0135);c.add(scr);
+  const scr=new THREE.Mesh(new THREE.PlaneGeometry(.57,.32),idleMat(kind));scr.position.set(0,1.08,.0135);c.add(scr);
   box(.04,.16,.03,PC_M.stand,0,.85,-.03,c);box(.22,.012,.14,PC_M.stand,0,.775,-.02,c);   // chân + đế
   box(.42,.014,.13,PC_M.key,0,.775,.32,c);box(.06,.014,.09,PC_M.key,.3,.775,.32,c);    // bàn phím + chuột
-  return c;
+  c.userData.scr=scr;c.userData.kind=kind;return c;
 }
 /* Bàn giữa: Giám đốc (nam, ngồi giữa) và Quản lý tổng (nữ, ngồi kế bên); cả 2 ngồi làm việc rồi đứng dậy đi lại tự do */
 {
@@ -1077,12 +1188,13 @@ function computer(g,x,z,s=1,rotY=0){
     const cz=-.95,ch=new THREE.Group();ch.position.set(x,0,cz);recep.add(ch);       // ghế giám đốc lưng cao
     box(.62,.1,.58,leather,0,.48,0,ch);box(.62,.85,.12,leather,0,.95,-.3,ch);box(.08,.2,.5,leather,-.33,.62,0,ch);box(.08,.2,.5,leather,.33,.62,0,ch);
     box(.07,.42,.07,chrome,0,.22,0,ch);box(.6,.04,.06,chrome,0,.03,0,ch);box(.06,.04,.6,chrome,0,.03,0,ch);
-    { const pc=computer(recep,x+(x?.55:-.55),-.25,1,Math.PI+(x?.45:-.45));pc.position.y=.07; }   // màn hình quay về người ngồi, lệch sang bên không che mặt
+    const pc=computer(recep,x+(x?.55:-.55),-.25,1,Math.PI+(x?.45:-.45),"dash");pc.position.y=.07;   // màn hình quay về người ngồi, lệch sang bên không che mặt
     plate(t,x);
     const h=makeHuman(col,o);scene.add(h);
     const tag=label(lbl,css,true);tag.position.y=2.0;tag.scale.multiplyScalar(.72);h.add(tag);
     const seat={x,z:-6.4+cz+.08,rot:0},sx=x>0?3.55:-3.55,working=x===0?true:hr()<.6;   // lối ra sau bàn -> hông bàn -> sảnh
-    const agent={h,exec:true,mode:working?"sit":"walk",timer:working?8+hr()*30:0,seat,speed:.8+hr()*.2,route:[],exit:[[x,-7.45],[sx,-7.45],[sx,-5.3]]};
+    const agent={h,exec:true,mode:working?"sit":"walk",timer:working?8+hr()*30:0,seat,speed:.8+hr()*.2,route:[],exit:[[x,-7.45],[sx,-7.45],[sx,-5.3]],scr:pc.userData.scr,idleMat:pc.userData.scr.material,kind:"dash",
+      r:x?{t:"Kiểm tra lịch các phòng, sửa lỗi",at:["07:45","13:45","20:45"],dur:20,kind:"dash",steps:["Xem lịch các vị trí đã chạy","Kiểm tra lỗi từng phòng","Tự sửa lỗi","Ghi sổ tay quản lý"]}:null};
     h.position.set(seat.x,0,seat.z);h.rotation.y=0;
     if(!working){const p0=pick(WALK_PTS);h.position.set(p0[0],0,p0[1]);agent.route=[...routeTo(p0,agent.exit[2]),agent.exit[1],agent.exit[0],[seat.x,seat.z]]}
     AGENTS.push(agent);
@@ -1101,15 +1213,17 @@ const chairM=M(0x5a4232,{roughness:.9}),cushM=M(0xc9a46a,{roughness:.95});
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;scene.add(g);
   box(.72,.42,.66,cushM,0,.21,0,g);box(.72,.52,.14,chairM,0,.66,-.3,g);box(.12,.24,.66,chairM,-.36,.52,0,g);box(.12,.24,.66,chairM,.36,.52,0,g);
   LOUNGE.push({x,z,rot,busy:null});});
-function desk(x,z,rot=0,s=1){
+function desk(x,z,rot=0,s=1,kind="table"){
   const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;g.scale.set(s,1,s);scene.add(g);
   box(2.2,.06,1.1,M(0x8a6a44,{roughness:.4}),0,.76,0,g);
   [[-1,-.45],[1,-.45],[-1,.45],[1,.45]].forEach(([a,b])=>box(.05,.76,.05,M(0x111111),a,.38,b,g));
-  computer(g,0,-.3,s);
+  g.userData.scr=computer(g,0,-.3,s,0,kind).userData.scr;
   box(.6,.08,.6,M(0x2b3a40),0,.48,1.0,g);box(.6,.5,.06,M(0x2b3a40),0,.75,1.3,g);
   return g;
 }
 /* Khu phòng ban */
+const DKIND={nguon:"table",zalo:"chat",facebook:"feed",video:"editor",tiktokda:"editor",cskh:"crm"};
+const roleKind=(d,r)=>d.room==="video"&&/Phân phối/.test(r.g||"")?"tiktok":/Đo |Điều hành/.test(r.g||"")?"dash":DKIND[d.id]||"table";
 const deptMeshes=[];
 DEPTS.forEach(d=>{
   const [x,z]=d.pos,[w,dz]=d.size,face=x<0?1:-1;
@@ -1127,11 +1241,11 @@ DEPTS.forEach(d=>{
     // Ngồi quay mặt vào trung tâm văn phòng. Phòng 2 dãy: 2 dãy bàn ghép, người ngồi đối diện nhau.
     const zp=z+(i-(nn-1)/2)*gap, toCenter=cols===1||col%2===0, side=toCenter?-1:1;   // side: ghế nằm phía tường (-1) hay phía trung tâm (+1)
     const pc=cols>2?(Math.floor(col/2)?1.4:-1.4):0,dx=x+face*(cols>1?pc+(col%2?0.38:-0.38):-0.4);   // nhiều dãy: từng cặp bàn ghép
-    desk(dx,zp,side*face*Math.PI/2,.6);
+    const kind=r.kind||roleKind(d,r),dk=desk(dx,zp,side*face*Math.PI/2,.6,kind);
     { const seat={x:dx+side*face*.6,z:zp,rot:-side*face*Math.PI/2},xin=x+face*(w/2-.55),zDoor=z+(zp>=z?1:-1)*(dz/2-.3),xout=x+face*(w/2+.7);
       const h=makeHuman(d.color,{female:hr()<.45,suit:suitColor(d.color)});scene.add(h);   // vest màu phòng ban
       { const tag=label(`${r.t} · ${d.short||d.name}`,hex(d.color),true);tag.position.y=2.0;tag.scale.multiplyScalar(.7);h.add(tag); } // tên vị trí + phòng ban đi theo người
-      const working=hr()<.65,agent={role:`${r.t} · ${d.short||d.name}`,h,mode:working?"sit":"stand",timer:working?5+hr()*40:hr()*4,seat,speed:.8+hr()*.35,route:[],exit:[[seat.x,zDoor],[xin,zDoor],[xout,zDoor]]};
+      const working=hr()<.65,agent={role:`${r.t} · ${d.short||d.name}`,h,mode:working?"sit":"stand",timer:working?5+hr()*40:hr()*4,seat,speed:.8+hr()*.35,route:[],exit:[[seat.x,zDoor],[xin,zDoor],[xout,zDoor]],r,di:d.id,ri:ii,kind,scr:dk.userData.scr,idleMat:dk.userData.scr.material};
       if(working){h.position.set(seat.x,0,seat.z);h.rotation.y=seat.rot}
       else{const p=pick(WALK_PTS);h.position.set(p[0],0,p[1]);agent.mode="walk";agent.route=[...routeTo(p,agent.exit[2]),agent.exit[1],agent.exit[0],[seat.x,seat.z]]}
       AGENTS.push(agent); }
@@ -1334,6 +1448,46 @@ canvas.addEventListener("pointerleave",()=>$("#tip").hidden=true);
 
 function resize(){const r=canvas.parentElement.getBoundingClientRect();renderer.setSize(r.width,r.height,false);camera.aspect=r.width/r.height;camera.updateProjectionMatrix()}
 new ResizeObserver(resize).observe(canvas.parentElement);resize();
+/* ====== Lịch làm việc của từng vị trí (giờ Việt Nam) ======
+   Tới giờ: người đó thôi nói chuyện / đứng dậy khỏi ghế chờ, đi nhanh về ngồi vào máy, màn hình chạy đúng việc của lịch đó.
+   Hết thời lượng: màn hình về bình thường, người đó lại tự do đi lại. Thử: window.__NOWMIN = 7*60+20 (và __DOW). */
+const T_LOAD=performance.now();
+const VN_FMT=new Intl.DateTimeFormat("en-US",{timeZone:"Asia/Ho_Chi_Minh",weekday:"short",hour:"2-digit",minute:"2-digit",second:"2-digit",hourCycle:"h23"});
+function nowVN(){
+  if(window.__NOWMIN!=null)return {min:window.__NOWMIN+(performance.now()-T_LOAD)/60000*(window.__SPEED||1),dow:window.__DOW??new Date().getDay()};
+  const p={};VN_FMT.formatToParts(new Date()).forEach(x=>p[x.type]=x.value);
+  return {min:(+p.hour)*60+(+p.minute)+(+p.second)/60,dow:["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].indexOf(p.weekday)};
+}
+function slotsOf(r){return r._sl||(r._sl=r.at.map(x=>{const q=x.split(":").map(Number);
+  return q.length===3?{dow:q[0],m:q[1]*60+q[2],txt:`${q[1]}:${String(q[2]).padStart(2,"0")}`}:{dow:null,m:q[0]*60+q[1],txt:`${q[0]}:${String(q[1]).padStart(2,"0")}`}}))}
+const activeSlot=(r,n)=>slotsOf(r).find(s=>(s.dow==null||s.dow===n.dow)&&n.min>=s.m&&n.min<s.m+(r.dur||30));
+function startBusy(a,s){
+  a.busy={slot:s.txt,start:s.m,dur:a.r.dur||30,title:a.r.t,steps:a.r.steps||["Đang làm việc"],kind:a.r.kind||a.kind,prog:0};
+  busyMat(a);a.scr.material=a.bscr.mat;BUSY_SCR.add(a);
+  if(a.btag)a.h.remove(a.btag);a.btag=label(`⏱ ${s.txt} · Đang chạy lịch`,"#6fe0a8",true);a.btag.position.y=2.3;a.btag.scale.multiplyScalar(.6);a.h.add(a.btag);
+  if(a.talk){const b=a.talk.with;endTalk(a);if(b.talk&&b.talk.with===a)endTalk(b)}
+  if(a.buddy){const b=a.buddy;b.buddy=null;if(b.bub)b.bub.visible=false;a.buddy=null}
+  if(a.bub)a.bub.visible=false;
+  if(a.chair){a.chair.busy=null;a.chair=null}
+  a.pause=false;
+  const o=a.h.position;if(a.mode==="sit"&&Math.hypot(o.x-a.seat.x,o.z-a.seat.z)<.05){a.timer=60;return}
+  o.y=0;const p=[o.x,o.z],ex=a.exit;
+  a.route=Math.hypot(p[0]-a.seat.x,p[1]-a.seat.z)<2.2?[[a.seat.x,a.seat.z]]:[...routeTo(p,ex[ex.length-1]),...[...ex].reverse().slice(1),[a.seat.x,a.seat.z]];
+  a.mode="walk";
+}
+function stopBusy(a){BUSY_SCR.delete(a);a.scr.material=a.idleMat;if(a.btag)a.btag.visible=false;a.busy=null;if(a.mode==="sit")a.timer=2+hr()*8}
+// Bảng Phòng ban: phòng nào đang có vị trí chạy lịch thì hiện "● N đang chạy", vị trí đó sáng xanh
+window.deptStatus=function(){const cnt={};
+  document.querySelectorAll("#deptList li.on").forEach(li=>li.classList.remove("on"));
+  AGENTS.forEach(a=>{if(!a.busy||!a.di)return;cnt[a.di]=(cnt[a.di]||0)+1;document.querySelector(`#deptList li[data-r="${a.di}:${a.ri}"]`)?.classList.add("on")});
+  document.querySelectorAll("#deptList [data-run]").forEach(el=>{const n=cnt[el.dataset.run]||0;el.textContent=n?`● ${n} đang chạy`:"";el.classList.toggle("on",!!n)});
+};
+let schedAcc=1;
+function schedTick(dt){schedAcc+=dt;if(schedAcc<1)return;schedAcc=0;const n=nowVN();let ch=false;
+  AGENTS.forEach(a=>{if(!a.r?.at||!a.scr)return;const s=activeSlot(a.r,n);
+    if(s&&!a.busy){startBusy(a,s);ch=true}else if(!s&&a.busy){stopBusy(a);ch=true}});
+  if(ch)deptStatus();
+}
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastT=performance.now();
 (function loop(){requestAnimationFrame(loop);const now=performance.now(),dt=Math.min(.1,(now-lastT)/1000);lastT=now;
@@ -1346,6 +1500,7 @@ let lastT=performance.now();
   if(XMAS)xmasTick(now,dt);
   if(FEST)festTick(now,dt);
   if(listTex.userData.scroll){const o=listTex.offset.y-dt*38/listCanvas.height;listTex.offset.y=o<0?o+1:o}   // căn chạy từ dưới lên ~38 điểm ảnh/giây
+  schedTick(dt);screensTick(dt,now/1000);
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
 /* Bản nhẹ cho điện thoại (mặc định bật, nhớ lựa chọn của người xem) */
