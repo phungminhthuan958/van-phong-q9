@@ -1014,3 +1014,54 @@ begin
 end $$;
 grant execute on function public.check_result(uuid, text, text) to authenticated;
 select 'ok 29' as ket_qua;
+
+-- =====================================================================
+-- 30. Khung giá theo nội thất + mốc thị trường (30/11/2026, anh duyệt).
+--     a) Nội thất gom về 3 mức: full (Full / Full NT / xịn...), coban (Bếp rèm / NTCB / Bàn giao cơ bản...), trong (Nhà trống / CĐT, để trống).
+--        Căn chỉ so giá với căn cùng phân khu + loại căn + thuê/bán + CÙNG MỨC NỘI THẤT.
+--     b) Mốc thị trường = giá/m² ở giữa của các căn ĐÃ BÁN / ĐÃ CHO THUÊ trong 60 ngày (cùng nhóm như trên).
+--        Căn chỉ là "Giá tốt" khi vừa nằm trong 3 căn rẻ nhất nhóm, vừa không cao hơn mốc (nhóm chưa có mốc thì chỉ xét rẻ nhất nhóm).
+-- =====================================================================
+create or replace function public.furnish_level(p text) returns text language sql immutable as $$
+  select case when p is null or btrim(p) = '' then 'trong'
+              when p ~* '(full|đầy đủ|day du|xịn|luxury)' then 'full'
+              when p ~* '(bếp|bep|rèm|rem|cơ bản|co ban|ntcb|đồ điện)' then 'coban'
+              when p ~* '(trống|trong|cđt|CĐT|chủ đầu tư|chu dau tu|mới)' then 'trong'
+              else 'coban' end
+$$;
+grant execute on function public.furnish_level(text) to authenticated, anon;
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  with b as (
+    select u.*, public.furnish_level(u.furnish) as fl, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot
+    from units u where u.status not in ('sold','rented') and u.area > 0
+  ), g as (
+    select zone, type, deal, fl, percentile_cont(0.5) within group (order by price / area) as med from b group by zone, type, deal, fl
+  ), mk as (   -- mốc thị trường: căn đã bán / đã cho thuê trong 60 ngày
+    select zone, type, deal, public.furnish_level(furnish) as fl, percentile_cont(0.5) within group (order by price / area) as mark
+    from units u where status in ('sold','rented') and area > 0
+      and coalesce((select max(a.at) from activity_log a where a.unit_code = u.code and a.action in ('ban','thue')), u.updated_at) > now() - interval '60 days'
+    group by 1, 2, 3, 4
+  ), c as (
+    select b.*, b.price / b.area as ppm, g.med, mk.mark, (b.stale_tot or (mk.mark is not null and b.price / b.area > mk.mark)) as skip
+    from b join g using (zone, type, deal, fl) left join mk using (zone, type, deal, fl)
+  ), r as (
+    select c.id, c.ppm, c.med, c.mark,
+           row_number() over (partition by c.zone, c.type, c.deal, c.fl order by c.ppm, c.posted_at) as rn,
+           case when c.skip then null else row_number() over (partition by c.zone, c.type, c.deal, c.fl, c.skip order by c.ppm, c.posted_at) end as rn_fresh
+    from c
+  )
+  update units u set
+    tier = case when r.rn <= 3 and (r.mark is null or r.ppm <= r.mark) then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= 3, false)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+grant execute on function public.recompute_tiers() to authenticated;
+-- xếp lại ngay: SQL Editor không có tài khoản đăng nhập nên mượn quyền Admin trong lượt chạy này
+do $$ begin perform set_config('request.jwt.claim.sub', (select id::text from profiles where role = 'admin' order by created_at limit 1), true); perform public.recompute_tiers(); end $$;
+select 'ok 30' as ket_qua,
+  (select string_agg(fl || ': ' || n, ' · ') from (select public.furnish_level(furnish) fl, count(*) n from units where status not in ('sold','rented') group by 1 order by 1) x) as noi_that,
+  (select count(*) from units where hot) as dang_gia_tot;

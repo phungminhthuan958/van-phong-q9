@@ -317,7 +317,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone, STALE_DAYS } from "./data.js?v=20261130d";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261130e";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -454,7 +454,7 @@ function renderUnits(){
     <td>${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
     <td>${esc(u.type)}</td><td class="num" data-u="m²">${u.area}</td><td class="num" data-u="">Tầng ${u.floor ?? "-"}</td>
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
-    <td class="price">${fmtPrice(u.price,u.deal)}${u.tier?`<div class="muted" style="font-size:12px;font-weight:400">${esc(TIERS[u.tier]||"")}</div>`:""}</td>
+    <td class="price">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     <td class="khai">${khaiCell(u)}</td>
     <td>${canEdit ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
     <td><div class="acts">${canEdit?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button><button class="btn sm" data-edit>Sửa</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">

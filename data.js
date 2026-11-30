@@ -68,6 +68,12 @@ export const VIEWS = ["Nội khu","Ngoại khu","Công viên 36ha","Hồ bơi","
 export const ST = { ok:"Còn hàng", hold:"Đang giữ chỗ", sold:"Đã bán", rented:"Đã cho thuê" };
 export const isDone = s => s==="sold" || s==="rented";   // hết hàng: đã bán hoặc đã cho thuê
 // Căn cũ: quá mốc ngày (từ lần hỏi còn/hết gần nhất, chưa hỏi thì từ ngày đăng) thì "cần kiểm tra".
+// Nội thất gom 3 mức (giống hàm furnish_level trên máy chủ): căn chỉ so giá với căn cùng mức
+export const FURN = { full:"Full nội thất", coban:"Nội thất cơ bản", trong:"Nhà trống" };
+export const furnLevel = f => { const t = String(f || "").trim(); if (!t) return "trong";
+  if (/(full|đầy đủ|day du|xịn|luxury)/i.test(t)) return "full";
+  if (/(bếp|bep|rèm|rem|cơ bản|co ban|ntcb|đồ điện)/i.test(t)) return "coban";
+  if (/(trống|trong|cđt|chủ đầu tư|chu dau tu|mới)/i.test(t)) return "trong"; return "coban"; };
 export const STALE_DAYS = { tot:{thue:2,ban:7}, thitruong:{thue:7,ban:15}, cao:{thue:15,ban:90} };
 export const ageDays = u => { const t = u.checked_at || u.posted_at || u.created_at; return t ? (Date.now() - new Date(t)) / 864e5 : 0; };
 const lim = (tier, deal) => (STALE_DAYS[tier] || STALE_DAYS.tot)[deal === "thue" ? "thue" : "ban"];
