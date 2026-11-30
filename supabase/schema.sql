@@ -1020,7 +1020,8 @@ select 'ok 29' as ket_qua;
 --     a) Nội thất gom về 3 mức: full (Full / Full NT / xịn...), coban (Bếp rèm / NTCB / Bàn giao cơ bản...), trong (Nhà trống / CĐT, để trống).
 --        Căn chỉ so giá với căn cùng phân khu + loại căn + thuê/bán + CÙNG MỨC NỘI THẤT.
 --     b) Mốc thị trường = giá/m² ở giữa của các căn ĐÃ BÁN / ĐÃ CHO THUÊ trong 60 ngày (cùng nhóm như trên).
---        Căn chỉ là "Giá tốt" khi vừa nằm trong 3 căn rẻ nhất nhóm, vừa không cao hơn mốc (nhóm chưa có mốc thì chỉ xét rẻ nhất nhóm).
+--        Căn chỉ là "Giá tốt" khi vừa nằm trong nhóm rẻ nhất (tối đa 3 căn, và không quá 30% số căn của nhóm), vừa không cao hơn mốc.
+--        Nhóm cùng nội thất dưới 4 căn thì phải rẻ hơn giá giữa của cả phân khu + loại căn (mọi nội thất) mới được Giá tốt.
 -- =====================================================================
 create or replace function public.furnish_level(p text) returns text language sql immutable as $$
   select case when p is null or btrim(p) = '' then 'trong'
@@ -1038,24 +1039,27 @@ begin
     select u.*, public.furnish_level(u.furnish) as fl, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot
     from units u where u.status not in ('sold','rented') and u.area > 0
   ), g as (
-    select zone, type, deal, fl, percentile_cont(0.5) within group (order by price / area) as med from b group by zone, type, deal, fl
+    select zone, type, deal, fl, count(*) as n, percentile_cont(0.5) within group (order by price / area) as med from b group by zone, type, deal, fl
+  ), gb as (   -- nhóm rộng (mọi mức nội thất): dùng khi nhóm cùng nội thất quá ít căn để so
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as bmed from b group by zone, type, deal
   ), mk as (   -- mốc thị trường: căn đã bán / đã cho thuê trong 60 ngày
     select zone, type, deal, public.furnish_level(furnish) as fl, percentile_cont(0.5) within group (order by price / area) as mark
     from units u where status in ('sold','rented') and area > 0
       and coalesce((select max(a.at) from activity_log a where a.unit_code = u.code and a.action in ('ban','thue')), u.updated_at) > now() - interval '60 days'
     group by 1, 2, 3, 4
   ), c as (
-    select b.*, b.price / b.area as ppm, g.med, mk.mark, (b.stale_tot or (mk.mark is not null and b.price / b.area > mk.mark)) as skip
-    from b join g using (zone, type, deal, fl) left join mk using (zone, type, deal, fl)
+    select b.*, b.price / b.area as ppm, g.med, g.n, gb.bmed, mk.mark,
+           (mk.mark is not null and b.price / b.area > mk.mark) or (g.n < 4 and b.price / b.area > gb.bmed) as notgood
+    from b join g using (zone, type, deal, fl) join gb using (zone, type, deal) left join mk using (zone, type, deal, fl)
   ), r as (
-    select c.id, c.ppm, c.med, c.mark,
+    select c.id, c.ppm, c.med, c.notgood, least(3, ceil(c.n * 0.3)::int) as lim,
            row_number() over (partition by c.zone, c.type, c.deal, c.fl order by c.ppm, c.posted_at) as rn,
-           case when c.skip then null else row_number() over (partition by c.zone, c.type, c.deal, c.fl, c.skip order by c.ppm, c.posted_at) end as rn_fresh
+           case when c.stale_tot or c.notgood then null else row_number() over (partition by c.zone, c.type, c.deal, c.fl, (c.stale_tot or c.notgood) order by c.ppm, c.posted_at) end as rn_fresh
     from c
   )
   update units u set
-    tier = case when r.rn <= 3 and (r.mark is null or r.ppm <= r.mark) then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
-    hot  = coalesce(r.rn_fresh <= 3, false)
+    tier = case when r.rn <= r.lim and not r.notgood then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= r.lim, false)
   from r where u.id = r.id;
   update units set hot = false where status in ('sold','rented') and hot;
 end $$;
