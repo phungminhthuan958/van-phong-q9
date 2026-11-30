@@ -384,3 +384,106 @@ export function makeSearch(q, codeOf = u => u.code){
     return words.every(w => hay.includes(w));
   };
 }
+
+/* ---------- Trợ lý gợi ý căn: đọc nhu cầu gõ tự nhiên, chấm điểm mềm, đề xuất 3–5 căn hợp nhất kèm lý do ----------
+   Khác ô tìm (lọc cứng): ở đây căn lệch 1 tiêu chí vẫn được xét, căn càng khớp nhiều càng lên đầu. */
+const TYPE_ORDER = ["Studio","1PN","1PN+","2PN","2PN+","3PN"];
+export function parseNeed(q){
+  let s = " " + deaccent(q).replace(/[,;.!?]+(?!\d)/g, " ").replace(/\s+/g, " ").trim() + " ";
+  const f = { why:[] }, num = x => parseFloat(String(x).replace(",", ".")), cut = m => { s = s.replace(m, " "); };
+  const unitOf = u => /^(tr|trieu)/.test(u||"") ? "tr" : u ? "ty" : null;
+  let m;
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(?:-|den|toi)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu|cu)?\b/))) { f.pmin = num(m[1]); f.pmax = num(m[2]); f.unit = unitOf(m[3]); cut(m[0]); }
+  if ((m = s.match(/(?:duoi|<|toi da|max|khong qua|tro lai|do lai)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu|cu)?\b/))) { f.pmax = num(m[1]); f.unit = unitOf(m[2]) || f.unit; cut(m[0]); }
+  if ((m = s.match(/(?:tren|>|tu|min)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu|cu)?\b/))) { f.pmin = num(m[1]); f.unit = unitOf(m[2]) || f.unit; cut(m[0]); }
+  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu|cu)\b/))) { f.ptarget = num(m[1]); f.unit = unitOf(m[2]); cut(m[0]); }
+  if (/\b(dau tu|cho thue lai|dong tien|loi nhuan|luot song)\b/.test(s)) { f.invest = true; s = s.replace(/\bcho thue lai\b/g, " "); }
+  if (f.unit === "tr" || /\b(thue|cho thue|thang)\b/.test(s)) f.deal = "thue";
+  else if (f.unit === "ty" || /\b(mua|ban|dau tu|so hong|vay)\b/.test(s)) f.deal = "ban";
+  if (!f.unit && f.deal) f.unit = f.deal === "thue" ? "tr" : "ty";
+  // giá không ghi đơn vị: "dưới 3" → tỷ nếu ≤ 20, triệu nếu lớn hơn
+  for (const k of ["pmin","pmax","ptarget"]) if (f[k] != null && !f.unit) { f.unit = f[k] > 30 ? "tr" : "ty"; if (!f.deal) f.deal = f.unit === "tr" ? "thue" : "ban"; }
+  if ((m = s.match(/(\d{2,3}(?:[.,]\d+)?)\s*(?:m2|m²|met|m)\b/))) { f.area = num(m[1]); cut(m[0]); }
+  if (/\bstudio\b/.test(s)) f.type = "Studio";
+  else if ((m = s.match(/\b([123])\s*(?:pn|phong ngu|phong)\s*(\+|plus)?/))) { f.type = `${m[1]}PN${m[2] ? "+" : ""}`; f.typeLoose = !m[2]; cut(m[0]); }
+  // nhu cầu sống → gợi ý loại căn
+  if (!f.type) {
+    if (/\b(3 the he|ong ba|dong nguoi|5 nguoi|6 nguoi)\b/.test(s)) f.types = ["3PN","2PN+"];
+    else if (/\b(gia dinh|co con|con nho|1 con|2 con|hai con|4 nguoi)\b/.test(s)) f.types = ["2PN","2PN+","3PN"];
+    else if (/\b(vo chong|cap doi|moi cuoi|2 nguoi)\b/.test(s)) f.types = ["1PN+","2PN"];
+    else if (/\b(o mot minh|1 minh|mot minh|doc than|sinh vien|nguoi di lam)\b/.test(s)) f.types = ["Studio","1PN","1PN+"];
+  }
+  if (/\b(re nhat|gia re|tiet kiem|gia tot|hot)\b/.test(s)) f.cheap = true;
+  if (/\b(pass|xem nha de|xem ngay|xem lien)\b/.test(s)) f.pass = true;
+  if (/\b(full|day du noi that|noi that day du|vao o ngay|xach vali)\b/.test(s)) f.furn = "full";
+  else if (/\b(co ban|noi that co ban|ntcb)\b/.test(s)) f.furn = "coban";
+  else if (/\b(nha trong|trong tron|ban giao tho|tu lam noi that)\b/.test(s)) f.furn = "trong";
+  if (/\b(tang cao|cao tang|view cao)\b/.test(s)) f.high = true; else if (/\b(tang thap|thap tang|gan dat)\b/.test(s)) f.low = true;
+  if (/\b(yen tinh|tranh on)\b/.test(s)) f.quiet = true;
+  if (/\b(mat|thoang|gio)\b/.test(s) && !f.dir) f.cool = true;
+  for (const [w, v] of VIEW_SEARCH) if ((m = s.match(new RegExp("(?:view )?\\b" + w + "\\b")))) { f.view = v; cut(m[0]); break; }
+  for (const [w, v] of DIR_SEARCH) if ((m = s.match(new RegExp("(?:huong |bc |ban cong )\\b" + w + "\\b"))) || (w.includes(" ") && (m = s.match(new RegExp("\\b" + w + "\\b"))))) { f.dir = v; cut(m[0]); break; }
+  for (const [w, v] of ZONE_WORDS) if ((m = s.match(new RegExp("\\b" + w + "\\b(?![.\\d])")))) { f.zone = v; cut(m[0]); break; }
+  if ((m = s.match(/\b([a-z]{1,3}\d{1,2}(?:[.]\d{1,2})?)\b/))) f.tower = m[1];
+  return f;
+}
+const floorNum = u => { const n = parseInt(u.floor, 10); if (!isNaN(n)) return n; const d = deaccent(u.floor); return d.includes("cao") ? 25 : d.includes("thap") ? 5 : d.includes("trung") ? 15 : null; };
+export function suggestUnits(q, units, { codeOf = u => u.code, max = 5 } = {}){
+  const f = parseNeed(q);
+  const pool = units.filter(u => (u.status || "ok") === "ok" && (!f.deal || (u.deal || "ban") === f.deal));
+  const ppm = u => u.area ? u.price / u.area : 0;
+  const grp = {}; pool.forEach(u => { const k = (u.deal||"ban") + "|" + u.type; (grp[k] = grp[k] || []).push(ppm(u)); });
+  const med = k => { const a = (grp[k] || []).slice().sort((x, y) => x - y); return a.length ? a[a.length >> 1] : 0; };
+  const fmt = (v, deal) => fmtPrice(v, deal);
+  const out = pool.map(u => {
+    let sc = 0; const why = [], miss = []; const deal = u.deal || "ban";
+    // loại căn
+    if (f.type) { if (u.type === f.type || (f.typeLoose && u.type === f.type + "+")) { sc += 30; why.push(u.type); }
+      else { const d = Math.abs(TYPE_ORDER.indexOf(u.type) - TYPE_ORDER.indexOf(f.type)); if (d === 1) { sc += 10; miss.push(`${u.type} (gần ${f.type})`); } else sc -= 25; } }
+    else if (f.types) { if (f.types.includes(u.type)) { sc += 22; why.push(`${u.type} hợp nhu cầu`); } else sc -= 25; }
+    // ngân sách
+    const lo = f.pmin ?? (f.ptarget != null ? f.ptarget * .9 : null), hi = f.pmax ?? (f.ptarget != null ? f.ptarget * 1.08 : null);
+    if (lo != null || hi != null) {
+      const okLo = lo == null || u.price >= lo, okHi = hi == null || u.price <= hi;
+      if (okLo && okHi) { sc += 30; why.push(`giá ${fmt(u.price, deal)} trong tầm`); }
+      else if (!okHi && u.price <= hi * 1.1) { sc += 8; miss.push(`nhỉnh hơn ngân sách (${fmt(u.price, deal)})`); }
+      else if (!okLo && f.pmin == null) { sc += 18; why.push(`giá ${fmt(u.price, deal)}, thấp hơn ngân sách`); }
+      else sc -= 30;
+    }
+    if (f.zone) { if (u.zone === f.zone) { sc += 20; why.push(zoneOf(u.zone).name); } else sc -= 8; }
+    if (f.tower) { if (deaccent(u.tower).startsWith(f.tower)) { sc += 15; why.push("Toà " + u.tower); } }
+    if (f.area) { const d = Math.abs(u.area - f.area); if (d <= 4) { sc += 15; why.push(`${u.area}m²`); } else if (d <= 10) sc += 6; else sc -= 5; }
+    if (f.dir) { if (u.dir === f.dir) { sc += 12; why.push("BC " + u.dir); } else if (u.dir && (u.dir.includes(f.dir) || f.dir.includes(u.dir))) { sc += 6; why.push("BC " + u.dir); } }
+    else if (f.cool && /Đông Nam|Nam/.test(u.dir || "")) { sc += 6; why.push(`BC ${u.dir} mát`); }
+    if (f.view) { if (u.view === f.view) { sc += 12; why.push("view " + u.view); } }
+    if (f.pass) { if (u.has_pass) { sc += 12; why.push("có pass, xem nhà dễ"); } else sc -= 4; }
+    if (f.furn) { if (furnLevel(u.furnish) === f.furn) { sc += 10; why.push(FURN[f.furn]); } else sc -= 3; }
+    const fl = floorNum(u);
+    if (f.high && fl != null) { if (fl >= 15) { sc += 8; why.push("tầng cao"); } else sc -= 3; }
+    if (f.low && fl != null) { if (fl <= 10) { sc += 8; why.push("tầng thấp"); } else sc -= 3; }
+    if (f.quiet && /Nội khu|Công viên|Hồ bơi/.test(u.view || "")) { sc += 5; why.push("yên tĩnh"); }
+    // giá so mặt bằng cùng loại
+    const mk = med(deal + "|" + u.type), r = mk ? ppm(u) / mk : 1;
+    if (r && r < .95) { sc += f.cheap || f.invest ? 12 : 5; why.push(`rẻ hơn mặt bằng cùng loại ${Math.round((1 - r) * 100)}%`); }
+    if (u.hot) { sc += f.cheap || f.invest ? 10 : 6; if (!why.some(w => w.startsWith("rẻ"))) why.push("căn giá tốt"); }
+    if (f.invest && deal === "ban" && ["Studio","1PN","1PN+"].includes(u.type)) { sc += 6; why.push("dễ cho thuê lại"); }
+    if (u.has_pass && !f.pass) sc += 2;
+    return { u, sc, why, miss };
+  }).filter(x => x.sc > -10).sort((a, b) => b.sc - a.sc || a.u.price - b.u.price);
+  const top = out.slice(0, max), best = top[0]?.sc || 0;
+  // giữ 3–5 căn: bỏ căn kém xa căn đầu nếu đã có đủ 3
+  const pick = top.filter((x, i) => i < 3 || x.sc >= best * .6);
+  return { need: f, list: pick, summary: needText(f) };
+}
+function needText(f){
+  const p = [];
+  if (f.deal) p.push(f.deal === "thue" ? "thuê" : "mua");
+  if (f.type) p.push(f.type); else if (f.types) p.push(f.types.join("/"));
+  if (f.zone) p.push(zoneOf(f.zone).name);
+  const u = f.unit === "tr" ? "tr" : " tỷ";
+  if (f.pmin != null && f.pmax != null) p.push(`${f.pmin}–${f.pmax}${u}`); else if (f.pmax != null) p.push(`dưới ${f.pmax}${u}`); else if (f.pmin != null) p.push(`trên ${f.pmin}${u}`); else if (f.ptarget != null) p.push(`khoảng ${f.ptarget}${u}`);
+  if (f.area) p.push(`~${f.area}m²`); if (f.dir) p.push("BC " + f.dir); if (f.view) p.push("view " + f.view);
+  if (f.pass) p.push("có pass"); if (f.furn) p.push(FURN[f.furn]); if (f.high) p.push("tầng cao"); if (f.low) p.push("tầng thấp");
+  if (f.invest) p.push("đầu tư"); if (f.cheap) p.push("ưu tiên giá tốt");
+  return p.join(" · ");
+}

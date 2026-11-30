@@ -128,8 +128,28 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .vw-grid div{display:grid;gap:2px}.vw-grid dt{font-size:12px;color:var(--muted)}.vw-grid dd{margin:0;font-weight:500}
 .vw-priv{border:1px dashed rgba(214,167,92,.5);border-radius:10px;padding:10px 12px}
 .vw-priv b{font-size:12.5px;color:var(--brass)}
-.bar label.f.qsearch{flex:1 1 100%;min-width:0}
+.bar .f.qsearch{flex:1 1 100%;min-width:0}
 .qsearch input{font-size:15px;padding:11px 12px;border-color:rgba(214,167,92,.55)}
+.qsearch{display:grid;gap:4px;font-size:12px;color:var(--muted)}
+.qline input{color:var(--text)}
+.qline{display:flex;gap:8px}.qline input{flex:1;min-width:0}
+.btn.ai{flex:none;border-color:rgba(214,167,92,.6);color:#f0cf98;font-weight:600;white-space:nowrap}
+.sug{border:1px solid rgba(214,167,92,.55);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px;background:linear-gradient(180deg,rgba(214,167,92,.1),rgba(214,167,92,.03))}
+.sug-h{display:flex;align-items:flex-start;gap:8px}
+.sug-h b{font-size:15px;color:#f0cf98}
+.sug-h .x{margin-left:auto;flex:none}
+.sug-q{color:var(--muted);font-size:12.5px}
+.sug-ex{display:flex;flex-wrap:wrap;gap:6px}
+.sug-ex button{font:inherit;font-size:12px;border:1px solid var(--line);background:transparent;border-radius:999px;padding:3px 10px;color:inherit;cursor:pointer}
+.sg{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:rgba(0,0,0,.15)}
+.sg-n{width:24px;height:24px;border-radius:50%;background:var(--brass);color:#12212a;font-weight:700;display:grid;place-items:center;font-size:12.5px}
+.sg-m{display:grid;gap:3px;min-width:0}
+.sg-t{font-size:13.5px}.sg-t b{font-size:14px}.sg-t .pr{color:var(--brass);font-weight:600;margin-left:6px}
+.sg-w{display:flex;flex-wrap:wrap;gap:4px}
+.sg-w span{font-size:11.5px;padding:1px 7px;border-radius:999px;background:rgba(95,194,154,.12);color:#8fe0bd}
+.sg-w span.m{background:rgba(226,178,74,.12);color:#e2b24a}
+.sg-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:700px){.qline{flex-wrap:wrap}.btn.ai{flex:1 1 100%}.sg{grid-template-columns:auto minmax(0,1fr)}.sg-a{grid-column:1/-1;justify-content:flex-start}}
 .quick{border:1px dashed rgba(214,167,92,.6);background:rgba(214,167,92,.06);border-radius:10px;padding:10px 12px;margin:6px 0 12px}
 .quick textarea{margin-top:6px;resize:vertical}
 .f.wide{grid-column:span 2}
@@ -157,7 +177,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <main>
   <section id="paneCart">
     <div class="bar">
-      <label class="f qsearch">🔎 Tìm hàng<input id="q" type="search" autocomplete="off" placeholder="Gõ tự nhiên: 2pn rainbow dưới 3 tỷ đông nam có pass · thuê 1pn+ 8tr · S1.02 · view sông"></label>
+      <div class="f qsearch"><label for="q">🔎 Tìm hàng · hoặc gõ nhu cầu khách rồi bấm ✨ Gợi ý (Enter)</label><div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="2pn rainbow dưới 3 tỷ có pass · gia đình 2 con tầm 3 tỷ · đầu tư cho thuê lại dưới 2 tỷ"><button class="btn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn còn hàng hợp nhất">✨ Gợi ý 3–5 căn</button></div></div>
       <label class="f">Thuê / bán<select id="fDeal"><option value="">Tất cả</option><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
       <label class="f">Phân khu<select id="fZone"><option value="">Tất cả</option></select></label>
       <label class="f">Văn phòng 3D<select id="fHot"><option value="">Tất cả căn</option><option value="1">Chỉ căn giá tốt</option><option value="0">Căn chưa đánh dấu</option></select></label>
@@ -168,6 +188,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <button class="btn" id="zaloBtn" hidden>Đọc tin nhóm Zalo</button>
       <button class="btn" id="noticeBtn" hidden>🔔 Báo hàng mới</button>
     </div>
+    <section class="sug" id="sugBox" hidden></section>
     <div class="panel" id="zalo" hidden>
       <h3>Đọc tin từ nhóm Zalo nguồn hàng</h3>
       <p class="muted" style="margin:0">Trong nhóm Zalo, anh chọn nhiều tin (giữ tin nhắn → Chọn nhiều → Sao chép), rồi dán vào ô dưới. Web tự tách mã căn, toà, loại, diện tích, tầng, hướng, giá và số điện thoại người đăng.
@@ -317,7 +338,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261130g";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261201a";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -424,6 +445,33 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
 }, 250); });
 $("#u_zone").addEventListener("change", ()=>fillTowers()); fillTowers();
 ["#q","#fZone","#fStatus","#fHot","#fDeal","#fPass"].forEach(s=>$(s).addEventListener("input",renderUnits));
+/* ✨ Trợ lý gợi ý: đọc nhu cầu trong ô tìm, đề xuất 3–5 căn còn hàng hợp nhất kèm lý do (chạy ngay trên web, không tốn phí) */
+const SUG_EX=["gia đình có 2 con, tầm 3 tỷ","đầu tư cho thuê lại dưới 2 tỷ","thuê 1pn+ khoảng 8tr có pass","2pn view công viên hướng đông nam","studio full nội thất tầng cao"];
+let SUG=[], SUG_Q=null;
+function runSug(){
+  const q=$("#q").value.trim(),box=$("#sugBox");
+  const exs=`<div class="sug-ex">${SUG_EX.map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
+  const head=(t,sub)=>`<div class="sug-h"><div><b>✨ ${t}</b><div class="sug-q">${sub}</div></div><button class="btn sm x" type="button" data-sx>✕ Đóng</button></div>`;
+  if(!q){box.innerHTML=head("Trợ lý gợi ý căn","Gõ nhu cầu của khách vào ô tìm rồi bấm ✨ Gợi ý (hoặc Enter). Bấm thử một mẫu:")+exs;box.hidden=false;return}
+  const r=suggestUnits(q,UNITS,{codeOf:shownCode});SUG=r.list.map(x=>x.u);SUG_Q=q;
+  box.innerHTML=head(r.list.length?`${r.list.length} căn hợp nhất`:"Chưa có căn hợp",`Em hiểu nhu cầu: ${esc(r.summary||q)}`)+
+    (r.list.length?r.list.map((x,i)=>{const u=x.u;return `<div class="sg"><span class="sg-n">${i+1}</span><div class="sg-m">
+      <div class="sg-t"><b>${esc(shownCode(u))}</b> · ${esc(zoneOf(u.zone).name)} · ${esc(u.type)} · ${esc(u.area)}m²${u.floor?` · tầng ${esc(u.floor)}`:""}<span class="pr">${u.deal==="thue"?"Thuê ":""}${fmtPrice(u.price,u.deal)}</span></div>
+      <div class="sg-w">${x.why.slice(0,5).map(w=>`<span>✓ ${esc(w)}</span>`).join("")}${x.miss.map(w=>`<span class="m">△ ${esc(w)}</span>`).join("")}</div></div>
+      <div class="sg-a"><button class="btn sm" type="button" data-sv="${i}">Xem căn</button><button class="btn sm" type="button" data-sc="${i}">📋 Chép bài gửi khách</button></div></div>`}).join("")
+      :`<div class="sug-q">Giỏ hàng chưa có căn còn hàng đúng nhu cầu này. Anh thử nới ngân sách, bỏ bớt điều kiện, hoặc thử mẫu:</div>${exs}`);
+  box.hidden=false;renderUnits();
+}
+$("#aiBtn").addEventListener("click",runSug);
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();runSug()}});
+$("#sugBox").addEventListener("click",async e=>{
+  const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.sx!==undefined){$("#sugBox").hidden=true;renderUnits();return}
+  if(b.dataset.ex){$("#q").value=b.dataset.ex;renderUnits();runSug();return}
+  const u=SUG[+(b.dataset.sv??b.dataset.sc)];if(!u)return;
+  if(b.dataset.sv!==undefined)openView(u);
+  else toast(await copyText(postText(u, SHARE_CONTACT, true)) ? "Đã chép bài căn này (ẩn mã căn), dán gửi khách" : "Trình duyệt chặn chép, bạn thử lại");
+});
 const setPriceLbl = () => { const t=$("#u_deal").value==="thue"; $("#priceLbl").textContent = t ? "Giá thuê (triệu/tháng)" : "Giá (tỷ)"; };
 $("#u_deal").addEventListener("change", setPriceLbl);
 
@@ -442,7 +490,7 @@ function khaiCell(u){
   return `<span class="fw-due ${cls}">${txt}</span>${who}${st}${btn}`;
 }
 function renderUnits(){
-  const qf=makeSearch($("#q").value, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value;
+  const qv=$("#q").value, qf=makeSearch(!$("#sugBox").hidden&&qv.trim()===SUG_Q?"":qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value;
   const rows = UNITS.filter(u=>qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl))
     .sort((a,b)=>(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);
   if (!UNITS.length) {
