@@ -68,6 +68,10 @@ details.fold:not([open])>summary::after{transform:rotate(-90deg)}
 details.fold[open]>summary{margin-bottom:6px}
 .act details.fold>summary{font-size:13px}.act details.fold>summary::after{margin-left:6px}
 .dcard{grid-template-columns:minmax(0,1fr)}.dcards{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}.dcard .mt{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.dcard .mt div{display:flex;justify-content:space-between;gap:8px;align-items:baseline;padding:6px 9px;border-radius:7px;background:rgba(255,255,255,.04);font-size:12.5px}.dcard .mt span{color:var(--muted);overflow-wrap:anywhere}.dcard .mt b{font-variant-numeric:tabular-nums}.dcard>details{min-width:0}.dcard dt,.todo li{overflow-wrap:anywhere;word-break:break-word}
+.fw-due{font-weight:600;white-space:nowrap}.fw-due.late{color:#f07a5e}.fw-due.today{color:#f0a35e}.fw-due.soon{color:var(--muted)}
+.fw-src{display:inline-block;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:0 5px;margin-left:4px;color:var(--muted)}
+.fw-btns{display:flex;flex-wrap:wrap;gap:4px}.fw-btns .btn{padding:3px 8px;font-size:12px}
+.fw-btns .ok{border-color:#4fbf8f;color:#7fe0b4}.fw-btns .no{border-color:#e0645c;color:#f39a92}
 .todo{margin:0;padding:8px 10px 8px 26px;border-radius:8px;background:rgba(240,163,94,.08);border:1px solid rgba(240,163,94,.35);font-size:13px;display:grid;gap:4px}
 td input.assignee{padding:5px 6px;width:120px}
 main>section{min-width:0;display:grid;gap:14px}
@@ -145,6 +149,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <button class="tab" data-tab="today" id="tabToday" hidden>Hôm nay</button>
   <button class="tab" data-tab="cart" aria-selected="true">Giỏ hàng</button>
   <button class="tab" data-tab="people" id="tabPeople" hidden>Tài khoản <span class="badge" id="pendingCount" hidden></span></button>
+  <button class="tab" data-tab="follow" id="tabFollow" hidden>Hỏi lại còn/hết <span class="badge" id="followCount" hidden></span></button>
   <button class="tab" data-tab="leads" id="tabLeads" hidden>Khách & chủ nhà</button>
   <button class="tab" data-tab="mine" id="tabMine" hidden>Phòng của tôi</button>
 </nav>
@@ -278,6 +283,20 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
     </table></div>
   </section>
 
+  <section id="paneFollow" hidden>
+    <p class="muted" style="margin:0;font-size:12.5px" id="fwHelp">Mỗi căn tới hạn là phải hỏi lại người nắm căn còn hay hết, để giỏ hàng luôn đúng. Hạn hỏi theo khung: Giá tốt thuê 2 ngày, bán 7 ngày · Giá thị trường thuê 7, bán 15 · Giá cao thuê 15, bán 90. Hỏi xong bấm kết quả, căn hết thì tự gỡ khỏi giỏ.</p>
+    <div class="kpis" id="fwKpi"></div>
+    <div class="bar">
+      <label class="f">Tìm mã căn / tên / SĐT<input id="fq"></label>
+      <label class="f">Hạn<select id="fDue"><option value="late">Tới hạn + quá hạn</option><option value="3">Trong 3 ngày tới</option><option value="">Tất cả</option></select></label>
+      <label class="f">Hỏi ai<select id="fWho"><option value="">Tất cả</option><option value="sales">Sales nhập web</option><option value="nhom">Người đăng nhóm Zalo</option><option value="chu">Chủ nhà</option><option value="khong_ro">Chưa rõ người nắm</option></select></label>
+      <label class="f">Thuê/bán<select id="fDeal"><option value="">Tất cả</option><option value="thue">Thuê</option><option value="ban">Bán</option></select></label>
+    </div>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Căn</th><th>Hạn hỏi lại</th><th>Hỏi ai</th><th>Lần hỏi gần nhất</th><th>Ghi kết quả</th></tr></thead>
+      <tbody id="follow"></tbody>
+    </table></div>
+  </section>
   <section id="paneMine" hidden></section>
   <section id="paneToday" hidden>
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
@@ -357,7 +376,7 @@ $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
 
-function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; if (t==="today") renderToday?.(); }
+function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; $("#paneFollow").hidden=t!=="follow"; if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 
 /* ---------- Giỏ hàng ---------- */
@@ -889,6 +908,64 @@ $("#leadForm").addEventListener("submit", async e => {
 });
 if (canLeads) loadLeads();
 
+
+/* ---------- Hỏi lại còn/hết: căn nào tới hạn, hỏi ai, ghi kết quả ---------- */
+const FW_SRC = { sales:"Sales nhập web", nhom:"Người đăng nhóm Zalo", chu:"Chủ nhà", khac:"Người nắm hàng", khong_ro:"Chưa rõ người nắm" };
+const FW_RES = { con:"✓ Còn", het:"✕ Hết", ban:"Đã bán", thue:"Đã cho thuê", doi_gia:"Còn, đổi giá", da_hoi:"Đã nhắn, chờ trả lời", khong_tra_loi:"Không trả lời" };
+$("#tabFollow").hidden = !canEdit;
+if (!isAdmin) $("#fwHelp").textContent = "Căn do bạn nhập lên web: tới hạn thì xác nhận lại còn hay hết để căn tiếp tục hiện trong giỏ hàng. Hạn theo khung: Giá tốt thuê 2 ngày, bán 7 ngày · Giá thị trường thuê 7, bán 15 · Giá cao thuê 15, bán 90.";
+let FOLLOW = [];
+const dayMs = 864e5, fwLeft = f => (new Date(f.due_at) - Date.now()) / dayMs;
+async function loadFollow(){
+  if (!canEdit) return;
+  if (me.demo) {
+    const ago = d => new Date(Date.now() - d*dayMs).toISOString();
+    FOLLOW = UNITS.filter(u => !isDone(u.status)).slice(0, 14).map((u, i) => { const tier = u.tier || "tot", days = tier==="tot" ? (u.deal==="thue"?2:7) : tier==="thitruong" ? (u.deal==="thue"?7:15) : (u.deal==="thue"?15:90), last = ago([9,3,1,0,8,2,12,5,1,0,4,20,6,2][i]);
+      const k = ["nhom","sales","nhom","chu","sales","nhom","khong_ro","nhom","sales","nhom","chu","nhom","sales","nhom"][i];
+      return { ...u, tier, last_at:last, due_at:new Date(new Date(last).getTime()+days*dayMs).toISOString(), ask_kind:k, ask_name:{nhom:"Yến Kha Realtor",sales:"Sales Minh Anh",chu:"Chị Hoa",khong_ro:null}[k], ask_phone:k==="khong_ro"?null:"0909 123 45"+i, mine:false,
+        last_result:i%4===1?"da_hoi":i%5===2?"khong_tra_loi":null, last_result_at:ago(.5), tries:i%5===2?2:0 }; });
+  } else {
+    const { data, error } = await sb.rpc("follow_list");
+    if (error) { $("#follow").innerHTML = `<tr><td colspan="5" class="empty">Chưa tải được danh sách hỏi lại: ${esc(error.message)}</td></tr>`; return; }
+    FOLLOW = data || [];
+  }
+  renderFollow();
+}
+function renderFollow(){
+  const late = FOLLOW.filter(f => fwLeft(f) <= 0), today = FOLLOW.filter(f => fwLeft(f) > 0 && fwLeft(f) <= 1);
+  $("#followCount").hidden = !late.length; $("#followCount").textContent = late.length;
+  $("#fwKpi").innerHTML = [["late","Tới hạn hỏi lại",late.length,late.length?"warn":""],["1","Tới hạn trong 24 giờ",today.length,""],["wait","Đã nhắn, chờ trả lời",FOLLOW.filter(f=>f.last_result==="da_hoi"&&new Date(f.last_result_at)>new Date(f.last_at)).length,""],["noowner","Chưa rõ người nắm",FOLLOW.filter(f=>f.ask_kind==="khong_ro").length,""],["","Đang theo dõi",FOLLOW.length,"good"]]
+    .map(([k,l,n,c])=>`<button class="kpi ${c}" type="button" data-fk="${k}"><b>${n}</b><span>${l}</span></button>`).join("");
+  const q = $("#fq").value.trim().toLowerCase(), due = $("#fDue").value, who = $("#fWho").value, deal = $("#fDeal").value;
+  const rows = FOLLOW.filter(f => (!q || [f.code,f.tower,f.ask_name,f.ask_phone].join(" ").toLowerCase().includes(q)) && (!who || f.ask_kind===who) && (!deal || f.deal===deal)
+    && (due==="" || (due==="late" ? fwLeft(f) <= 0 : fwLeft(f) <= +due)));
+  const when = t => t ? new Date(t).toLocaleString("vi-VN",{ timeZone:"Asia/Ho_Chi_Minh", day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" }) : "-";
+  $("#follow").innerHTML = rows.map(f => { const L = fwLeft(f), cls = L<=0?"late":L<=1?"today":"soon", txt = L<=-1?`Quá hạn ${Math.floor(-L)} ngày`:L<=0?"Tới hạn hôm nay":L<=1?`Còn ${Math.max(1,Math.round(L*24))} giờ`:`Còn ${Math.floor(L)} ngày`;
+    const ph = (f.ask_phone||"").replace(/[^\d]/g,""), name = f.code ? `${esc(f.code)} · ${esc(zoneOf(f.zone)?.name||f.zone)}` : `Toà ${esc(f.tower)} · ${esc(zoneOf(f.zone)?.name||f.zone)}`;
+    const wait = f.last_result && new Date(f.last_result_at) > new Date(f.last_at);
+    return `<tr data-id="${esc(f.id)}">
+    <td><b>${name}</b><div class="muted" style="font-size:12px">${esc(f.type)} · ${f.area} m² · ${fmtPrice(f.price,f.deal)} · ${f.deal==="thue"?"Thuê":"Bán"}${f.tier?` · ${esc(TIERS[f.tier]||f.tier)}`:""}${f.hot?" ★":""}</div></td>
+    <td><span class="fw-due ${cls}">${txt}</span><div class="muted" style="font-size:12px">Xác nhận lần trước ${when(f.last_at)}</div></td>
+    <td>${isAdmin ? `${f.ask_name?`<b>${esc(f.ask_name)}</b>`:`<span class="muted">Chưa rõ</span>`}<span class="fw-src">${esc(FW_SRC[f.ask_kind]||"")}</span>${ph?`<div style="font-size:12px"><a href="tel:${ph}">${esc(f.ask_phone)}</a> · <a href="https://zalo.me/${ph}" target="_blank" rel="noopener">Zalo</a></div>`:""}` : `<span class="muted">Căn bạn nắm</span>`}</td>
+    <td>${wait ? `${esc(FW_RES[f.last_result]||f.last_result)}<div class="muted" style="font-size:12px">${when(f.last_result_at)}${f.tries>1?` · đã nhắn ${f.tries} lần`:""}</div>` : `<span class="muted">Chưa hỏi lượt này</span>`}</td>
+    <td><div class="fw-btns"><button class="btn sm ok" data-fr="con">✓ Còn</button><button class="btn sm no" data-fr="het">✕ Hết</button><button class="btn sm" data-fr="${f.deal==="thue"?"thue":"ban"}">${f.deal==="thue"?"Đã cho thuê":"Đã bán"}</button>
+      ${isAdmin?`<button class="btn sm" data-fr="da_hoi">Đã nhắn</button><button class="btn sm" data-fr="khong_tra_loi">Không trả lời</button><button class="btn sm" data-fcopy title="Chép câu hỏi để dán vào Zalo">📋 Câu hỏi</button>`:""}</div></td></tr>`; }).join("")
+    || `<tr><td colspan="5" class="empty">${FOLLOW.length ? "Không có căn nào khớp bộ lọc. Chọn Hạn: Tất cả để xem hết." : "Chưa có căn nào cần theo dõi."}</td></tr>`;
+}
+["#fq","#fDue","#fWho","#fDeal"].forEach(s => $(s).addEventListener("input", renderFollow));
+$("#fwKpi").addEventListener("click", e => { const k = e.target.closest("[data-fk]")?.dataset.fk; if (k === undefined) return;
+  $("#fWho").value = k === "noowner" ? "khong_ro" : ""; $("#fDue").value = k === "late" ? "late" : k === "1" ? "1" : ""; renderFollow(); });
+$("#follow").addEventListener("click", async e => {
+  const tr = e.target.closest("tr[data-id]"); if (!tr) return; const f = FOLLOW.find(x => String(x.id) === tr.dataset.id);
+  if (e.target.closest("[data-fcopy]")) { const t = `Căn ${f.code} ${zoneOf(f.zone)?.name||""} mình còn ${f.deal==="thue"?"cho thuê":"bán"} không, còn thì cho em xin lại thông tin để chào khách nha`; return copyText(t).then(() => toast("Đã chép câu hỏi, dán vào Zalo người nắm căn")); }
+  const r = e.target.closest("[data-fr]")?.dataset.fr; if (!r) return;
+  if (["het","ban","thue"].includes(r) && !confirm(`${f.code||"Căn này"}: ghi "${FW_RES[r]}"? Căn sẽ được gỡ khỏi giỏ hàng.`)) return;
+  if (me.demo) { if (["con","doi_gia"].includes(r)) { const now = new Date(), d = new Date(f.due_at) - new Date(f.last_at); f.last_at = now.toISOString(); f.due_at = new Date(now.getTime()+d).toISOString(); f.last_result = null; }
+    else if (["het","ban","thue"].includes(r)) FOLLOW = FOLLOW.filter(x => x !== f); else { f.last_result = r; f.last_result_at = new Date().toISOString(); f.tries = (f.tries||0)+1; } }
+  else { const { error } = await sb.rpc("check_result", { p_id: f.id, p_result: r, p_note: null }); if (error) return toast("Không lưu được: " + error.message); await loadFollow(); }
+  renderFollow(); toast(`${f.code||"Căn"}: ${FW_RES[r]}`);
+});
+if (canEdit) { loadFollow(); setInterval(() => { if (!$("#paneFollow").hidden) renderFollow(); }, 60000); }
 /* ---------- Hôm nay: số liệu từng phòng ---------- */
 const MLBL = { can_moi:"Căn mới", can_go:"Căn gỡ (hết hàng)", can_kiem_tra:"Căn đã hỏi lại", bai_dang:"Bài đăng", nhom:"Nhóm đã đăng", marketplace:"Marketplace", binh_luan:"Bình luận gửi căn", tin_nhan:"Tin nhắn trả lời", sdt_khach:"SĐT khách", sdt_chu:"SĐT chủ nhà", chu_nha_nhan:"Chủ nhà đã nhắn", chu_con_can:"Chủ còn căn", khach_nhan:"Khách đã nhắn", hen_xem:"Khách hẹn xem", sales_hop_tac:"Sales hợp tác", kich_ban:"Kịch bản", video_dang:"Video đã đăng", luot_xem:"Lượt xem", follow:"Người theo dõi mới", khach_tiktok_da:"Khách từ TikTok Dự Án" };
 var IS_STAFF = isAdmin || me.kind === "nhanvien" || me.demo;

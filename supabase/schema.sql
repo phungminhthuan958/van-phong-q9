@@ -913,3 +913,104 @@ do $$ declare src text; begin
   end if;
 end $$;
 select 'ok 28' as ket_qua, (select count(*) from pg_constraint where conname in ('profiles_dept_check','day_reports_dept_check','leads_dept_check')) as so_rang_buoc;
+
+-- =====================================================================
+-- 29. Theo dõi hỏi lại còn/hết (30/11/2026, anh yêu cầu).
+--     Mỗi căn biết: tới ngày nào phải hỏi lại (theo khung: Giá tốt thuê 2 / bán 7 ngày, Giá thị trường 7 / 15, Giá cao 15 / 90),
+--     hỏi AI (sales nhập căn trên web, hoặc người đăng trong 3 nhóm Zalo, hoặc chủ nhà), lần hỏi gần nhất trả lời gì.
+--     Admin thấy hết kèm SĐT. Sales/CTV/nhân viên chỉ thấy căn do chính mình nhập để tự bấm Còn / Hết (CTV không thấy mã căn).
+-- =====================================================================
+alter table public.units add column if not exists holder_id uuid references public.profiles(id) on delete set null;   -- tài khoản nắm căn (người nhập lên web)
+create or replace function public.units_set_holder() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.holder_id is null and auth.uid() is not null and not public.is_admin() then new.holder_id := auth.uid(); end if;
+  return new;
+end $$;
+drop trigger if exists units_holder on public.units;
+create trigger units_holder before insert on public.units for each row execute function public.units_set_holder();
+-- căn cũ: lấy người đã thêm căn (nhật ký hoạt động), bỏ qua Admin
+update public.units u set holder_id = a.user_id
+from (select distinct on (unit_code) unit_code, user_id from public.activity_log where action = 'them' order by unit_code, at) a
+join public.profiles p on p.id = a.user_id and p.role <> 'admin'
+where u.holder_id is null and u.code = a.unit_code;
+
+create table if not exists public.unit_checks (
+  id bigserial primary key,
+  unit_id uuid not null references public.units(id) on delete cascade,
+  at timestamptz not null default now(),
+  by uuid references auth.users(id) on delete set null default auth.uid(),
+  result text not null check (result in ('con','het','ban','thue','doi_gia','da_hoi','khong_tra_loi')),
+  note text
+);
+create index if not exists unit_checks_unit on public.unit_checks(unit_id, at desc);
+alter table public.unit_checks enable row level security;
+drop policy if exists unit_checks_read on public.unit_checks;
+create policy unit_checks_read on public.unit_checks for select using (public.is_admin());
+
+create or replace function public.unit_due_days(p_deal text, p_tier text) returns int language sql immutable as $$
+  select case coalesce(p_tier,'tot') when 'tot' then case when p_deal='thue' then 2 else 7 end
+                                     when 'thitruong' then case when p_deal='thue' then 7 else 15 end
+                                     else case when p_deal='thue' then 15 else 90 end end
+$$;
+
+-- Danh sách theo dõi: căn còn bán/cho thuê, xếp theo hạn hỏi lại
+drop function if exists public.follow_list();
+create or replace function public.follow_list()
+returns table (id uuid, code text, zone text, tower text, type text, area numeric, price numeric, deal text, status text, tier text, hot boolean,
+               last_at timestamptz, due_at timestamptz, ask_kind text, ask_name text, ask_phone text, mine boolean,
+               last_result text, last_result_at timestamptz, last_note text, tries int)
+language plpgsql stable security definer set search_path = public as $$
+declare adm boolean := public.is_admin(); ctv boolean := coalesce(public.is_ctv(), false);
+begin
+  if auth.uid() is null then return; end if;
+  return query
+  select u.id,
+         case when ctv and not adm then null else u.code end,
+         u.zone, u.tower, u.type, u.area, u.price, u.deal, u.status, u.tier, u.hot,
+         coalesce(u.checked_at, u.posted_at),
+         coalesce(u.checked_at, u.posted_at) + make_interval(days => public.unit_due_days(u.deal, u.tier)),
+         case when hp.id is not null then 'sales' when coalesce(pv.poster_name, pv.poster_phone) is not null then 'nhom'
+              when coalesce(pv.owner_name, pv.owner_phone) is not null then 'chu' when pv.holder is not null then 'khac' else 'khong_ro' end,
+         case when not adm then null when hp.id is not null then hp.full_name
+              when coalesce(pv.poster_name, pv.poster_phone) is not null then pv.poster_name
+              when coalesce(pv.owner_name, pv.owner_phone) is not null then pv.owner_name else pv.holder end,
+         case when not adm then null when hp.id is not null then hp.phone
+              when coalesce(pv.poster_name, pv.poster_phone) is not null then pv.poster_phone else pv.owner_phone end,
+         u.holder_id = auth.uid(),
+         lc.result, lc.at, lc.note,
+         (select count(*)::int from unit_checks c where c.unit_id = u.id and c.result in ('da_hoi','khong_tra_loi')
+            and c.at > coalesce(u.checked_at, u.posted_at))
+  from units u
+  left join profiles hp on hp.id = u.holder_id
+  left join unit_private pv on pv.unit_id = u.id
+  left join lateral (select c.result, c.at, c.note from unit_checks c where c.unit_id = u.id order by c.at desc limit 1) lc on true
+  where u.status not in ('sold','rented')
+    and (adm or u.holder_id = auth.uid() or (public.can_edit_units() and exists (select 1 from profiles me where me.id = auth.uid() and me.kind = 'nhanvien')))
+  order by 13;
+end $$;
+grant execute on function public.follow_list() to authenticated;
+
+-- Ghi kết quả hỏi lại: con = còn (tính lại hạn), het = hết hàng, ban = đã bán, thue = đã cho thuê,
+-- doi_gia = chủ đổi giá (vẫn còn, Admin sửa giá sau), da_hoi = đã nhắn chờ trả lời, khong_tra_loi = nhắn không trả lời
+create or replace function public.check_result(p_id uuid, p_result text, p_note text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare u units%rowtype;
+begin
+  select * into u from units where id = p_id;
+  if not found then raise exception 'Không tìm thấy căn'; end if;
+  if not (public.is_admin() or u.holder_id = auth.uid()
+          or (public.can_edit_units() and exists (select 1 from profiles me where me.id = auth.uid() and me.kind = 'nhanvien'))) then
+    raise exception 'Bạn chỉ ghi được căn do mình nắm'; end if;
+  if p_result not in ('con','het','ban','thue','doi_gia','da_hoi','khong_tra_loi') then raise exception 'Kết quả không hợp lệ'; end if;
+  insert into unit_checks(unit_id, result, note) values (p_id, p_result, nullif(left(coalesce(p_note,''), 300), ''));
+  if p_result in ('con','doi_gia') then update units set checked_at = now() where id = p_id;
+  elsif p_result in ('het','ban','thue') then
+    update units set status = case when p_result = 'ban' then 'sold' when p_result = 'thue' then 'rented'
+                                   when u.deal = 'thue' then 'rented' else 'sold' end, checked_at = now() where id = p_id;
+  end if;
+  if p_result in ('con','doi_gia','het','ban','thue') then perform public.recompute_tiers(); end if;
+  return p_result;
+end $$;
+grant execute on function public.check_result(uuid, text, text) to authenticated;
+select 'ok 29' as ket_qua;
