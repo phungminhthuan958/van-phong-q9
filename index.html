@@ -108,6 +108,8 @@ details.dept>summary{list-style:none;cursor:pointer;display:flex;align-items:cen
 details.dept>summary::-webkit-details-marker{display:none}
 details.dept>summary i{width:10px;height:10px;border-radius:3px;flex:none}
 details.dept>summary .d-name{font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+details.dept>summary .d-go{flex:none;font:inherit;font-size:11.5px;font-weight:600;color:#1a1408;background:var(--brass,#d6a75c);border:0;border-radius:6px;padding:3px 8px;cursor:pointer}
+details.dept>summary .d-go:hover{filter:brightness(1.1)}
 details.dept>summary .d-n{font-size:11px;color:var(--muted);flex:none}
 details.dept>summary .chev{flex:none;width:22px;height:22px;display:grid;place-items:center;border-radius:6px;background:rgba(255,255,255,.06);transition:transform .2s;font-size:11px}
 details.dept[open]>summary .chev{transform:rotate(180deg)}
@@ -409,15 +411,13 @@ const slotTxt=x=>{const p=x.split(":");return p.length===3?`${DOW_T[+p[0]]} ${+p
 const chips=r=>r.at?(r.at.length>4?`<em>${r.at.length} buổi/tuần</em>`:r.at.map(x=>`<em>${slotTxt(x)}</em>`).join("")):"";
 function renderDepts(){
   const card=(id,color,name,count,body,open)=>`<details class="dept ${state.dept===id?"active":""}" id="d-${id}" data-id="${id}" ${open?"open":""}>
-  <summary><i style="background:${color}"></i><span class="d-name">${name}</span><span class="d-run" data-run="${id}"></span><span class="d-n">${count}</span><span class="chev" aria-hidden="true">▾</span></summary>
+  <summary><i style="background:${color}"></i><span class="d-name">${name}</span><span class="d-run" data-run="${id}"></span><span class="d-n">${count}</span><button type="button" class="d-go" data-go="${id}" title="${id==="led"?"Đi tới bảng điện tử":"Đi tới phòng"}">Đi tới ➜</button><span class="chev" aria-hidden="true">▾</span></summary>
   <div class="d-body">${body}</div></details>`;
-  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>
-  <div class="u-act"><button class="btn" data-go="led">Đi tới bảng điện tử</button></div>`,OPEN_D.has("led")||state.dept==="led")+DEPTS.map(d=>card(d.id,hex(d.color),d.name,`${d.roles.length} vị trí`,`<p class="d-desc">${d.desc}</p>
-  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li data-r="${d.id}:${k}"><div class="r-h"><b>${k+1}. ${r.t}</b>${chips(r)}<span class="live">● Đang chạy</span></div><span>${r.d}</span></li>`).join("")}</ul>
-  <div class="u-act"><button class="btn" data-go="${d.id}">Đi tới phòng</button></div>`,OPEN_D.has(d.id)||state.dept===d.id)).join("");
+  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>`,OPEN_D.has("led")||state.dept==="led")+DEPTS.map(d=>card(d.id,hex(d.color),d.name,`${d.roles.length} vị trí`,`<p class="d-desc">${d.desc}</p>
+  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li data-r="${d.id}:${k}"><div class="r-h"><b>${k+1}. ${r.t}</b>${chips(r)}<span class="live">● Đang chạy</span></div><span>${r.d}</span></li>`).join("")}</ul>`,OPEN_D.has(d.id)||state.dept===d.id)).join("");
   window.deptStatus?.();
 }
-$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){if(document.body.classList.contains("lite"))setLite(false);b.dataset.go==="led"?focusLed():focusDept(b.dataset.go)}});
+$("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){e.preventDefault();if(document.body.classList.contains("lite"))setLite(false);b.dataset.go==="led"?focusLed():focusDept(b.dataset.go)}});
 $("#deptList").addEventListener("toggle",e=>{const el=e.target;if(!el.dataset?.id)return;el.open?OPEN_D.add(el.dataset.id):OPEN_D.delete(el.dataset.id);saveOpen()},true);
 $("#dOpenAll").addEventListener("click",()=>document.querySelectorAll("#deptList details").forEach(x=>x.open=true));
 $("#dCloseAll").addEventListener("click",()=>document.querySelectorAll("#deptList details").forEach(x=>x.open=false));
