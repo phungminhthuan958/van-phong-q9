@@ -470,7 +470,7 @@ $("#sugBox").addEventListener("click",async e=>{
   if(b.dataset.ex){$("#q").value=b.dataset.ex;renderUnits();runSug();return}
   const u=SUG[+(b.dataset.sv??b.dataset.sc)];if(!u)return;
   if(b.dataset.sv!==undefined)openView(u);
-  else toast(await copyText(postText(u, SHARE_CONTACT, true)) ? "Đã chép bài căn này (ẩn mã căn), dán gửi khách" : "Trình duyệt chặn chép, bạn thử lại");
+  else toast(await copyText(postText(u, SHARE_CONTACT, !!HIDE)) ? "Đã chép bài đầy đủ thông tin, dán gửi khách" : "Trình duyệt chặn chép, bạn thử lại");
 });
 const setPriceLbl = () => { const t=$("#u_deal").value==="thue"; $("#priceLbl").textContent = t ? "Giá thuê (triệu/tháng)" : "Giá (tỷ)"; };
 $("#u_deal").addEventListener("change", setPriceLbl);
