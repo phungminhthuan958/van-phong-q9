@@ -16,8 +16,24 @@ nav.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)
 .tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--brass)}
 .badge{background:var(--hold);color:var(--ink);border-radius:999px;font-size:11px;padding:1px 7px;margin-left:4px}
 main{padding:16px;max-width:1200px;margin:0 auto;display:grid;gap:14px}
-.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:end}
-.bar label.f{min-width:140px;flex:1}
+.bar{display:grid;gap:10px}
+.fbox{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.fbox[hidden]{display:none}
+#fCount b{display:inline-block;margin-left:5px;min-width:17px;padding:0 4px;border-radius:9px;background:var(--brass);color:var(--ink);font-size:11px}
+#fToggle[aria-expanded="true"]{border-color:var(--brass)}
+header.top{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#14232a,#0f1a1f)}
+.brandbox{display:flex;align-items:center;gap:10px;min-width:0}
+.org{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.12em;color:var(--brass);white-space:nowrap}
+.proj{display:block;margin:0;min-width:0}.proj select{width:auto;max-width:100%;padding:5px 28px 5px 10px;font-family:var(--display);font-weight:600;font-size:14px;border-radius:999px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.topacts{margin-left:auto;display:flex;flex:0 0 auto;gap:6px;align-items:center}
+.acct summary{display:inline-flex;align-items:center;gap:6px}
+.av{width:22px;height:22px;border-radius:50%;background:var(--brass);color:var(--ink);font-weight:700;font-size:12px;display:grid;place-items:center}
+.acct-h{padding:8px 12px;font-size:13px;color:var(--muted);white-space:nowrap}.acct-h b{color:var(--text);display:block}
+.tgrp{align-self:center;margin:0 4px 0 14px;padding-left:14px;border-left:1px solid var(--line);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);white-space:nowrap}
+.addmenu summary::after{display:none}
+@media (max-width:900px){.fbox{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){.topacts .lbl,.qline .lbl{display:none}.org{display:none}header.top{padding:8px 12px}}
 .tablewrap{overflow-x:auto;border:1px solid var(--line);border-radius:10px}
 table{border-collapse:collapse;width:100%;min-width:860px;font-variant-numeric:tabular-nums}
 th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle;font-size:13px}
@@ -77,10 +93,7 @@ td input.assignee{padding:5px 6px;width:120px}
 main>section{min-width:0;display:grid;gap:14px}
 /* Điện thoại: bảng chuyển thành thẻ, dễ đọc bằng một tay */
 @media (max-width:760px){
-  header{padding:10px 12px}.who{margin-left:0;width:100%;justify-content:space-between}
   main{padding:12px}
-  .bar label.f{min-width:0;flex-basis:calc(50% - 4px)}
-  .bar .btn{flex:1 1 auto;justify-content:center}
   .tablewrap{border:none;overflow:visible}
   table{min-width:0}
   thead{display:none}
@@ -132,7 +145,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .qsearch input{font-size:15px;padding:11px 12px;border-color:rgba(214,167,92,.55)}
 .qsearch{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 .qline input{color:var(--text)}
-.qline{display:flex;gap:8px}.qline input{flex:1;min-width:0}
+.qline{display:flex;gap:8px;align-items:stretch}.qline input{flex:1;min-width:0;font-size:15px;padding:10px 12px}.qline>.btn,.qline summary.btn{height:100%;white-space:nowrap}
 .btn.ai{flex:none;border-color:rgba(214,167,92,.6);color:#f0cf98;font-weight:600;white-space:nowrap}
 .sug{border:1px solid rgba(214,167,92,.55);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px;background:linear-gradient(180deg,rgba(214,167,92,.1),rgba(214,167,92,.03))}
 .sug-h{display:flex;align-items:flex-start;gap:8px}
@@ -149,7 +162,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sg-w span{font-size:11.5px;padding:1px 7px;border-radius:999px;background:rgba(95,194,154,.12);color:#8fe0bd}
 .sg-w span.m{background:rgba(226,178,74,.12);color:#e2b24a}
 .sg-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
-@media (max-width:700px){.qline{flex-wrap:wrap}.btn.ai{flex:1 1 100%}.sg{grid-template-columns:auto minmax(0,1fr)}.sg-a{grid-column:1/-1;justify-content:flex-start}}
+@media (max-width:700px){.sg{grid-template-columns:auto minmax(0,1fr)}.sg-a{grid-column:1/-1;justify-content:flex-start}}
 .quick{border:1px dashed rgba(214,167,92,.6);background:rgba(214,167,92,.06);border-radius:10px;padding:8px 12px}
 .quick>summary{cursor:pointer;font-size:13px;color:#f0cf98;font-weight:600}
 .quick textarea{margin-top:8px;resize:vertical}
@@ -186,16 +199,22 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 </style>
 </head>
 <body>
-<header>
-  <span class="brand">Văn phòng Q9 · Quản lý</span>
-  <a class="btn sm" href="index.html">Vào văn phòng 3D</a>
-  <button class="btn sm" id="refCopyTop" type="button" hidden title="Gửi link này cho khách: khách đăng ký qua link sẽ gắn với bạn và thấy SĐT của bạn">🔗 Link giới thiệu của tôi</button>
-  <div class="who"><span id="who"></span><button class="btn sm" id="logout">Đăng xuất</button></div>
+<header class="top">
+  <div class="brandbox"><span class="org">MINH THUẬN GROUP</span>
+    <label class="proj" title="Dự án đang xem"><span class="sr">Dự án</span><select id="proj"><option value="grandpark">Grand Park Q9</option><option value="" disabled>+ Dự án khác (sắp có)</option></select></label></div>
+  <nav class="topacts">
+    <a class="btn sm" href="index.html" title="Vào văn phòng 3D">🏢<span class="lbl"> Văn phòng 3D</span></a>
+    <button class="btn sm" id="refCopyTop" type="button" hidden title="Gửi link này cho khách: khách đăng ký qua link sẽ gắn với bạn và thấy SĐT của bạn">🔗<span class="lbl"> Link giới thiệu</span></button>
+    <details class="dd acct"><summary class="btn sm"><span class="av" id="avatar">?</span><span class="lbl" id="whoName"></span></summary><div class="dd-menu">
+      <div class="acct-h" id="who"></div><div class="sep"></div>
+      <button id="logout" type="button"><i>⎋</i>Đăng xuất</button></div></details>
+  </nav>
 </header>
 <div id="demoNote" class="msg warn" style="margin:12px 16px 0" hidden>Chế độ xem thử: web chưa nối máy chủ, dữ liệu là dữ liệu mẫu và mọi thay đổi sẽ mất khi tải lại trang.</div>
-<nav class="tabs" role="tablist">
+<nav class="tabs" role="tablist" id="mainTabs" hidden>
+  <button class="tab" data-tab="cart" aria-selected="true">🛒 Giỏ hàng</button>
+  <span class="tgrp" aria-hidden="true">Quản trị</span>
   <button class="tab" data-tab="today" id="tabToday" hidden>Hôm nay</button>
-  <button class="tab" data-tab="cart" aria-selected="true">Giỏ hàng</button>
   <button class="tab" data-tab="people" id="tabPeople" hidden>Tài khoản <span class="badge" id="pendingCount" hidden></span></button>
   <button class="tab" data-tab="follow" id="tabFollow" hidden>Hỏi lại còn/hết <span class="badge" id="followCount" hidden></span></button>
   <button class="tab" data-tab="leads" id="tabLeads" hidden>Khách & chủ nhà</button>
@@ -205,16 +224,22 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <main>
   <section id="paneCart">
     <div class="bar">
-      <div class="f qsearch"><label for="q">🔎 Tìm hàng · hoặc gõ nhu cầu khách rồi bấm ✨ Gợi ý (Enter)</label><div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" placeholder="2pn rainbow dưới 3 tỷ có pass · gia đình 2 con tầm 3 tỷ · đầu tư cho thuê lại dưới 2 tỷ"><button class="btn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn còn hàng hợp nhất">✨ Gợi ý 3–5 căn</button></div></div>
+      <div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="🔎 Tìm căn, hoặc gõ nhu cầu khách: gia đình 2 con tầm 3 tỷ…">
+        <button class="btn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn còn hàng hợp nhất">✨<span class="lbl"> Gợi ý</span></button>
+        <button class="btn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button>
+        <details class="dd addmenu" id="addMenu"><summary class="btn primary">＋<span class="lbl"> Thêm hàng</span></summary><div class="dd-menu">
+          <button id="addBtn" type="button" hidden><i>✏️</i>Nhập 1 căn</button>
+          <button id="bulkBtn" type="button" hidden><i>📊</i>Nhập nhiều căn từ Excel</button>
+          <button id="zaloBtn" type="button" hidden><i>💬</i>Đọc tin nhóm Zalo</button>
+          <button id="noticeBtn" type="button" hidden><i>🔔</i>Báo hàng mới cho mọi người</button></div></details>
+      </div>
+      <div class="fbox" id="fBox" hidden>
       <label class="f">Thuê / bán<select id="fDeal"><option value="">Tất cả</option><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
       <label class="f">Phân khu<select id="fZone"><option value="">Tất cả</option></select></label>
       <label class="f">Văn phòng 3D<select id="fHot"><option value="">Tất cả căn</option><option value="1">Chỉ căn giá tốt</option><option value="0">Căn chưa đánh dấu</option></select></label>
       <label class="f">Trạng thái<select id="fStatus"><option value="">Tất cả</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option><option value="stale">⚠ Tới hạn hỏi lại</option><option value="due1">⏳ Tới hạn trong 24 giờ</option></select></label>
       <label class="f">🔑 Pass nhà<select id="fPass"><option value="">Tất cả</option><option value="1">Có pass (xem nhà dễ)</option><option value="0">Chưa có pass</option></select></label>
-      <button class="btn primary" id="addBtn" hidden>+ Nhập 1 căn</button>
-      <button class="btn" id="bulkBtn" hidden>Nhập nhiều căn từ Excel</button>
-      <button class="btn" id="zaloBtn" hidden>Đọc tin nhóm Zalo</button>
-      <button class="btn" id="noticeBtn" hidden>🔔 Báo hàng mới</button>
+      </div>
     </div>
     <section class="sug" id="sugBox" hidden></section>
     <div class="panel" id="zalo" hidden>
@@ -428,10 +453,16 @@ async function unitSave(id,row){ const { data, error } = await sb.rpc("save_unit
 async function unitsUpsert(rows){ const { data, error } = await sb.rpc("import_units",{ p_rows: rows }); if (error) return { error };
   return { data: data.ids, rejected: data.rejected || [] }; }
 $("#demoNote").hidden = !me.demo;
-$("#who").innerHTML = `<b>${esc(me.full_name || me.email)}</b> · ${isAdmin ? "Quản trị" : me.kind === "nhanvien" ? esc(deptOf(me.dept)?.name || "Nhân viên") : esc(KINDS[me.kind] || "Nhân viên")}`;
+$("#whoName").textContent = me.full_name || me.email || ""; $("#avatar").textContent = (String(me.full_name || me.email || "?").trim().split(/\s+/).pop()[0] || "?").toUpperCase();
+$("#who").innerHTML = `<b>${esc(me.full_name || me.email)}</b>${isAdmin ? "Quản trị" : me.kind === "nhanvien" ? esc(deptOf(me.dept)?.name || "Nhân viên") : esc(KINDS[me.kind] || "Nhân viên")}`;
 $("#logout").addEventListener("click", signOut);
 $("#tabPeople").hidden = !isAdmin;
-$("#tabMine").hidden = !me.dept;
+$("#tabMine").hidden = true;
+$("#mainTabs").hidden = !isAdmin;   // tài khoản con chỉ dùng Giỏ hàng; các phần quản trị để riêng cho Admin
+$("#fToggle").addEventListener("click", e => { const b = $("#fBox"), open = b.hidden; b.hidden = !open; e.currentTarget.setAttribute("aria-expanded", open); });
+if (matchMedia("(min-width:901px)").matches) { $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", "true"); }
+const fCount = () => { const n = ["#fDeal","#fZone","#fHot","#fStatus","#fPass"].filter(x => $(x).value).length; $("#fCount").innerHTML = n ? `<b>${n}</b>` : ""; };
+["#fDeal","#fZone","#fHot","#fStatus","#fPass"].forEach(x => $(x).addEventListener("change", fCount));
 $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
@@ -531,7 +562,7 @@ function khaiCell(u){
 function renderUnits(){
   const qv=$("#q").value, qf=makeSearch(!$("#sugBox").hidden&&qv.trim()===SUG_Q?"":qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value;
   const rows = UNITS.filter(u=>qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl))
-    .sort((a,b)=>(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);
+    .sort((a,b)=>(isDone(a.status)-isDone(b.status))||(!!b.hot-!!a.hot)||((b.tier==="tot")-(a.tier==="tot"))||(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);   // căn giá tốt lên đầu
   if (!UNITS.length) {
     $("#units").innerHTML = `<tr><td colspan="10" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
     $("#seed")?.addEventListener("click", seed); return;
@@ -997,7 +1028,7 @@ const LWHO = { chu:"Chủ nhà", khach:"Khách", sales:"Sales" };
 const LST = { moi:"Mới", da_nhan:"Đã nhắn", dang_cham:"Đang chăm", co_nhu_cau:"Có nhu cầu", hen_xem:"Hẹn xem nhà", da_chot:"Đã chốt", khong_nhu_cau:"Không có nhu cầu" };
 const canLeads = isAdmin || !!me.dept;
 DEPTS.forEach(d => { $("#lDept").insertAdjacentHTML("beforeend", opt(d.id, d.name)); $("#l_dept").insertAdjacentHTML("beforeend", opt(d.id, d.name, me.dept)); });
-$("#tabLeads").hidden = !canLeads;
+$("#tabLeads").hidden = !isAdmin;
 Object.entries(LST).forEach(([k,l]) => $("#lStatus").insertAdjacentHTML("beforeend", opt(k,l)));
 let LEADS = [];
 async function loadLeads(){
@@ -1107,7 +1138,7 @@ if (canEdit) { loadFollow(); setInterval(() => { if (!$("#paneFollow").hidden) r
 /* ---------- Hôm nay: số liệu từng phòng ---------- */
 const MLBL = { can_moi:"Căn mới", can_go:"Căn gỡ (hết hàng)", can_kiem_tra:"Căn đã hỏi lại", bai_dang:"Bài đăng", nhom:"Nhóm đã đăng", marketplace:"Marketplace", binh_luan:"Bình luận gửi căn", tin_nhan:"Tin nhắn trả lời", sdt_khach:"SĐT khách", sdt_chu:"SĐT chủ nhà", chu_nha_nhan:"Chủ nhà đã nhắn", chu_con_can:"Chủ còn căn", khach_nhan:"Khách đã nhắn", hen_xem:"Khách hẹn xem", sales_hop_tac:"Sales hợp tác", kich_ban:"Kịch bản", video_dang:"Video đã đăng", luot_xem:"Lượt xem", follow:"Người theo dõi mới", khach_tiktok_da:"Khách từ TikTok Dự Án" };
 var IS_STAFF = isAdmin || me.kind === "nhanvien" || me.demo;
-$("#tabToday").hidden = !IS_STAFF;
+$("#tabToday").hidden = !isAdmin;
 $("#tdDay").value = vnDay(Date.now());
 var REPORTS = [];
 async function loadReports(){
