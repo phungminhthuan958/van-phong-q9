@@ -174,7 +174,12 @@ export function postText(u, contact, hide = false) {
     `📌 Tình trạng: ${stOf(u.status,u.deal)}`,
     u.has_pass ? "🔑 Có pass, xem nhà dễ dàng bất cứ lúc nào" : "",
     contact.phone ? `📞 Liên hệ${contact.label ? " " + contact.label : ""}: ${contact.phone} (Zalo)` : "",
-  ].filter(Boolean).join("\n");
+  ].filter(Boolean).join("\n") + "\n\n" + hashTags(u);
+}
+/* 5 hashtag cho bài đăng (anh chốt 01/12): loại căn · phân khu · MTGroup · VinhomesGrandPark · mua bán/cho thuê */
+export function hashTags(u) {
+  const tag = x => "#" + String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").replace(/\+/g, "Plus").replace(/[^A-Za-z0-9]/g, "");
+  return [tag(u.type || "CanHo"), tag(zoneOf(u.zone).name), "#MTGroup", "#VinhomesGrandPark", u.deal === "thue" ? "#ChoThueCanHoQ9" : "#MuaBanCanHoQ9"].join(" ");
 }
 
 // Dữ liệu mẫu, chỉ dùng khi chưa nối Supabase hoặc giỏ hàng còn trống.
@@ -281,7 +286,7 @@ export function unitLink(u, hide = false) {
   return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
 }
 export function shareText(u, contact, hide = false) {
-  return postText(u, contact, hide) + "\n👉 Xem ảnh và thông tin căn: " + unitLink(u, hide);
+  return postText(u, contact, hide).replace(/\n\n(#[^\n]*)$/, (m, tags) => "\n👉 Xem ảnh và thông tin căn: " + unitLink(u, hide) + "\n\n" + tags);
 }
 const onPhone = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || matchMedia("(max-width:860px)").matches;
 export async function copyText(t) {
