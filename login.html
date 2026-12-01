@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Đăng nhập · Văn phòng Q9</title>
+<title>Đăng nhập · Giỏ hàng Minh Thuận Group</title>
+<meta name="description" content="Web nội bộ của Minh Thuận Group: giỏ hàng căn hộ Grand Park Q9 cho khách hàng, chủ nhà và sales của Minh Thuận Group. Không phải trang chính thức của chủ đầu tư.">
+<meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
 <link rel="stylesheet" href="app.css">
 <style>
@@ -37,12 +39,15 @@ form{display:grid;gap:12px}
 <body>
 <div class="wrap">
   <section class="side">
-    <h1>Văn phòng 3D và giỏ hàng Grand Park Q9</h1>
-    <p>Đăng ký tài khoản để xem giỏ hàng căn hộ cập nhật mỗi ngày: giá, toà, tầng, hướng và tình trạng còn hàng.</p>
+    <div class="small" style="letter-spacing:.08em;text-transform:uppercase;color:var(--brass)">Minh Thuận Group</div>
+    <h1>Giỏ hàng căn hộ Grand Park Q9</h1>
+    <p>Web nội bộ của Minh Thuận Group, đơn vị môi giới căn hộ độc lập tại Grand Park (TP Thủ Đức). Đăng ký tài khoản để xem giỏ hàng cập nhật mỗi ngày: giá, toà, hướng và tình trạng còn hàng.</p>
     <ul>
       <li>Đăng ký xong là xem giỏ hàng ngay</li>
       <li>Mỗi ngày chỉ cần đăng nhập một lần</li>
+      <li>Hỗ trợ: Admin Minh Thuận · 0933114527 (gọi hoặc Zalo)</li>
     </ul>
+    <p class="small">Đây không phải trang chính thức của chủ đầu tư Vinhomes hay Vingroup. <a href="gioi-thieu.html">Giới thiệu &amp; chính sách bảo mật</a></p>
   </section>
 
   <section class="formcol">
@@ -58,7 +63,8 @@ form{display:grid;gap:12px}
         <label class="f">Mật khẩu<input id="inPass" type="password" autocomplete="current-password" required></label>
         <label class="small" style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:left;margin:2px 0 4px;cursor:pointer"><input id="inKeep" type="checkbox" style="margin:3px 0 0;width:18px;height:18px;flex:none"> <span>Ghi nhớ máy này (máy làm việc của Admin / nhân viên phòng ban, không phải đăng nhập lại mỗi ngày)</span></label>
         <button class="btn primary" type="submit">Đăng nhập</button>
-        <div class="small">Quên mật khẩu? <button class="linkbtn" type="button" id="forgot">Gửi email đặt lại</button></div>
+        <div class="small">Quên mật khẩu? <button class="linkbtn" type="button" id="forgot">Gửi email đặt lại</button> hoặc nhắn Admin 0933114527.</div>
+        <div class="small">🔒 Tài khoản riêng của web này. Đừng dùng lại mật khẩu Gmail, Facebook hay ngân hàng.</div>
       </form>
 
       <form id="fUp" hidden>
@@ -81,7 +87,7 @@ form{display:grid;gap:12px}
         </div>
         <label class="f">Mật khẩu (ít nhất 8 ký tự)<input id="upPass" type="password" autocomplete="new-password" minlength="8" required></label>
         <button class="btn primary" type="submit">Đăng ký</button>
-        <div class="small">Thông tin của bạn chỉ dùng để tư vấn căn hộ.</div>
+        <div class="small">Thông tin của bạn chỉ dùng để Minh Thuận Group tư vấn căn hộ. Đặt mật khẩu mới, đừng dùng lại mật khẩu Gmail hay Facebook. Xem <a href="gioi-thieu.html">chính sách bảo mật</a>.</div>
       </form>
     </div>
   </section>
