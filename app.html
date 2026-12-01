@@ -270,7 +270,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <label class="f">Loại tài khoản<select id="pKind"><option value="">Tất cả</option><option value="khach">Khách hàng</option><option value="ctv">Cộng tác viên</option><option value="nhanvien">Nhân viên</option></select></label>
     </div>
     <div class="tablewrap"><table>
-      <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Email</th><th>Loại</th><th>Phòng ban</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead>
+      <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Email</th><th>Loại · Phòng ban</th><th>Mật khẩu</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead>
       <tbody id="people"></tbody>
     </table></div>
   </section>
@@ -916,8 +916,8 @@ function renderPeople(){
   $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend;
   $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)).map(p=>`<tr data-id="${esc(p.id)}">
     <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
-    <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select></td>
-    <td><select data-f="dept"><option value="">—</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select></td>
+    <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select>${p.kind==="nhanvien"||p.dept?`<select data-f="dept" style="margin-top:4px" aria-label="Phòng ban"><option value="">Phòng ban: —</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select>`:""}</td>
+    <td><button class="btn sm" type="button" data-pw>🔑 Đặt mật khẩu mới</button></td>
     <td><select data-f="role">${Object.entries(ROLES).map(([v,l])=>opt(v,l,p.role)).join("")}</select></td>
     <td><select data-f="status">${Object.entries(STATUSES).map(([v,l])=>opt(v,l,p.status)).join("")}</select></td>
     <td class="muted">${new Date(p.created_at).toLocaleDateString("vi-VN")}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">Chưa có ai.</td></tr>`;
@@ -931,6 +931,25 @@ $("#people").addEventListener("change", async e => {
   p[f] = val; renderPeople(); toast(`Đã cập nhật ${p.full_name || p.email}`);
 });
 if (isAdmin) loadPeople();
+/* Đặt mật khẩu mới cho tài khoản con (chỉ Admin; rpc admin_set_password, SQL mục 31) */
+document.body.insertAdjacentHTML("beforeend",`<dialog class="view" id="pwDlg" style="max-width:420px"><form id="pwForm" method="dialog" style="display:grid;gap:10px;padding:16px">
+  <h3 style="margin:0">🔑 Đặt mật khẩu mới</h3><div class="muted" id="pwWho"></div>
+  <label class="f">Mật khẩu mới (tối thiểu 6 ký tự)<input id="pwNew" type="text" minlength="6" autocomplete="off" required></label>
+  <div class="muted" style="font-size:12px">Lưu xong, anh gửi mật khẩu này cho người đó đăng nhập. Mật khẩu cũ không xem được, chỉ đặt lại được.</div>
+  <div style="display:flex;gap:8px;justify-content:flex-end"><button class="btn" type="button" id="pwCancel">Huỷ</button><button class="btn primary" type="submit">Lưu mật khẩu</button></div></form></dialog>`);
+let PW_ID = null;
+$("#people").addEventListener("click", e => {
+  const b = e.target.closest("[data-pw]"); if (!b) return;
+  const id = b.closest("tr").dataset.id, p = PEOPLE.find(x=>String(x.id)===id); PW_ID = id;
+  $("#pwWho").textContent = `${p.full_name || "-"} · ${p.email || ""}${p.phone ? " · " + p.phone : ""}`; $("#pwNew").value = ""; $("#pwDlg").showModal(); $("#pwNew").focus();
+});
+$("#pwCancel").onclick = () => $("#pwDlg").close();
+$("#pwForm").addEventListener("submit", async e => {
+  e.preventDefault(); const pw = $("#pwNew").value.trim(), p = PEOPLE.find(x=>String(x.id)===PW_ID);
+  if (pw.length < 6) return toast("Mật khẩu tối thiểu 6 ký tự");
+  if (!me.demo) { const { error } = await sb.rpc("admin_set_password", { p_user: PW_ID, p_password: pw }); if (error) return toast("Chưa đặt được: " + error.message); }
+  $("#pwDlg").close(); toast(`Đã đặt mật khẩu mới cho ${p?.full_name || p?.email || "tài khoản"}`);
+});
 
 /* ---------- Khách & chủ nhà cần khai thác ---------- */
 const LWHO = { chu:"Chủ nhà", khach:"Khách", sales:"Sales" };

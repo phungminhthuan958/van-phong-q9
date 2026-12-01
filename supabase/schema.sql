@@ -1069,3 +1069,24 @@ do $$ begin perform set_config('request.jwt.claim.sub', (select id::text from pr
 select 'ok 30' as ket_qua,
   (select string_agg(fl || ': ' || n, ' · ') from (select public.furnish_level(furnish) fl, count(*) n from units where status not in ('sold','rented') group by 1 order by 1) x) as noi_that,
   (select count(*) from units where hot) as dang_gia_tot;
+
+-- =====================================================================
+-- 31. Admin đặt mật khẩu mới cho tài khoản con (01/12/2026, anh yêu cầu).
+--     Web không xem được mật khẩu cũ (mã hoá một chiều) nên chỉ đặt lại.
+--     Chỉ Admin gọi được; mật khẩu tối thiểu 6 ký tự.
+-- =====================================================================
+create or replace function public.admin_set_password(p_user uuid, p_password text) returns void
+language plpgsql security definer set search_path = public, extensions, auth as $$
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin được đặt mật khẩu'; end if;
+  if p_password is null or length(p_password) < 6 then raise exception 'Mật khẩu tối thiểu 6 ký tự'; end if;
+  update auth.users
+     set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')),
+         email_confirmed_at = coalesce(email_confirmed_at, now()),
+         updated_at = now()
+   where id = p_user;
+  if not found then raise exception 'Không tìm thấy tài khoản'; end if;
+end $$;
+revoke all on function public.admin_set_password(uuid, text) from public, anon;
+grant execute on function public.admin_set_password(uuid, text) to authenticated;
+select 'ok 31' as ket_qua;
