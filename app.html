@@ -1157,6 +1157,16 @@ var IS_STAFF = isAdmin || me.kind === "nhanvien" || me.demo;
 $("#tabToday").hidden = !isAdmin;
 $("#tdDay").value = vnDay(Date.now());
 var REPORTS = [];
+$("#tdDepts").addEventListener("click", async e => {
+  const b = e.target.closest("[data-tdone]"); if (!b) return;
+  e.preventDefault(); b.disabled = true;
+  const dept = b.dataset.tdone, line = b.dataset.line, r = REPORTS.find(x => x.dept === dept);
+  const drop = () => { if (r) r.todo = (r.todo || "").split("\n").filter((t, i, a) => t.trim() !== line.trim() || a.findIndex(y => y.trim() === line.trim()) !== i).join("\n"); renderToday(); };
+  if (me.demo) { drop(); return toast("Đã gỡ việc (xem thử)"); }
+  const { error } = await sb.rpc("todo_done", { p_day: r?.day, p_dept: dept, p_line: line });
+  if (error) { b.disabled = false; return toast("Chưa gỡ được: " + error.message); }
+  drop(); toast("Đã gỡ việc đã xử lý");
+});
 async function loadReports(){
   const day = $("#tdDay").value;
   if (me.demo) REPORTS = day !== vnDay(Date.now()) ? [] : [
@@ -1194,7 +1204,7 @@ function renderToday(){
     return `<div class="dcard"><details class="fold" data-k="${key}"${FOLD.has(key) ? " open" : ""}><summary><h3 style="flex:1"><i style="background:${hex(d.color)}"></i>${esc(d.name)}</h3>
         ${todo.length ? `<span style="font-size:11.5px;color:#f0a35e;white-space:nowrap">⚠ ${todo.length} việc</span>` : `<span class="muted" style="font-size:11.5px">${sumTxt}</span>`}</summary>
       ${rows ? `<div class="mt">${rows}</div>` : `<p class="muted" style="margin:0;font-size:12px">Chưa có số liệu</p>`}
-      ${todo.length ? `<div style="margin-top:8px"><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</details></div>`;
+      ${todo.length ? `<div style="margin-top:8px"><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}${isAdmin ? ` <button class="btn sm ok" type="button" data-tdone="${esc(d.id)}" data-line="${esc(t)}" title="Anh đã xử lý xong, gỡ khỏi danh sách">✓ Xong</button>` : ""}</li>`).join("")}</ul></div>` : ""}</details></div>`;
   }).join("");
 }
 /* Ô thu gọn / mở rộng (bấm mũi tên): nhớ ô nào đang mở để tự cập nhật không bị đóng lại */

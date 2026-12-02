@@ -1207,3 +1207,22 @@ begin
 end $$;
 grant execute on function public.report_unit(uuid, text, text) to authenticated;
 select 'ok 33' as ket_qua;
+
+-- 34. Việc "Cần anh xử lý" trên tab Hôm nay: Admin bấm "✓ Xong" để gỡ việc đã xử lý (02/12/2026, anh hỏi).
+create or replace function public.todo_done(p_day date, p_dept text, p_line text) returns text
+language plpgsql security definer set search_path = public as $$
+declare t text; arr text[]; outa text[] := '{}'; x text; done boolean := false;
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin gỡ việc'; end if;
+  select todo into t from day_reports where day = p_day and dept = p_dept for update;
+  if not found then return 'khong_co'; end if;
+  arr := string_to_array(coalesce(t,''), E'\n');
+  foreach x in array arr loop
+    if not done and trim(x) = trim(p_line) then done := true;
+    elsif trim(x) <> '' then outa := outa || x; end if;
+  end loop;
+  update day_reports set todo = nullif(array_to_string(outa, E'\n'), ''), updated_at = now() where day = p_day and dept = p_dept;
+  return case when done then 'ok' else 'khong_thay' end;
+end $$;
+grant execute on function public.todo_done(date, text, text) to authenticated;
+select 'ok 34' as ket_qua;
