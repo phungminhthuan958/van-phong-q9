@@ -440,7 +440,9 @@ const digits=v=>String(v||"").replace(/[^0-9]/g,"");
 const IS_SELLER = me.role!=="admin" && ["sales","ctv","nhanvien"].includes(me.kind);
 const SHARE_CONTACT = IS_SELLER ? { phone: digits(me.phone), facebook: CONTACT.facebook, label: "" } : { ...CONTACT, label: "Admin" };
 const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: digits(me.sales_phone), facebook: CONTACT.facebook, label: "Sales" + (me.sales_ref ? " " + me.sales_ref : "") } : { ...CONTACT, label: "Admin" };
-const canEdit = isAdmin || ["nhanvien","sales","ctv"].includes(me.kind);   // Sales, CTV, nhân viên được nhập, sửa, gửi hàng; chỉ quản trị xoá căn
+const canEdit = isAdmin || ["nhanvien","sales","ctv"].includes(me.kind);
+const canHot = isAdmin || me.kind === "nhanvien" || !!me.demo;   // ★ Giá tốt: chỉ Admin + nhân viên
+const mine = u => canHot || (!!u?.holder_id && u.holder_id === me.id);   // Sales/CTV chỉ sửa căn do mình nhập   // Sales, CTV, nhân viên được nhập, sửa, gửi hàng; chỉ quản trị xoá căn
 // CTV không được biết mã căn: đọc giỏ hàng qua hàm units_for_ctv (mã ẩn), ghi qua ctv_save_unit
 const HIDE = me.kind==="ctv" && !isAdmin && !me.demo; setHideCode(HIDE);
 async function ctvSave(id,p){ const { data, error } = await sb.rpc("save_unit",{ p_id:id, p, p_force:false }); return { data, error }; }
@@ -574,11 +576,12 @@ function renderUnits(){
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
     <td class="price">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     <td class="khai">${khaiCell(u)}</td>
-    <td>${canEdit ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
-    <td><div class="acts">${canEdit?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button><button class="btn sm" data-edit>Sửa</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
+    <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
+    <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
       ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
+      ${canEdit && !mine(u) && !isDone(u.status)?`<div class="sep"></div><button data-rep="het"><i>📣</i>Báo Admin: căn đã hết</button><button data-rep="hold"><i>📣</i>Báo Admin: đang giữ chỗ</button><div class="sep"></div>`:""}
       <button data-post><i>📋</i>Chép bài đăng</button>
       <button data-share="zalo"><i>💬</i>Chia sẻ qua Zalo</button>
       <button data-share="messenger"><i>✉️</i>Chia sẻ qua Messenger</button>
@@ -621,6 +624,12 @@ $("#units").addEventListener("click", async e => {
     }
     renderUnits(); toast(`${shownCode(u)}: ${{con:"đã ghi nhận còn hàng hôm nay",het:"hết hàng, đã gỡ khỏi giỏ",da_hoi:"đã nhắn, chờ trả lời",khong_tra_loi:"nhắn không trả lời"}[r]}`);
   }
+  else if (b.dataset.rep) {
+    const note = prompt(`Báo Admin ${shownCode(u)}: ${b.dataset.rep==="het"?"đã hết":"đang giữ chỗ"}. Ghi chú thêm (không bắt buộc):`, "");
+    if (note === null) return;
+    if (!me.demo) { const { error } = await sb.rpc("report_unit", { p_id: id, p_kind: b.dataset.rep, p_note: note }); if (error) return toast("Không gửi được: "+error.message); }
+    toast("Đã báo Admin. Admin xác nhận rồi sẽ đổi trạng thái căn.");
+  }
   else if (b.hasAttribute("data-fcopy")) {
     const t = `Căn ${u.code} ${zoneOf(u.zone)?.name||""} mình còn ${u.deal==="thue"?"cho thuê":"bán"} không, còn thì cho em xin lại thông tin để chào khách nha`;
     toast(await copyText(t) ? "Đã chép câu hỏi, dán vào Zalo người nắm căn" : "Trình duyệt chặn chép, bạn thử lại");
@@ -650,7 +659,7 @@ function openForm(u){
   PHOTOS = [...(u?.photos || [])]; renderPhotos(); $("#vidPick").hidden = true;
   // Căn nhập từ nhóm Zalo có thể ghi loại căn, hướng, view, nội thất khác danh sách sẵn: thêm vào lựa chọn để không bị mất khi sửa
   ["type","dir","view"].forEach(k => { const v = u?.[k], el = $("#u_"+k); if (v && ![...el.options].some(o=>o.value===v)) { el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; } });
-  $("#u_hot").checked = !!u?.hot; $("#u_deal").value = u?.deal || "ban"; setPriceLbl();
+  $("#u_hot").checked = !!u?.hot; $("#u_hot").disabled = !canHot; $("#u_hot").closest("label").title = canHot ? "" : "Chỉ Admin bật Giá tốt"; $("#u_deal").value = u?.deal || "ban"; setPriceLbl();
   fillTowers(u?.tower); $("#unitForm").hidden=false; document.body.style.overflow="hidden"; $("#unitForm .sh-body").scrollTop=0; if (!u && matchMedia("(min-width:641px)").matches) $("#u_quick").focus();
 }
 $("#addBtn").addEventListener("click", ()=>openForm());
@@ -866,7 +875,7 @@ function openView(u){
     ${isAdmin&&Object.values(pv).some(Boolean)?`<div class="vw-priv"><b>Nội bộ (chỉ quản trị thấy)</b><dl class="vw-grid" style="margin-top:6px">
       ${row("Zalo sale",pv.poster_name)}${row("SĐT sales liên hệ",pv.poster_phone||pv.holder)}${row("SĐT chủ nhà",pv.owner_phone)}${row("Chủ nhà",pv.owner_name)}${row("Ghi chú nội bộ",pv.note)}</dl></div>`:""}
     ${u.updated_at?`<div class="muted" style="font-size:12px">Cập nhật ${new Date(u.updated_at).toLocaleString("vi-VN")}</div>`:""}
-    <div class="vw-acts">${canEdit?`<button class="btn primary sm" data-vw="edit">Sửa căn</button>`:""}<button class="btn sm" data-vw="post">📋 Chép bài đăng</button><button class="btn sm" data-vw="zalo">💬 Gửi Zalo</button><button class="btn sm" data-vw="messenger">✉️ Messenger</button></div>`;
+    <div class="vw-acts">${canEdit && mine(u)?`<button class="btn primary sm" data-vw="edit">Sửa căn</button>`:""}<button class="btn sm" data-vw="post">📋 Chép bài đăng</button><button class="btn sm" data-vw="zalo">💬 Gửi Zalo</button><button class="btn sm" data-vw="messenger">✉️ Messenger</button></div>`;
   const d=$("#view"); d.showModal ? d.showModal() : d.setAttribute("open","");
 }
 const closeView=()=>{const d=$("#view"); d.close ? d.close() : d.removeAttribute("open");};
@@ -1187,7 +1196,7 @@ document.addEventListener("toggle", e => { const k = e.target?.dataset?.k; if (k
 /* Nhật ký hoạt động: ai vào xem hàng, ai cập nhật hàng, giờ cụ thể (chỉ Admin) */
 let ACT = null, ACT_NAMES = {};
 const hhmm = t => new Date(t).toLocaleTimeString("vi-VN", { timeZone:"Asia/Ho_Chi_Minh", hour:"2-digit", minute:"2-digit" });
-const ACT_LBL = { them:"Thêm căn", sua:"Sửa", ban:"Đã bán", thue:"Đã cho thuê", xoa:"Xoá căn", ha_ctv:"⬇ Chuyển Sales → CTV (15 ngày không cập nhật hàng)" };
+const ACT_LBL = { bao:"📣 Báo Admin", them:"Thêm căn", sua:"Sửa", ban:"Đã bán", thue:"Đã cho thuê", xoa:"Xoá căn", ha_ctv:"⬇ Chuyển Sales → CTV (15 ngày không cập nhật hàng)" };
 async function loadActivity(){
   if (!isAdmin) return;
   $("#actBox").hidden = false;
@@ -1215,7 +1224,7 @@ function fold(key, list, sum, line){
   return `<details class="fold" data-k="${key}"${FOLD.has(key) ? " open" : ""}><summary><span>${sum}</span>${span}</summary>${items}</details>`;
 }
 const upSum = ups => { const c = {}; ups.forEach(a => c[a.action] = (c[a.action] || 0) + 1);
-  const L = { them:"thêm", sua:"sửa", ban:"bán", thue:"thuê", xoa:"xoá", ha_ctv:"hạ CTV" };
+  const L = { bao:"báo", them:"thêm", sua:"sửa", ban:"bán", thue:"thuê", xoa:"xoá", ha_ctv:"hạ CTV" };
   return `<b>${ups.length} lượt</b> <span class="muted">· ${Object.entries(c).map(([k, n]) => `${L[k] || k} ${n}`).join(" · ")}</span>`; };
 function renderActivity(){
   if (!ACT) return;

@@ -335,7 +335,9 @@ let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng đi�
 const $=s=>document.querySelector(s);
 $("#sampleNote").hidden=!IS_SAMPLE;
 { const rn=$("#roleNote");
-  if(me.kind==="chunha"){rn.innerHTML=`Bạn cần gửi căn để bán hoặc cho thuê? Liên hệ Admin: <a href="https://zalo.me/${CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">Zalo ${CONTACT.phone}</a> hoặc <a href="tel:${CONTACT.phone}" style="color:var(--brass)">gọi ${CONTACT.phone}</a>, kèm mã căn, giá và ảnh.`;rn.hidden=false}
+  if(me.kind==="chunha"){rn.innerHTML=`Bạn cần gửi căn để bán hoặc cho thuê? <button type="button" class="btn sm primary" id="sendUnitBtn">📤 Gửi căn cho Admin</button> hoặc <a href="tel:${CONTACT.phone}" style="color:var(--brass)">gọi ${CONTACT.phone}</a>.`;rn.hidden=false;
+    $("#sendUnitBtn").addEventListener("click",async()=>{const t=`Chào Admin, mình là chủ nhà ${me.full_name||""}, cần gửi căn:\n- Mã căn:\n- Bán hay cho thuê:\n- Giá mong muốn:\n- Nội thất:\n- Hiện trạng (trống / đang ở / đang thuê):\n(Mình gửi kèm ảnh căn bên dưới)`;
+      await copyText(t);window.open(`https://zalo.me/${CONTACT.phone}`,"_blank","noopener");toast("Đã chép mẫu tin. Mở Zalo Admin, dán vào rồi gửi kèm ảnh căn.")})}
   else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false}
   else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
 /* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */

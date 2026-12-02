@@ -1121,3 +1121,89 @@ begin
   return new;
 end $$;
 select 'ok 32' as ket_qua;
+
+-- =====================================================================
+-- 33. Chia quyền tài khoản con (02/12/2026, anh duyệt "Làm hết như đề xuất"):
+--   - Admin + nhân viên (lịch tự động): như cũ, sửa mọi căn.
+--   - Sales/CTV: sửa, đổi trạng thái CĂN DO MÌNH NHẬP (holder_id). Căn người khác: chỉ báo giá tốt hơn (giữ luật mục 20)
+--     và thêm ảnh; muốn báo hết / giữ chỗ thì gọi report_unit → hiện ⚠ trên bảng Hôm nay cho Admin.
+--   - Chỉ Admin + nhân viên bật/tắt ★ Giá tốt (văn phòng 3D). Lượt tự xếp recompute_tiers vẫn chạy bình thường.
+-- =====================================================================
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  perform set_config('q9.auto', '1', true);   -- lượt tự xếp Giá tốt: không bị chặn quyền theo người nắm
+  with b as (
+    select u.*, public.furnish_level(u.furnish) as fl, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot
+    from units u where u.status not in ('sold','rented') and u.area > 0
+  ), g as (
+    select zone, type, deal, fl, count(*) as n, percentile_cont(0.5) within group (order by price / area) as med from b group by zone, type, deal, fl
+  ), gb as (   -- nhóm rộng (mọi mức nội thất): dùng khi nhóm cùng nội thất quá ít căn để so
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as bmed from b group by zone, type, deal
+  ), mk as (   -- mốc thị trường: căn đã bán / đã cho thuê trong 60 ngày
+    select zone, type, deal, public.furnish_level(furnish) as fl, percentile_cont(0.5) within group (order by price / area) as mark
+    from units u where status in ('sold','rented') and area > 0
+      and coalesce((select max(a.at) from activity_log a where a.unit_code = u.code and a.action in ('ban','thue')), u.updated_at) > now() - interval '60 days'
+    group by 1, 2, 3, 4
+  ), c as (
+    select b.*, b.price / b.area as ppm, g.med, g.n, gb.bmed, mk.mark,
+           (mk.mark is not null and b.price / b.area > mk.mark) or (g.n < 4 and b.price / b.area > gb.bmed) as notgood
+    from b join g using (zone, type, deal, fl) join gb using (zone, type, deal) left join mk using (zone, type, deal, fl)
+  ), r as (
+    select c.id, c.ppm, c.med, c.notgood, least(3, ceil(c.n * 0.3)::int) as lim,
+           row_number() over (partition by c.zone, c.type, c.deal, c.fl order by c.ppm, c.posted_at) as rn,
+           case when c.stale_tot or c.notgood then null else row_number() over (partition by c.zone, c.type, c.deal, c.fl, (c.stale_tot or c.notgood) order by c.ppm, c.posted_at) end as rn_fresh
+    from c
+  )
+  update units u set
+    tier = case when r.rn <= r.lim and not r.notgood then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= r.lim, false)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+
+create or replace function public.units_owner_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare r units;
+begin
+  if auth.uid() is null or public.is_admin() or coalesce(current_setting('q9.auto', true), '') = '1'
+     or exists (select 1 from profiles me where me.id = auth.uid() and me.kind = 'nhanvien') then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then new.hot := false; return new; end if;
+  new.hot := old.hot;                                   -- ★ Giá tốt chỉ Admin bật/tắt
+  if old.holder_id = auth.uid() then return new; end if; -- căn của mình: sửa thoải mái
+  -- căn của người khác: chỉ nhận giá tốt hơn + ảnh, các ô khác giữ nguyên
+  if new.price is distinct from old.price or new.photos is distinct from old.photos then
+    r := old; r.price := new.price; r.photos := new.photos; r.updated_at := new.updated_at; r.updated_by := new.updated_by;
+    return r;
+  end if;
+  if (to_jsonb(new) - 'updated_at' - 'updated_by' - 'checked_at') is distinct from (to_jsonb(old) - 'updated_at' - 'updated_by' - 'checked_at') then
+    raise exception 'CHI_CAN_CUA_MINH: Bạn chỉ sửa được căn do mình nhập. Căn này hết hoặc giữ chỗ thì bấm "Báo Admin".';
+  end if;
+  return new;
+end $$;
+drop trigger if exists units_owner_guard on public.units;
+create trigger units_owner_guard before insert or update on public.units
+  for each row execute function public.units_owner_guard();
+
+-- Báo Admin: căn của người khác đã hết / đang giữ chỗ / vẫn còn
+create or replace function public.report_unit(p_id uuid, p_kind text, p_note text default null) returns text
+language plpgsql security definer set search_path = public as $$
+declare u units%rowtype; nm text; d date := (now() at time zone 'Asia/Ho_Chi_Minh')::date; line text;
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền'; end if;
+  if p_kind not in ('het','hold','con') then raise exception 'Loại báo không hợp lệ'; end if;
+  select * into u from units where id = p_id;
+  if not found then raise exception 'Không tìm thấy căn'; end if;
+  select coalesce(nullif(full_name,''), email) into nm from profiles where id = auth.uid();
+  line := nm || ' báo căn ' || u.code || ': ' || case p_kind when 'het' then 'ĐÃ HẾT' when 'hold' then 'ĐANG GIỮ CHỖ' else 'VẪN CÒN' end
+          || coalesce(' (' || nullif(left(trim(coalesce(p_note,'')), 200), '') || ')', '') || '. Anh xác nhận rồi đổi trạng thái.';
+  insert into activity_log(user_id, action, unit_code, detail) values (auth.uid(), 'bao', u.code, p_kind);
+  insert into day_reports(day, dept) values (d, 'zalo') on conflict do nothing;
+  update day_reports set todo = concat_ws(E'\n', nullif(todo,''), line), updated_at = now() where day = d and dept = 'zalo';
+  return 'ok';
+end $$;
+grant execute on function public.report_unit(uuid, text, text) to authenticated;
+select 'ok 33' as ket_qua;
