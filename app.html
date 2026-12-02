@@ -19,6 +19,7 @@ main{padding:16px;max-width:1200px;margin:0 auto;display:grid;gap:14px}
 .bar{display:grid;gap:10px}
 .fbox{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.fbox select{min-width:0;width:100%}
 .mt-sec{border-top:1px solid var(--line);padding:8px 0 4px}.mt-sec h4{margin:0 0 6px;font-size:13.5px}.mt-sec h4 b{color:var(--brass)}.mt-row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;padding:3px 0}.mt-acts{display:flex;gap:6px;flex-wrap:wrap}.tab .badge{background:var(--brass);color:var(--ink);border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}
+.mc-form{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.mc-form input{flex:1 1 200px;min-width:0;padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:var(--ink);color:var(--text)}.mc-c{border-top:1px solid var(--line);padding:8px 0}.mc-c .h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.mc-u{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center;font-size:12.5px;padding:3px 0 3px 10px}.mc-u .new{color:var(--ok);font-weight:600}
 .lm{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.lm b{color:var(--brass);font-weight:600;margin-right:2px}.lmu{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text)}.lmu:hover{border-color:var(--brass)}
 .qhint{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.qhint b{color:var(--text)}.qhint button{font-size:12px;padding:2px 8px}
 .fbox[hidden]{display:none}
@@ -247,6 +248,10 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <select id="fHot" aria-label="Giá tốt" hidden><option value="">Tất cả căn</option><option value="1">Chỉ căn giá tốt</option><option value="0">Căn chưa đánh dấu</option></select>
       </div>
     </div>
+    <details class="panel fold mycl" id="myClients" hidden><summary><b>👥 Khách của tôi</b> <span id="mcN" class="muted"></span></summary>
+      <form id="mcForm" class="mc-form"><input id="mcNeed" required placeholder="Nhu cầu khách, vd: thuê 2PN Rainbow 7–9tr" aria-label="Nhu cầu khách"><input id="mcName" placeholder="Tên / SĐT khách (tuỳ chọn)" aria-label="Tên khách"><button class="btn primary sm" type="submit">＋ Lưu khách</button></form>
+      <p class="muted" style="margin:4px 0 8px;font-size:12px">Web đưa 3 căn còn hàng khớp nhu cầu. Có căn mới khớp thì hiện 🆕 ở đây. Chỉ bạn thấy khách của mình.</p>
+      <div id="mcList"></div></details>
     <section class="sug" id="sugBox" hidden></section>
     <div class="panel" id="zalo" hidden>
       <h3>Đọc tin từ nhóm Zalo nguồn hàng</h3>
@@ -417,7 +422,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202n";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202o";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -605,7 +610,7 @@ function renderUnits(){
     <td class="price">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     <td class="khai">${khaiCell(u)}</td>
     <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}</td>
-    <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
+    <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài (không mã căn) + ảnh để gửi Zalo khách">📤 Gửi khách</button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
       ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
@@ -642,6 +647,7 @@ $("#units").addEventListener("click", async e => {
     u.hot = hot; renderUnits(); toast(hot ? `${shownCode(u)}: đã đưa lên văn phòng 3D` : `${shownCode(u)}: đã gỡ khỏi văn phòng 3D`);
   }
   else if (b.hasAttribute("data-view")) openView(u);
+  else if (b.hasAttribute("data-send")) sendToClient(u, SHARE_CONTACT, toast);
   else if (b.hasAttribute("data-checked") || b.dataset.fr) {
     const r = b.dataset.fr || "con";
     if (r === "het" && !confirm(`${shownCode(u)}: ghi "Hết hàng"? Căn sẽ được gỡ khỏi giỏ hàng.`)) return;
@@ -1073,6 +1079,46 @@ $("#idleRows").addEventListener("click", async e => {
   p.nudged_at = new Date().toISOString(); loadIdle(); toast(`Đã ghi nhắn ${p.full_name || p.phone}`);
 });
 if (isAdmin) loadIdle();
+/* "Khách của tôi" (SQL mục 40, anh duyệt 2/12): Sales/CTV lưu nhu cầu khách → 3 căn khớp, 🆕 khi có căn mới khớp */
+var MYCL = [];
+const uTime = u => new Date(u.created_at || u.posted_at || 0).getTime();
+async function loadMyClients(){
+  if (!canEdit) return;
+  if (me.demo) MYCL = MYCL.length ? MYCL : [{ id:"c1", name:"Chị Lan", need:"thuê 2PN+ 8tr", seen_at:new Date(Date.now()-864e5).toISOString(), created_at:new Date().toISOString() }];
+  else { const { data, error } = await sb.from("my_clients").select("*").eq("owner_id", me.id).eq("done", false).order("created_at", { ascending:false }); if (error) return; MYCL = data || []; }
+  renderMyClients(true);
+}
+function renderMyClients(first){
+  const box = $("#myClients"); box.hidden = false; let newTot = 0;
+  $("#mcList").innerHTML = MYCL.map(c => {
+    const r = suggestUnits(c.need, UNITS, { codeOf: shownCode, max: 3 }), seen = new Date(c.seen_at).getTime();
+    const nNew = r.list.filter(x => uTime(x.u) > seen).length; newTot += nNew;
+    return `<div class="mc-c" data-c="${esc(c.id)}"><div class="h"><span><b>${esc(c.name || "Khách")}</b> · ${esc(c.need)}${nNew ? ` <span class="st ok">🆕 ${nNew} căn mới</span>` : ""}</span>
+      <span class="mt-acts">${nNew ? `<button class="btn sm" type="button" data-mcseen>✓ Đã xem</button>` : ""}<button class="btn sm" type="button" data-mcdone title="Đã chốt hoặc thôi chăm khách này">Xong khách</button></span></div>
+      ${r.list.length ? r.list.map(x => `<div class="mc-u" data-u="${esc(x.u.id)}"><span>${uTime(x.u) > seen ? `<span class="new">🆕</span> ` : ""}<b>${esc(shownCode(x.u))}</b> · ${esc(x.u.type)} ${esc(x.u.area)}m² · ${fmtPrice(x.u.price, x.u.deal)}</span>
+        <span class="mt-acts"><button class="btn sm" type="button" data-mcv>🔍 Xem</button><button class="btn sm" type="button" data-mcs>📤 Gửi khách</button></span></div>`).join("")
+        : `<div class="muted" style="font-size:12.5px;padding-left:10px">Chưa có căn còn hàng khớp${r.note ? "" : ". Có căn mới khớp web sẽ hiện 🆕 ở đây"}.</div>`}</div>`; }).join("") || `<div class="muted" style="font-size:12.5px">Chưa lưu khách nào.</div>`;
+  $("#mcN").innerHTML = MYCL.length ? `(${MYCL.length} khách${newTot ? ` · <b style="color:var(--ok)">🆕 ${newTot} căn mới hợp khách</b>` : ""})` : "";
+  if (first && newTot) { box.open = true; toast(`Có ${newTot} căn mới hợp khách của bạn`); }
+}
+$("#mcForm").addEventListener("submit", async e => {
+  e.preventDefault(); const need = $("#mcNeed").value.trim(), nm = $("#mcName").value.trim(); if (!need) return;
+  const ph = (nm.match(/0\d{9}|84\d{9}/) || [])[0] || null, name = nm.replace(ph || "", "").trim() || null;
+  if (me.demo) MYCL.unshift({ id:"c" + Date.now(), name, phone:ph, need, seen_at:new Date().toISOString(), created_at:new Date().toISOString() });
+  else { const { error } = await sb.from("my_clients").insert({ name, phone: ph, need }); if (error) return toast("Chưa lưu được: " + error.message); await loadMyClients(); }
+  e.target.reset(); renderMyClients(); toast("Đã lưu khách, xem 3 căn khớp bên dưới");
+});
+$("#mcList").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  const c = MYCL.find(x => String(x.id) === b.closest("[data-c]")?.dataset.c), u = UNITS.find(x => String(x.id) === b.closest("[data-u]")?.dataset.u);
+  if (b.hasAttribute("data-mcv") && u) return openView(u);
+  if (b.hasAttribute("data-mcs") && u) return sendToClient(u, SHARE_CONTACT, toast);
+  if (!c) return;
+  const patch = b.hasAttribute("data-mcseen") ? { seen_at: new Date().toISOString() } : b.hasAttribute("data-mcdone") ? { done: true } : null; if (!patch) return;
+  if (!me.demo) { const { error } = await sb.from("my_clients").update(patch).eq("id", c.id); if (error) return toast("Chưa lưu được: " + error.message); }
+  Object.assign(c, patch); if (c.done) MYCL = MYCL.filter(x => x !== c); renderMyClients();
+});
+loadMyClients();
 /* Thùng rác (SQL mục 38): chỉ Admin xem và khôi phục */
 const TRASH_T = { units:"Căn", leads:"Khách / chủ nhà", unit_private:"Thông tin nội bộ căn", unit_pass:"Pass căn" };
 var TRASH = [];

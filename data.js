@@ -299,6 +299,26 @@ export async function shareUnit(u, contact, via, toast) {
   } else toast(pasted);
 }
 
+/* ---------- Nút "📤 Gửi khách" (anh duyệt 2/12): 1 chạm = bài KHÔNG mã căn + link xem ảnh + 3–5 ảnh ----------
+   Điện thoại: mở bảng chia sẻ kèm ảnh + chữ → chọn Zalo → chọn khách → gửi.
+   Máy tính: chép bài và tải ảnh về máy (dán bài + kéo ảnh vào Zalo). */
+export async function sendToClient(u, contact, toast) {
+  const text = shareText(u, contact, true), urls = (u.photos || []).filter(Boolean).slice(0, 5);
+  toast(urls.length ? "Đang chuẩn bị ảnh…" : "Căn chưa có ảnh, chỉ gửi bài");
+  const files = [];
+  for (const [i, url] of urls.entries()) {
+    try { const b = await (await fetch(url)).blob(); files.push(new File([b], `can-${u.tower}-${i + 1}.${(b.type.split("/")[1] || "jpg").replace("jpeg", "jpg")}`, { type: b.type || "image/jpeg" })); } catch {}
+  }
+  if (onPhone() && navigator.canShare && files.length && navigator.canShare({ files })) {
+    await copyText(text);
+    try { await navigator.share({ files, text }); toast("Bài đã chép sẵn. Nếu Zalo không hiện chữ, giữ ô nhập và Dán."); return; }
+    catch (e) { if (e.name === "AbortError") return; }
+  }
+  const ok = await copyText(text);
+  files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
+  toast((ok ? "Đã chép bài (không mã căn)" : "Chưa chép được bài") + (files.length ? ` và tải ${files.length} ảnh về máy. Mở Zalo khách, dán bài rồi gửi kèm ảnh.` : ". Dán vào Zalo khách để gửi."));
+}
+
 /* ---------- Thanh thả xuống (menu) dùng chung ---------- */
 // <details class="dd"><summary>Tên nút</summary><div class="dd-menu">...các nút...</div></details>
 function placeMenu(d) {

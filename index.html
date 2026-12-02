@@ -278,7 +278,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202n";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202o";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -411,6 +411,7 @@ function cardHtml(u,sg){return `
           <a href="tel:${VIEW_CONTACT.phone}"><i>📞</i>Gọi ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
           <button data-copyonly="${u.code}"><i>📋</i>Chép tin nhắn hỏi căn này</button></div></details>`}
         <details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
+          ${IS_SELLER||me.role==="admin"?`<button data-send="${u.code}"><i>📤</i>Gửi khách (bài + ảnh, không mã)</button>`:""}
           <button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
           <button data-share="messenger" data-code="${u.code}"><i>✉️</i>Chia sẻ qua Messenger</button>
           ${navigator.share?`<button data-share="native" data-code="${u.code}"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}
@@ -435,6 +436,7 @@ initMenus();
 $("#list").addEventListener("click",e=>{
   if(e.target.closest(".sug-h .x")){closeSug();return}
   const ex=e.target.closest("[data-ex]");if(ex){$("#fQ").value=ex.dataset.ex;runSug();return}
+  const sd=e.target.closest("[data-send]");if(sd){sendToClient(UNITS.find(x=>x.code===sd.dataset.send),SHARE_CONTACT,toast);return}
   const sh=e.target.closest("[data-share]");
   if(sh){shareUnit(UNITS.find(x=>x.code===sh.dataset.code),SHARE_CONTACT,sh.dataset.share,toast);return}
   if(e.target.closest("summary")||(e.target.closest(".dd-menu")&&!e.target.closest("[data-copy],[data-copyonly]")))return;

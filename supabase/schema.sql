@@ -1537,3 +1537,24 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.status_feed(int) to authenticated;
 select 'ok 39' as ket_qua;
+
+-- =====================================================================
+-- 40. "Khách của tôi" (02/12/2026, anh duyệt "ok"): Sales/CTV lưu nhu cầu khách của mình,
+--     web đưa 3 căn khớp và báo khi có căn mới khớp. Mỗi người chỉ thấy khách của mình (Admin thấy hết).
+-- =====================================================================
+create table if not exists public.my_clients (
+  id uuid primary key default gen_random_uuid(),
+  owner_id uuid not null default auth.uid() references public.profiles(id) on delete cascade,
+  name text,
+  phone text,
+  need text not null,
+  done boolean not null default false,        -- đã chốt / thôi chăm
+  seen_at timestamptz not null default now(), -- lần cuối xem căn gợi ý (căn mới hơn mốc này = 🆕)
+  created_at timestamptz not null default now()
+);
+alter table public.my_clients enable row level security;
+drop policy if exists "my_clients_own" on public.my_clients;
+create policy "my_clients_own" on public.my_clients for all
+  using (owner_id = auth.uid() or public.is_admin()) with check (owner_id = auth.uid() and public.is_approved());
+grant select, insert, update, delete on public.my_clients to authenticated;
+select 'ok 40' as ket_qua;
