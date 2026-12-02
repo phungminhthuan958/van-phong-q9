@@ -1558,3 +1558,43 @@ create policy "my_clients_own" on public.my_clients for all
   using (owner_id = auth.uid() or public.is_admin()) with check (owner_id = auth.uid() and public.is_approved());
 grant select, insert, update, delete on public.my_clients to authenticated;
 select 'ok 40' as ket_qua;
+
+-- =====================================================================
+-- 41. Chấm điểm CTV → đủ mức thì đề xuất lên Sales (02/12/2026, anh duyệt "ok").
+--     Mức mặc định (Admin chỉnh được ở tab Tài khoản): vào web ≥ 6 ngày khác nhau trong 14 ngày gần nhất,
+--     tài khoản ≥ 14 ngày, VÀ (≥ 3 căn nhập được duyệt HOẶC ≥ 1 căn chốt).
+-- =====================================================================
+create table if not exists public.app_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
+alter table public.app_settings enable row level security;
+drop policy if exists "app_settings_admin" on public.app_settings;
+create policy "app_settings_admin" on public.app_settings for all using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update on public.app_settings to authenticated;
+insert into app_settings(key, value) values ('ctv_level', '{"days":6,"units":3,"closed":1}') on conflict do nothing;
+create or replace function public.ctv_scores()
+returns table(id uuid, full_name text, phone text, visit_days int, units_ok int, clients int, closed int, age_days int, eligible boolean)
+language sql stable security definer set search_path = public as $$
+  with lv as (select coalesce((select value from app_settings where key = 'ctv_level'), '{"days":6,"units":3,"closed":1}'::jsonb) v),
+  s as (
+    select p.id, p.full_name, p.phone,
+      (select count(distinct (a.at at time zone 'Asia/Ho_Chi_Minh')::date) from activity_log a where a.user_id = p.id and a.action = 'xem' and a.at > now() - interval '14 days')::int as visit_days,
+      (select count(*) from units u where u.holder_id = p.id and not u.pending)::int as units_ok,
+      ((select count(*) from my_clients c where c.owner_id = p.id) + (select count(*) from leads l where l.created_by = p.id))::int as clients,
+      ((select count(*) from units u where u.holder_id = p.id and u.status in ('sold','rented'))
+        + (select count(*) from activity_log a where a.user_id = p.id and a.action in ('ban','thue')))::int as closed,
+      floor(extract(epoch from now() - p.created_at) / 86400)::int as age_days
+    from profiles p where public.is_admin() and p.kind = 'ctv' and p.status = 'approved')
+  select s.*, s.age_days >= 14 and s.visit_days >= (lv.v->>'days')::int
+              and (s.units_ok >= (lv.v->>'units')::int or s.closed >= (lv.v->>'closed')::int)
+  from s, lv order by 9 desc, s.visit_days desc
+$$;
+grant execute on function public.ctv_scores() to authenticated;
+create or replace function public.promote_ctv(p_id uuid) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin'; end if;
+  update profiles set kind = 'sales', sales_since = now(), demoted_at = null where id = p_id and kind = 'ctv';
+  insert into activity_log(user_id, action, detail) values (p_id, 'len_sales', 'Admin chuyển CTV → Sales');
+  return 'ok';
+end $$;
+grant execute on function public.promote_ctv(uuid) to authenticated;
+select 'ok 41' as ket_qua;

@@ -347,6 +347,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
     </details>
     <div class="bar">
       <label class="f">Lọc<select id="pStatus"><option value="">Tất cả</option><option value="pending">Chờ duyệt</option><option value="approved">Đã duyệt</option><option value="blocked">Đã chặn</option></select></label>
+      <form class="f" id="ctvLv" style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;font-size:12px"><span>Mức CTV lên Sales: vào web ≥<input id="lvDays" type="number" min="1" max="14" style="width:52px"> ngày/14 và (≥<input id="lvUnits" type="number" min="0" style="width:52px"> căn được duyệt hoặc ≥<input id="lvClosed" type="number" min="0" style="width:52px"> căn chốt)</span><button class="btn sm" type="submit">Lưu mức</button></form>
       <label class="f">Loại tài khoản<select id="pKind"><option value="">Tất cả</option><option value="khach">Khách hàng</option><option value="ctv">Cộng tác viên</option><option value="nhanvien">Nhân viên</option></select></label>
     </div>
     <div class="tablewrap"><table>
@@ -1034,7 +1035,7 @@ function renderPeople(){
   REFN = {}; PEOPLE.forEach(p => { if (p.sales_id) REFN[p.sales_id] = (REFN[p.sales_id] || 0) + 1; });
   $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend; try { renderMyTodo(); } catch {}
   $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)).map(p=>`<tr data-id="${esc(p.id)}">
-    <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
+    <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${p.kind==="ctv"&&(typeof CTVS!=="undefined")&&CTVS.find(c=>c.id===p.id)?`<div style="font-size:12px" class="muted">📊 ${ctvScore(CTVS.find(c=>c.id===p.id))}${CTVS.find(c=>c.id===p.id).eligible?' · <b style="color:var(--ok)">đủ điều kiện lên Sales</b>':""}</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
     <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select>${p.kind==="nhanvien"||p.dept?`<select data-f="dept" style="margin-top:4px" aria-label="Phòng ban"><option value="">Phòng ban: —</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select>`:""}</td>
     <td><button class="btn sm" type="button" data-pw>🔑 Đặt mật khẩu mới</button></td>
     <td><select data-f="role">${Object.entries(ROLES).map(([v,l])=>opt(v,l,p.role)).join("")}</select></td>
@@ -1079,6 +1080,18 @@ $("#idleRows").addEventListener("click", async e => {
   p.nudged_at = new Date().toISOString(); loadIdle(); toast(`Đã ghi nhắn ${p.full_name || p.phone}`);
 });
 if (isAdmin) loadIdle();
+/* Mức CTV lên Sales (SQL mục 41): Admin chỉnh, lưu ở app_settings 'ctv_level' */
+async function loadLevel(){
+  let v = { days:6, units:3, closed:1 };
+  if (!me.demo) { const { data } = await sb.from("app_settings").select("value").eq("key", "ctv_level").maybeSingle(); if (data?.value) v = data.value; }
+  $("#lvDays").value = v.days; $("#lvUnits").value = v.units; $("#lvClosed").value = v.closed;
+}
+$("#ctvLv").addEventListener("submit", async e => {
+  e.preventDefault(); const value = { days: +$("#lvDays").value || 6, units: +$("#lvUnits").value || 0, closed: +$("#lvClosed").value || 0 };
+  if (!me.demo) { const { error } = await sb.from("app_settings").upsert({ key: "ctv_level", value, updated_at: new Date().toISOString() }); if (error) return toast("Chưa lưu được: " + error.message); }
+  toast("Đã lưu mức CTV lên Sales"); if (typeof loadFeed === "function") loadFeed();
+});
+if (isAdmin) loadLevel();
 /* "Khách của tôi" (SQL mục 40, anh duyệt 2/12): Sales/CTV lưu nhu cầu khách → 3 căn khớp, 🆕 khi có căn mới khớp */
 var MYCL = [];
 const uTime = u => new Date(u.created_at || u.posted_at || 0).getTime();
@@ -1316,18 +1329,21 @@ async function loadReports(){
 }
 /* ===== "Việc anh cần làm" (anh duyệt 2/12): gom tài khoản chờ duyệt, căn chờ duyệt, hẹn xem/chốt, căn giữ chỗ,
    Sales/CTV đổi trạng thái căn, việc phòng ban báo (chủ mặc cả phí…). Chỉ Admin. ===== */
-var FEED = [];
+var FEED = [], CTVS = [];
 var FEED_KEY = "q9FeedSeen";
 const feedSeen = () => { try { return +localStorage.getItem(FEED_KEY) || 0; } catch { return 0; } };
 async function loadFeed(){
   if (!isAdmin) return;
   if (me.demo) FEED = [{ at:new Date().toISOString(), who:"Võ Thị Phi", kind:"sales", unit_code:"B.23.10", action:"sua", detail:"ok → hold" }];
   else { const { data } = await sb.rpc("status_feed", { p_days: 3 }); FEED = data || []; }
-  renderMyTodo();
+  if (me.demo) CTVS = [{ id:"c", full_name:"Lê Văn C", phone:"0987654321", visit_days:7, units_ok:3, clients:2, closed:0, age_days:20, eligible:true }];
+  else { const { data } = await sb.rpc("ctv_scores"); CTVS = data || []; }
+  renderMyTodo(); try { renderPeople(); } catch {}
 }
 var FEED_ST = { ok:"Còn hàng", hold:"Giữ chỗ", sold:"Đã bán", rented:"Đã cho thuê" };
 const feedText = f => f.action === "ban" ? "Đã bán" : f.action === "thue" ? "Đã cho thuê" : f.action === "bao" ? "Báo Admin: " + ({ het:"đã hết", hold:"đang giữ chỗ", con:"vẫn còn" }[f.detail] || f.detail)
   : (f.detail || "").replace(/^(\w+) → (\w+)/, (m, a, b) => `${FEED_ST[a] || a} → ${FEED_ST[b] || b}`);
+const ctvScore = c => `vào web ${c.visit_days} ngày/14 · ${c.units_ok} căn được duyệt · ${c.clients} khách · ${c.closed} căn chốt`;
 function renderMyTodo(){
   const box = $("#myTodo"); if (!isAdmin || !box) return;
   const hm = d => new Date(d).toLocaleString("vi-VN", { hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" });
@@ -1338,6 +1354,7 @@ function renderMyTodo(){
   const seen = feedSeen(), feedNew = FEED.filter(f => new Date(f.at).getTime() > seen);
   const todos = (REPORTS || []).flatMap(r => (r.todo || "").split("\n").map(t => t.trim()).filter(Boolean).map(t => ({ dept: r.dept, t })));
   const who = id => { const p = PEOPLE.find(x => x.id === id); return p ? (p.full_name || p.email) : ""; };
+  const up = (CTVS || []).filter(c => c.eligible);
   const sec = (title, n, body) => n ? `<div class="mt-sec"><h4>${title} <b>${n}</b></h4>${body}</div>` : "";
   const html =
     sec("👤 Tài khoản chờ duyệt", pendP.length, `<div class="mt-row">${pendP.slice(0, 6).map(p => esc(p.full_name || p.email)).join(" · ")}${pendP.length > 6 ? " …" : ""} <button class="btn sm" type="button" data-mt="people">Duyệt ›</button></div>`) +
@@ -1346,8 +1363,9 @@ function renderMyTodo(){
     sec("📅 Khách hẹn xem nhà", meet.length, meet.map(l => `<div class="mt-row"><span><b>${esc(l.name || l.phone)}</b> · ${esc(l.phone)} · ${esc(l.need || "")}${l.assignee ? ` <span class="muted">· ${esc(l.assignee)} chăm</span>` : ""}</span></div>`).join("")) +
     sec("⏳ Căn đang giữ chỗ", holds.length, holds.map(u => `<div class="mt-row"><span><b>${esc(u.code)}</b> · giữ cho ${esc(u.hold_note || "chưa ghi")}${holdLeft(u) != null ? ` · <b style="color:var(--hold)">còn ${holdLeft(u)} phút</b>` : ""}</span></div>`).join("")) +
     sec("🔄 Sales/CTV đổi trạng thái căn", feedNew.length, feedNew.slice(0, 12).map(f => `<div class="mt-row"><span><b>${esc(f.who)}</b> · ${esc(f.unit_code || "")}: ${esc(feedText(f))}</span><span class="muted">${hm(f.at)}</span></div>`).join("") + `<button class="btn sm" type="button" data-mt="seen">✓ Đã xem hết</button>`) +
+    sec("⬆ CTV đủ điều kiện lên Sales", up.length, up.map(c => `<div class="mt-row" data-ctv="${esc(c.id)}"><span><b>${esc(c.full_name || c.phone)}</b> · ${ctvScore(c)}</span><span class="mt-acts"><button class="btn sm ok" type="button" data-up>⬆ Lên Sales</button></span></div>`).join("")) +
     sec("💬 Phòng ban cần anh xử lý (chủ mặc cả phí, hỏi chia phí…)", todos.length, todos.map(x => `<div class="mt-row"><span>${esc(x.t)} <span class="muted">· ${esc(deptOf(x.dept)?.name || x.dept)}</span></span><button class="btn sm ok" type="button" data-mtdone="${esc(x.dept)}" data-line="${esc(x.t)}">✓ Xong</button></div>`).join(""));
-  const n = pendP.length + pendU.length + meet.length + holds.length + feedNew.length + todos.length;
+  const n = pendP.length + pendU.length + meet.length + holds.length + feedNew.length + todos.length + up.length;
   box.hidden = false;
   box.innerHTML = `<h3 style="margin:0 0 8px">✅ Việc anh cần làm${n ? ` <b style="color:var(--brass)">(${n})</b>` : ""}</h3>` + (html || `<p class="muted" style="margin:0">Hiện không có việc nào cần anh xử lý.</p>`);
   $("#todoCount").hidden = !n; $("#todoCount").textContent = n;
@@ -1355,6 +1373,12 @@ function renderMyTodo(){
 $("#myTodo").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.mt === "people") { showTab("people"); $("#pStatus").value = "pending"; renderPeople(); return; }
+  if (b.hasAttribute("data-up")) {
+    const c = CTVS.find(x => String(x.id) === b.closest("[data-ctv]").dataset.ctv); if (!c) return;
+    if (!me.demo) { const { error } = await sb.rpc("promote_ctv", { p_id: c.id }); if (error) return toast("Chưa chuyển được: " + error.message); }
+    CTVS = CTVS.filter(x => x !== c); const p = PEOPLE.find(x => x.id === c.id); if (p) p.kind = "sales"; renderPeople(); renderMyTodo();
+    return toast(`Đã chuyển ${c.full_name || c.phone} lên Sales`);
+  }
   if (b.dataset.mt === "seen") { try { localStorage.setItem(FEED_KEY, String(Date.now())); } catch {} return renderMyTodo(); }
   const row = b.closest("[data-uid]"), u = row && UNITS.find(x => String(x.id) === row.dataset.uid);
   if (b.hasAttribute("data-mtv") && u) return openView(u);
