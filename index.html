@@ -329,6 +329,7 @@ const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: di
 {const h=document.querySelector("#hdrContact");if(h){h.textContent=`📞 ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone} · gọi/Zalo`;h.href="tel:"+VIEW_CONTACT.phone}}
 
 if(!me.demo&&(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"))setShareRef(me.id);
+if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // giữ chỗ quá 30 phút → Còn hàng
 const RAW0 = IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,hot:i%3===0})) : (await loadUnits(HIDE_CODE)) || [];
 let UNITS = RAW0.filter(SHOW);
 let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng điện tử đếm tổng căn còn hàng

@@ -1260,3 +1260,92 @@ grant execute on function public.public_unit(uuid, uuid, boolean) to anon, authe
 select 'ok 35' as ket_qua;
 -- 35c (2/12 22h55): căn tương tự có id để bấm xem ngay trên trang (không mở Zalo).
 -- 35b (2/12 22h50): anh không thấy căn tương tự vì ít căn Giá tốt cùng phân khu + loại → nới: cùng loại hoặc cùng phân khu, còn hàng, Giá tốt ưu tiên.
+
+-- =====================================================================
+-- 36. (02/12/2026 23h, anh duyệt qua Quản lý tổng)
+--   a) Giữ chỗ phải ghi giữ cho khách nào; sau 30 phút không cọc thì tự trả về Còn hàng.
+--   b) Chặn đăng ký trùng số điện thoại (1 người 1 tài khoản).
+-- =====================================================================
+alter table public.units add column if not exists hold_note text;          -- giữ cho khách nào
+alter table public.units add column if not exists hold_until timestamptz;  -- hết giờ giữ (30 phút)
+create or replace function public.units_hold() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare staff boolean := auth.uid() is null or public.is_admin() or coalesce(current_setting('q9.auto', true), '') = '1'
+  or exists (select 1 from profiles me where me.id = auth.uid() and me.kind = 'nhanvien');
+begin
+  if new.status = 'hold' then
+    new.hold_note := nullif(left(trim(coalesce(new.hold_note, '')), 200), '');
+    if new.hold_note is null then
+      if not staff then raise exception 'GIU_CHO_GHI_KHACH: Giữ chỗ phải ghi giữ cho khách nào.'; end if;
+      new.hold_note := 'Chưa ghi khách';
+    end if;
+    if tg_op = 'INSERT' or old.status is distinct from 'hold' or new.hold_until is null then
+      new.hold_until := now() + interval '30 minutes';
+    end if;
+  else
+    new.hold_note := null; new.hold_until := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists units_hold on public.units;
+create trigger units_hold before insert or update on public.units for each row execute function public.units_hold();
+-- Trả căn hết giờ giữ về Còn hàng (web gọi mỗi lần mở + mỗi phút; pg_cron chạy thêm mỗi 5 phút nếu có)
+create or replace function public.release_holds() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  perform set_config('q9.auto', '1', true);
+  with x as (update units set status = 'ok' where status = 'hold' and hold_until < now() returning code)
+  select count(*) into n from x;
+  return n;
+end $$;
+grant execute on function public.release_holds() to anon, authenticated;
+do $$ begin
+  perform set_config('q9.auto', '1', true);
+  update units set hold_note = coalesce(hold_note, 'Giữ từ trước, chưa ghi khách'), hold_until = now() + interval '30 minutes'
+  where status = 'hold' and hold_until is null;
+end $$;
+do $$ begin
+  create extension if not exists pg_cron;
+  perform cron.unschedule(jobid) from cron.job where jobname = 'q9-release-holds';
+  perform cron.schedule('q9-release-holds', '*/5 * * * *', 'select public.release_holds()');
+exception when others then raise notice 'pg_cron chưa bật: %', sqlerrm;
+end $$;
+
+-- b) Số điện thoại: 84xxx / +84 / có dấu cách đều quy về 0xxx
+create or replace function public.norm_phone(p text) returns text language sql immutable as $$
+  select case when d ~ '^84\d{9,10}$' then '0' || substr(d, 3) else d end from (select regexp_replace(coalesce(p,''), '\D', '', 'g') d) t
+$$;
+create or replace function public.phone_taken(p_phone text) returns boolean
+language sql stable security definer set search_path = public as $$
+  select length(public.norm_phone(p_phone)) >= 9 and exists (select 1 from profiles where public.norm_phone(phone) = public.norm_phone(p_phone))
+$$;
+grant execute on function public.phone_taken(text) to anon, authenticated;
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  suid uuid := null;
+  sp profiles%rowtype;
+  ph text := new.raw_user_meta_data->>'phone';
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if public.phone_taken(ph) then raise exception 'SDT_DA_DANG_KY'; end if;   -- 1 số điện thoại chỉ 1 tài khoản
+  if k = 'nhanvien' then k := 'sales'; end if;
+  if k not in ('khach','chunha','sales','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; suid := sp.id; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone, sales_id)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', ph,
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          case when first_user then 'approved' else 'pending' end, sref, sphone, suid);
+  return new;
+end $$;
+select 'ok 36' as ket_qua;

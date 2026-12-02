@@ -18,6 +18,7 @@ nav.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)
 main{padding:16px;max-width:1200px;margin:0 auto;display:grid;gap:14px}
 .bar{display:grid;gap:10px}
 .fbox{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.fbox select{min-width:0;width:100%}
+.lm{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.lm b{color:var(--brass);font-weight:600;margin-right:2px}.lmu{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text)}.lmu:hover{border-color:var(--brass)}
 .qhint{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.qhint b{color:var(--text)}.qhint button{font-size:12px;padding:2px 8px}
 .fbox[hidden]{display:none}
 #fCount b{display:inline-block;margin-left:5px;min-width:17px;padding:0 4px;border-radius:9px;background:var(--brass);color:var(--ink);font-size:11px}
@@ -406,7 +407,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202n";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202n";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -454,7 +455,10 @@ async function unitPatch(id,patch){ if(HIDE) return ctvSave(id,patch); return sb
 // Luật trùng mã căn (mọi tài khoản): chỉ nhận giá tốt hơn (thấp hơn). Kiểm tra ở máy chủ (trigger units_price_guard).
 // Ngoại lệ: Admin bấm Sửa đúng căn đó thì được sửa giá (p_force).
 const PRICE_MSG = "Căn này đã có người cập nhật giá tốt hơn rồi. Chỉ nhận giá thấp hơn giá hiện tại.";
-const errText = e => /GIA_KHONG_TOT_HON/.test(e?.message||"") ? PRICE_MSG : (e?.message || "Có lỗi");
+const errText = e => /GIA_KHONG_TOT_HON/.test(e?.message||"") ? PRICE_MSG : /GIU_CHO_GHI_KHACH/.test(e?.message||"") ? "Giữ chỗ phải ghi giữ cho khách nào." : (e?.message || "Có lỗi");
+/* Giữ chỗ (anh dặn 2/12): phải ghi giữ cho khách nào, 30 phút không cọc thì web tự trả về Còn hàng */
+const askHold = u => { const t = prompt(`${u ? shownCode(u) + ": " : ""}Giữ chỗ cho khách nào? (tên + SĐT hoặc ghi chú)\nSau 30 phút không cọc, căn tự trả về Còn hàng.`, ""); return t == null ? null : t.trim(); };
+const holdLeft = u => u.status === "hold" && u.hold_until ? Math.max(0, Math.ceil((new Date(u.hold_until) - Date.now()) / 60000)) : null;
 async function unitSave(id,row){ const { data, error } = await sb.rpc("save_unit",{ p_id:id, p:row, p_force: !!(id && isAdmin) }); return { data: data?{id:data}:null, error }; }
 async function unitsUpsert(rows){ const { data, error } = await sb.rpc("import_units",{ p_rows: rows }); if (error) return { error };
   return { data: data.ids, rejected: data.rejected || [] }; }
@@ -477,7 +481,14 @@ function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 
 /* ---------- Giỏ hàng ---------- */
+if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
+setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ, hết giờ thì trả căn về Còn hàng
+  if (!UNITS.some(u => u.status === "hold")) return;
+  if (sb && !me.demo && UNITS.some(u => holdLeft(u) === 0)) { const { data } = await sb.rpc("release_holds"); if (data) { UNITS = (await loadUnits(HIDE)) || UNITS; } }
+  if (me.demo) UNITS.forEach(u => { if (holdLeft(u) === 0) { u.status = "ok"; u.hold_note = u.hold_until = null; } });
+  if (!$("#paneCart").hidden && !document.querySelector("#units select:focus")) renderUnits();
+}, 60000);
 // Thông tin nội bộ (người nắm hàng, chủ nhà): chỉ tải khi có quyền.
 const PRIV = {}; const PF = ["poster_name","poster_phone","owner_phone"];   // form chỉ còn 3 ô nội bộ: Zalo sale, SĐT sales, SĐT chủ nhà
 async function loadPriv(){ if (!isAdmin || me.demo) return; const { data } = await sb.from("unit_private").select("*"); (data||[]).forEach(r=>PRIV[r.unit_id]=r); }
@@ -583,7 +594,7 @@ function renderUnits(){
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
     <td class="price">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     <td class="khai">${khaiCell(u)}</td>
-    <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
+    <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}</td>
     <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
       ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
@@ -606,8 +617,11 @@ async function seed(){
 $("#units").addEventListener("change", async e => {
   if (!e.target.matches("[data-status]")) return;
   const id = e.target.closest("tr").dataset.id, status = e.target.value, u = UNITS.find(x=>String(x.id)===id);
-  if (!me.demo) { const { error } = await unitPatch(id, { status }); if (error) { e.target.value=u.status; return toast("Không lưu được: "+error.message); } }
-  u.status = status; toast(`${shownCode(u)}: ${stOf(status,u.deal)}`);
+  const patch = { status };
+  if (status === "hold") { const n = askHold(u); if (!n) { e.target.value = u.status; return toast("Chưa giữ chỗ: cần ghi giữ cho khách nào"); } patch.hold_note = n; }
+  if (!me.demo) { const { data, error } = await unitPatch(id, patch); if (error) { e.target.value=u.status; return toast("Không lưu được: "+errText(error)); } }
+  Object.assign(u, patch, status === "hold" ? { hold_until: new Date(Date.now() + 30*60000).toISOString() } : { hold_note: null, hold_until: null });
+  u.status = status; renderUnits(); toast(`${shownCode(u)}: ${stOf(status,u.deal)}${status === "hold" ? " 30 phút" : ""}`);
 });
 $("#units").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b || b.id==="seed") return;
@@ -827,6 +841,7 @@ $("#unitForm").addEventListener("submit", async e => {
   row.area=+row.area; row.price=+row.price; row.floor=row.floor?+row.floor:null; row.note=row.note||null; row.tier=row.tier||null;
   const priv = {}; PF.forEach(k => priv[k] = $("#p_"+k).value.trim() || null);
   if (!(HIDE && editing)) { row.code = parseCode(row.code)?.code || normCode(row.code); if (!codeOK(row.code)) return toast("Mã căn chưa đúng mẫu TOÀ.TẦNG.CĂN, ví dụ S1.02.03.04, BS10.12.32.09, GH1.21.32, E1.22.11"); }
+  if (row.status === "hold" && (!editing || editing.status !== "hold")) { const n = askHold(editing); if (!n) return toast("Giữ chỗ phải ghi giữ cho khách nào"); row.hold_note = n; }
   const hasPass = $("#u_pass").checked, pass = hasPass ? "Có pass" : "";
   const passChanged = hasPass !== !!editing?.has_pass;
   if (me.demo) { const id = editing?.id || "demo"+Date.now(); editing ? Object.assign(editing,row) : UNITS.push({...row,id}); PRIV[id] = priv; if (passChanged) (editing||UNITS.find(x=>x.id===id)).has_pass = hasPass; }
@@ -1054,6 +1069,16 @@ async function loadLeads(){
   else { const { data, error } = await sb.from("leads").select("*").order("created_at",{ascending:false}).limit(500); if (error) return toast("Chưa tải được danh sách: "+error.message); LEADS = data; }
   renderLeads(); renderToday();
 }
+/* Gợi ý căn khớp khách (anh duyệt 2/12): mỗi khách có nhu cầu → 3 căn còn hàng hợp nhu cầu và giá, cùng bộ đọc với ✨ Gợi ý */
+const LMATCH = {};
+function leadMatch(l){
+  if (l.who === "chu" || l.who === "sales" || ["da_chot","khong_nhu_cau"].includes(l.status)) return "";
+  const q = (l.need || "").trim() || (l.note || "").trim();
+  if (!q) return `<div class="lm muted">Chưa ghi nhu cầu, ghi vào ô Nhu cầu để web gợi ý căn.</div>`;
+  const r = suggestUnits(q, UNITS, { codeOf: shownCode, max: 3 }); LMATCH[l.id] = r.list.map(x => x.u);
+  if (!r.list.length) return `<div class="lm muted">Chưa có căn còn hàng đúng nhu cầu này.</div>`;
+  return `<div class="lm"><b>🏠 ${r.list.length} căn hợp</b>${r.note ? ` <span class="muted">(${esc(r.note)})</span>` : ""}${r.list.map(x => `<button type="button" class="lmu" data-lu="${esc(x.u.id)}">${esc(shownCode(x.u))} · ${esc(x.u.type)} ${esc(x.u.area)}m² · ${fmtPrice(x.u.price, x.u.deal)}</button>`).join("")}<button type="button" class="btn sm" data-lcopy="${esc(l.id)}">📋 Chép ${r.list.length} căn gửi khách</button></div>`;
+}
 function renderLeads(){
   const q=$("#lq").value.trim().toLowerCase(), w=$("#lWho").value, s=$("#lStatus").value, dp=$("#lDept").value;
   const cnt = k => LEADS.filter(l=>l.status===k).length, today = vnDay(Date.now());
@@ -1062,7 +1087,7 @@ function renderLeads(){
   $("#leads").innerHTML = LEADS.filter(l=>(!q||(l.phone+" "+(l.name||"")+" "+(l.need||"")+" "+(l.assignee||"")).toLowerCase().includes(q))&&(!w||l.who===w)&&(!s||l.status===s)&&(!dp||l.dept===dp)).map(l=>`<tr data-id="${esc(l.id)}">
     <td><b>${esc(l.phone)}</b><div class="muted" style="font-size:12px">${esc(l.name||"")}</div></td>
     <td>${esc(LWHO[l.who]||l.who)}</td><td>${esc(deptOf(l.dept)?.name||"-")}<div class="muted" style="font-size:12px">${esc(l.source||"")}</div></td>
-    <td>${esc(l.need||"-")}${l.note?`<div class="muted" style="font-size:12px">${esc(l.note)}</div>`:""}</td>
+    <td>${esc(l.need||"-")}${l.note?`<div class="muted" style="font-size:12px">${esc(l.note)}</div>`:""}${leadMatch(l)}</td>
     <td><select data-lst>${Object.entries(LST).map(([k,v])=>opt(k,v,l.status)).join("")}</select></td>
     <td><input class="assignee" data-as value="${esc(l.assignee||"")}" placeholder="Ai chăm"></td>
     <td class="muted">${l.contacted_at?new Date(l.contacted_at).toLocaleString("vi-VN",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"-"}</td></tr>`).join("")
@@ -1070,6 +1095,12 @@ function renderLeads(){
 }
 ["#lq","#lWho","#lStatus","#lDept"].forEach(s=>$(s).addEventListener("input",renderLeads));
 $("#leadKpi").addEventListener("click", e => { const k = e.target.closest("[data-lk]")?.dataset.lk; if (k === undefined) return; $("#lStatus").value = k === "new" ? "" : k; renderLeads(); });
+$("#leads").addEventListener("click", async e => {
+  const b = e.target.closest("[data-lu],[data-lcopy]"); if (!b) return;
+  if (b.dataset.lu) { const u = UNITS.find(x => String(x.id) === b.dataset.lu); if (u) openView(u); return; }
+  const list = LMATCH[b.dataset.lcopy] || [];
+  toast(await copyText(list.map(u => shareText(u, SHARE_CONTACT, !!HIDE)).join("\n\n— — —\n\n")) ? `Đã chép ${list.length} căn kèm link xem ảnh, dán gửi khách` : "Trình duyệt chặn chép, bạn thử lại");
+});
 $("#leads").addEventListener("change", async e => {
   if (e.target.hasAttribute("data-as")) {
     const id = e.target.closest("tr").dataset.id, l = LEADS.find(x=>String(x.id)===id), assignee = e.target.value.trim() || null;
