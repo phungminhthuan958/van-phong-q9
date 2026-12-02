@@ -1561,7 +1561,7 @@ select 'ok 40' as ket_qua;
 
 -- =====================================================================
 -- 41. Chấm điểm CTV → đủ mức thì đề xuất lên Sales (02/12/2026, anh duyệt "ok").
---     Mức mặc định (Admin chỉnh được ở tab Tài khoản): vào web ≥ 6 ngày khác nhau trong 14 ngày gần nhất,
+--     Mức mặc định (Admin chỉnh được ở tab Tài khoản): vào web ≥ 5 ngày khác nhau trong 14 ngày gần nhất (anh chốt 5),
 --     tài khoản ≥ 14 ngày, VÀ (≥ 3 căn nhập được duyệt HOẶC ≥ 1 căn chốt).
 -- =====================================================================
 create table if not exists public.app_settings (key text primary key, value jsonb not null, updated_at timestamptz not null default now());
@@ -1569,11 +1569,11 @@ alter table public.app_settings enable row level security;
 drop policy if exists "app_settings_admin" on public.app_settings;
 create policy "app_settings_admin" on public.app_settings for all using (public.is_admin()) with check (public.is_admin());
 grant select, insert, update on public.app_settings to authenticated;
-insert into app_settings(key, value) values ('ctv_level', '{"days":6,"units":3,"closed":1}') on conflict do nothing;
+insert into app_settings(key, value) values ('ctv_level', '{"days":5,"units":3,"closed":1}') on conflict do nothing;
 create or replace function public.ctv_scores()
 returns table(id uuid, full_name text, phone text, visit_days int, units_ok int, clients int, closed int, age_days int, eligible boolean)
 language sql stable security definer set search_path = public as $$
-  with lv as (select coalesce((select value from app_settings where key = 'ctv_level'), '{"days":6,"units":3,"closed":1}'::jsonb) v),
+  with lv as (select coalesce((select value from app_settings where key = 'ctv_level'), '{"days":5,"units":3,"closed":1}'::jsonb) v),
   s as (
     select p.id, p.full_name, p.phone,
       (select count(distinct (a.at at time zone 'Asia/Ho_Chi_Minh')::date) from activity_log a where a.user_id = p.id and a.action = 'xem' and a.at > now() - interval '14 days')::int as visit_days,

@@ -1082,12 +1082,12 @@ $("#idleRows").addEventListener("click", async e => {
 if (isAdmin) loadIdle();
 /* Mức CTV lên Sales (SQL mục 41): Admin chỉnh, lưu ở app_settings 'ctv_level' */
 async function loadLevel(){
-  let v = { days:6, units:3, closed:1 };
+  let v = { days:5, units:3, closed:1 };
   if (!me.demo) { const { data } = await sb.from("app_settings").select("value").eq("key", "ctv_level").maybeSingle(); if (data?.value) v = data.value; }
   $("#lvDays").value = v.days; $("#lvUnits").value = v.units; $("#lvClosed").value = v.closed;
 }
 $("#ctvLv").addEventListener("submit", async e => {
-  e.preventDefault(); const value = { days: +$("#lvDays").value || 6, units: +$("#lvUnits").value || 0, closed: +$("#lvClosed").value || 0 };
+  e.preventDefault(); const value = { days: +$("#lvDays").value || 5, units: +$("#lvUnits").value || 0, closed: +$("#lvClosed").value || 0 };
   if (!me.demo) { const { error } = await sb.from("app_settings").upsert({ key: "ctv_level", value, updated_at: new Date().toISOString() }); if (error) return toast("Chưa lưu được: " + error.message); }
   toast("Đã lưu mức CTV lên Sales"); if (typeof loadFeed === "function") loadFeed();
 });
