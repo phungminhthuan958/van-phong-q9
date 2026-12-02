@@ -387,7 +387,7 @@ export function parseNeed(q){
   if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu|cu)\b/))) { f.ptarget = num(m[1]); f.unit = unitOf(m[2]); cut(m[0]); }
   if (/\b(dau tu|cho thue lai|dong tien|loi nhuan|luot song)\b/.test(s)) { f.invest = true; s = s.replace(/\bcho thue lai\b/g, " "); }
   if (f.unit === "tr" || /\b(thue|cho thue|thang)\b/.test(s)) f.deal = "thue";
-  else if (f.unit === "ty" || /\b(mua|ban|dau tu|so hong|vay)\b/.test(s)) f.deal = "ban";
+  else if (f.unit === "ty" || /\b(mua|ban|dau tu|so hong|so do|san so|co so|ra so|vay)\b/.test(s)) f.deal = "ban";
   if (!f.unit && f.deal) f.unit = f.deal === "thue" ? "tr" : "ty";
   // giá không ghi đơn vị: "dưới 3" → tỷ nếu ≤ 20, triệu nếu lớn hơn
   for (const k of ["pmin","pmax","ptarget"]) if (f[k] != null && !f.unit) { f.unit = f[k] > 30 ? "tr" : "ty"; if (!f.deal) f.deal = f.unit === "tr" ? "thue" : "ban"; }
@@ -457,11 +457,31 @@ export function suggestUnits(q, units, { codeOf = u => u.code, max = 5 } = {}){
     if (f.invest && deal === "ban" && ["Studio","1PN","1PN+"].includes(u.type)) { sc += 6; why.push("dễ cho thuê lại"); }
     if (u.has_pass && !f.pass) sc += 2;
     return { u, sc, why, miss };
-  }).filter(x => x.sc > -10).sort((a, b) => b.sc - a.sc || a.u.price - b.u.price);
-  const top = out.slice(0, max), best = top[0]?.sc || 0;
+  }).filter(x => x.sc > -10);
+  // Lọc cứng theo điều kiện khách nói rõ (loại, phân khu, diện tích); thiếu căn mới nới dần, có ghi chú cho người xem.
+  const exactType = u => !f.type ? (!f.types || f.types.includes(u.type)) : u.type === f.type;
+  const typeOk = u => exactType(u) || (!!f.type && !!f.typeLoose && u.type === f.type + "+");
+  const zoneIn = u => !f.zone || u.zone === f.zone;
+  const areaIn = (u, r) => !f.area || Math.abs(u.area - f.area) <= Math.max(f.area * r, 3);
+  const plo = f.pmin ?? (f.ptarget != null ? f.ptarget * .9 : null), phi = f.pmax ?? (f.ptarget != null ? f.ptarget * 1.08 : null);
+  const priceIn = (u, r) => (plo == null || u.price >= plo * (1 - r)) && (phi == null || u.price <= phi * (1 + r));
+  const aN = f.area ? `~${f.area}m²` : "", pN = plo != null || phi != null ? "tầm giá này" : "";
+  const steps = [
+    [x => exactType(x.u) && zoneIn(x.u) && areaIn(x.u, .08) && priceIn(x.u, .03), ""],
+    [x => typeOk(x.u) && zoneIn(x.u) && areaIn(x.u, .08) && priceIn(x.u, .03), ""],
+    [x => typeOk(x.u) && zoneIn(x.u) && areaIn(x.u, .18) && priceIn(x.u, .12), [aN, pN].filter(Boolean).length ? `chưa có căn đúng ${[aN, pN].filter(Boolean).join(", ")}, đây là căn gần nhất` : ""],
+    [x => typeOk(x.u) && zoneIn(x.u) && priceIn(x.u, .12), aN ? `chưa có căn gần ${aN}, đây là căn cùng loại, cùng phân khu` : ""],
+    [x => typeOk(x.u) && zoneIn(x.u), pN ? `chưa có căn trong ${pN}, đây là căn cùng loại, cùng phân khu` : ""],
+    [x => typeOk(x.u), f.zone ? `${zoneOf(f.zone)?.name || "phân khu này"} chưa có căn hợp, đây là căn ở phân khu khác` : ""],
+    [() => true, "chưa có căn đúng loại, đây là căn gần nhất"]];
+  let note = "", cand = out;
+  for (const [ok, n] of steps) { const c = out.filter(ok); if (c.length) { cand = c; note = n; break; } }
+  if (f.area) cand.forEach(x => { x.sc -= Math.abs(x.u.area - f.area) * .8; });   // gần diện tích hơn thì lên trước
+  cand.sort((a, b) => b.sc - a.sc || a.u.price - b.u.price);
+  const top = cand.slice(0, max), best = top[0]?.sc || 0;
   // giữ 3–5 căn: bỏ căn kém xa căn đầu nếu đã có đủ 3
   const pick = top.filter((x, i) => i < 3 || x.sc >= best * .6);
-  return { need: f, list: pick, summary: needText(f) };
+  return { need: f, list: pick, summary: needText(f) + (note ? " · ⚠ " + note : ""), note };
 }
 function needText(f){
   const p = [];

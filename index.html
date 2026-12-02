@@ -276,7 +276,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202i";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202j";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -399,7 +399,7 @@ function cardHtml(u,sg){return `
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
       ${photosHtml(u)}
       <div class="u-meta"><span><b>${u.type}</b></span><span><b>${u.area}</b> m²</span><span>Tầng <b>${u.floor}</b></span>
-        <span>BC <b>${u.dir}</b></span><span>View <b>${u.view}</b></span>${u.deal==="thue"?"":`<span>≈ <b>${Math.round(u.price*1000/u.area)}</b> tr/m²</span>`}${u.furnish?`<span>${u.furnish}</span>`:""}</div>
+        ${u.dir?`<span>BC <b>${u.dir}</b></span>`:""}${u.view?`<span>View <b>${u.view}</b></span>`:""}${u.deal==="thue"?"":`<span>≈ <b>${Math.round(u.price*1000/u.area)}</b> tr/m²</span>`}${u.furnish?`<span>${u.furnish}</span>`:""}</div>
       <div class="u-act">
         <span class="st ${u.status}">${stOf(u.status,u.deal)}</span>${u.has_pass?`<span class="st ok" title="Có pass, xem nhà dễ dàng">🔑 Có pass</span>`:""}<span class="sp"></span>
         ${isDone(u.status)?"":`<details class="dd"><summary class="btn zalo">💬 Liên hệ</summary><div class="dd-menu">
