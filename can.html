@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Thông tin căn hộ · Grand Park Q9</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Ảnh và thông tin căn hộ Vinhomes Grand Park Q9 do tư vấn viên gửi. Web của Minh Thuận Group, không phải trang chính thức của chủ đầu tư.">
+<meta property="og:title" content="Ảnh và thông tin căn hộ Grand Park Q9">
+<meta property="og:description" content="Bấm để xem ảnh và đầy đủ thông tin căn.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="app.css">
+<style>
+body{background:var(--ink)}
+.wrap{max-width:760px;margin:0 auto;padding:12px 16px 110px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0 12px;font-size:12px;color:var(--muted)}
+.top b{font-family:var(--display);letter-spacing:.14em;color:var(--brass);font-size:12px}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:12px;scrollbar-width:none}
+.gal::-webkit-scrollbar{display:none}
+.gal img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:center;border-radius:12px;background:var(--panel);cursor:zoom-in}
+.gal .noimg{flex:0 0 100%;aspect-ratio:16/7;display:grid;place-items:center;border-radius:12px;background:var(--panel);color:var(--muted);text-align:center;padding:16px}
+.dots{display:flex;justify-content:center;gap:5px;margin:8px 0 0}
+.dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--brass)}
+.cnt{font-size:12px;color:var(--muted);text-align:center;margin-top:4px}
+h1{font-size:20px;margin:14px 0 4px}
+.price{font-family:var(--display);font-size:24px;color:var(--brass);font-weight:600}
+.price small{font-size:13px;color:var(--muted);font-weight:400;margin-left:6px}
+.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
+.info div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
+.info span{display:block;font-size:11.5px;color:var(--muted)}.info b{font-weight:500;overflow-wrap:anywhere}
+.st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;border:1px solid}
+.st.ok{color:var(--ok)}.st.hold{color:var(--hold)}.st.sold,.st.rented{color:var(--sold)}
+.done{background:rgba(211,106,92,.1);border:1px solid rgba(211,106,92,.45);border-radius:10px;padding:10px 12px;margin:12px 0}
+.contact{background:var(--panel);border:1px solid var(--brass);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}
+.contact .who{flex:1;min-width:180px}.contact .who span{font-size:12px;color:var(--muted);display:block}.contact .who b{font-size:16px}
+.contact .acts{display:flex;gap:8px;flex-wrap:wrap}
+h2{font-size:16px;margin:22px 0 10px}
+.sims{display:grid;gap:10px}
+.sim{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;align-items:center}
+.sim img,.sim .ph{width:96px;height:72px;object-fit:cover;border-radius:8px;flex:0 0 auto;background:var(--ink)}
+.sim .m{flex:1;min-width:0;font-size:13px}.sim .m b{display:block}.sim .m .p{color:var(--brass);font-weight:600}
+.sim .btn{flex:0 0 auto}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(15,26,31,.96);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;z-index:5}
+.bar .btn{white-space:nowrap;flex:1;max-width:260px;justify-content:center;font-size:15px;padding:11px 14px}
+.note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:24px}
+.lb{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:20;display:flex;align-items:center;justify-content:center}
+.lb img{max-width:100%;max-height:100%;object-fit:contain}
+.lb button{position:absolute;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:999px;width:44px;height:44px;font-size:20px}
+.lb .x{top:12px;right:12px}.lb .pv{left:10px;top:50%}.lb .nx{right:10px;top:50%}
+.lb .n{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#ddd;font-size:13px}
+.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--brass);border-radius:10px;padding:8px 14px;z-index:30;font-size:13px;max-width:90vw;text-align:center}
+.load{padding:60px 0;text-align:center;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top"><b>MINH THUẬN GROUP</b><span>Căn hộ Vinhomes Grand Park Q9</span></div>
+  <main id="main"><div class="load">Đang tải thông tin căn…</div></main>
+  <p class="note">Trang của Minh Thuận Group, không phải trang chính thức của chủ đầu tư. Giá và tình trạng có thể thay đổi, vui lòng liên hệ để xác nhận.</p>
+</div>
+<div class="bar" id="bar" hidden></div>
+<div class="toast" id="toast" hidden></div>
+<div class="lb" id="lb" hidden><img alt=""><button class="x" type="button" aria-label="Đóng">✕</button><button class="pv" type="button" aria-label="Ảnh trước">‹</button><button class="nx" type="button" aria-label="Ảnh sau">›</button><div class="n"></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script type="module">
+/* Trang xem 1 căn, KHÔNG cần đăng nhập (anh duyệt 02/12/2026).
+   Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
+   Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
+import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261202n";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
+const digits = s => String(s || "").replace(/\D/g, "");
+const P = new URLSearchParams(location.search), ID = P.get("id") || "", REF = P.get("s") || "", HIDE = P.get("h") === "1";
+const isUuid = s => /^[0-9a-f-]{36}$/i.test(s);
+let toastT; const toast = t => { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 2600); };
+async function copy(t){ try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
+
+async function load(){
+  if (SUPABASE_URL && SUPABASE_ANON_KEY && window.supabase && isUuid(ID)) {
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+    const { data, error } = await sb.rpc("public_unit", { p_id: ID, p_ref: isUuid(REF) ? REF : null, p_hide: HIDE });
+    if (error) throw error;
+    return data;
+  }
+  // Xem thử (chưa nối máy chủ / link mẫu): dùng căn mẫu
+  const all = sampleUnits(), u = all.find(x => x.photos?.length) || all[0];
+  return { ok: true, contact: { name: "Sales Minh Anh", phone: "0909000000" }, unit: { ...u, photos: u.photos || [] },
+    similar: all.filter(x => x !== u && x.zone === u.zone && x.type === u.type).slice(0, 3).map(x => ({ ...x, photo: x.photos?.[0] })) };
+}
+
+function render(d){
+  if (!d?.ok) { $("#main").innerHTML = `<div class="load">Không tìm thấy căn này. Có thể căn đã được gỡ khỏi giỏ hàng.</div>`; return contactBar(null); }
+  const u = d.unit, c = d.contact && digits(d.contact.phone) ? d.contact : { name: "Admin", phone: CONTACT.phone, admin: true };
+  const who = c.admin ? `Admin ${c.phone}` : c.name, zn = zoneOf(u.zone).name, photos = (u.photos || []).filter(Boolean);
+  const title = `${zn} · Toà ${u.tower}${u.code ? " · Căn " + u.code : ""}`;
+  document.title = `${u.type} ${u.area}m² · ${zn} · ${fmtPrice(u.price, u.deal)}`;
+  const ppm = u.deal !== "thue" && u.area ? `<small>~${Math.round(u.price * 1000 / u.area)} tr/m²</small>` : "";
+  const cell = (l, v) => v ? `<div><span>${l}</span><b>${esc(v)}</b></div>` : "";
+  $("#main").innerHTML = `
+    <div class="gal" id="gal">${photos.length ? photos.map((p, i) => `<img src="${esc(p)}" alt="Ảnh căn ${i + 1}" loading="${i ? "lazy" : "eager"}" data-i="${i}">`).join("")
+      : `<div class="noimg">Căn này chưa có ảnh trên web.<br>Nhắn ${esc(who)} để nhận ảnh và video thực tế.</div>`}</div>
+    ${photos.length > 1 ? `<div class="dots" id="dots">${photos.map((_, i) => `<i${i ? "" : ` class="on"`}></i>`).join("")}</div><div class="cnt">${photos.length} ảnh · vuốt ngang hoặc bấm vào ảnh để phóng to</div>` : ""}
+    <h1>${esc(title)}</h1>
+    <div class="price">${u.deal === "thue" ? "Thuê " : ""}${fmtPrice(u.price, u.deal)}${ppm}</div>
+    ${isDone(u.status) ? `<div class="done">Căn này <b>${esc(stOf(u.status))}</b>. Nhắn ${esc(who)} để được gửi căn tương tự đang còn.</div>` : ""}
+    <div class="info">
+      ${cell("Loại căn", u.type)}${cell("Diện tích", u.area + " m²")}${u.floor != null ? cell("Tầng", String(u.floor)) : ""}
+      ${cell("Ban công", u.dir)}${cell("View", u.view)}${cell("Nội thất", u.furnish || FURN[furnLevel(u.furnish)])}
+      <div><span>Tình trạng</span><b><span class="st ${esc(u.status)}">${esc(stOf(u.status))}</span></b></div>
+      ${u.has_pass ? cell("Xem nhà", "🔑 Có pass, xem nhà dễ") : ""}
+    </div>
+    <div class="contact"><div class="who"><span>Liên hệ tư vấn căn này</span><b>${esc(c.admin ? "Admin" : c.name)}</b> · ${esc(c.phone)}</div>
+      <div class="acts"><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a></div></div>
+    ${d.similar?.length ? `<h2>Căn tương tự đang giá tốt</h2><div class="sims">${d.similar.map(s => `<div class="sim">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
+      <div class="m"><b>${esc(zoneOf(s.zone).name)} · Toà ${esc(s.tower)}</b>${esc(s.type)} · ${esc(s.area)}m²${s.dir ? " · BC " + esc(s.dir) : ""}<div class="p">${s.deal === "thue" ? "Thuê " : ""}${fmtPrice(s.price, s.deal)}</div></div>
+      <a class="btn sm" data-ask="${esc(`${zoneOf(s.zone).name} Toà ${s.tower}, ${s.type} ${s.area}m², ${fmtPrice(s.price, s.deal)}`)}" href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">Hỏi căn này</a></div>`).join("")}</div>` : ""}
+    <h2 style="font-size:14px;font-weight:500;color:var(--muted)">Cần xem thêm căn khác? Nhắn ${esc(who)} để được gửi đúng căn theo nhu cầu.</h2>`;
+  contactBar(c, u);
+  const msg = `Chào ${c.admin ? "anh" : c.name}, em quan tâm căn ${u.code || "Toà " + u.tower} (${zn}, ${u.type} ${u.area}m², ${fmtPrice(u.price, u.deal)}). Link: ${location.href}`;
+  document.addEventListener("click", async e => {
+    const a = e.target.closest("[data-zalo],[data-ask]"); if (!a) return;
+    const t = a.dataset.ask ? `Chào ${c.admin ? "anh" : c.name}, em muốn hỏi căn ${a.dataset.ask}.` : msg;
+    if (await copy(t)) toast("Đã chép sẵn tin nhắn, mở Zalo rồi dán vào để gửi");
+  });
+  const gal = $("#gal"), dots = [...document.querySelectorAll("#dots i")];
+  gal.addEventListener("scroll", () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((x, k) => x.classList.toggle("on", k === i)); }, { passive: true });
+  gal.addEventListener("click", e => { const im = e.target.closest("img"); if (im) openLb(photos, +im.dataset.i); });
+}
+function contactBar(c, u){
+  const bar = $("#bar"); c = c || { name: "Admin", phone: CONTACT.phone, admin: true };
+  bar.innerHTML = `<a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi ngay</a>`;
+  bar.hidden = false;
+}
+let LB = [], LI = 0;
+function openLb(list, i){ LB = list; LI = i; showLb(); $("#lb").hidden = false; }
+function showLb(){ const lb = $("#lb"); lb.querySelector("img").src = LB[LI]; lb.querySelector(".n").textContent = `${LI + 1} / ${LB.length}`; lb.querySelector(".pv").hidden = lb.querySelector(".nx").hidden = LB.length < 2; }
+$("#lb").addEventListener("click", e => {
+  if (e.target.closest(".pv")) { LI = (LI - 1 + LB.length) % LB.length; return showLb(); }
+  if (e.target.closest(".nx")) { LI = (LI + 1) % LB.length; return showLb(); }
+  if (e.target.closest(".x") || e.target === e.currentTarget) $("#lb").hidden = true;
+});
+let sx = 0; $("#lb").addEventListener("touchstart", e => sx = e.touches[0].clientX, { passive: true });
+$("#lb").addEventListener("touchend", e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) { LI = (LI + (dx < 0 ? 1 : -1) + LB.length) % LB.length; showLb(); } });
+addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "Escape") $("#lb").hidden = true; if (e.key === "ArrowRight") { LI = (LI + 1) % LB.length; showLb(); } if (e.key === "ArrowLeft") { LI = (LI - 1 + LB.length) % LB.length; showLb(); } });
+
+load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
+</script>
+</body>
+</html>

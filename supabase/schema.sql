@@ -1226,3 +1226,33 @@ begin
 end $$;
 grant execute on function public.todo_done(date, text, text) to authenticated;
 select 'ok 34' as ket_qua;
+
+-- 35. Trang xem căn không cần đăng nhập (can.html?id=...&s=...) (02/12/2026, anh duyệt "ok hợp lý").
+-- Trả đúng 1 căn + người gửi link (tên, SĐT) + 3 căn tương tự đang Giá tốt (không mã căn).
+-- Mã căn chỉ hiện khi người gửi là Admin/nhân viên/Sales và link không bật chế độ ẩn (h). Không bao giờ trả người nắm hàng / chủ nhà / ghi chú.
+create or replace function public.public_unit(p_id uuid, p_ref uuid default null, p_hide boolean default false) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare u units%rowtype; sp profiles%rowtype; showc boolean := false; contact jsonb; sim jsonb;
+begin
+  select * into u from units where id = p_id;
+  if not found then return jsonb_build_object('ok', false); end if;
+  if p_ref is not null then
+    select * into sp from profiles where id = p_ref and status = 'approved' and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+  end if;
+  if sp.id is not null then
+    showc := not coalesce(p_hide,false) and (sp.role = 'admin' or sp.kind in ('sales','nhanvien'));
+    contact := jsonb_build_object('name', case when sp.role = 'admin' then 'Admin' else coalesce(nullif(sp.full_name,''),'Tư vấn viên') end,
+                                  'phone', nullif(regexp_replace(coalesce(sp.phone,''),'[^0-9]','','g'),''), 'admin', sp.role = 'admin');
+  end if;
+  select coalesce(jsonb_agg(x), '[]'::jsonb) into sim from (
+    select jsonb_build_object('zone', s.zone, 'tower', s.tower, 'type', s.type, 'area', s.area, 'dir', s.dir, 'view', s.view,
+             'furnish', s.furnish, 'price', s.price, 'deal', s.deal, 'has_pass', s.has_pass, 'photo', s.photos[1]) x
+    from units s where s.id <> u.id and s.hot and s.status = 'ok' and s.deal = u.deal and s.zone = u.zone and s.type = u.type
+    order by abs(s.area - u.area), s.price limit 3) t;
+  return jsonb_build_object('ok', true, 'contact', contact, 'similar', sim, 'unit', jsonb_build_object(
+    'code', case when showc then u.code end, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area,
+    'floor', case when showc then u.floor end, 'dir', u.dir, 'view', u.view, 'furnish', u.furnish, 'price', u.price, 'deal', u.deal,
+    'status', u.status, 'has_pass', u.has_pass, 'photos', u.photos));
+end $$;
+grant execute on function public.public_unit(uuid, uuid, boolean) to anon, authenticated;
+select 'ok 35' as ket_qua;

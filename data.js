@@ -255,7 +255,7 @@ function parseRest(raw, b, rent, tower, zone, num){
 }
 
 /* ---------- Chia sẻ căn qua Zalo / Messenger ---------- */
-// Link mở thẳng căn đó trên web (người nhận phải đăng ký tài khoản mới xem được)
+// Link mở trang xem căn can.html (không cần đăng nhập, chỉ đúng căn đó + 3 căn tương tự không mã)
 // Link do sales gửi có mã của sales (?s=...), khách đăng ký qua link sẽ tự ghi sales đó
 let SHARE_REF = "", HIDE_UNIT_CODE = false;
 export function setShareRef(id) { SHARE_REF = id || ""; }
@@ -265,7 +265,9 @@ export const refLink = id => new URL("login.html", location.href.startsWith("htt
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
 export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
 export function unitLink(u, hide = false) {
-  const base = location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "");
+  const base = location.href.startsWith("http") ? location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "") : "https://phungminhthuan958.github.io/van-phong-q9/";
+  // Trang xem căn KHÔNG cần đăng nhập (anh duyệt 2/12): hiện liên hệ của người gửi (s), h=1 thì ẩn mã căn + tầng
+  if (/^[0-9a-f-]{36}$/i.test(u.id || "")) return base + "can.html?id=" + u.id + (SHARE_REF ? "&s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "&h=1" : "");
   return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
 }
 export function shareText(u, contact, hide = false) {
