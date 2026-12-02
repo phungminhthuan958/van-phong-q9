@@ -440,8 +440,7 @@ const digits=v=>String(v||"").replace(/[^0-9]/g,"");
 const IS_SELLER = me.role!=="admin" && ["sales","ctv","nhanvien"].includes(me.kind);
 const SHARE_CONTACT = IS_SELLER ? { phone: digits(me.phone), facebook: CONTACT.facebook, label: "" } : { ...CONTACT, label: "Admin" };
 const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: digits(me.sales_phone), facebook: CONTACT.facebook, label: "Sales" + (me.sales_ref ? " " + me.sales_ref : "") } : { ...CONTACT, label: "Admin" };
-const canEdit = isAdmin || ["nhanvien","sales","ctv"].includes(me.kind);
-const mine = u => isAdmin || me.demo || me.kind === "nhanvien" || (u?.holder_id && u.holder_id === me.id);   // sales/CTV chỉ sửa căn do mình nhập   // Sales, CTV, nhân viên được nhập, sửa, gửi hàng; chỉ quản trị xoá căn
+const canEdit = isAdmin || ["nhanvien","sales","ctv"].includes(me.kind);   // Sales, CTV, nhân viên được nhập, sửa, gửi hàng; chỉ quản trị xoá căn
 // CTV không được biết mã căn: đọc giỏ hàng qua hàm units_for_ctv (mã ẩn), ghi qua ctv_save_unit
 const HIDE = me.kind==="ctv" && !isAdmin && !me.demo; setHideCode(HIDE);
 async function ctvSave(id,p){ const { data, error } = await sb.rpc("save_unit",{ p_id:id, p, p_force:false }); return { data, error }; }
@@ -575,8 +574,8 @@ function renderUnits(){
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
     <td class="price">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     <td class="khai">${khaiCell(u)}</td>
-    <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
-    <td><div class="acts">${canEdit && mine(u)?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button><button class="btn sm" data-edit>Sửa</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
+    <td>${canEdit ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}</td>
+    <td><div class="acts">${canEdit?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button><button class="btn sm" data-edit>Sửa</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
       ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
@@ -867,7 +866,7 @@ function openView(u){
     ${isAdmin&&Object.values(pv).some(Boolean)?`<div class="vw-priv"><b>Nội bộ (chỉ quản trị thấy)</b><dl class="vw-grid" style="margin-top:6px">
       ${row("Zalo sale",pv.poster_name)}${row("SĐT sales liên hệ",pv.poster_phone||pv.holder)}${row("SĐT chủ nhà",pv.owner_phone)}${row("Chủ nhà",pv.owner_name)}${row("Ghi chú nội bộ",pv.note)}</dl></div>`:""}
     ${u.updated_at?`<div class="muted" style="font-size:12px">Cập nhật ${new Date(u.updated_at).toLocaleString("vi-VN")}</div>`:""}
-    <div class="vw-acts">${canEdit && mine(u)?`<button class="btn primary sm" data-vw="edit">Sửa căn</button>`:""}<button class="btn sm" data-vw="post">📋 Chép bài đăng</button><button class="btn sm" data-vw="zalo">💬 Gửi Zalo</button><button class="btn sm" data-vw="messenger">✉️ Messenger</button></div>`;
+    <div class="vw-acts">${canEdit?`<button class="btn primary sm" data-vw="edit">Sửa căn</button>`:""}<button class="btn sm" data-vw="post">📋 Chép bài đăng</button><button class="btn sm" data-vw="zalo">💬 Gửi Zalo</button><button class="btn sm" data-vw="messenger">✉️ Messenger</button></div>`;
   const d=$("#view"); d.showModal ? d.showModal() : d.setAttribute("open","");
 }
 const closeView=()=>{const d=$("#view"); d.close ? d.close() : d.removeAttribute("open");};
