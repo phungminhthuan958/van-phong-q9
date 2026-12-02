@@ -335,7 +335,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 
   <section id="panePeople" hidden>
     <details class="panel fold" id="idleBox" hidden style="margin-bottom:12px"><summary><b>📨 Chưa vào web 7 ngày</b> <span id="idleN" class="muted"></span></summary>
-      <p class="muted" style="margin:6px 0;font-size:12.5px">Mỗi tuần nhắn Zalo 1 tin kèm 3 căn Giá tốt mới để họ quay lại. 30 ngày không vào web thì tự khoá (anh duyệt lại là mở). Nhắn xong bấm "Đã nhắn".</p>
+      <p class="muted" style="margin:6px 0;font-size:12.5px">Mỗi tuần nhắn Zalo 1 tin kèm 3 căn Giá tốt mới để họ quay lại. 30 ngày không vào web thì tự khoá (anh duyệt lại là mở). Xem lịch sử tin nhắn trước rồi mới xưng "Anh ơi" hoặc "Chị ơi" (có thể kèm tên). Nhắn xong bấm "Đã nhắn".</p>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" type="button" id="idleCopy">📋 Chép tin mời (kèm 3 căn Giá tốt mới)</button></div>
       <div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Lần cuối vào</th><th>Còn bao lâu bị khoá</th><th>Nhắn tuần này</th></tr></thead><tbody id="idleRows"></tbody></table></div>
     </details>
@@ -1047,7 +1047,8 @@ let IDLE = [];
 const dmy = d => d ? new Date(d).toLocaleDateString("vi-VN", { day:"2-digit", month:"2-digit" }) : "Chưa vào lần nào";
 const inviteText = name => {
   const hot = UNITS.filter(u => u.hot && u.status === "ok").sort((a, b) => new Date(b.posted_at || 0) - new Date(a.posted_at || 0)).slice(0, 3);
-  return `Chào ${name || "anh/chị"}, tuần này Minh Thuận Group có thêm căn giá tốt ở Grand Park:\n` +
+  // Xưng hô (anh dặn 2/12): xem lịch sử tin nhắn trước rồi mới chọn "Anh ơi"/"Chị ơi" (có thể kèm tên); mặc định "Anh ơi"
+  return `${name || "Anh"} ơi, tuần này Minh Thuận Group có thêm căn giá tốt ở Grand Park:\n` +
     hot.map(u => `• ${zoneOf(u.zone).name} · Toà ${u.tower} · ${u.type} ${u.area}m² · ${fmtPrice(u.price, u.deal)}\n  Xem ảnh: ${unitLink(u, true)}`).join("\n") +
     `\nXem đủ giỏ hàng: ${new URL("login.html", "https://phungminhthuan958.github.io/van-phong-q9/").href}\nCần hỗ trợ nhắn Admin ${CONTACT.phone} (Zalo).`;
 };
@@ -1061,10 +1062,10 @@ async function loadIdle(){
       <td style="color:${p.days_left <= 7 ? "#f0a35e" : "inherit"}">${p.days_left > 0 ? p.days_left + " ngày" : "Hôm nay"}</td>
       <td>${done ? `<span class="st ok">✓ Đã nhắn ${dmy(p.nudged_at)}</span>` : `${ph ? `<a class="btn sm" data-izalo href="https://zalo.me/${ph}" target="_blank" rel="noopener">💬 Zalo</a> ` : ""}<button class="btn sm" type="button" data-inudge>✓ Đã nhắn</button>`}</td></tr>`; }).join("");
 }
-$("#idleCopy").onclick = async () => toast(await copyText(inviteText("anh/chị")) ? "Đã chép tin mời kèm 3 căn Giá tốt mới" : "Trình duyệt chặn chép");
+$("#idleCopy").onclick = async () => toast(await copyText(inviteText("Anh")) ? "Đã chép tin mời kèm 3 căn Giá tốt mới" : "Trình duyệt chặn chép");
 $("#idleRows").addEventListener("click", async e => {
   const tr = e.target.closest("tr"), p = IDLE.find(x => String(x.id) === tr?.dataset.id); if (!p) return;
-  if (e.target.closest("[data-izalo]")) { if (await copyText(inviteText(p.full_name))) toast("Đã chép tin mời, dán vào Zalo rồi gửi"); return; }
+  if (e.target.closest("[data-izalo]")) { if (await copyText(inviteText("Anh"))) toast("Đã chép tin mời. Xem lịch sử chat, đổi \"Anh ơi\" thành \"Chị ơi\" nếu cần rồi gửi"); return; }
   if (!e.target.closest("[data-inudge]")) return;
   if (!me.demo) { const { error } = await sb.rpc("mark_nudged", { p_ids: [p.id] }); if (error) return toast("Chưa lưu được: " + error.message); }
   p.nudged_at = new Date().toISOString(); loadIdle(); toast(`Đã ghi nhắn ${p.full_name || p.phone}`);
