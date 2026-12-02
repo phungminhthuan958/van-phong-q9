@@ -1247,8 +1247,10 @@ begin
   select coalesce(jsonb_agg(x), '[]'::jsonb) into sim from (
     select jsonb_build_object('zone', s.zone, 'tower', s.tower, 'type', s.type, 'area', s.area, 'dir', s.dir, 'view', s.view,
              'furnish', s.furnish, 'price', s.price, 'deal', s.deal, 'has_pass', s.has_pass, 'photo', s.photos[1]) x
-    from units s where s.id <> u.id and s.hot and s.status = 'ok' and s.deal = u.deal and s.zone = u.zone and s.type = u.type
-    order by abs(s.area - u.area), s.price limit 3) t;
+    from units s where s.id <> u.id and s.status = 'ok' and s.deal = u.deal
+      and (s.type = u.type or s.zone = u.zone)
+    -- ưu tiên: cùng loại + cùng phân khu, rồi cùng loại khác phân khu, rồi cùng phân khu loại khác; trong nhóm Giá tốt lên trước
+    order by (s.type = u.type and s.zone = u.zone) desc, (s.type = u.type) desc, s.hot desc, abs(s.area - u.area), abs(s.price - u.price) limit 3) t;
   return jsonb_build_object('ok', true, 'contact', contact, 'similar', sim, 'unit', jsonb_build_object(
     'code', case when showc then u.code end, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area,
     'floor', case when showc then u.floor end, 'dir', u.dir, 'view', u.view, 'furnish', u.furnish, 'price', u.price, 'deal', u.deal,
@@ -1256,3 +1258,4 @@ begin
 end $$;
 grant execute on function public.public_unit(uuid, uuid, boolean) to anon, authenticated;
 select 'ok 35' as ket_qua;
+-- 35b (2/12 22h50): anh không thấy căn tương tự vì ít căn Giá tốt cùng phân khu + loại → nới: cùng loại hoặc cùng phân khu, còn hàng, Giá tốt ưu tiên.

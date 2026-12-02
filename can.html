@@ -113,7 +113,7 @@ function render(d){
     </div>
     <div class="contact"><div class="who"><span>Liên hệ tư vấn căn này</span><b>${esc(c.admin ? "Admin" : c.name)}</b> · ${esc(c.phone)}</div>
       <div class="acts"><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a></div></div>
-    ${d.similar?.length ? `<h2>Căn tương tự đang giá tốt</h2><div class="sims">${d.similar.map(s => `<div class="sim">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
+    ${d.similar?.length ? `<h2>Căn tương tự đang còn hàng</h2><div class="sims">${d.similar.map(s => `<div class="sim">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
       <div class="m"><b>${esc(zoneOf(s.zone).name)} · Toà ${esc(s.tower)}</b>${esc(s.type)} · ${esc(s.area)}m²${s.dir ? " · BC " + esc(s.dir) : ""}<div class="p">${s.deal === "thue" ? "Thuê " : ""}${fmtPrice(s.price, s.deal)}</div></div>
       <a class="btn sm" data-ask="${esc(`${zoneOf(s.zone).name} Toà ${s.tower}, ${s.type} ${s.area}m², ${fmtPrice(s.price, s.deal)}`)}" href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">Hỏi căn này</a></div>`).join("")}</div>` : ""}
     <h2 style="font-size:14px;font-weight:500;color:var(--muted)">Cần xem thêm căn khác? Nhắn ${esc(who)} để được gửi đúng căn theo nhu cầu.</h2>`;
