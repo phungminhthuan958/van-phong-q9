@@ -1090,3 +1090,34 @@ end $$;
 revoke all on function public.admin_set_password(uuid, text) from public, anon;
 grant execute on function public.admin_set_password(uuid, text) to authenticated;
 select 'ok 31' as ket_qua;
+
+-- =====================================================================
+-- 32. Chế độ duyệt (02/12/2026, anh yêu cầu): MỌI tài khoản mới (Khách, Chủ nhà, CTV, Sales) đều chờ Admin duyệt.
+--     Tài khoản đã duyệt trước đó giữ nguyên.
+-- =====================================================================
+create or replace function public.handle_new_user() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare
+  first_user boolean;
+  k text := coalesce(new.raw_user_meta_data->>'kind', 'khach');
+  sref text := nullif(left(trim(coalesce(new.raw_user_meta_data->>'sales_ref','')),120),'');
+  sphone text := null;
+  sid text := new.raw_user_meta_data->>'sales_id';
+  suid uuid := null;
+  sp profiles%rowtype;
+begin
+  select not exists(select 1 from profiles) into first_user;
+  if k = 'nhanvien' then k := 'sales'; end if;
+  if k not in ('khach','chunha','sales','ctv') then k := 'khach'; end if;
+  if sid ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select * into sp from profiles where id = sid::uuid and (kind in ('sales','ctv','nhanvien') or role = 'admin');
+    if found then sref := left(coalesce(nullif(sp.full_name,''), 'Sales'), 120); sphone := sp.phone; suid := sp.id; end if;
+  end if;
+  insert into profiles(id, email, full_name, phone, kind, dept, role, status, sales_ref, sales_phone, sales_id)
+  values (new.id, new.email, new.raw_user_meta_data->>'full_name', new.raw_user_meta_data->>'phone',
+          case when first_user then 'nhanvien' else k end, null,
+          case when first_user then 'admin' else 'member' end,
+          case when first_user then 'approved' else 'pending' end, sref, sphone, suid);
+  return new;
+end $$;
+select 'ok 32' as ket_qua;
