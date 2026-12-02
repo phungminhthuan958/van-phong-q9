@@ -146,6 +146,7 @@ details.dept .d-body{display:grid;gap:8px;padding:0 12px 12px}
 .roles li em{font-style:normal;font-size:10.5px;color:var(--muted);border:1px solid var(--line);border-radius:5px;padding:0 4px}
 .roles li.on{border-left-color:#6fe0a8}
 .roles li.on .live{display:inline}
+.roles li.off{opacity:.55;border-left-style:dashed}
 .roles li .live{display:none;font-size:10.5px;font-weight:600;color:#6fe0a8}
 .d-tools{display:flex;gap:6px;padding:8px 12px 0;flex-wrap:wrap}
 .d-tools button[aria-pressed="true"]{border-color:var(--brass);color:var(--text)}
@@ -275,7 +276,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits } from "./data.js?v=20261201b";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202a";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -476,8 +477,8 @@ function renderDepts(){
   const card=(id,color,name,count,body,open)=>`<details class="dept ${state.dept===id?"active":""}" id="d-${id}" data-id="${id}" ${open?"open":""}>
   <summary><i style="background:${color}"></i><span class="d-name">${name}</span><span class="d-run" data-run="${id}"></span><span class="d-n">${count}</span><button type="button" class="d-go" data-go="${id}" title="${id==="led"?"Đi tới bảng điện tử":"Đi tới phòng"}">Đi tới ➜</button><span class="chev" aria-hidden="true">▾</span></summary>
   <div class="d-body">${body}</div></details>`;
-  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>`,OPEN_D.has("led")||state.dept==="led")+DEPTS.map(d=>card(d.id,hex(d.color),d.name,`${d.roles.length} vị trí`,`<p class="d-desc">${d.desc}</p>
-  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li data-r="${d.id}:${k}"><div class="r-h"><b>${k+1}. ${r.t}</b>${chips(r)}<span class="live">● Đang chạy</span></div><span>${r.d}</span></li>`).join("")}</ul>`,OPEN_D.has(d.id)||state.dept===d.id)).join("");
+  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>`,OPEN_D.has("led")||state.dept==="led")+DEPTS.map(d=>card(d.id,hex(d.color),d.name,staffOf(d)?`${staffOf(d)} vị trí`:`Chưa có người`,`<p class="d-desc">${d.desc}</p>
+  <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li data-r="${d.id}:${k}"${r.off?` class="off"`:""}><div class="r-h"><b>${k+1}. ${r.t}</b>${r.off?`<em>Bàn trống</em>`:chips(r)}<span class="live">● Đang chạy</span></div><span>${r.d}</span></li>`).join("")}</ul>`,OPEN_D.has(d.id)||state.dept===d.id)).join("");
   window.deptStatus?.();
 }
 $("#deptList").addEventListener("click",e=>{const b=e.target.closest("[data-go]");if(b){e.preventDefault();if(document.body.classList.contains("lite"))setLite(false);b.dataset.go==="led"?focusLed():focusDept(b.dataset.go)}});
@@ -1347,6 +1348,7 @@ DEPTS.forEach(d=>{
     const zp=z+(i-(nn-1)/2)*gap, toCenter=cols===1||col%2===0, side=toCenter?-1:1;   // side: ghế nằm phía tường (-1) hay phía trung tâm (+1)
     const pc=cols>2?(Math.floor(col/2)?1.4:-1.4):0,dx=x+face*(cols>1?pc+(col%2?0.38:-0.38):-0.4);   // nhiều dãy: từng cặp bàn ghép
     const kind=r.kind||roleKind(d,r),dk=desk(dx,zp,side*face*Math.PI/2,.6,kind);
+    if(r.off) return;   // vị trí chưa có người: chỉ để bàn trống
     { const seat={x:dx+side*face*.6,z:zp,rot:-side*face*Math.PI/2},xin=x+face*(w/2-.55),zDoor=z+(zp>=z?1:-1)*(dz/2-.3),xout=x+face*(w/2+.7);
       const h=makeHuman(d.color,{female:hr()<.45,suit:suitColor(d.color)});scene.add(h);   // vest màu phòng ban
       { const tag=label(`${r.t} · ${d.short||d.name}`,hex(d.color),true);tag.position.y=2.0;tag.scale.multiplyScalar(.7);h.add(tag); } // tên vị trí + phòng ban đi theo người
@@ -1543,7 +1545,7 @@ canvas.addEventListener("pointermove",e=>{const o=pointerTo(e),tip=$("#tip");
     tip.textContent=`${zoneOf(d.zone).name} · Toà ${d.tower} · ${us.filter(u=>u.status==="ok").length}/${us.length} căn còn`;tip.hidden=false}
   else{const dh=ray.intersectObjects(deptMeshes)[0]?.object;
     if(dh){const D=DEPTS.find(x=>x.id===dh.userData.dept),r=canvas.getBoundingClientRect();canvas.style.cursor="pointer";
-      tip.style.left=(e.clientX-r.left)+"px";tip.style.top=(e.clientY-r.top)+"px";tip.textContent=`Phòng ${D.name} · ${D.roles.length} vị trí`;tip.hidden=false}
+      tip.style.left=(e.clientX-r.left)+"px";tip.style.top=(e.clientY-r.top)+"px";tip.textContent=`Phòng ${D.name} · ${staffOf(D)?staffOf(D)+" vị trí":"chưa có người"}`;tip.hidden=false}
     else tip.hidden=true}});
 canvas.addEventListener("pointerdown",e=>downAt=[e.clientX,e.clientY]);
 canvas.addEventListener("pointerup",e=>{if(!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>6)return;const o=pointerTo(e);
