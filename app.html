@@ -334,6 +334,11 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   </section>
 
   <section id="panePeople" hidden>
+    <details class="panel fold" id="idleBox" hidden style="margin-bottom:12px"><summary><b>📨 Chưa vào web 7 ngày</b> <span id="idleN" class="muted"></span></summary>
+      <p class="muted" style="margin:6px 0;font-size:12.5px">Mỗi tuần nhắn Zalo 1 tin kèm 3 căn Giá tốt mới để họ quay lại. 30 ngày không vào web thì tự khoá (anh duyệt lại là mở). Nhắn xong bấm "Đã nhắn".</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" type="button" id="idleCopy">📋 Chép tin mời (kèm 3 căn Giá tốt mới)</button></div>
+      <div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Lần cuối vào</th><th>Còn bao lâu bị khoá</th><th>Nhắn tuần này</th></tr></thead><tbody id="idleRows"></tbody></table></div>
+    </details>
     <div class="bar">
       <label class="f">Lọc<select id="pStatus"><option value="">Tất cả</option><option value="pending">Chờ duyệt</option><option value="approved">Đã duyệt</option><option value="blocked">Đã chặn</option></select></label>
       <label class="f">Loại tài khoản<select id="pKind"><option value="">Tất cả</option><option value="khach">Khách hàng</option><option value="ctv">Cộng tác viên</option><option value="nhanvien">Nhân viên</option></select></label>
@@ -394,6 +399,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <span class="muted" id="tdUpd" style="font-size:12px"></span></div>
     <div class="kpis" id="tdKpi"></div>
     <div class="dcards" id="tdDepts"></div>
+    <details class="panel fold" id="trashBox" hidden style="margin-top:14px"><summary><b>🗑 Thùng rác</b> <span class="muted" id="trashN"></span></summary>
+      <p class="muted" style="margin:6px 0;font-size:12.5px">Căn, khách, chủ nhà bị xoá nằm ở đây 30 ngày rồi mới mất hẳn. Bấm Khôi phục để trả lại như cũ.</p>
+      <div class="tablewrap"><table><thead><tr><th>Đã xoá</th><th>Loại</th><th>Lúc</th><th></th></tr></thead><tbody id="trashRows"></tbody></table></div></details>
     <div class="panel" id="actBox" hidden style="padding:12px">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:15px">Tài khoản vào xem và cập nhật hàng</h3><span class="muted" id="actSum" style="font-size:12px"></span>
         <label style="margin-left:auto;font-size:12px" class="muted"><input type="checkbox" id="actStaff"> Chỉ người cập nhật hàng</label></div>
@@ -407,7 +415,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202n";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202n";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -660,9 +668,9 @@ $("#units").addEventListener("click", async e => {
     toast(await copyText(postText(u, SHARE_CONTACT, true)) ? "Đã chép bài đăng, dán vào Zalo/Facebook" : "Trình duyệt chặn chép, bạn thử lại");
   } else if (b.hasAttribute("data-edit")) openForm(u);
   else if (b.hasAttribute("data-del")) {
-    if (b.dataset.confirm !== "1") { b.dataset.confirm="1"; b.textContent="Bấm lần nữa để xoá"; setTimeout(()=>{ b.dataset.confirm=""; b.textContent="Xoá căn này"; },3000); return; }
+    if (b.dataset.confirm !== "1") { b.dataset.confirm="1"; b.textContent="Bấm lần nữa: chuyển vào Thùng rác"; setTimeout(()=>{ b.dataset.confirm=""; b.textContent="Xoá căn này"; },3000); return; }
     if (!me.demo) { const { error } = await sb.from("units").delete().eq("id", id); if (error) return toast("Không xoá được: "+error.message); }
-    UNITS = UNITS.filter(x=>x!==u); renderUnits(); toast(`Đã xoá ${u.code}`);
+    UNITS = UNITS.filter(x=>x!==u); renderUnits(); loadTrash(); toast(`Đã chuyển ${u.code} vào Thùng rác (khôi phục được trong 30 ngày, tab Hôm nay)`);
   }
 });
 let editing = null;
@@ -1034,6 +1042,55 @@ $("#people").addEventListener("change", async e => {
   p[f] = val; renderPeople(); toast(`Đã cập nhật ${p.full_name || p.email}`);
 });
 if (isAdmin) loadPeople();
+/* Người chưa vào web (SQL mục 37): danh sách cần nhắn mỗi tuần + tin mời kèm 3 căn Giá tốt mới */
+let IDLE = [];
+const dmy = d => d ? new Date(d).toLocaleDateString("vi-VN", { day:"2-digit", month:"2-digit" }) : "Chưa vào lần nào";
+const inviteText = name => {
+  const hot = UNITS.filter(u => u.hot && u.status === "ok").sort((a, b) => new Date(b.posted_at || 0) - new Date(a.posted_at || 0)).slice(0, 3);
+  return `Chào ${name || "anh/chị"}, tuần này Minh Thuận Group có thêm căn giá tốt ở Grand Park:\n` +
+    hot.map(u => `• ${zoneOf(u.zone).name} · Toà ${u.tower} · ${u.type} ${u.area}m² · ${fmtPrice(u.price, u.deal)}\n  Xem ảnh: ${unitLink(u, true)}`).join("\n") +
+    `\nXem đủ giỏ hàng: ${new URL("login.html", "https://phungminhthuan958.github.io/van-phong-q9/").href}\nCần hỗ trợ nhắn Admin ${CONTACT.phone} (Zalo).`;
+};
+async function loadIdle(){
+  if (me.demo) IDLE = [{ id:"x1", full_name:"Trần Thị B", phone:"0912345678", kind:"khach", last_seen:null, nudged_at:null, days_left:23 }];
+  else { const { data, error } = await sb.rpc("idle_list"); if (error) return; IDLE = data || []; }
+  const wk = Date.now() - 6.5 * 864e5;
+  $("#idleBox").hidden = !IDLE.length; $("#idleN").textContent = IDLE.length ? `(${IDLE.length} người, ${IDLE.filter(p => !p.nudged_at || new Date(p.nudged_at) < wk).length} chưa nhắn tuần này)` : "";
+  $("#idleRows").innerHTML = IDLE.map(p => { const ph = digits(p.phone), done = p.nudged_at && new Date(p.nudged_at) >= wk;
+    return `<tr data-id="${esc(p.id)}"><td><b>${esc(p.full_name || "-")}</b><div class="muted" style="font-size:12px">${esc(KINDS[p.kind] || p.kind)}</div></td><td>${esc(p.phone || "-")}</td><td class="muted">${dmy(p.last_seen)}</td>
+      <td style="color:${p.days_left <= 7 ? "#f0a35e" : "inherit"}">${p.days_left > 0 ? p.days_left + " ngày" : "Hôm nay"}</td>
+      <td>${done ? `<span class="st ok">✓ Đã nhắn ${dmy(p.nudged_at)}</span>` : `${ph ? `<a class="btn sm" data-izalo href="https://zalo.me/${ph}" target="_blank" rel="noopener">💬 Zalo</a> ` : ""}<button class="btn sm" type="button" data-inudge>✓ Đã nhắn</button>`}</td></tr>`; }).join("");
+}
+$("#idleCopy").onclick = async () => toast(await copyText(inviteText("anh/chị")) ? "Đã chép tin mời kèm 3 căn Giá tốt mới" : "Trình duyệt chặn chép");
+$("#idleRows").addEventListener("click", async e => {
+  const tr = e.target.closest("tr"), p = IDLE.find(x => String(x.id) === tr?.dataset.id); if (!p) return;
+  if (e.target.closest("[data-izalo]")) { if (await copyText(inviteText(p.full_name))) toast("Đã chép tin mời, dán vào Zalo rồi gửi"); return; }
+  if (!e.target.closest("[data-inudge]")) return;
+  if (!me.demo) { const { error } = await sb.rpc("mark_nudged", { p_ids: [p.id] }); if (error) return toast("Chưa lưu được: " + error.message); }
+  p.nudged_at = new Date().toISOString(); loadIdle(); toast(`Đã ghi nhắn ${p.full_name || p.phone}`);
+});
+if (isAdmin) loadIdle();
+/* Thùng rác (SQL mục 38): chỉ Admin xem và khôi phục */
+const TRASH_T = { units:"Căn", leads:"Khách / chủ nhà", unit_private:"Thông tin nội bộ căn", unit_pass:"Pass căn" };
+var TRASH = [];
+async function loadTrash(){
+  if (!isAdmin || me.demo) return;
+  const { data, error } = await sb.from("trash").select("id,tbl,label,batch,deleted_at").order("deleted_at", { ascending:false }).limit(200);
+  if (error) return; TRASH = (data || []).filter(t => t.tbl === "units" || t.tbl === "leads");
+  $("#trashBox").hidden = !TRASH.length; $("#trashN").textContent = TRASH.length ? `(${TRASH.length})` : "";
+  $("#trashRows").innerHTML = TRASH.map(t => `<tr data-id="${t.id}"><td><b>${esc(t.label || "-")}</b></td><td>${esc(TRASH_T[t.tbl] || t.tbl)}</td>
+    <td class="muted">${new Date(t.deleted_at).toLocaleString("vi-VN", { day:"2-digit", month:"2-digit", hour:"2-digit", minute:"2-digit" })}</td>
+    <td><button class="btn sm" type="button" data-restore>↩ Khôi phục</button></td></tr>`).join("");
+}
+$("#trashRows").addEventListener("click", async e => {
+  const b = e.target.closest("[data-restore]"); if (!b) return; b.disabled = true;
+  const t = TRASH.find(x => String(x.id) === b.closest("tr").dataset.id);
+  const { error } = await sb.rpc("trash_restore", { p_id: t.id });
+  if (error) { b.disabled = false; return toast("Chưa khôi phục được: " + error.message); }
+  toast(`Đã khôi phục ${t.label || ""}`); loadTrash();
+  if (t.tbl === "units") { UNITS = (await loadUnits(HIDE)) || UNITS; await loadPriv(); await loadPass(); renderUnits(); } else if (typeof loadLeads === "function") loadLeads();
+});
+loadTrash();
 /* Đặt mật khẩu mới cho tài khoản con (chỉ Admin; rpc admin_set_password, SQL mục 31) */
 document.body.insertAdjacentHTML("beforeend",`<dialog class="view" id="pwDlg" style="max-width:420px"><form id="pwForm" method="dialog" style="display:grid;gap:10px;padding:16px">
   <h3 style="margin:0">🔑 Đặt mật khẩu mới</h3><div class="muted" id="pwWho"></div>

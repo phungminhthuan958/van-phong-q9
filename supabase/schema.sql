@@ -1349,3 +1349,132 @@ begin
   return new;
 end $$;
 select 'ok 36' as ket_qua;
+
+-- =====================================================================
+-- 37. Người chưa vào web (02/12/2026, anh duyệt "ok em"): mỗi tuần nhắn 1 tin kèm vài căn Giá tốt mới;
+--     30 ngày không vào thì tự khoá (status 'blocked'). Admin duyệt lại là mở khoá, tính lại từ đầu.
+-- =====================================================================
+alter table public.profiles add column if not exists last_seen timestamptz;     -- lần cuối vào web
+alter table public.profiles add column if not exists approved_at timestamptz;   -- lần được duyệt / mở khoá gần nhất
+alter table public.profiles add column if not exists nudged_at timestamptz;     -- lần nhắn mời quay lại gần nhất
+alter table public.profiles add column if not exists locked_idle_at timestamptz;
+update profiles p set last_seen = x.at from (select user_id, max(at) at from activity_log where action = 'xem' group by 1) x
+  where x.user_id = p.id and p.last_seen is null;
+update profiles set approved_at = now() where status = 'approved' and approved_at is null;   -- ai đang dùng: đếm 30 ngày từ hôm nay
+create or replace function public.profiles_approved_at() returns trigger
+language plpgsql as $$
+begin
+  if new.status = 'approved' and (tg_op = 'INSERT' or old.status is distinct from 'approved') then new.approved_at := now(); new.locked_idle_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists profiles_approved_at on public.profiles;
+create trigger profiles_approved_at before insert or update on public.profiles for each row execute function public.profiles_approved_at();
+create or replace function public.log_visit(p_page text) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then return; end if;
+  update profiles set last_seen = now() where id = auth.uid() and (last_seen is null or last_seen < now() - interval '5 minutes');
+  if exists (select 1 from activity_log where user_id = auth.uid() and action = 'xem' and page = left(p_page, 20)
+             and at > now() - interval '15 minutes') then return; end if;
+  insert into activity_log(user_id, action, page) values (auth.uid(), 'xem', left(p_page, 20));
+end $$;
+grant execute on function public.log_visit(text) to authenticated;
+-- Khoá tài khoản 30 ngày không vào (không đụng Admin / nhân viên lịch tự động)
+create or replace function public.lock_idle_accounts() returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  with x as (update profiles set status = 'blocked', locked_idle_at = now()
+    where status = 'approved' and role <> 'admin' and kind <> 'nhanvien'
+      and greatest(coalesce(last_seen, 'epoch'::timestamptz), coalesce(approved_at, created_at)) < now() - interval '30 days'
+    returning id)
+  select count(*) into n from x;
+  return n;
+end $$;
+grant execute on function public.lock_idle_accounts() to authenticated;
+-- Danh sách cần nhắn: đã duyệt, 7 ngày chưa vào (hoặc chưa vào lần nào), tuần này chưa nhắn
+create or replace function public.idle_list() returns table(id uuid, full_name text, phone text, kind text, last_seen timestamptz, approved_at timestamptz, nudged_at timestamptz, days_left int)
+language sql stable security definer set search_path = public as $$
+  select p.id, p.full_name, p.phone, p.kind, p.last_seen, p.approved_at, p.nudged_at,
+         30 - floor(extract(epoch from now() - greatest(coalesce(p.last_seen, 'epoch'::timestamptz), coalesce(p.approved_at, p.created_at))) / 86400)::int
+  from profiles p
+  where public.is_staff() and p.status = 'approved' and p.role <> 'admin' and p.kind <> 'nhanvien'
+    and coalesce(p.last_seen, 'epoch'::timestamptz) < now() - interval '7 days'
+  order by p.last_seen nulls first, p.created_at
+$$;
+grant execute on function public.idle_list() to authenticated;
+create or replace function public.mark_nudged(p_ids uuid[]) returns int
+language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  if not public.is_staff() then raise exception 'Không có quyền'; end if;
+  update profiles set nudged_at = now() where id = any(p_ids);
+  get diagnostics n = row_count; return n;
+end $$;
+grant execute on function public.mark_nudged(uuid[]) to authenticated;
+do $$ begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'q9-lock-idle';
+  perform cron.schedule('q9-lock-idle', '15 17 * * *', 'select public.lock_idle_accounts()');   -- 0h15 giờ VN
+exception when others then raise notice 'pg_cron chưa bật: %', sqlerrm;
+end $$;
+select 'ok 37' as ket_qua;
+
+-- =====================================================================
+-- 38. Thùng rác (02/12/2026, anh duyệt "làm ngay và áp dụng luôn"): xoá căn / khách / chủ nhà không mất hẳn.
+--     Mọi lệnh xoá (web, lịch tự động) đều chép bản ghi vào trash trước. Chỉ Admin xem và Khôi phục.
+--     Sau 30 ngày tự xoá hẳn.
+-- =====================================================================
+create table if not exists public.trash (
+  id bigserial primary key,
+  tbl text not null,
+  row_id text,
+  label text,                       -- mã căn / SĐT để Admin nhận ra
+  row jsonb not null,
+  batch bigint not null,            -- cùng 1 lần xoá (căn + thông tin nội bộ + pass) khôi phục cùng nhau
+  deleted_at timestamptz not null default now(),
+  deleted_by uuid
+);
+alter table public.trash enable row level security;
+drop policy if exists "trash_admin" on public.trash;
+create policy "trash_admin" on public.trash for select using (public.is_admin());
+grant select on public.trash to authenticated;
+create or replace function public.to_trash() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  insert into trash(tbl, row_id, label, row, batch, deleted_by)
+  values (tg_table_name, coalesce(to_jsonb(old)->>'id', to_jsonb(old)->>'unit_id'),
+          coalesce(to_jsonb(old)->>'code', to_jsonb(old)->>'phone', (select code from units where id::text = to_jsonb(old)->>'unit_id')),
+          to_jsonb(old), txid_current(), auth.uid());
+  return old;
+end $$;
+drop trigger if exists units_to_trash on public.units;
+create trigger units_to_trash before delete on public.units for each row execute function public.to_trash();
+drop trigger if exists unit_private_to_trash on public.unit_private;
+create trigger unit_private_to_trash before delete on public.unit_private for each row execute function public.to_trash();
+drop trigger if exists unit_pass_to_trash on public.unit_pass;
+create trigger unit_pass_to_trash before delete on public.unit_pass for each row execute function public.to_trash();
+drop trigger if exists leads_to_trash on public.leads;
+create trigger leads_to_trash before delete on public.leads for each row execute function public.to_trash();
+-- Khôi phục: cả lần xoá đó (căn trước, rồi thông tin nội bộ, pass)
+create or replace function public.trash_restore(p_id bigint) returns int
+language plpgsql security definer set search_path = public as $$
+declare b bigint; r record; n int := 0;
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin khôi phục'; end if;
+  select batch into b from trash where id = p_id;
+  if b is null then raise exception 'Không tìm thấy trong thùng rác'; end if;
+  perform set_config('q9.auto', '1', true);
+  for r in select * from trash where batch = b order by case tbl when 'units' then 0 when 'leads' then 1 else 2 end, id loop
+    execute format('insert into %I select * from jsonb_populate_record(null::%I, $1) on conflict do nothing', r.tbl, r.tbl) using r.row;
+    n := n + 1;
+  end loop;
+  delete from trash where batch = b;
+  return n;
+end $$;
+grant execute on function public.trash_restore(bigint) to authenticated;
+do $$ begin
+  perform cron.unschedule(jobid) from cron.job where jobname = 'q9-trash-purge';
+  perform cron.schedule('q9-trash-purge', '30 17 * * *', $q$delete from public.trash where deleted_at < now() - interval '30 days'$q$);
+exception when others then raise notice 'pg_cron chưa bật: %', sqlerrm;
+end $$;
+select 'ok 38' as ket_qua;
