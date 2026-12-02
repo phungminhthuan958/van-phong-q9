@@ -1245,7 +1245,7 @@ begin
                                   'phone', nullif(regexp_replace(coalesce(sp.phone,''),'[^0-9]','','g'),''), 'admin', sp.role = 'admin');
   end if;
   select coalesce(jsonb_agg(x), '[]'::jsonb) into sim from (
-    select jsonb_build_object('zone', s.zone, 'tower', s.tower, 'type', s.type, 'area', s.area, 'dir', s.dir, 'view', s.view,
+    select jsonb_build_object('id', s.id, 'zone', s.zone, 'tower', s.tower, 'type', s.type, 'area', s.area, 'dir', s.dir, 'view', s.view,
              'furnish', s.furnish, 'price', s.price, 'deal', s.deal, 'has_pass', s.has_pass, 'photo', s.photos[1]) x
     from units s where s.id <> u.id and s.status = 'ok' and s.deal = u.deal
       and (s.type = u.type or s.zone = u.zone)
@@ -1258,4 +1258,5 @@ begin
 end $$;
 grant execute on function public.public_unit(uuid, uuid, boolean) to anon, authenticated;
 select 'ok 35' as ket_qua;
+-- 35c (2/12 22h55): căn tương tự có id để bấm xem ngay trên trang (không mở Zalo).
 -- 35b (2/12 22h50): anh không thấy căn tương tự vì ít căn Giá tốt cùng phân khu + loại → nới: cùng loại hoặc cùng phân khu, còn hàng, Giá tốt ưu tiên.
