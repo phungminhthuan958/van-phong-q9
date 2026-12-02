@@ -331,46 +331,53 @@ const ZONE_WORDS = [["beverly solari","solari"],["solari","solari"],["bs","solar
   ["beverly","beverly"],["be","beverly"],["opus one","opus"],["opus","opus"],["os","opus"],["masteri centre point","masteri"],["masteri","masteri"],["mcp","masteri"],["lumiere boulevard","lumiere"],["lumiere","lumiere"],["lbv","lumiere"]];
 const DIR_SEARCH = [["dong nam","Đông Nam"],["dong bac","Đông Bắc"],["tay nam","Tây Nam"],["tay bac","Tây Bắc"],["dn","Đông Nam"],["db","Đông Bắc"],["tn","Tây Nam"],["tb","Tây Bắc"],["dong","Đông"],["tay","Tây"],["nam","Nam"],["bac","Bắc"]];
 const VIEW_SEARCH = [["cong vien","Công viên 36ha"],["36ha","Công viên 36ha"],["ho boi","Hồ bơi"],["noi khu","Nội khu"],["ngoai khu","Ngoại khu"],["thanh pho","Thành phố"],["song","Sông"]];
+/* Ô tìm dùng CHUNG cho giỏ 3D và trang Quản lý (anh dặn 2/12: tìm gì ra đúng cái đó).
+   Đọc nhu cầu bằng parseNeed (cùng bộ với ✨ Gợi ý), lọc cứng: loại, phân khu, diện tích ±5%, giá, hướng, view, pass, nội thất, tầng.
+   Mã căn/toà (s9, s9.02, os5.08.17) phải khớp mã. Chữ đệm ("tìm", "cần", "gia đình"...) bỏ qua, không làm rỗng kết quả. */
+const SEARCH_FILLER = new Set(("tim can mua ban thue cho can ho chung cu nha minh em anh chi a e oi khach muon co cua toi la va voi o tai de nhu cau " +
+  "gia dinh con vo chong nguoi tam khoang tren duoi tu den so hong do san ra vay xem ngay lien pass full noi that day du ban trong tang cao thap " +
+  "view huong cong bc gan dat yen tinh mat thoang gio re nhat tiet kiem tot hot dau tu loi nhuan phong ngu pn studio toa khu phan the he ong ba " +
+  "dong cap doi moi cuoi mot doc than sinh vien di lam xach vali vao gia hang ok nhe a ah nha nua them hoac khong qua lai max min tr trieu ty cu m2 met").split(" "));
 export function makeSearch(q, codeOf = u => u.code){
-  let s = " " + deaccent(q).replace(/[,;]+/g, " ").replace(/\s+/g, " ").trim() + " ";
-  if (!s.trim()) return () => true;
-  const f = {}, num = x => parseFloat(String(x).replace(",", ".")), cut = m => { s = s.replace(m, " "); };
-  const unitOf = u => /^(tr|trieu)/.test(u||"") ? "tr" : u ? "ty" : null;
-  let m;
-  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(?:-|den|toi)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)?\b/))) { f.pmin = num(m[1]); f.pmax = num(m[2]); f.unit = unitOf(m[3]); cut(m[0]); }
-  if ((m = s.match(/(?:duoi|<|toi da|max)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)?\b/))) { f.pmax = num(m[1]); f.unit = unitOf(m[2]) || f.unit; cut(m[0]); }
-  if ((m = s.match(/(?:tren|>|tu|min)\s*(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)?\b/))) { f.pmin = num(m[1]); f.unit = unitOf(m[2]) || f.unit; cut(m[0]); }
-  if ((m = s.match(/(\d+(?:[.,]\d+)?)\s*(ty|tr|trieu)\b/))) { const v = num(m[1]); f.pmin = v * .9; f.pmax = v * 1.1; f.unit = unitOf(m[2]); cut(m[0]); }
-  if ((m = s.match(/(\d{2,3}(?:[.,]\d+)?)\s*(?:m2|m²|met)\b/))) { const v = num(m[1]); f.amin = v - 5; f.amax = v + 5; cut(m[0]); }
-  if ((m = s.match(/\bstudio\b/))) { f.type = "Studio"; cut(m[0]); }
-  else if ((m = s.match(/\b([123])\s*(?:pn|phong ngu)\s*(\+|plus)?/))) { f.type = `${m[1]}PN${m[2] ? "+" : ""}`; f.typeLoose = !m[2]; cut(m[0]); }
-  if ((m = s.match(/\b(?:cho thue|thue)\b/))) { f.deal = "thue"; cut(m[0]); } else if ((m = s.match(/ ban (?!cong)/))) { f.deal = "ban"; cut(m[0]); }
-  if ((m = s.match(/\b(?:co pass|pass)\b/))) { f.pass = true; cut(m[0]); }
-  if ((m = s.match(/\bcon hang\b|\bcon\b/))) { f.status = "ok"; cut(m[0]); }
-  if ((m = s.match(/\b(?:gia tot|hot)\b/))) { f.hot = true; cut(m[0]); }
-  for (const [w, v] of VIEW_SEARCH) if ((m = s.match(new RegExp("(?:view )?\\b" + w + "\\b")))) { f.view = v; cut(m[0]); break; }
-  for (const [w, v] of DIR_SEARCH) if ((m = s.match(new RegExp("(?:huong |bc |ban cong )?\\b" + w + "\\b")))) { f.dir = v; cut(m[0]); break; }
-  for (const [w, v] of ZONE_WORDS) if ((m = s.match(new RegExp("\\b" + w + "\\b(?![.\\d])")))) { f.zone = v; cut(m[0]); break; }
-  if (f.unit === "tr" && !f.deal) f.deal = "thue";
-  if (f.unit === "ty" && !f.deal) f.deal = "ban";
-  const words = s.replace(/\b(can|toa|tang|view|huong|gia|co|noi that|nt|khu|phan)\b/g, " ").split(" ").filter(Boolean);
-  return u => {
+  const raw = deaccent(q).replace(/\s+/g, " ").trim();
+  if (!raw) { const all = () => true; all.text = ""; return all; }
+  const f = parseNeed(q);
+  // mã căn / toà: bỏ giá, diện tích, loại căn trước rồi mới nhặt mã
+  const rest = raw.replace(/\d+(?:[.,]\d+)?\s*(?:ty|tr|trieu|cu|m2|m²|met|m)\b/g, " ").replace(/\b[123]\s*(?:pn|phong ngu)\+?/g, " ");
+  const codes = [...rest.matchAll(/(?:^|[\s,;])([a-z]{1,3}\.?\d{1,2}(?:\.\d{1,2}){0,3}|\d{2}\.\d{2}(?:\.\d{2})?)(?=$|[\s,;])/g)].map(m => m[1])
+    .filter(c => !/^(m2|t\d+)$/.test(c));
+  if (/\bcon hang\b|\bcon trong\b|\bcon ban\b/.test(raw)) f.status = "ok";
+  if (/\b(gia tot|hot)\b/.test(raw)) f.hot = true;
+  const lo = f.pmin ?? (f.ptarget != null ? f.ptarget * .9 : null), hi = f.pmax ?? (f.ptarget != null ? f.ptarget * 1.1 : null);
+  const parsed = f.deal || f.type || f.types || f.zone || lo != null || hi != null || f.area || f.dir || f.view || f.pass || f.furn || f.high || f.low || f.status || f.hot || codes.length;
+  // không đọc được nhu cầu nào thì mới tìm theo chữ (bỏ chữ đệm)
+  const words = parsed ? [] : raw.replace(/[,;.!?]/g, " ").split(" ").filter(w => w.length > 1 && !SEARCH_FILLER.has(w));
+  const fn = u => {
     const deal = u.deal || "ban";
     if (f.deal && deal !== f.deal) return false;
     if (f.zone && u.zone !== f.zone) return false;
     if (f.type && !(u.type === f.type || (f.typeLoose && u.type === f.type + "+"))) return false;
-    if (f.dir && u.dir !== f.dir) return false;
+    if (!f.type && f.types && !f.types.includes(u.type)) return false;
+    if (lo != null && !(u.price >= lo)) return false;
+    if (hi != null && !(u.price <= hi)) return false;
+    if (f.area && !(Math.abs((u.area || 0) - f.area) <= Math.max(f.area * .05, 2))) return false;
+    if (f.dir && !(u.dir === f.dir || (f.dir.includes(" ") ? false : (u.dir || "").includes(f.dir)))) return false;
     if (f.view && u.view !== f.view) return false;
     if (f.pass && !u.has_pass) return false;
+    if (f.furn && furnLevel(u.furnish) !== f.furn) return false;
     if (f.hot && !u.hot) return false;
-    if (f.status && u.status !== f.status) return false;
-    if (f.pmin != null && !(u.price >= f.pmin)) return false;
-    if (f.pmax != null && !(u.price <= f.pmax)) return false;
-    if (f.amin != null && !(u.area >= f.amin && u.area <= f.amax)) return false;
+    if (f.status && (u.status || "ok") !== f.status) return false;
+    if (f.high || f.low) { const fl = floorNum(u); if (fl == null || (f.high && fl < 15) || (f.low && fl > 10)) return false; }
+    if (codes.length) {
+      const c = deaccent(codeOf(u) || ""), t = deaccent(u.tower || "");
+      if (!codes.every(k => { const n = deaccent(normCode(k)); return c.startsWith(k) || c.startsWith(n) || c.includes("." + k) || t === k || t === n; })) return false;
+    }
     if (!words.length) return true;
     const hay = deaccent([codeOf(u), zoneOf(u.zone).name, u.tower, u.type, u.dir, u.view, u.furnish, u.note, u.floor ? "t" + u.floor : ""].join(" "));
     return words.every(w => hay.includes(w));
   };
+  fn.text = [needText(f), codes.length ? "mã " + codes.map(k => k.toUpperCase()).join(", ") : "", f.status ? "còn hàng" : "", f.hot && !f.cheap ? "giá tốt" : "", words.length ? "chữ: " + words.join(" ") : ""].filter(Boolean).join(" · ");
+  return fn;
 }
 
 /* ---------- Trợ lý gợi ý căn: đọc nhu cầu gõ tự nhiên, chấm điểm mềm, đề xuất 3–5 căn hợp nhất kèm lý do ----------
@@ -466,12 +473,12 @@ export function suggestUnits(q, units, { codeOf = u => u.code, max = 5 } = {}){
   const plo = f.pmin ?? (f.ptarget != null ? f.ptarget * .9 : null), phi = f.pmax ?? (f.ptarget != null ? f.ptarget * 1.08 : null);
   const priceIn = (u, r) => (plo == null || u.price >= plo * (1 - r)) && (phi == null || u.price <= phi * (1 + r));
   const aN = f.area ? `~${f.area}m²` : "", pN = plo != null || phi != null ? "tầm giá này" : "";
-  // Anh dặn 2/12: gửi ĐÚNG căn đang tìm. Loại căn, phân khu, diện tích (±8%) luôn phải đúng; chỉ nới giá một chút và ghi rõ.
+  // Anh dặn 2/12: gửi ĐÚNG căn đang tìm. Loại căn, phân khu, diện tích (±5%) luôn phải đúng; chỉ nới giá một chút và ghi rõ.
   const steps = [
-    [x => exactType(x.u) && zoneIn(x.u) && areaIn(x.u, .08) && priceIn(x.u, .03), ""],
-    [x => typeOk(x.u) && zoneIn(x.u) && areaIn(x.u, .08) && priceIn(x.u, .03), ""],
-    [x => exactType(x.u) && zoneIn(x.u) && areaIn(x.u, .08) && priceIn(x.u, .06), pN ? `giá nhỉnh hơn ${pN} một chút` : ""],
-    [x => typeOk(x.u) && zoneIn(x.u) && areaIn(x.u, .08) && priceIn(x.u, .06), pN ? `giá nhỉnh hơn ${pN} một chút` : ""]];
+    [x => exactType(x.u) && zoneIn(x.u) && areaIn(x.u, .05) && priceIn(x.u, .03), ""],
+    [x => typeOk(x.u) && zoneIn(x.u) && areaIn(x.u, .05) && priceIn(x.u, .03), ""],
+    [x => exactType(x.u) && zoneIn(x.u) && areaIn(x.u, .05) && priceIn(x.u, .06), pN ? `giá nhỉnh hơn ${pN} một chút` : ""],
+    [x => typeOk(x.u) && zoneIn(x.u) && areaIn(x.u, .05) && priceIn(x.u, .06), pN ? `giá nhỉnh hơn ${pN} một chút` : ""]];
   let note = "", cand = [];
   for (const [ok, n] of steps) { const c = out.filter(ok); if (c.length) { cand = c; note = n; break; } }
   if (f.area) cand.forEach(x => { x.sc -= Math.abs(x.u.area - f.area) * .8; });   // gần diện tích hơn thì lên trước
