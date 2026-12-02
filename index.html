@@ -245,7 +245,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
   <aside aria-label="Bảng điều khiển">
     <div class="tabs" role="tablist"><button class="tab" role="tab" data-tab="dept" aria-selected="true">Phòng ban</button><button class="tab" role="tab" data-tab="cart" aria-selected="false">Giỏ hàng</button></div>
     <div id="deptPane" class="pane">
-      <div class="flow" id="flow" hidden><b>Luồng việc:</b> Nguồn hàng xác minh và cập nhật giỏ hàng. Zalo, Facebook, Video và TikTok Dự Án đăng bán cùng một thông tin; ai hỏi đều ghi bảng Khách và chuyển về Zalo, nhân viên Zalo chăm khách và chủ nhà đến khi giao dịch xong.</div>
+      <div class="flow" id="flow" hidden><b>Luồng việc:</b> Nhân viên Zalo cập nhật giỏ hàng mỗi sáng. Zalo, Facebook và 2 kênh Video đăng bán cùng một thông tin; ai hỏi đều ghi bảng Khách và chuyển về Zalo, nhân viên Zalo chăm khách và chủ nhà đến khi giao dịch xong.</div>
       <div class="d-tools"><button type="button" id="dFlow" aria-pressed="false">ℹ Luồng việc</button><button type="button" id="dOpenAll">▾ Mở hết</button><button type="button" id="dCloseAll">▴ Thu gọn hết</button></div>
       <div class="list" id="deptList"></div>
     </div>
@@ -276,7 +276,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202d";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261202e";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -472,7 +472,7 @@ const saveOpen=()=>{try{localStorage.setItem("q9DeptOpen",JSON.stringify([...OPE
 // "HH:MM" = mỗi ngày, "d:HH:MM" = thứ trong tuần (0 = Chủ nhật, 1 = Thứ 2 ...)
 const DOW_T=["CN","T2","T3","T4","T5","T6","T7"];
 const slotTxt=x=>{const p=x.split(":");return p.length===3?`${DOW_T[+p[0]]} ${+p[1]}:${p[2]}`:`${+p[0]}:${p[1]}`};
-const chips=r=>r.at?(r.at.length>4?`<em>${r.at.length} buổi/tuần</em>`:r.at.map(x=>`<em>${slotTxt(x)}</em>`).join("")):"";
+const chips=r=>r.when?`<em>${r.when}</em>`:r.at?(r.at.length>4?`<em>${r.at.length} buổi/tuần</em>`:r.at.map(x=>`<em>${slotTxt(x)}</em>`).join("")):"";
 function renderDepts(){
   const card=(id,color,name,count,body,open)=>`<details class="dept ${state.dept===id?"active":""}" id="d-${id}" data-id="${id}" ${open?"open":""}>
   <summary><i style="background:${color}"></i><span class="d-name">${name}</span><span class="d-run" data-run="${id}"></span><span class="d-n">${count}</span><button type="button" class="d-go" data-go="${id}" title="${id==="led"?"Đi tới bảng điện tử":id==="boss"?"Đi tới bàn Giám đốc":"Đi tới phòng"}">Đi tới ➜</button><span class="chev" aria-hidden="true">▾</span></summary>
