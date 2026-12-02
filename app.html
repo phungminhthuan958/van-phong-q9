@@ -18,6 +18,7 @@ nav.tabs{display:flex;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)
 main{padding:16px;max-width:1200px;margin:0 auto;display:grid;gap:14px}
 .bar{display:grid;gap:10px}
 .fbox{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}.fbox select{min-width:0;width:100%}
+.mt-sec{border-top:1px solid var(--line);padding:8px 0 4px}.mt-sec h4{margin:0 0 6px;font-size:13.5px}.mt-sec h4 b{color:var(--brass)}.mt-row{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;padding:3px 0}.mt-acts{display:flex;gap:6px;flex-wrap:wrap}.tab .badge{background:var(--brass);color:var(--ink);border-radius:999px;padding:0 6px;font-size:11px;margin-left:4px}
 .lm{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px}.lm b{color:var(--brass);font-weight:600;margin-right:2px}.lmu{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--text)}.lmu:hover{border-color:var(--brass)}
 .qhint{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:center;flex-wrap:wrap}.qhint b{color:var(--text)}.qhint button{font-size:12px;padding:2px 8px}
 .fbox[hidden]{display:none}
@@ -216,7 +217,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <nav class="tabs" role="tablist" id="mainTabs" hidden>
   <button class="tab" data-tab="cart" aria-selected="true">🛒 Giỏ hàng</button>
   <span class="tgrp" aria-hidden="true">Quản trị</span>
-  <button class="tab" data-tab="today" id="tabToday" hidden>Hôm nay</button>
+  <button class="tab" data-tab="today" id="tabToday" hidden>Hôm nay <span class="badge" id="todoCount" hidden></span></button>
   <button class="tab" data-tab="people" id="tabPeople" hidden>Tài khoản <span class="badge" id="pendingCount" hidden></span></button>
   <button class="tab" data-tab="follow" id="tabFollow" hidden>Hỏi lại còn/hết <span class="badge" id="followCount" hidden></span></button>
   <button class="tab" data-tab="leads" id="tabLeads" hidden>Khách & chủ nhà</button>
@@ -397,6 +398,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
       <label class="f" style="min-width:0">Ngày<input type="date" id="tdDay"></label>
       <span class="muted" id="tdUpd" style="font-size:12px"></span></div>
+    <section class="panel" id="myTodo" hidden style="margin-bottom:12px;border-color:var(--brass)"></section>
     <div class="kpis" id="tdKpi"></div>
     <div class="dcards" id="tdDepts"></div>
     <details class="panel fold" id="trashBox" hidden style="margin-top:14px"><summary><b>🗑 Thùng rác</b> <span class="muted" id="trashN"></span></summary>
@@ -596,7 +598,7 @@ function renderUnits(){
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
-    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
+    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.pending?` <span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
     <td>${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
     <td>${esc(u.type)}</td><td class="num" data-u="m²">${u.area}</td><td class="num" data-u="">Tầng ${u.floor ?? "-"}</td>
     <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
@@ -1024,7 +1026,7 @@ function renderPeople(){
   const s=$("#pStatus").value, k=$("#pKind").value;
   const pend = PEOPLE.filter(p=>p.status==="pending").length;
   REFN = {}; PEOPLE.forEach(p => { if (p.sales_id) REFN[p.sales_id] = (REFN[p.sales_id] || 0) + 1; });
-  $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend;
+  $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend; try { renderMyTodo(); } catch {}
   $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)).map(p=>`<tr data-id="${esc(p.id)}">
     <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
     <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select>${p.kind==="nhanvien"||p.dept?`<select data-f="dept" style="margin-top:4px" aria-label="Phòng ban"><option value="">Phòng ban: —</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select>`:""}</td>
@@ -1138,6 +1140,7 @@ function leadMatch(l){
   return `<div class="lm"><b>🏠 ${r.list.length} căn hợp</b>${r.note ? ` <span class="muted">(${esc(r.note)})</span>` : ""}${r.list.map(x => `<button type="button" class="lmu" data-lu="${esc(x.u.id)}">${esc(shownCode(x.u))} · ${esc(x.u.type)} ${esc(x.u.area)}m² · ${fmtPrice(x.u.price, x.u.deal)}</button>`).join("")}<button type="button" class="btn sm" data-lcopy="${esc(l.id)}">📋 Chép ${r.list.length} căn gửi khách</button></div>`;
 }
 function renderLeads(){
+  setTimeout(() => { try { renderMyTodo(); } catch {} });
   const q=$("#lq").value.trim().toLowerCase(), w=$("#lWho").value, s=$("#lStatus").value, dp=$("#lDept").value;
   const cnt = k => LEADS.filter(l=>l.status===k).length, today = vnDay(Date.now());
   $("#leadKpi").innerHTML = [["", "Tổng số", LEADS.length], ["new", "Mới hôm nay", LEADS.filter(l=>vnDay(l.created_at)===today).length, "good"], ["moi", "Chưa nhắn", cnt("moi"), cnt("moi")?"warn":""], ["co_nhu_cau", "Có nhu cầu", cnt("co_nhu_cau")], ["hen_xem", "Hẹn xem nhà", cnt("hen_xem"), "good"], ["da_chot", "Đã chốt", cnt("da_chot"), "good"]]
@@ -1265,6 +1268,65 @@ async function loadReports(){
   else { const { data, error } = await sb.from("day_reports").select("*").eq("day", day); if (error) { REPORTS = []; $("#tdUpd").textContent = "Chưa tải được số liệu phòng ban: " + error.message; } else REPORTS = data || []; }
   renderToday();
 }
+/* ===== "Việc anh cần làm" (anh duyệt 2/12): gom tài khoản chờ duyệt, căn chờ duyệt, hẹn xem/chốt, căn giữ chỗ,
+   Sales/CTV đổi trạng thái căn, việc phòng ban báo (chủ mặc cả phí…). Chỉ Admin. ===== */
+var FEED = [];
+var FEED_KEY = "q9FeedSeen";
+const feedSeen = () => { try { return +localStorage.getItem(FEED_KEY) || 0; } catch { return 0; } };
+async function loadFeed(){
+  if (!isAdmin) return;
+  if (me.demo) FEED = [{ at:new Date().toISOString(), who:"Võ Thị Phi", kind:"sales", unit_code:"B.23.10", action:"sua", detail:"ok → hold" }];
+  else { const { data } = await sb.rpc("status_feed", { p_days: 3 }); FEED = data || []; }
+  renderMyTodo();
+}
+var FEED_ST = { ok:"Còn hàng", hold:"Giữ chỗ", sold:"Đã bán", rented:"Đã cho thuê" };
+const feedText = f => f.action === "ban" ? "Đã bán" : f.action === "thue" ? "Đã cho thuê" : f.action === "bao" ? "Báo Admin: " + ({ het:"đã hết", hold:"đang giữ chỗ", con:"vẫn còn" }[f.detail] || f.detail)
+  : (f.detail || "").replace(/^(\w+) → (\w+)/, (m, a, b) => `${FEED_ST[a] || a} → ${FEED_ST[b] || b}`);
+function renderMyTodo(){
+  const box = $("#myTodo"); if (!isAdmin || !box) return;
+  const hm = d => new Date(d).toLocaleString("vi-VN", { hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" });
+  const pendP = PEOPLE.filter(p => p.status === "pending");
+  const pendU = UNITS.filter(u => u.pending);
+  let meet = []; try { meet = LEADS.filter(l => l.status === "hen_xem"); } catch {}
+  const holds = UNITS.filter(u => u.status === "hold");
+  const seen = feedSeen(), feedNew = FEED.filter(f => new Date(f.at).getTime() > seen);
+  const todos = (REPORTS || []).flatMap(r => (r.todo || "").split("\n").map(t => t.trim()).filter(Boolean).map(t => ({ dept: r.dept, t })));
+  const who = id => { const p = PEOPLE.find(x => x.id === id); return p ? (p.full_name || p.email) : ""; };
+  const sec = (title, n, body) => n ? `<div class="mt-sec"><h4>${title} <b>${n}</b></h4>${body}</div>` : "";
+  const html =
+    sec("👤 Tài khoản chờ duyệt", pendP.length, `<div class="mt-row">${pendP.slice(0, 6).map(p => esc(p.full_name || p.email)).join(" · ")}${pendP.length > 6 ? " …" : ""} <button class="btn sm" type="button" data-mt="people">Duyệt ›</button></div>`) +
+    sec("🏠 Căn Sales/CTV mới đăng, chờ duyệt", pendU.length, pendU.map(u => `<div class="mt-row" data-uid="${esc(u.id)}"><span><b>${esc(u.code)}</b> · ${esc(u.type)} ${esc(u.area)}m² · ${fmtPrice(u.price, u.deal)}${who(u.holder_id) ? ` <span class="muted">· ${esc(who(u.holder_id))}</span>` : ""}</span>
+      <span class="mt-acts"><button class="btn sm" type="button" data-mtv>🔍 Xem</button><button class="btn sm ok" type="button" data-mtu="1">✓ Duyệt</button><button class="btn sm no" type="button" data-mtu="0">✕ Bỏ</button></span></div>`).join("")) +
+    sec("📅 Khách hẹn xem nhà", meet.length, meet.map(l => `<div class="mt-row"><span><b>${esc(l.name || l.phone)}</b> · ${esc(l.phone)} · ${esc(l.need || "")}${l.assignee ? ` <span class="muted">· ${esc(l.assignee)} chăm</span>` : ""}</span></div>`).join("")) +
+    sec("⏳ Căn đang giữ chỗ", holds.length, holds.map(u => `<div class="mt-row"><span><b>${esc(u.code)}</b> · giữ cho ${esc(u.hold_note || "chưa ghi")}${holdLeft(u) != null ? ` · <b style="color:var(--hold)">còn ${holdLeft(u)} phút</b>` : ""}</span></div>`).join("")) +
+    sec("🔄 Sales/CTV đổi trạng thái căn", feedNew.length, feedNew.slice(0, 12).map(f => `<div class="mt-row"><span><b>${esc(f.who)}</b> · ${esc(f.unit_code || "")}: ${esc(feedText(f))}</span><span class="muted">${hm(f.at)}</span></div>`).join("") + `<button class="btn sm" type="button" data-mt="seen">✓ Đã xem hết</button>`) +
+    sec("💬 Phòng ban cần anh xử lý (chủ mặc cả phí, hỏi chia phí…)", todos.length, todos.map(x => `<div class="mt-row"><span>${esc(x.t)} <span class="muted">· ${esc(deptOf(x.dept)?.name || x.dept)}</span></span><button class="btn sm ok" type="button" data-mtdone="${esc(x.dept)}" data-line="${esc(x.t)}">✓ Xong</button></div>`).join(""));
+  const n = pendP.length + pendU.length + meet.length + holds.length + feedNew.length + todos.length;
+  box.hidden = false;
+  box.innerHTML = `<h3 style="margin:0 0 8px">✅ Việc anh cần làm${n ? ` <b style="color:var(--brass)">(${n})</b>` : ""}</h3>` + (html || `<p class="muted" style="margin:0">Hiện không có việc nào cần anh xử lý.</p>`);
+  $("#todoCount").hidden = !n; $("#todoCount").textContent = n;
+}
+$("#myTodo").addEventListener("click", async e => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.mt === "people") { showTab("people"); $("#pStatus").value = "pending"; renderPeople(); return; }
+  if (b.dataset.mt === "seen") { try { localStorage.setItem(FEED_KEY, String(Date.now())); } catch {} return renderMyTodo(); }
+  const row = b.closest("[data-uid]"), u = row && UNITS.find(x => String(x.id) === row.dataset.uid);
+  if (b.hasAttribute("data-mtv") && u) return openView(u);
+  if (b.dataset.mtu !== undefined && u) {
+    const ok = b.dataset.mtu === "1";
+    if (!ok && b.dataset.confirm !== "1") { b.dataset.confirm = "1"; b.textContent = "Bấm lần nữa: bỏ vào Thùng rác"; return; }
+    if (!me.demo) { const { error } = await sb.rpc("approve_unit", { p_id: u.id, p_ok: ok }); if (error) return toast("Chưa lưu được: " + error.message); }
+    if (ok) u.pending = false; else UNITS = UNITS.filter(x => x !== u);
+    renderUnits(); renderMyTodo(); if (!ok) loadTrash(); return toast(ok ? `Đã duyệt ${u.code}, căn hiện cho mọi người` : `Đã bỏ ${u.code} vào Thùng rác`);
+  }
+  if (b.dataset.mtdone) {
+    const dept = b.dataset.mtdone, line = b.dataset.line, r = REPORTS.find(x => x.dept === dept); b.disabled = true;
+    if (!me.demo) { const { error } = await sb.rpc("todo_done", { p_day: r?.day, p_dept: dept, p_line: line }); if (error) { b.disabled = false; return toast("Chưa gỡ được: " + error.message); } }
+    if (r) { let gone = false; r.todo = (r.todo || "").split("\n").filter(t => gone || t.trim() !== line.trim() || !(gone = true)).join("\n"); }
+    renderToday(); toast("Đã gỡ việc đã xử lý");
+  }
+});
+if (isAdmin) { loadFeed(); setInterval(loadFeed, 5 * 60000); }
 function renderToday(){
   if (!IS_STAFF || !REPORTS) return;
   const day = $("#tdDay").value, isToday = day === vnDay(Date.now());
@@ -1295,6 +1357,7 @@ function renderToday(){
       ${rows ? `<div class="mt">${rows}</div>` : `<p class="muted" style="margin:0;font-size:12px">Chưa có số liệu</p>`}
       ${todo.length ? `<div style="margin-top:8px"><b style="font-size:12px;color:#f0a35e">CẦN ANH XỬ LÝ</b><ul class="todo">${todo.map(t => `<li>${esc(t)}${isAdmin ? ` <button class="btn sm ok" type="button" data-tdone="${esc(d.id)}" data-line="${esc(t)}" title="Anh đã xử lý xong, gỡ khỏi danh sách">✓ Xong</button>` : ""}</li>`).join("")}</ul></div>` : ""}</details></div>`;
   }).join("");
+  renderMyTodo();
 }
 /* Ô thu gọn / mở rộng (bấm mũi tên): nhớ ô nào đang mở để tự cập nhật không bị đóng lại */
 var FOLD = new Set();

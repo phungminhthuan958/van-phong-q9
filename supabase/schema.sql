@@ -1478,3 +1478,62 @@ do $$ begin
 exception when others then raise notice 'pg_cron chưa bật: %', sqlerrm;
 end $$;
 select 'ok 38' as ket_qua;
+
+-- =====================================================================
+-- 39. (02/12/2026 23h20, anh duyệt "ok")
+--   a) Hàng Sales/CTV tự đăng (căn mới) chờ Admin duyệt mới hiện cho người khác (tránh hàng ảo, sai giá).
+--   b) Báo Admin khi Sales/CTV đổi trạng thái căn: rpc status_feed cho mục "Việc anh cần làm".
+-- =====================================================================
+alter table public.units add column if not exists pending boolean not null default false;   -- chờ Admin duyệt
+create or replace function public.units_pending() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() and coalesce(current_setting('q9.auto', true), '') <> '1'
+     and not exists (select 1 from profiles me where me.id = auth.uid() and me.kind = 'nhanvien') then
+    new.pending := true; new.hot := false;
+  end if;
+  return new;
+end $$;
+drop trigger if exists units_pending on public.units;
+create trigger units_pending before insert on public.units for each row execute function public.units_pending();
+-- Người khác không thấy căn chờ duyệt; Admin, nhân viên và người đăng thấy
+drop policy if exists "units_select" on public.units;
+create policy "units_select" on public.units for select
+  using (public.is_approved() and not public.is_ctv() and (not pending or public.is_staff() or holder_id = auth.uid()));
+create or replace function public.units_for_ctv() returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select to_jsonb(u) - 'updated_by' || jsonb_build_object('code', 'Toà ' || u.tower || ' · ' || upper(substr(md5(u.id::text), 1, 5)))
+  from units u where public.is_approved() and (not u.pending or u.holder_id = auth.uid()) order by u.price
+$$;
+grant execute on function public.units_for_ctv() to authenticated;
+create or replace function public.approve_unit(p_id uuid, p_ok boolean) returns text
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin duyệt căn'; end if;
+  if p_ok then update units set pending = false where id = p_id; return 'duyet';
+  else delete from units where id = p_id; return 'bo'; end if;   -- bỏ: vào Thùng rác (mục 38)
+end $$;
+grant execute on function public.approve_unit(uuid, boolean) to authenticated;
+-- Trang xem căn công khai: căn chờ duyệt không hiện
+do $$ declare src text; begin
+  src := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  if position('u.pending' in src) = 0 then
+    src := replace(src, 'if not found then return jsonb_build_object(''ok'', false); end if;',
+                        'if not found or u.pending then return jsonb_build_object(''ok'', false); end if;');
+    src := replace(src, 'from units s where s.id <> u.id and s.status = ''ok''', 'from units s where s.id <> u.id and not s.pending and s.status = ''ok''');
+    execute src;
+  end if;
+end $$;
+-- Sales/CTV đổi trạng thái căn (3 ngày gần nhất) cho Admin xem
+create or replace function public.status_feed(p_days int default 3)
+returns table(at timestamptz, who text, kind text, unit_code text, action text, detail text)
+language sql stable security definer set search_path = public as $$
+  select a.at, coalesce(nullif(p.full_name, ''), p.email), p.kind, a.unit_code, a.action, a.detail
+  from activity_log a join profiles p on p.id = a.user_id
+  where public.is_admin() and a.at > now() - make_interval(days => p_days)
+    and p.role <> 'admin' and p.kind <> 'nhanvien'
+    and (a.action in ('ban','thue','bao') or (a.action = 'sua' and a.detail ~ '^(ok|hold|sold|rented) → '))
+  order by a.at desc limit 100
+$$;
+grant execute on function public.status_feed(int) to authenticated;
+select 'ok 39' as ket_qua;
