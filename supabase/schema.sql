@@ -1090,3 +1090,27 @@ end $$;
 revoke all on function public.admin_set_password(uuid, text) from public, anon;
 grant execute on function public.admin_set_password(uuid, text) to authenticated;
 select 'ok 31' as ket_qua;
+
+-- =====================================================================
+-- 32. Tài khoản con chỉ sửa căn do mình nắm (02/12/2026, anh yêu cầu).
+--     Admin và nhân viên (lịch Zalo...) sửa được mọi căn. Sales/CTV chỉ sửa, đổi trạng thái, bật Giá tốt
+--     căn có holder_id = chính mình. Căn của người khác: chỉ được báo giá TỐT HƠN (giữ luật trùng mã, mục 20) và thêm ảnh.
+-- =====================================================================
+create or replace function public.units_owner_guard() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare keep text[] := array['price','photos','updated_by','updated_at','checked_at'];
+begin
+  if auth.uid() is null or public.is_admin()
+     or old.holder_id = auth.uid()
+     or exists (select 1 from profiles me where me.id = auth.uid() and me.kind = 'nhanvien') then
+    return new;
+  end if;
+  if (to_jsonb(new) - keep) is distinct from (to_jsonb(old) - keep) then
+    raise exception 'CHI_CAN_CUA_MINH: Bạn chỉ sửa được căn do mình nhập. Căn này cần đổi gì thì liên hệ Admin 0933114527.';
+  end if;
+  return new;
+end $$;
+drop trigger if exists units_owner_guard on public.units;
+create trigger units_owner_guard before update on public.units
+  for each row execute function public.units_owner_guard();
+select 'ok 32' as ket_qua;
