@@ -671,7 +671,7 @@ $("#units").addEventListener("click", async e => {
   }
   else if (b.dataset.share) shareUnit(u, SHARE_CONTACT, b.dataset.share, toast);
   else if (b.hasAttribute("data-post")) {
-    toast(await copyText(postText(u, SHARE_CONTACT, true)) ? "Đã chép bài đăng, dán vào Zalo/Facebook" : "Trình duyệt chặn chép, bạn thử lại");
+    shareUnit(u, SHARE_CONTACT, "copy", toast);   // giống giỏ 3D: không mã căn, kèm link
   } else if (b.hasAttribute("data-edit")) openForm(u);
   else if (b.hasAttribute("data-del")) {
     if (b.dataset.confirm !== "1") { b.dataset.confirm="1"; b.textContent="Bấm lần nữa: chuyển vào Thùng rác"; setTimeout(()=>{ b.dataset.confirm=""; b.textContent="Xoá căn này"; },3000); return; }

@@ -410,12 +410,13 @@ function cardHtml(u,sg){return `
           <a href="${VIEW_CONTACT.facebook}" target="_blank" rel="noopener" data-copy="${u.code}"><i>✉️</i>Nhắn Messenger</a>
           <a href="tel:${VIEW_CONTACT.phone}"><i>📞</i>Gọi ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
           <button data-copyonly="${u.code}"><i>📋</i>Chép tin nhắn hỏi căn này</button></div></details>`}
-        <details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
-          ${IS_SELLER||me.role==="admin"?`<button data-send="${u.code}"><i>📤</i>Gửi khách (bài + ảnh)</button>`:""}
-          ${IS_SELLER||me.role==="admin"?"":`<button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
+        ${IS_SELLER||me.role==="admin"?`<button class="btn" data-send="${u.code}">📤 Gửi khách</button><details class="dd"><summary class="btn">Thao tác</summary><div class="dd-menu">
+          <button data-share="copy" data-code="${u.code}"><i>📋</i>Chép bài đăng (đăng nhóm/FB)</button></div></details>`
+        :`<details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
+          <button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
           <button data-share="messenger" data-code="${u.code}"><i>✉️</i>Chia sẻ qua Messenger</button>
-          ${navigator.share?`<button data-share="native" data-code="${u.code}"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}`}
-          <button data-share="copy" data-code="${u.code}"><i>📋</i>Chép bài đăng kèm link</button></div></details></div>
+          ${navigator.share?`<button data-share="native" data-code="${u.code}"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}
+          <button data-share="copy" data-code="${u.code}"><i>📋</i>Chép bài đăng kèm link</button></div></details>`}</div>
     </article>`}
 function render(){
   const qf=makeSearch(state.q||"",shownCode);
