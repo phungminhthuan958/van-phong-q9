@@ -267,7 +267,7 @@ export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
 export function unitLink(u, hide = false) {
   const base = location.href.startsWith("http") ? location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "") : "https://phungminhthuan958.github.io/van-phong-q9/";
   // Trang xem căn KHÔNG cần đăng nhập (anh duyệt 2/12): hiện liên hệ của người gửi (s), h=1 thì ẩn mã căn + tầng
-  if (/^[0-9a-f-]{36}$/i.test(u.id || "")) return base + "can.html?id=" + u.id + (SHARE_REF ? "&s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "&h=1" : "");
+  if (/^[0-9a-f-]{36}$/i.test(u.id || "")) return base + "can.html?id=" + u.id + (SHARE_REF ? "_" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "_h" : "");   // không dùng "&" trong link: Zalo iPhone bỏ chữ khi bài kèm ảnh có link chứa "&" (3/12)
   return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
 }
 export function shareText(u, contact, hide = false) {
@@ -585,7 +585,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203d";
+export const APP_VER = "20261203e";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

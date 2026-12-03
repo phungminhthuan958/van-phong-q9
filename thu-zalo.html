@@ -12,8 +12,11 @@
 <button data-t="8">8. 4 ảnh + bài thật, bỏ hết biểu tượng (emoji)</button>
 <button data-t="9">9. 4 ảnh + bài thật, bỏ dòng hashtag</button>
 <button data-t="10">10. 4 ảnh + bài thật, bỏ các dòng trống</button>
+<h3>Lượt 3</h3>
+<button data-t="11">11. Bài mới y hệt nút Gửi khách (link kiểu mới)</button>
+<button data-t="12">12. Như 11 nhưng link kiểu cũ (có dấu &amp;)</button>
 <script type="module">
-import { clientText } from "./data.js?v=20261203d";
+import { clientText, setShareRef } from "./data.js?v=20261203e";
 const P=["anh/S1.02.33.17/1.jpg","anh/S1.02.33.17/2.jpg","anh/S1.02.33.17/3.jpg","anh/S1.02.33.17/4.jpg"];
 const LINK="https://phungminhthuan958.github.io/van-phong-q9/gioi-thieu.html";
 const FULL=`🏢 The Rainbow · Toà S1.02 · Căn S1.02.33.17
@@ -29,10 +32,11 @@ const FULL=`🏢 The Rainbow · Toà S1.02 · Căn S1.02.33.17
 let F=[];
 const U={id:"87c50814-08d4-4ba7-9207-cfa6a8600da5",code:"S10.07.07.15",tower:"S10.07",zone:"origami",type:"Studio",area:31.8,price:1.55,deal:"ban",floor:7,dir:"Tây Bắc",view:"Hồ bơi, vườn Nhật",furnish:"Bàn giao cơ bản",status:"ok"};
 const POOL=[{code:"S10.06.01.01",tower:"S10.06",zone:"origami",type:"Studio",area:31,price:1.6,deal:"ban",status:"ok",dir:"Đông"},{code:"S9.02.01.01",tower:"S9.02",zone:"origami",type:"Studio",area:30,price:1.5,deal:"ban",status:"ok"},{code:"S8.03.01.01",tower:"S8.03",zone:"origami",type:"Studio",area:32,price:1.7,deal:"ban",status:"ok"}];
+setShareRef("e90bb0f3-6184-4cfd-9649-b64556164801");
 const REAL=clientText(U,{phone:"0933114527",label:"Admin"},POOL);
 async function shrink(b,n){const bm=await createImageBitmap(b),k=Math.min(1,1600/Math.max(bm.width,bm.height)),c=document.createElement("canvas");c.width=bm.width*k|0;c.height=bm.height*k|0;c.getContext("2d").drawImage(bm,0,0,c.width,c.height);const o=await new Promise(r=>c.toBlob(r,"image/jpeg",.85));return new File([o],n+".jpg",{type:"image/jpeg"})}
 (async()=>{for(const [i,u] of P.entries()){try{F.push(await shrink(await (await fetch(u)).blob(),"anh-"+(i+1)))}catch(e){}}document.getElementById("st").textContent=`Sẵn sàng (${F.length} ảnh). Bấm từng nút.`})();
 document.body.addEventListener("click",async e=>{const b=e.target.closest("button");if(!b)return;const t=b.dataset.t;
-const d={1:{files:F,text:"Căn Studio Rainbow 1,5 tỷ"},2:{files:F.slice(0,1),text:FULL},3:{files:F,text:FULL},4:{files:F,text:FULL+"\n👉 Xem 3 căn tương tự: "+LINK},5:{text:FULL+"\n👉 Xem 3 căn tương tự: "+LINK},6:{files:F,url:LINK},7:{files:F,text:REAL},8:{files:F,text:REAL.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\uFE0F\u2728]/gu,"").replace(/\n +/g,"\n")},9:{files:F,text:REAL.replace(/\n\n#[^\n]*$/,"")},10:{files:F,text:REAL.replace(/\n\n+/g,"\n")}}[t];
+const d={1:{files:F,text:"Căn Studio Rainbow 1,5 tỷ"},2:{files:F.slice(0,1),text:FULL},3:{files:F,text:FULL},4:{files:F,text:FULL+"\n👉 Xem 3 căn tương tự: "+LINK},5:{text:FULL+"\n👉 Xem 3 căn tương tự: "+LINK},6:{files:F,url:LINK},7:{files:F,text:REAL},8:{files:F,text:REAL.replace(/[\u{1F000}-\u{1FFFF}\u{2600}-\u{27BF}\uFE0F\u2728]/gu,"").replace(/\n +/g,"\n")},9:{files:F,text:REAL.replace(/\n\n#[^\n]*$/,"")},10:{files:F,text:REAL.replace(/\n\n+/g,"\n")},11:{files:F,text:REAL},12:{files:F,text:REAL.replace(/_([0-9a-f-]{36})/,"&s=$1")}}[t];
 try{await navigator.share(d);document.getElementById("st").textContent="Nút "+t+": đã mở Zalo"}catch(err){document.getElementById("st").textContent="Nút "+t+": "+err.name+" "+err.message}});
 </script></body></html>
