@@ -26,6 +26,7 @@ export async function toJpeg(blob, max = 1600) {
 }
 
 export async function importPhotos(code, urls, { max = 8 } = {}) {
+  // ảnh lưu ở u/ (không mang mã căn trong đường dẫn, 4/12)
   const safe = String(code || "can").replace(/[^\w.-]+/g, "_");
   const out = [], fail = [];
   for (const u of urls.slice(0, max)) {
@@ -33,7 +34,7 @@ export async function importPhotos(code, urls, { max = 8 } = {}) {
       const r = await fetch(u);
       if (!r.ok) throw new Error("HTTP " + r.status);
       const jpg = await toJpeg(await r.blob());
-      const path = `${safe}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
+      const path = `u/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.jpg`;
       const { error } = await sb.storage.from(BUCKET).upload(path, jpg, { contentType: "image/jpeg", cacheControl: "31536000" });
       if (error) throw error;
       out.push(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl);
