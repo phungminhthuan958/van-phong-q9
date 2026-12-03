@@ -446,13 +446,14 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <p class="muted" style="margin:0 0 10px;font-size:13px">Báo chốt xong, Admin xác nhận thì căn tự về Đã bán / Đã cho thuê và web báo cho mọi người.</p>
   <div class="g2"><label class="f">Chốt<select id="dl_deal"><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
   <label class="f"><span id="dl_pl">Giá chốt (tỷ)</span><input id="dl_price" type="number" step="any" min="0" inputmode="decimal"></label></div>
-  <label class="f" id="dl_closerBox">Sales có khách chốt<select id="dl_closer"></select></label>
+  <div id="dl_closerBox"><label class="f">Sales có khách chốt<select id="dl_closer"></select></label>
+  <label class="f">Sales có căn chốt (người nắm căn)<select id="dl_holder"></select></label></div>
   <label class="f">Khách (tên + SĐT)<input id="dl_client" placeholder="vd: Chị Lan 0909…" autocomplete="off"></label>
   <label class="f">Ghi chú<input id="dl_note" placeholder="vd: cọc 50tr, ký HĐ 10/12" autocomplete="off"></label>
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204g";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204h";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -556,16 +557,19 @@ function openDeal(u){
   $("#dl_deal").value = u.deal || "ban"; $("#dl_price").value = u.price ?? ""; $("#dl_client").value = ""; $("#dl_note").value = "";
   const setPl = () => $("#dl_pl").textContent = $("#dl_deal").value === "thue" ? "Giá chốt (triệu/tháng)" : "Giá chốt (tỷ)"; setPl(); $("#dl_deal").onchange = setPl;
   if (isAdmin) { const ppl = (typeof PEOPLE !== "undefined" ? PEOPLE : []).filter(p => p.status === "approved" && ["sales","ctv","nhanvien"].includes(p.kind));
-    $("#dl_closer").innerHTML = `<option value="">Admin (khách của anh)</option>` + ppl.map(p => `<option value="${esc(p.id)}">${esc(p.full_name || p.email)} · ${esc(KINDS[p.kind] || "")}</option>`).join(""); $("#dl_closerBox").hidden = false; }
+    const opts = ppl.map(p => `<option value="${esc(p.id)}">${esc(p.full_name || p.email)} · ${esc(KINDS[p.kind] || "")}</option>`).join("");
+    $("#dl_closer").innerHTML = `<option value="">Admin (khách của anh)</option>` + opts;
+    $("#dl_holder").innerHTML = `<option value="">Admin (căn của anh)</option>` + opts; $("#dl_holder").value = u.holder_id && ppl.some(p => p.id === u.holder_id) ? u.holder_id : "";
+    $("#dl_closerBox").hidden = false; }
   else $("#dl_closerBox").hidden = true;
   $("#dealDlg").showModal(); setTimeout(() => $("#dl_client").focus(), 50);
 }
 $("#dealClose").onclick = () => $("#dealDlg").close();
 $("#dealForm").addEventListener("submit", async e => {
   e.preventDefault(); const u = DEAL_U; if (!u) return;
-  const row = { p_unit: u.id, p_deal: $("#dl_deal").value, p_price: $("#dl_price").value === "" ? null : +$("#dl_price").value, p_closer: isAdmin ? ($("#dl_closer").value || null) : null, p_client: $("#dl_client").value, p_note: $("#dl_note").value };
+  const row = { p_unit: u.id, p_deal: $("#dl_deal").value, p_price: $("#dl_price").value === "" ? null : +$("#dl_price").value, p_closer: isAdmin ? ($("#dl_closer").value || null) : null, p_holder: isAdmin ? ($("#dl_holder").value || null) : null, p_client: $("#dl_client").value, p_note: $("#dl_note").value };
   const btn = $("#dealSend"); btn.disabled = true;
-  if (me.demo) DLS.unshift({ id:"d" + Date.now(), unit_id:u.id, code:u.code, tower:u.tower, unit_type:u.type, deal:row.p_deal, price:row.p_price, closer_name:me.full_name, closer_me:true, client:row.p_client, note:row.p_note, status:"cho", created_at:new Date().toISOString() });
+  if (me.demo) DLS.unshift({ id:"d" + Date.now(), unit_id:u.id, code:u.code, tower:u.tower, unit_type:u.type, deal:row.p_deal, price:row.p_price, closer_name:me.full_name, closer_me:true, holder_name: isAdmin ? ($("#dl_holder").selectedOptions[0]?.text || "").split(" · ")[0] : null, client:row.p_client, note:row.p_note, status:"cho", created_at:new Date().toISOString() });
   else { const { error } = await sb.rpc("report_deal", row); if (error) { btn.disabled = false; return toast("Chưa gửi được: " + error.message); } }
   btn.disabled = false; $("#dealDlg").close();
   if (!me.demo) await loadDeals(); else DEALP = new Set(DLS.filter(d => d.status === "cho").map(d => d.unit_id));
@@ -580,7 +584,7 @@ function renderDeals(){
     ${DLS.length ? DLS.map(d => `<div class="panel" style="padding:12px 14px" data-did="${esc(d.id)}"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:center">
       <b>${esc(d.code || "")}</b><span class="st ${DEAL_ST[d.status][1]}">${DEAL_ST[d.status][0]}</span></div>
       <div class="muted" style="font-size:13px;margin-top:4px">${d.deal === "thue" ? "Cho thuê" : "Bán"} · ${esc(d.unit_type || "")}${d.price != null ? " · " + fmtPrice(d.price, d.deal) : ""} · ${new Date(d.created_at).toLocaleString("vi-VN", { hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" })}</div>
-      <div style="font-size:13.5px;margin-top:4px">Sales có khách: <b>${esc(d.closer_me ? "Bạn" : (d.closer_name || "Admin"))}</b>${d.client ? ` · Khách: ${esc(d.client)}` : ""}${isAdmin && d.holder_name ? ` · Người nhập căn: ${esc(d.holder_name)}` : d.holder_me ? " · Căn bạn nhập" : ""}</div>
+      <div style="font-size:13.5px;margin-top:4px">Sales có khách: <b>${esc(d.closer_me ? "Bạn" : (d.closer_name || "Admin"))}</b>${d.client ? ` · Khách: ${esc(d.client)}` : ""}${isAdmin ? ` · Sales có căn: <b>${esc(d.holder_name || "Admin")}</b>` : d.holder_me ? " · Căn của bạn" : ""}</div>
       ${d.note ? `<div class="muted" style="font-size:13px;margin-top:2px">${esc(d.note)}</div>` : ""}
       ${isAdmin && d.status === "cho" ? `<div class="fw-btns" style="margin-top:8px"><button class="btn sm ok" type="button" data-dok="1">✓ Xác nhận chốt</button><button class="btn sm no" type="button" data-dok="0">✕ Huỷ</button></div>` : ""}</div>`).join("")
       : `<div class="panel muted">Chưa có báo chốt nào.</div>`}`;

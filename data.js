@@ -647,7 +647,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261204g";
+export const APP_VER = "20261204h";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
