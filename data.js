@@ -315,7 +315,9 @@ async function shrinkImage(b, name) {
 }
 
 export async function sendToClient(u, contact, toast) {
-  const text = shareText(u, contact, HIDE_UNIT_CODE), phone = onPhone();   // anh dặn 3/12: bài gửi khách ĐỦ mã căn + tầng (CTV vẫn ẩn); 3 căn tương tự trên trang xem căn không mã
+  const link = unitLink(u, HIDE_UNIT_CODE), phone = onPhone();
+  // anh dặn 3/12: bài + ảnh đã đủ căn gửi, nên link trong bài dẫn tới 3 căn tương tự
+  const text = shareText(u, contact, HIDE_UNIT_CODE).replace("👉 Xem ảnh và thông tin căn: " + link, "👉 Xem thêm 3 căn tương tự: " + link + "#tuong-tu");   // anh dặn 3/12: bài gửi khách ĐỦ mã căn + tầng (CTV vẫn ẩn); 3 căn tương tự trên trang xem căn không mã
   const urls = (u.photos || []).filter(Boolean).slice(0, phone ? 4 : 5);
   toast(urls.length ? "Đang chuẩn bị ảnh…" : "Căn chưa có ảnh, chỉ gửi bài");
   const files = [];

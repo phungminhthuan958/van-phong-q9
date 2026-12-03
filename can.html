@@ -68,7 +68,7 @@ h2{font-size:16px;margin:22px 0 10px}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261202q";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261202r";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -114,7 +114,7 @@ function render(d){
     </div>
     <div class="contact"><div class="who"><span>Liên hệ tư vấn căn này</span><b>${esc(c.admin ? "Admin" : c.name)}</b> · ${esc(c.phone)}</div>
       <div class="acts"><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a></div></div>
-    ${d.similar?.length ? `<h2>Căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span></h2><div class="sims">${d.similar.map(s => `<a class="sim" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "&s=" + encodeURIComponent(REF) : ""}&h=1` : "#"}" style="color:inherit;text-decoration:none">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
+    ${d.similar?.length ? `<h2 id="tuong-tu">Căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span></h2><div class="sims">${d.similar.map(s => `<a class="sim" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "&s=" + encodeURIComponent(REF) : ""}&h=1` : "#"}" style="color:inherit;text-decoration:none">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
       <div class="m"><b>${esc(zoneOf(s.zone).name)} · Toà ${esc(s.tower)}</b>${esc(s.type)} · ${esc(s.area)}m²${s.dir ? " · BC " + esc(s.dir) : ""}<div class="p">${s.deal === "thue" ? "Thuê " : ""}${fmtPrice(s.price, s.deal)}</div></div>
       <span class="btn sm">Xem căn ›</span></a>`).join("")}</div>` : ""}
     <h2 style="font-size:14px;font-weight:500;color:var(--muted)">Cần xem thêm căn khác? Nhắn ${esc(who)} để được gửi đúng căn theo nhu cầu.</h2>`;
@@ -128,6 +128,7 @@ function render(d){
   const gal = $("#gal"), dots = [...document.querySelectorAll("#dots i")];
   gal.addEventListener("scroll", () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((x, k) => x.classList.toggle("on", k === i)); }, { passive: true });
   gal.addEventListener("click", e => { const im = e.target.closest("img"); if (im) openLb(photos, +im.dataset.i); });
+  if (location.hash === "#tuong-tu") setTimeout(() => document.getElementById("tuong-tu")?.scrollIntoView({ behavior: "smooth" }), 300);
 }
 function contactBar(c, u){
   const bar = $("#bar"); c = c || { name: "Admin", phone: CONTACT.phone, admin: true };
