@@ -423,7 +423,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202w";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261202x";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -645,7 +645,7 @@ $("#units").addEventListener("click", async e => {
     u.hot = hot; renderUnits(); toast(hot ? `${shownCode(u)}: đã đưa lên văn phòng 3D` : `${shownCode(u)}: đã gỡ khỏi văn phòng 3D`);
   }
   else if (b.hasAttribute("data-view")) openView(u);
-  else if (b.hasAttribute("data-send")) sendToClient(u, SHARE_CONTACT, toast);
+  else if (b.hasAttribute("data-send")) sendToClient(u, SHARE_CONTACT, toast, UNITS);
   else if (b.hasAttribute("data-checked") || b.dataset.fr) {
     const r = b.dataset.fr || "con";
     if (r === "het" && !confirm(`${shownCode(u)}: ghi "Hết hàng"? Căn sẽ được gỡ khỏi giỏ hàng.`)) return;
@@ -876,6 +876,7 @@ $("#unitForm").addEventListener("submit", async e => {
 });
 renderUnits();
 initMenus();
+watchSendButtons(document.body, b => { const id = b.closest("[data-u]")?.dataset.u ?? b.closest("tr")?.dataset.id; return UNITS.find(x => String(x.id) === String(id)); });
 /* ====== Báo "đã có nguồn hàng mới" cho mọi tài khoản con (chỉ Admin) ====== */
 $("#noticeBtn").hidden = !isAdmin || !!me.demo;
 const vnDayA = d => new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
@@ -1122,7 +1123,7 @@ $("#mcList").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   const c = MYCL.find(x => String(x.id) === b.closest("[data-c]")?.dataset.c), u = UNITS.find(x => String(x.id) === b.closest("[data-u]")?.dataset.u);
   if (b.hasAttribute("data-mcv") && u) return openView(u);
-  if (b.hasAttribute("data-mcs") && u) return sendToClient(u, SHARE_CONTACT, toast);
+  if (b.hasAttribute("data-mcs") && u) return sendToClient(u, SHARE_CONTACT, toast, UNITS);
   if (!c) return;
   const patch = b.hasAttribute("data-mcseen") ? { seen_at: new Date().toISOString() } : b.hasAttribute("data-mcdone") ? { done: true } : null; if (!patch) return;
   if (!me.demo) { const { error } = await sb.from("my_clients").update(patch).eq("id", c.id); if (error) return toast("Chưa lưu được: " + error.message); }
