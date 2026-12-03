@@ -1695,3 +1695,131 @@ language sql stable security definer set search_path = public as $$
     and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind = 'nhanvien')))
 $$;
 grant execute on function public.own_units() to authenticated;
+-- =====================================================================
+-- 45. Thông tin chốt hàng (04/12/2026 1h, anh dặn): khi chốt thì báo vào web căn nào, với ai.
+--     Sales/CTV/nhân viên/Admin bấm "Báo chốt căn" → ghi deals (chờ Admin xác nhận).
+--     Admin xác nhận → căn tự về Đã bán/Đã cho thuê, web báo cho mọi người (không ghi mã căn).
+--     Thưởng giới thiệu (mục 43) chỉ tính deal ĐÃ XÁC NHẬN, khi người được giới thiệu
+--     là người có khách chốt (closer_id) HOẶC là người nhập căn đó (holder_id).
+-- =====================================================================
+create table if not exists public.deals (
+  id uuid primary key default gen_random_uuid(),
+  unit_id uuid references public.units(id) on delete set null,
+  unit_code text, tower text, unit_type text,
+  deal text not null default 'ban' check (deal in ('ban','thue')),
+  price numeric,
+  closer_id uuid references public.profiles(id) on delete set null,   -- sales có khách chốt
+  holder_id uuid references public.profiles(id) on delete set null,   -- người nhập căn (lúc chốt)
+  client text, note text,
+  status text not null default 'cho' check (status in ('cho','ok','huy')),
+  created_by uuid default auth.uid() references public.profiles(id) on delete set null,
+  created_at timestamptz not null default now(),
+  confirmed_at timestamptz);
+alter table public.deals enable row level security;
+drop policy if exists "deals_select" on public.deals;
+create policy "deals_select" on public.deals for select
+  using (public.is_admin() or closer_id = auth.uid() or holder_id = auth.uid() or created_by = auth.uid());
+grant select on public.deals to authenticated;
+
+create or replace function public.report_deal(p_unit uuid, p_deal text, p_price numeric, p_closer uuid, p_client text, p_note text)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare u units%rowtype; did uuid; adm boolean := public.is_admin();
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền'; end if;
+  select * into u from units where id = p_unit;
+  if not found then raise exception 'Không tìm thấy căn'; end if;
+  if exists (select 1 from deals where unit_id = p_unit and status = 'cho') then raise exception 'Căn này đã có người báo chốt, đang chờ Admin xác nhận'; end if;
+  insert into deals(unit_id, unit_code, tower, unit_type, deal, price, closer_id, holder_id, client, note)
+  values (u.id, u.code, u.tower, u.type, case when p_deal in ('ban','thue') then p_deal else coalesce(u.deal,'ban') end,
+          coalesce(p_price, u.price), case when adm then p_closer else auth.uid() end, u.holder_id,
+          nullif(left(trim(coalesce(p_client,'')), 200), ''), nullif(left(trim(coalesce(p_note,'')), 300), ''))
+  returning id into did;
+  insert into activity_log(user_id, action, unit_code, detail) values (auth.uid(), 'bao_chot', u.code, did::text);
+  return did;
+end $$;
+grant execute on function public.report_deal(uuid, text, numeric, uuid, text, text) to authenticated;
+
+create or replace function public.confirm_deal(p_id uuid, p_ok boolean) returns text
+language plpgsql security definer set search_path = public as $$
+declare d deals%rowtype; nm text;
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin xác nhận chốt'; end if;
+  select * into d from deals where id = p_id;
+  if not found then raise exception 'Không tìm thấy'; end if;
+  if not p_ok then update deals set status = 'huy', confirmed_at = now() where id = p_id; return 'huy'; end if;
+  update deals set status = 'ok', confirmed_at = now() where id = p_id;
+  if d.unit_id is not null then
+    perform set_config('q9.auto', '1', true);
+    update units set status = case when d.deal = 'thue' then 'rented' else 'sold' end, checked_at = now(), hold_note = null, hold_until = null where id = d.unit_id;
+  end if;
+  select coalesce(nullif(full_name,''), 'Sales') into nm from profiles where id = d.closer_id;
+  insert into notices(body) values ('🎉 Chúc mừng ' || coalesce(nm, 'Admin') || ' vừa chốt ' || case when d.deal = 'thue' then 'cho thuê ' else 'bán ' end
+    || coalesce(d.unit_type, 'căn') || ' toà ' || coalesce(d.tower, '') || '!');
+  return 'ok';
+end $$;
+grant execute on function public.confirm_deal(uuid, boolean) to authenticated;
+
+create or replace function public.deals_list()
+returns table(id uuid, unit_id uuid, code text, tower text, unit_type text, deal text, price numeric, closer_name text, closer_me boolean,
+              holder_name text, holder_me boolean, client text, note text, status text, created_at timestamptz, confirmed_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select d.id, d.unit_id,
+    case when public.is_ctv() and not public.is_admin() then 'Toà ' || coalesce(d.tower,'') else d.unit_code end,
+    d.tower, d.unit_type, d.deal, d.price,
+    coalesce(c.full_name, case when d.closer_id is null then 'Admin' end), d.closer_id = auth.uid(),
+    case when public.is_admin() then h.full_name end, d.holder_id = auth.uid(),
+    case when public.is_admin() or d.closer_id = auth.uid() then d.client end, d.note, d.status, d.created_at, d.confirmed_at
+  from deals d left join profiles c on c.id = d.closer_id left join profiles h on h.id = d.holder_id
+  where public.is_admin() or d.closer_id = auth.uid() or d.holder_id = auth.uid() or d.created_by = auth.uid()
+  order by (d.status = 'cho') desc, d.created_at desc limit 300
+$$;
+grant execute on function public.deals_list() to authenticated;
+
+-- Thưởng giới thiệu (anh dặn 4/12 1h04): mỗi deal đã xác nhận +100.000đ cho người giới thiệu, cộng dồn;
+-- đủ 300.000đ (3 deal) thì Admin trả 1 lần, sau đó KHÔNG trả thêm cho người được giới thiệu đó.
+create table if not exists public.ref_paid (
+  referee_id uuid primary key references public.profiles(id) on delete cascade,
+  amount int not null, paid_at timestamptz not null default now(), paid_by uuid default auth.uid());
+alter table public.ref_paid enable row level security;
+drop policy if exists "ref_paid_admin" on public.ref_paid;
+create policy "ref_paid_admin" on public.ref_paid for all using (public.is_admin()) with check (public.is_admin());
+drop function if exists public.ref_rewards();
+create or replace function public.ref_rewards()
+returns table(referrer_id uuid, referrer_name text, referee_id uuid, referee_name text, referee_kind text, joined date, deals int, paid_deals int, reward int, is_full boolean, paid_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  with rr as (select coalesce((select value from app_settings where key = 'ref_reward'), '{"amount":100000,"deals":3}'::jsonb) v),
+  s as (
+    select r.id as referrer_id, r.full_name as referrer_name, p.id as referee_id, p.full_name as referee_name, p.kind as referee_kind,
+      (p.created_at at time zone 'Asia/Ho_Chi_Minh')::date as joined,
+      (select count(*) from deals d where d.status = 'ok' and (d.closer_id = p.id or d.holder_id = p.id))::int as deals
+    from profiles p join profiles r on r.id = p.sales_id
+    where p.status = 'approved' and (public.is_admin() or p.sales_id = auth.uid()))
+  select s.referrer_id, s.referrer_name, s.referee_id, s.referee_name, s.referee_kind, s.joined, s.deals,
+         least(s.deals, (rr.v->>'deals')::int), least(s.deals, (rr.v->>'deals')::int) * (rr.v->>'amount')::int,
+         s.deals >= (rr.v->>'deals')::int, rp.paid_at
+  from s cross join rr left join ref_paid rp on rp.referee_id = s.referee_id
+  order by s.referrer_name, s.joined desc
+$$;
+grant execute on function public.ref_rewards() to authenticated;
+create or replace function public.mark_ref_paid(p_referee uuid) returns text
+language plpgsql security definer set search_path = public as $$
+declare x record;
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin'; end if;
+  select * into x from public.ref_rewards() where referee_id = p_referee;
+  if not found then raise exception 'Không tìm thấy'; end if;
+  if not x.is_full then raise exception 'Chưa đủ 3 deal (300.000đ), chưa trả'; end if;
+  insert into ref_paid(referee_id, amount) values (p_referee, x.reward) on conflict do nothing;
+  return 'da_tra';
+end $$;
+grant execute on function public.mark_ref_paid(uuid) to authenticated;
+-- 44c. (04/12/2026 1h07, anh sửa): căn có Sale đăng (hàng sales khác) = 45%. Chỉ căn của anh (không có sale đăng, người nhập là Admin/nhân viên) = 50%.
+create or replace function public.own_units() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select u.id from units u
+  where public.is_approved()
+    and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind = 'nhanvien')))
+    and not exists (select 1 from unit_private pv where pv.unit_id = u.id
+                    and coalesce(nullif(trim(pv.poster_name),''), nullif(trim(pv.poster_phone),''), nullif(trim(pv.holder),'')) is not null)
+$$;
+grant execute on function public.own_units() to authenticated;

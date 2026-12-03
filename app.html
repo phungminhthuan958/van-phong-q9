@@ -420,6 +420,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   </section>
   <section id="paneMine" hidden></section>
   <section id="paneRef" hidden></section>
+  <section id="paneDeals" hidden></section>
   <section id="paneToday" hidden>
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
       <label class="f" style="min-width:0">Ngày<input type="date" id="tdDay"></label>
@@ -441,9 +442,17 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <div class="toast" id="toast" hidden></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<dialog class="view" id="dealDlg"><form method="dialog" id="dealForm"><div class="vw-head"><h3 id="dealTitle">Báo chốt căn</h3><button class="btn sm" type="button" id="dealClose">Đóng ✕</button></div><div class="vw-body">
+  <p class="muted" style="margin:0 0 10px;font-size:13px">Báo chốt xong, Admin xác nhận thì căn tự về Đã bán / Đã cho thuê và web báo cho mọi người.</p>
+  <div class="g2"><label class="f">Chốt<select id="dl_deal"><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
+  <label class="f"><span id="dl_pl">Giá chốt (tỷ)</span><input id="dl_price" type="number" step="any" min="0" inputmode="decimal"></label></div>
+  <label class="f" id="dl_closerBox">Sales có khách chốt<select id="dl_closer"></select></label>
+  <label class="f">Khách (tên + SĐT)<input id="dl_client" placeholder="vd: Chị Lan 0909…" autocomplete="off"></label>
+  <label class="f">Ghi chú<input id="dl_note" placeholder="vd: cọc 50tr, ký HĐ 10/12" autocomplete="off"></label>
+  <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204e";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204f";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -513,20 +522,21 @@ $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
 
-function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; $("#paneFollow").hidden=t!=="follow"; $("#paneRef").hidden=t!=="ref"; if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
+function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; $("#paneFollow").hidden=t!=="follow"; $("#paneRef").hidden=t!=="ref"; $("#paneDeals").hidden=t!=="deals"; if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): mọi tác vụ chính, đúng theo loại tài khoản */
 var MINE = false, GO_SET = false;
 const MENU = menuFor(me), menuHas = k => MENU.some(x => x.key === k);
 const go = k => {
   if (!menuHas(k)) k = "cart";
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"today", ref:"ref" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"today", ref:"ref", deals:"deals" }[k];
   if (["cart","mine","clients"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; d.scrollIntoView({ block: "start" }); $("#mcNeed")?.focus({ preventScroll: true }); }
     if (k === "trash") { const d = $("#trashBox"); d.open = true; setTimeout(() => d.scrollIntoView({ block: "start" }), 50); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
+    if (k === "deals") loadDeals().then(renderDeals);
     return; }
   if (k === "add") { showTab("cart"); DR.setActive("cart"); return $("#addBtn").click(); }
   if (k === "bulk") { showTab("cart"); DR.setActive("cart"); return $("#bulkBtn").click(); }
@@ -540,23 +550,76 @@ const DR = mountDrawer({ host: document.querySelector("header.top"), me, items: 
 { const sync = (id, k) => { const e = $(id); if (!e) return; const f = () => DR.badge(k, e.hidden ? 0 : +e.textContent || 0); new MutationObserver(f).observe(e, { attributes: true, childList: true, characterData: true, subtree: true }); f(); };
   sync("#todoCount", "today"); sync("#pendingCount", "people"); sync("#followCount", "follow"); }
 $("#mineBar").addEventListener("click", e => { if (e.target.closest("[data-mx]")) go("cart"); });
-/* Link giới thiệu & thưởng (SQL mục 43, anh chốt 4/12): giới thiệu 1 tài khoản đăng ký qua link,
-   mỗi deal tài khoản đó chốt thưởng 100.000đ, tính 3 deal đầu tiên. Admin xem tất cả, mỗi người xem người mình giới thiệu. */
+let DEAL_U = null;
+function openDeal(u){
+  DEAL_U = u; $("#dealTitle").textContent = "Báo chốt " + shownCode(u);
+  $("#dl_deal").value = u.deal || "ban"; $("#dl_price").value = u.price ?? ""; $("#dl_client").value = ""; $("#dl_note").value = "";
+  const setPl = () => $("#dl_pl").textContent = $("#dl_deal").value === "thue" ? "Giá chốt (triệu/tháng)" : "Giá chốt (tỷ)"; setPl(); $("#dl_deal").onchange = setPl;
+  if (isAdmin) { const ppl = (typeof PEOPLE !== "undefined" ? PEOPLE : []).filter(p => p.status === "approved" && ["sales","ctv","nhanvien"].includes(p.kind));
+    $("#dl_closer").innerHTML = `<option value="">Admin (khách của anh)</option>` + ppl.map(p => `<option value="${esc(p.id)}">${esc(p.full_name || p.email)} · ${esc(KINDS[p.kind] || "")}</option>`).join(""); $("#dl_closerBox").hidden = false; }
+  else $("#dl_closerBox").hidden = true;
+  $("#dealDlg").showModal(); setTimeout(() => $("#dl_client").focus(), 50);
+}
+$("#dealClose").onclick = () => $("#dealDlg").close();
+$("#dealForm").addEventListener("submit", async e => {
+  e.preventDefault(); const u = DEAL_U; if (!u) return;
+  const row = { p_unit: u.id, p_deal: $("#dl_deal").value, p_price: $("#dl_price").value === "" ? null : +$("#dl_price").value, p_closer: isAdmin ? ($("#dl_closer").value || null) : null, p_client: $("#dl_client").value, p_note: $("#dl_note").value };
+  const btn = $("#dealSend"); btn.disabled = true;
+  if (me.demo) DLS.unshift({ id:"d" + Date.now(), unit_id:u.id, code:u.code, tower:u.tower, unit_type:u.type, deal:row.p_deal, price:row.p_price, closer_name:me.full_name, closer_me:true, client:row.p_client, note:row.p_note, status:"cho", created_at:new Date().toISOString() });
+  else { const { error } = await sb.rpc("report_deal", row); if (error) { btn.disabled = false; return toast("Chưa gửi được: " + error.message); } }
+  btn.disabled = false; $("#dealDlg").close();
+  if (!me.demo) await loadDeals(); else DEALP = new Set(DLS.filter(d => d.status === "cho").map(d => d.unit_id));
+  renderUnits(); try { renderMyTodo(); } catch {}
+  toast(isAdmin ? `Đã ghi chốt ${shownCode(u)}. Bấm Xác nhận ở mục Chốt hàng để hoàn tất.` : `Đã báo chốt ${shownCode(u)}. Chờ Admin xác nhận.`);
+});
+const DEAL_ST = { cho:["⏳ Chờ Admin xác nhận","hold"], ok:["✅ Đã xác nhận","ok"], huy:["✕ Đã huỷ","sold"] };
+function renderDeals(){
+  const box = $("#paneDeals"), pend = DLS.filter(d => d.status === "cho").length;
+  box.innerHTML = `<h2 style="margin:4px 0 12px">Chốt hàng</h2>
+    <div class="panel" style="padding:12px 14px;border-color:var(--brass)"><div>🤝 Chốt được căn nào: vào <b>Giỏ hàng</b> → căn đó → <b>Thao tác</b> → <b>Báo chốt căn này</b>, ghi khách và giá chốt. ${isAdmin ? "Anh bấm <b>Xác nhận</b> thì căn tự về Đã bán / Đã cho thuê và web báo mọi người." : "Admin xác nhận xong thì căn tự về Đã bán / Đã cho thuê."}</div></div>
+    ${DLS.length ? DLS.map(d => `<div class="panel" style="padding:12px 14px" data-did="${esc(d.id)}"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:center">
+      <b>${esc(d.code || "")}</b><span class="st ${DEAL_ST[d.status][1]}">${DEAL_ST[d.status][0]}</span></div>
+      <div class="muted" style="font-size:13px;margin-top:4px">${d.deal === "thue" ? "Cho thuê" : "Bán"} · ${esc(d.unit_type || "")}${d.price != null ? " · " + fmtPrice(d.price, d.deal) : ""} · ${new Date(d.created_at).toLocaleString("vi-VN", { hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" })}</div>
+      <div style="font-size:13.5px;margin-top:4px">Sales có khách: <b>${esc(d.closer_me ? "Bạn" : (d.closer_name || "Admin"))}</b>${d.client ? ` · Khách: ${esc(d.client)}` : ""}${isAdmin && d.holder_name ? ` · Người nhập căn: ${esc(d.holder_name)}` : d.holder_me ? " · Căn bạn nhập" : ""}</div>
+      ${d.note ? `<div class="muted" style="font-size:13px;margin-top:2px">${esc(d.note)}</div>` : ""}
+      ${isAdmin && d.status === "cho" ? `<div class="fw-btns" style="margin-top:8px"><button class="btn sm ok" type="button" data-dok="1">✓ Xác nhận chốt</button><button class="btn sm no" type="button" data-dok="0">✕ Huỷ</button></div>` : ""}</div>`).join("")
+      : `<div class="panel muted">Chưa có báo chốt nào.</div>`}`;
+}
+$("#paneDeals").addEventListener("click", async e => {
+  const b = e.target.closest("[data-dok]"); if (!b) return; const id = b.closest("[data-did]").dataset.did, ok = b.dataset.dok === "1";
+  if (!ok && !confirm("Huỷ báo chốt này?")) return;
+  b.disabled = true;
+  if (me.demo) { const d = DLS.find(x => x.id === id); d.status = ok ? "ok" : "huy"; const u = UNITS.find(x => x.id === d.unit_id); if (ok && u) u.status = d.deal === "thue" ? "rented" : "sold"; }
+  else { const { error } = await sb.rpc("confirm_deal", { p_id: id, p_ok: ok }); if (error) { b.disabled = false; return toast("Chưa lưu được: " + error.message); } UNITS = (await loadUnits(HIDE)) || UNITS; }
+  await loadDeals(); renderDeals(); renderUnits(); try { renderMyTodo(); } catch {}
+  toast(ok ? "Đã xác nhận chốt. Căn đã về Đã bán / Đã cho thuê, web đã báo mọi người." : "Đã huỷ báo chốt.");
+});
+/* Link giới thiệu & thưởng (SQL 43 → 45, anh chốt 4/12): mỗi deal ĐÃ ĐƯỢC ADMIN XÁC NHẬN mà người được giới thiệu
+   có khách chốt hoặc là người nhập căn đó → người giới thiệu +100.000đ, cộng dồn; đủ 300.000đ (3 deal) Admin trả 1 lần, sau đó không trả thêm. */
 const vnd = n => (+n || 0).toLocaleString("vi-VN") + "đ";
 async function renderRef(){
   const box = $("#paneRef"), link = refLink(me.id || "demo");
   let rows = [];
-  if (me.demo) rows = [{ referrer_name:"Thử", referee_name:"Nguyễn Văn B", referee_kind:"sales", joined:"2026-11-28", deals:1, paid_deals:1, reward:100000 }, { referrer_name:"Thử", referee_name:"Trần C", referee_kind:"ctv", joined:"2026-12-01", deals:0, paid_deals:0, reward:0 }];
+  if (me.demo) rows = [{ referrer_name:"Thử", referee_id:"d1", referee_name:"Nguyễn Văn B", referee_kind:"sales", joined:"2026-11-28", deals:3, paid_deals:3, reward:300000, is_full:true, paid_at:null }, { referrer_name:"Thử", referee_id:"d2", referee_name:"Trần C", referee_kind:"ctv", joined:"2026-12-01", deals:1, paid_deals:1, reward:100000, is_full:false, paid_at:null }];
   else { box.innerHTML = `<div class="panel muted">Đang tải…</div>`; const r = await sb.rpc("ref_rewards"); if (r.error) { box.innerHTML = `<div class="panel">Chưa tải được: ${esc(r.error.message)}</div>`; return; } rows = r.data || []; }
-  const total = rows.reduce((a, x) => a + (+x.reward || 0), 0);
-  const byRef = {}; rows.forEach(x => { const k = x.referrer_name || "?"; (byRef[k] ||= { n:0, deals:0, reward:0 }); byRef[k].n++; byRef[k].deals += x.paid_deals; byRef[k].reward += x.reward; });
+  const due = rows.filter(x => x.is_full && !x.paid_at), paid = rows.filter(x => x.paid_at);
+  const st = x => x.paid_at ? `<span style="color:var(--ok)">✓ Đã trả ${new Date(x.paid_at).toLocaleDateString("vi-VN")}</span>`
+    : x.is_full ? `<b style="color:var(--brass)">Đủ 300.000đ, chờ trả</b>${isAdmin ? ` <button class="btn sm primary" type="button" data-paid="${esc(x.referee_id)}">Đã trả</button>` : ""}`
+    : `<span class="muted">Đang cộng dồn</span>`;
   box.innerHTML = `<h2 style="margin:4px 0 12px">Link giới thiệu & thưởng</h2>
-    <div class="panel" style="padding:12px 14px;border-color:var(--brass)"><div><b>Thưởng giới thiệu:</b> người đăng ký qua link của bạn, mỗi deal họ chốt bạn được <b>100.000đ</b>, tính cho <b>3 deal đầu tiên</b> của mỗi người (tối đa 300.000đ/người).</div></div>
+    <div class="panel" style="padding:12px 14px;border-color:var(--brass)"><div><b>Thưởng giới thiệu:</b> người đăng ký qua link của bạn, mỗi deal <b>được Admin xác nhận chốt</b> (họ có khách chốt, hoặc căn họ nhập được chốt) bạn được cộng <b>100.000đ</b>. Đủ <b>300.000đ</b> (3 deal) Admin trả 1 lần, sau đó không cộng thêm cho người đó.</div></div>
     <div class="panel" style="padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px">${esc(link)}</span><button class="btn primary sm" type="button" id="refCopyPane">🔗 Chép link</button></div>
-    ${isAdmin && Object.keys(byRef).length ? `<div class="panel" style="padding:12px 14px"><b>Tổng thưởng cần trả: ${vnd(total)}</b>${Object.entries(byRef).map(([k, v]) => `<div class="muted" style="font-size:13px;margin-top:4px">${esc(k)}: giới thiệu ${v.n} người · ${v.deals} deal tính thưởng · <b style="color:var(--text)">${vnd(v.reward)}</b></div>`).join("")}</div>` : ""}
-    <div class="panel" style="padding:12px 14px"><b>${isAdmin ? "Tất cả người được giới thiệu" : `Người bạn đã giới thiệu: ${rows.length}`}</b>${!isAdmin ? ` · thưởng của bạn <b>${vnd(total)}</b>` : ""}
-      ${rows.length ? `<div class="tablewrap" style="margin-top:8px"><table><thead><tr>${isAdmin ? "<th>Người giới thiệu</th>" : ""}<th>Người đăng ký</th><th>Ngày vào</th><th>Deal đã chốt</th><th>Thưởng</th></tr></thead><tbody>${rows.map(x => `<tr>${isAdmin ? `<td>${esc(x.referrer_name || "")}</td>` : ""}<td>${esc(x.referee_name || "")} <span class="muted">${esc(KINDS[x.referee_kind] || "")}</span></td><td>${x.joined ? new Date(x.joined).toLocaleDateString("vi-VN") : ""}</td><td>${x.deals}${x.deals > 3 ? ` <span class="muted">(tính 3)</span>` : ""}</td><td><b>${vnd(x.reward)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="margin:6px 0 0">Chưa có ai đăng ký qua link. Gửi link ở trên cho sales/khách để bắt đầu.</p>`}</div>`;
+    ${isAdmin && rows.length ? `<div class="panel" style="padding:12px 14px"><b>Cần trả: ${due.length} người · ${vnd(due.reduce((a, x) => a + (+x.reward || 0), 0))}</b><div class="muted" style="font-size:13px;margin-top:4px">Đã trả: ${paid.length} người · ${vnd(paid.reduce((a, x) => a + (+x.reward || 0), 0))}</div></div>` : ""}
+    <div class="panel" style="padding:12px 14px"><b>${isAdmin ? "Tất cả người được giới thiệu" : `Người bạn đã giới thiệu: ${rows.length}`}</b>${!isAdmin ? ` · đang cộng <b>${vnd(rows.reduce((a, x) => a + (+x.reward || 0), 0))}</b>` : ""}
+      ${rows.length ? `<div class="tablewrap" style="margin-top:8px"><table><thead><tr>${isAdmin ? "<th>Người giới thiệu</th>" : ""}<th>Người đăng ký</th><th>Ngày vào</th><th>Deal đã xác nhận</th><th>Thưởng</th><th>Trạng thái</th></tr></thead><tbody>${rows.map(x => `<tr>${isAdmin ? `<td>${esc(x.referrer_name || "")}</td>` : ""}<td>${esc(x.referee_name || "")} <span class="muted">${esc(KINDS[x.referee_kind] || "")}</span></td><td>${x.joined ? new Date(x.joined).toLocaleDateString("vi-VN") : ""}</td><td>${x.deals}${x.deals > 3 ? ` <span class="muted">(tính 3)</span>` : ""}</td><td><b>${vnd(x.reward)}</b></td><td>${st(x)}</td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="margin:6px 0 0">Chưa có ai đăng ký qua link. Gửi link ở trên cho sales/khách để bắt đầu.</p>`}</div>`;
   $("#refCopyPane").onclick = () => copyText(link).then(ok => toast(ok ? "Đã chép link giới thiệu" : "Trình duyệt chặn chép, bạn thử lại"));
+  box.querySelectorAll("[data-paid]").forEach(b => b.onclick = async () => {
+    if (!confirm("Ghi nhận đã trả 300.000đ thưởng giới thiệu cho người này? Sau đó không cộng thêm.")) return;
+    if (me.demo) { toast("Đã ghi nhận đã trả (thử)"); return; }
+    const r = await sb.rpc("mark_ref_paid", { p_referee: b.dataset.paid });
+    if (r.error) { toast("Không ghi được: " + r.error.message); return; }
+    toast("Đã ghi nhận đã trả"); renderRef();
+  });
 }
 /* Phòng của tôi: Sales/CTV xem tiến độ của chính mình (SQL mục 42) */
 async function renderLevel(){
@@ -590,6 +653,16 @@ async function loadOwn(){ if (me.demo) { OWN = new Set(UNITS.filter((u,i) => i %
 await loadOwn();
 const FEE_RULE = "Phí cho sales: chốt khách hoặc chốt hàng nhận <b>45%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận <b>50%</b>.";
 const feeOf = u => OWN.has(u.id) ? 50 : 45;
+/* Chốt hàng (SQL mục 45, anh dặn 4/12 1h): báo chốt thẳng trên căn → Admin xác nhận → căn về Đã bán/Đã thuê, web báo mọi người.
+   Thưởng giới thiệu chỉ tính deal Admin đã xác nhận. */
+var DLS = [], DEALP = new Set();
+async function loadDeals(){
+  if (me.demo) { if (!DLS.length) DLS = [{ id:"d1", unit_id:UNITS[3]?.id, code:UNITS[3]?.code, tower:UNITS[3]?.tower, unit_type:UNITS[3]?.type, deal:"ban", price:UNITS[3]?.price, closer_name:"Sales Minh Anh", closer_me:false, holder_name:null, holder_me:false, client:"Chị Lan 0909", note:"cọc 50tr", status:"cho", created_at:new Date().toISOString() }]; }
+  else { const { data, error } = await sb.rpc("deals_list"); if (error) return; DLS = data || []; }
+  DEALP = new Set(DLS.filter(d => d.status === "cho").map(d => d.unit_id));
+  try { DR.badge("deals", isAdmin ? DLS.filter(d => d.status === "cho").length : 0); } catch {}
+}
+await loadDeals();
 const feeTag = u => `<span class="fee${feeOf(u) === 50 ? " hi" : ""}" title="${feeOf(u) === 50 ? "Hàng trực tiếp của Admin: sales nhận 50% phí" : "Sales nhận 45% phí"}">Phí sales ${feeOf(u)}%</span>`;
 { const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen") === "1"; } catch {}
   if (!isAdmin && !seen) { box.innerHTML = `<div style="flex:1">💰 ${FEE_RULE}</div><button class="btn sm" type="button" id="feeOk">Đã hiểu</button>`; box.hidden = false;
@@ -701,7 +774,7 @@ function renderUnits(){
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
     <td class="mpic">${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
-    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.pending?` <span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
+    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${DEALP.has(u.id)?` <span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Đang báo chốt</span>`:""}${u.pending?` <span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
     <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor ?? "-"}</b></div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div><div>${feeTag(u)}</div></td>
     <td class="dk">${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
     <td class="dk">${esc(u.type)}</td><td class="num dk" data-u="m²">${u.area}</td><td class="num dk" data-u="">Tầng ${u.floor ?? "-"}</td>
@@ -711,6 +784,7 @@ function renderUnits(){
     <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}</td>
     <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài đủ thông tin + ảnh để gửi Zalo khách">📤 Gửi khách</button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
+      ${canEdit && !isDone(u.status) && !DEALP.has(u.id)?`<button data-deal><i>🤝</i>Báo chốt căn này</button>`:""}
       ${canEdit && !isDone(u.status)?`<div class="sep"></div><button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
       ${canEdit && !mine(u) && !isDone(u.status)?`<div class="sep"></div><button data-rep="het"><i>📣</i>Báo Admin: căn đã hết</button><button data-rep="hold"><i>📣</i>Báo Admin: đang giữ chỗ</button><div class="sep"></div>`:""}
@@ -743,6 +817,7 @@ $("#units").addEventListener("click", async e => {
     u.hot = hot; renderUnits(); toast(hot ? `${shownCode(u)}: đã đưa lên văn phòng 3D` : `${shownCode(u)}: đã gỡ khỏi văn phòng 3D`);
   }
   else if (b.hasAttribute("data-view")) openView(u);
+  else if (b.hasAttribute("data-deal")) openDeal(u);
   else if (b.hasAttribute("data-send")) sendToClient(u, SHARE_CONTACT, toast, UNITS);
   else if (b.hasAttribute("data-checked") || b.dataset.fr) {
     const r = b.dataset.fr || "con";
@@ -1463,7 +1538,9 @@ function renderMyTodo(){
   const who = id => { const p = PEOPLE.find(x => x.id === id); return p ? (p.full_name || p.email) : ""; };
   const up = (CTVS || []).filter(c => c.eligible);
   const sec = (title, n, body) => n ? `<div class="mt-sec"><h4>${title} <b>${n}</b></h4>${body}</div>` : "";
+  const dp = (typeof DLS !== "undefined" ? DLS : []).filter(d => d.status === "cho");
   const html =
+    sec("🤝 Báo chốt chờ anh xác nhận", dp.length, `<div class="mt-row">${dp.slice(0, 5).map(d => `${esc(d.code || "")} · ${esc(d.closer_name || "")}`).join(" · ")} <button class="btn sm" type="button" data-mt="deals">Xác nhận ›</button></div>`) +
     sec("👤 Tài khoản chờ duyệt", pendP.length, `<div class="mt-row">${pendP.slice(0, 6).map(p => esc(p.full_name || p.email)).join(" · ")}${pendP.length > 6 ? " …" : ""} <button class="btn sm" type="button" data-mt="people">Duyệt ›</button></div>`) +
     sec("🏠 Căn Sales/CTV mới đăng, chờ duyệt", pendU.length, pendU.map(u => `<div class="mt-row" data-uid="${esc(u.id)}"><span><b>${esc(u.code)}</b> · ${esc(u.type)} ${esc(u.area)}m² · ${fmtPrice(u.price, u.deal)}${who(u.holder_id) ? ` <span class="muted">· ${esc(who(u.holder_id))}</span>` : ""}</span>
       <span class="mt-acts"><button class="btn sm" type="button" data-mtv>🔍 Xem</button><button class="btn sm ok" type="button" data-mtu="1">✓ Duyệt</button><button class="btn sm no" type="button" data-mtu="0">✕ Bỏ</button></span></div>`).join("")) +
@@ -1479,6 +1556,7 @@ function renderMyTodo(){
 }
 $("#myTodo").addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.mt === "deals") { go("deals"); return; }
   if (b.dataset.mt === "people") { showTab("people"); $("#pStatus").value = "pending"; renderPeople(); return; }
   if (b.hasAttribute("data-up")) {
     const c = CTVS.find(x => String(x.id) === b.closest("[data-ctv]").dataset.ctv); if (!c) return;
