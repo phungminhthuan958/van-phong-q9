@@ -1598,3 +1598,55 @@ begin
 end $$;
 grant execute on function public.promote_ctv(uuid) to authenticated;
 select 'ok 41' as ket_qua;
+-- =====================================================================
+-- 42. Gộp web 1 trang + menu ☰ (03/12/2026, anh duyệt):
+--   a) Hàng Sales/CTV nhập lên là hiện LUÔN, không chờ Admin duyệt (bỏ mục 39a).
+--   b) CTV lên Sales: "3 căn nhập lên còn hàng" thay cho "3 căn được duyệt".
+--   c) my_level(): mỗi Sales/CTV xem tiến độ của chính mình (Phòng của tôi).
+--   d) saved_units: khách lưu căn quan tâm (Căn đã lưu).
+-- =====================================================================
+drop trigger if exists units_pending on public.units;
+update public.units set pending = false where pending;
+create or replace function public.ctv_scores()
+returns table(id uuid, full_name text, phone text, visit_days int, units_ok int, clients int, closed int, age_days int, eligible boolean)
+language sql stable security definer set search_path = public as $$
+  with lv as (select coalesce((select value from app_settings where key = 'ctv_level'), '{"days":5,"units":3,"closed":1}'::jsonb) v),
+  s as (
+    select p.id, p.full_name, p.phone,
+      (select count(distinct (a.at at time zone 'Asia/Ho_Chi_Minh')::date) from activity_log a where a.user_id = p.id and a.action = 'xem' and a.at > now() - interval '14 days')::int as visit_days,
+      (select count(*) from units u where u.holder_id = p.id and u.status = 'ok')::int as units_ok,
+      ((select count(*) from my_clients c where c.owner_id = p.id) + (select count(*) from leads l where l.created_by = p.id))::int as clients,
+      ((select count(*) from units u where u.holder_id = p.id and u.status in ('sold','rented'))
+        + (select count(*) from activity_log a where a.user_id = p.id and a.action in ('ban','thue')))::int as closed,
+      floor(extract(epoch from now() - p.created_at) / 86400)::int as age_days
+    from profiles p where public.is_admin() and p.kind = 'ctv' and p.status = 'approved')
+  select s.*, s.age_days >= 14 and s.visit_days >= (lv.v->>'days')::int
+              and (s.units_ok >= (lv.v->>'units')::int or s.closed >= (lv.v->>'closed')::int)
+  from s, lv order by 9 desc, s.visit_days desc
+$$;
+grant execute on function public.ctv_scores() to authenticated;
+create or replace function public.my_level() returns jsonb
+language sql stable security definer set search_path = public as $$
+  with lv as (select coalesce((select value from app_settings where key = 'ctv_level'), '{"days":5,"units":3,"closed":1}'::jsonb) v)
+  select jsonb_build_object(
+    'kind', p.kind,
+    'visit_days', (select count(distinct (a.at at time zone 'Asia/Ho_Chi_Minh')::date) from activity_log a where a.user_id = p.id and a.action = 'xem' and a.at > now() - interval '14 days'),
+    'units_ok', (select count(*) from units u where u.holder_id = p.id and u.status = 'ok'),
+    'units_all', (select count(*) from units u where u.holder_id = p.id),
+    'clients', (select count(*) from my_clients c where c.owner_id = p.id and not c.done),
+    'closed', (select count(*) from units u where u.holder_id = p.id and u.status in ('sold','rented'))
+              + (select count(*) from activity_log a where a.user_id = p.id and a.action in ('ban','thue')),
+    'age_days', floor(extract(epoch from now() - p.created_at) / 86400)::int,
+    'level', lv.v)
+  from profiles p, lv where p.id = auth.uid()
+$$;
+grant execute on function public.my_level() to authenticated;
+create table if not exists public.saved_units (
+  user_id uuid not null default auth.uid() references auth.users(id) on delete cascade,
+  unit_id uuid not null references public.units(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  primary key (user_id, unit_id));
+alter table public.saved_units enable row level security;
+drop policy if exists "saved_units_own" on public.saved_units;
+create policy "saved_units_own" on public.saved_units for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, delete on public.saved_units to authenticated;

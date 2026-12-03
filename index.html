@@ -240,9 +240,9 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
       <button class="chip" data-view="top" aria-pressed="false">Toàn cảnh</button>
       <details class="dd"><summary class="chip">Menu</summary><div class="dd-menu">
         <button id="spin" aria-pressed="false"><i>⟳</i><span>Tự xoay phòng: tắt</span></button>
-        <a id="manage" href="app.html" hidden><i>🗂️</i>Trang quản lý</a>
+        <a id="manage" href="app.html" hidden><i>🛒</i>Về giỏ hàng</a>
         <button id="refCopy" hidden><i>🔗</i>Chép link giới thiệu của tôi</button>
-        <button id="logout"><i>⎋</i>Đăng xuất</button></div></details>
+        <button id="logout" hidden><i>⎋</i>Đăng xuất</button></div></details>
     </nav>
   </header>
 
@@ -288,7 +288,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261203k";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261204a";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -340,7 +340,7 @@ const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: di
 
 if(!me.demo&&(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"))setShareRef(me.id);
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // giữ chỗ quá 30 phút → Còn hàng
-const RAW0 = IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,hot:i%3===0})) : (await loadUnits(HIDE_CODE)) || [];
+const RAW0 = IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,id:"demo"+i,hot:i%3===0})) : (await loadUnits(HIDE_CODE)) || [];
 let UNITS = RAW0.filter(SHOW);
 let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng điện tử đếm tổng căn còn hàng
 
@@ -353,6 +353,26 @@ $("#sampleNote").hidden=!IS_SAMPLE;
       await copyText(t);window.open(`https://zalo.me/${CONTACT.phone}`,"_blank","noopener");toast("Đã chép mẫu tin. Mở Zalo Admin, dán vào rồi gửi kèm ảnh căn.")})}
   else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false}
   else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
+/* Menu ☰ bên trái (anh duyệt 3/12 tối): 1 trang chính duy nhất.
+   Admin/Sales/CTV/nhân viên: trang chính là Giỏ hàng (app.html), ở đây chỉ còn Văn phòng 3D + Phòng ban.
+   Khách/chủ nhà: trang này là trang chính (giỏ căn giá tốt), menu theo đúng quyền. */
+const STAFF = isStaffUser(me);
+let SAVED = new Set();
+if (me.kind === "khach" && me.role !== "admin" && sb && !me.demo) { const { data } = await sb.from("saved_units").select("unit_id"); SAVED = new Set((data || []).map(r => r.unit_id)); }
+const goMenu = k => {
+  if (STAFF) { if (k === "3d") return; if (k === "logout") return signOut();
+    if (k === "ref") return copyText(refLink(me.id || "demo")).then(ok => toast(ok ? "Đã chép link giới thiệu" : "Trình duyệt chặn chép, bạn thử lại"));
+    location.href = "app.html" + (k === "cart" ? "" : "?go=" + k); return; }
+  if (k === "logout") return signOut();
+  if (k === "cart" || k === "saved") { state.saved = k === "saved"; DRW.setActive(k); showTab("cart"); render(); $("#list").scrollTop = 0; scrollTo(0, 0);
+    if (state.saved && !SAVED.size) toast("Bạn chưa lưu căn nào. Bấm ♡ Lưu trên thẻ căn để lưu lại xem sau."); return; }
+  if (k === "sendUnit") return $("#sendUnitBtn")?.click();
+  if (k === "contact") { if (matchMedia("(pointer:coarse)").matches) location.href = "tel:" + VIEW_CONTACT.phone; else window.open("https://zalo.me/" + VIEW_CONTACT.phone, "_blank", "noopener"); }
+};
+const DRW = mountDrawer({ host: document.querySelector("header"), me, items: menuFor(me), run: goMenu, active: STAFF ? "3d" : "cart",
+  who: me.role === "admin" ? "Quản trị" : ({ sales:"Sales", ctv:"Cộng tác viên", nhanvien:"Nhân viên", chunha:"Chủ nhà", khach:"Khách hàng" }[me.kind] || "") });
+if (STAFF) { const t = document.querySelector('.tab[data-tab="cart"]'); if (t) t.hidden = true;
+  const br = document.querySelector("header .brand"); br?.querySelector(".b-long")?.remove(); if (br?.firstChild?.nodeType === 3) br.firstChild.textContent = "Văn phòng 3D · Grand Park Q9 "; }
 /* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
 if(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"){
   const link=refLink(me.id||"demo"),rb=$("#refBox"),copy=()=>copyText(link).then(()=>{const b=$("#refBtn");if(b){b.textContent="✓ Đã chép";setTimeout(()=>b.textContent="Chép link",1800)}});
@@ -364,9 +384,9 @@ if(matchMedia("(max-width:860px)").matches)$("#hint").textContent="Kéo để xo
 {const h=$("#hint"),off=()=>h.classList.add("off");setTimeout(off,6000);$("#scene").addEventListener("pointerdown",off,{once:true})}
 $("#dFlow").addEventListener("click",e=>{const f=$("#flow"),on=f.hidden;f.hidden=!on;e.currentTarget.setAttribute("aria-pressed",on)});
 {const hd=document.querySelector("header"),setH=()=>document.documentElement.style.setProperty("--hdrH",hd.offsetHeight+"px");setH();addEventListener("resize",setH);if(window.ResizeObserver)new ResizeObserver(setH).observe(hd)}
-$("#manage").hidden=!(["nhanvien","sales","ctv"].includes(me.kind)||me.role==="admin");
+$("#manage").hidden=!STAFF;
 $("#logout").addEventListener("click",signOut);
-const state={zone:"",type:"",status:"",sort:"price",tower:"",active:""};
+const state={zone:"",type:"",status:"",sort:"price",tower:"",active:"",saved:false};
 ZONES.forEach(z=>$("#fZone").insertAdjacentHTML("beforeend",`<option value="${z.id}">${z.name}</option>`));
 TYPES.forEach(t=>$("#fType").insertAdjacentHTML("beforeend",`<option>${t.n}</option>`));
 $("#legend").hidden=true;$("#legend").innerHTML=`<span style="color:var(--muted)">Sa bàn theo mặt bằng tổng thể, tỉ lệ gần đúng</span>`+ZONES.map(z=>`<span><i style="background:#${z.color.toString(16).padStart(6,"0")}"></i>${z.name}</span>`).join("");
@@ -431,7 +451,7 @@ function cardHtml(u,sg){return `
         ${IS_SELLER||me.role==="admin"?`<button class="btn" data-send="${u.code}">📤 Gửi khách</button><details class="dd"><summary class="btn">Thao tác</summary><div class="dd-menu">
           <a href="app.html?sua=${encodeURIComponent(u.id||"")}#sua"><i>✏️</i>Sửa căn này</a>
           <button data-share="copy" data-code="${u.code}"><i>📋</i>Chép bài đăng (đăng nhóm/FB)</button></div></details>`
-        :`<details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
+        :`${me.kind==="khach"&&u.id?`<button class="btn" data-save="${escA(u.id)}" aria-pressed="${SAVED.has(u.id)}">${SAVED.has(u.id)?"♥ Đã lưu":"♡ Lưu"}</button>`:""}<details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
           <button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
           <button data-share="messenger" data-code="${u.code}"><i>✉️</i>Chia sẻ qua Messenger</button>
           ${navigator.share?`<button data-share="native" data-code="${u.code}"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}
@@ -439,7 +459,7 @@ function cardHtml(u,sg){return `
     </article>`}
 function render(){
   const qf=makeSearch(state.q||"",shownCode);
-  let rows=UNITS.filter(u=>qf(u)&&(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1"))&&(!state.deal||(u.deal||"ban")===state.deal));
+  let rows=UNITS.filter(u=>qf(u)&&(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1"))&&(!state.deal||(u.deal||"ban")===state.deal)&&(!state.saved||SAVED.has(u.id)));
   const k=state.sort.replace("-",""), d=state.sort.startsWith("-")?-1:1;
   rows.sort((a,b)=>(a[k]-b[k])*d);
   const avail=rows.filter(u=>u.status==="ok").length;
@@ -448,7 +468,12 @@ function render(){
   if(qq)hint.innerHTML=`🔎 Đang tìm: <b>${escA(qf.text||qq)}</b> · ${rows.length} căn <button type="button" data-qx>✕ Xoá tìm</button>`;
   if(!UNITS.length){$("#listIn").innerHTML=`<div class="empty">Hiện chưa có căn giá tốt.<br>Nhắn Zalo <a href="https://zalo.me/${VIEW_CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">${VIEW_CONTACT.phone}</a> để nhận giỏ hàng đầy đủ.</div>`;return}
   $("#towerPill").hidden=!state.tower; $("#towerName").textContent=state.tower;
-  $("#listIn").innerHTML=rows.length?rows.map(u=>cardHtml(u)).join(""):`<div class="empty">Không có căn phù hợp bộ lọc.</div>`;
+  $("#listIn").innerHTML=(state.saved?`<div class="qhint">♥ Đang xem: <b>Căn đã lưu</b> · ${rows.length} căn <button type="button" data-unsave-view>✕ Xem cả giỏ</button></div>`:"")+(rows.length?rows.map(u=>cardHtml(u)).join(""):`<div class="empty">${state.saved?"Chưa có căn đã lưu. Bấm ♡ Lưu trên thẻ căn để lưu lại xem sau.":"Không có căn phù hợp bộ lọc."}</div>`);
+}
+async function toggleSave(id){
+  const on=!SAVED.has(id);
+  if(sb&&!me.demo){const r=on?await sb.from("saved_units").insert({unit_id:id}):await sb.from("saved_units").delete().eq("unit_id",id);if(r.error){toast("Chưa lưu được: "+r.error.message);return}}
+  on?SAVED.add(id):SAVED.delete(id);render();toast(on?"Đã lưu căn. Xem lại ở menu ☰ › Căn đã lưu":"Đã bỏ lưu căn");
 }
 let toastT; function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2200)}
 function copy(text){ copyText(text).then(ok=>toast(ok?"Đã chép tin nhắn, dán vào Zalo/Messenger":"Không chép được, anh chép tay giúp em")) }
@@ -457,6 +482,8 @@ watchSendButtons(document.body,b=>UNITS.find(x=>x.code===b.dataset.send));
 $("#list").addEventListener("click",e=>{
   if(e.target.closest(".sug-h .x")){closeSug();return}
   const ex=e.target.closest("[data-ex]");if(ex){$("#fQ").value=ex.dataset.ex;runSug();return}
+  if(e.target.closest("[data-unsave-view]")){goMenu("cart");return}
+  const sv=e.target.closest("[data-save]");if(sv){toggleSave(sv.dataset.save);return}
   const sd=e.target.closest("[data-send]");if(sd){sendToClient(UNITS.find(x=>x.code===sd.dataset.send),SHARE_CONTACT,toast,UNITS);return}
   const sh=e.target.closest("[data-share]");
   if(sh){shareUnit(UNITS.find(x=>x.code===sh.dataset.code),SHARE_CONTACT,sh.dataset.share,toast);return}
@@ -1523,6 +1550,7 @@ $("#spin").addEventListener("click",e=>{controls.autoRotate=!controls.autoRotate
 /* Mở thẳng một căn từ link chia sẻ: index.html#can=S9.03-1205 */
 function openFromHash(){
   const m=location.hash.match(/^#(can|u)=(.+)$/); if(!m) return;
+  if(STAFF&&m[1]==="can"){location.replace("app.html?q="+m[2]);return}
   const v=decodeURIComponent(m[2]),u=UNITS.find(x=>m[1]==="u"?String(x.id)===v:(x.code===v||x.code===normCode(v)));
   if(!u){toast("Căn này không còn trong giỏ hàng");return}
   showTab("cart");state.zone="";state.type="";state.status="";state.pass="";state.q="";state.tower="";["#fZone","#fType","#fStatus","#fPass","#fQ"].forEach(s=>$(s).value="");fCount();
@@ -1580,7 +1608,7 @@ canvas.addEventListener("pointermove",e=>{const o=pointerTo(e),tip=$("#tip");
     else tip.hidden=true}});
 canvas.addEventListener("pointerdown",e=>downAt=[e.clientX,e.clientY]);
 canvas.addEventListener("pointerup",e=>{if(!downAt||Math.hypot(e.clientX-downAt[0],e.clientY-downAt[1])>6)return;const o=pointerTo(e);
-  if(o){focusTower(o.userData.tower);toast(`Đã lọc giỏ hàng theo toà ${o.userData.tower}`)}
+  if(o){if(STAFF){location.href="app.html?q="+encodeURIComponent(o.userData.tower);return}focusTower(o.userData.tower);toast(`Đã lọc giỏ hàng theo toà ${o.userData.tower}`)}
   else{const dh=ray.intersectObjects(deptMeshes)[0]?.object;if(dh)focusDept(dh.userData.dept)}});
 canvas.addEventListener("pointerleave",()=>$("#tip").hidden=true);
 
@@ -1653,6 +1681,8 @@ let lastT=performance.now(),lastAct=performance.now(),fpsN=0,fpsT=performance.no
 function setLite(on){document.body.classList.toggle("lite",on);$("#liteBtn").textContent=on?"🏢 Xem 3D":"📋 Chỉ giỏ hàng";try{localStorage.setItem("q9Lite",on?"1":"0")}catch{}if(on)showTab("cart");else requestAnimationFrame(resize)}
 if(MOBILE){$("#liteBtn").hidden=false;let on=true;try{on=localStorage.getItem("q9Lite")!=="0"}catch{}setLite(on);
   $("#liteBtn").addEventListener("click",()=>{setLite(!document.body.classList.contains("lite"));scrollTo({top:0})})}
+if(STAFF){$("#liteBtn").hidden=true;if(document.body.classList.contains("lite")){document.body.classList.remove("lite");requestAnimationFrame(resize)}showTab("dept")}
+else showTab("cart");   // khách, chủ nhà: vào thẳng giỏ căn
 /* Mọi tài khoản (khách, chủ nhà, sales, CTV) đều xem được tab Phòng ban */
 openFromHash();
 if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));

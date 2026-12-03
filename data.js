@@ -411,6 +411,65 @@ export function initMenus() {
   }), { passive: true, capture: true });
 }
 
+/* ---------- Menu ☰ bên trái (anh duyệt 3/12 tối): gộp mọi tác vụ chính về 1 thanh ẩn, mỗi loại tài khoản thấy đúng mục của mình ---------- */
+const STAFF_KINDS = ["sales", "ctv", "nhanvien"];
+export const isStaffUser = me => me?.role === "admin" || STAFF_KINDS.includes(me?.kind);
+export function menuFor(me) {
+  const adm = me?.role === "admin", k = me?.kind, I = (key, icon, label, sub) => ({ key, icon, label, sub });
+  if (adm) return [
+    I("cart", "🛒", "Giỏ hàng"), I("today", "✅", "Việc anh cần làm · Hôm nay"), I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"),
+    I("leads", "📇", "Khách & chủ nhà"), I("follow", "🔁", "Hỏi lại còn/hết"), I("trash", "🗑", "Thùng rác"), "-",
+    I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), I("notice", "🔔", "Báo hàng mới cho mọi người"), "-",
+    I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Chép link giới thiệu"), "-", I("logout", "⎋", "Đăng xuất")];
+  if (STAFF_KINDS.includes(k)) return [
+    I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
+    I("follow", "🔁", "Hỏi lại còn/hết", "Căn bạn nắm tới hạn hỏi lại"), I("level", "📊", k === "ctv" ? "Phòng của tôi · lên Sales" : "Phòng của tôi"), "-",
+    I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), "-",
+    I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Chép link giới thiệu", "Khách đăng ký qua link gắn với bạn"), "-", I("logout", "⎋", "Đăng xuất")];
+  if (k === "chunha") return [I("cart", "★", "Căn giá tốt"), I("sendUnit", "📤", "Gửi căn cho Admin"), I("contact", "📞", "Liên hệ Admin"), "-", I("logout", "⎋", "Đăng xuất")];
+  return [I("cart", "🛒", "Giỏ hàng"), I("saved", "♡", "Căn đã lưu"), I("contact", "📞", "Liên hệ"), "-", I("logout", "⎋", "Đăng xuất")];
+}
+let DRAWER = null;
+export function mountDrawer({ host, me, items, run, active = "cart", who = "" }) {
+  if (!document.getElementById("q9DrawerCss")) document.head.insertAdjacentHTML("beforeend", `<style id="q9DrawerCss">
+.q9-burger{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-width:40px;height:38px;padding:0 10px;border-radius:10px;border:1px solid var(--line,#284049);background:var(--panel,#16242b);color:var(--text,#e8efe9);font:600 18px/1 var(--body,system-ui);cursor:pointer;position:relative;flex:none}
+.q9-burger:hover{border-color:var(--brass,#d6a75c)}.q9-burger .dot{position:absolute;top:4px;right:4px;width:9px;height:9px;border-radius:50%;background:#f0a35e}
+.q9-scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:9000;opacity:0;pointer-events:none;transition:opacity .18s}
+.q9-drawer{position:fixed;top:0;bottom:0;left:0;width:min(300px,86vw);background:var(--panel,#16242b);border-right:1px solid var(--line,#284049);z-index:9001;transform:translateX(-102%);transition:transform .2s ease;display:flex;flex-direction:column;color:var(--text,#e8efe9);font-family:var(--body,system-ui);box-shadow:8px 0 30px rgba(0,0,0,.35)}
+.q9-open .q9-scrim{opacity:1;pointer-events:auto}.q9-open .q9-drawer{transform:none}
+.q9-dh{display:flex;align-items:center;gap:10px;padding:14px 14px 12px;border-bottom:1px solid var(--line,#284049)}
+.q9-dh .av{width:36px;height:36px;border-radius:50%;background:var(--brass,#d6a75c);color:#1a1206;display:grid;place-items:center;font-weight:700;flex:none}
+.q9-dh b{display:block;font-size:14.5px;line-height:1.25}.q9-dh small{color:var(--muted,#93a9a6);font-size:12px}
+.q9-dh .x{margin-left:auto;background:none;border:0;color:var(--muted,#93a9a6);font-size:22px;cursor:pointer;padding:4px 6px}
+.q9-dl{overflow-y:auto;padding:8px;flex:1;overscroll-behavior:contain}
+.q9-dl button{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-radius:10px;color:inherit;padding:11px 12px;font:500 15px/1.25 var(--body,system-ui);cursor:pointer}
+.q9-dl button:hover{background:rgba(255,255,255,.05)}.q9-dl button.on{background:rgba(214,167,92,.16);color:var(--brass,#d6a75c)}
+.q9-dl i{font-style:normal;width:22px;text-align:center;flex:none}.q9-dl span{flex:1;min-width:0}.q9-dl small{display:block;color:var(--muted,#93a9a6);font-size:12px;font-weight:400;margin-top:2px}
+.q9-dl .bd{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#f0a35e;color:#1a1206;font-size:12px;font-weight:700;display:grid;place-items:center}
+.q9-dl hr{border:0;border-top:1px solid var(--line,#284049);margin:6px 8px}
+@media (prefers-reduced-motion:reduce){.q9-drawer,.q9-scrim{transition:none}}</style>`);
+  const root = document.createElement("div"); root.className = "q9-dwrap";
+  const ini = (String(me?.full_name || me?.email || "?").trim().split(/\s+/).pop()[0] || "?").toUpperCase();
+  root.innerHTML = `<div class="q9-scrim"></div><nav class="q9-drawer" aria-label="Menu chính" aria-hidden="true"><div class="q9-dh"><span class="av">${esc(ini)}</span><div><b>${esc(me?.full_name || me?.email || "")}</b><small>${esc(who)}</small></div><button class="x" type="button" aria-label="Đóng menu">✕</button></div><div class="q9-dl"></div></nav>`;
+  document.body.appendChild(root);
+  const btn = document.createElement("button"); btn.type = "button"; btn.className = "q9-burger"; btn.setAttribute("aria-label", "Mở menu"); btn.setAttribute("aria-expanded", "false"); btn.innerHTML = "☰";
+  host.prepend(btn);
+  const list = root.querySelector(".q9-dl"), dr = root.querySelector(".q9-drawer");
+  const badges = {};
+  const draw = () => { list.innerHTML = items.map(x => x === "-" ? "<hr>" : `<button type="button" data-k="${x.key}" class="${x.key === DRAWER.active ? "on" : ""}"><i>${x.icon}</i><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${badges[x.key] ? `<em class="bd">${badges[x.key]}</em>` : ""}</button>`).join("");
+    btn.innerHTML = "☰" + (Object.values(badges).some(Boolean) ? '<span class="dot"></span>' : ""); };
+  const open = () => { draw(); document.documentElement.classList.add("q9-open"); dr.setAttribute("aria-hidden", "false"); btn.setAttribute("aria-expanded", "true"); setTimeout(() => list.querySelector("button.on, button")?.focus({ preventScroll: true }), 60); };
+  const close = () => { document.documentElement.classList.remove("q9-open"); dr.setAttribute("aria-hidden", "true"); btn.setAttribute("aria-expanded", "false"); };
+  btn.addEventListener("click", open);
+  root.querySelector(".q9-scrim").addEventListener("click", close); root.querySelector(".x").addEventListener("click", close);
+  addEventListener("keydown", e => { if (e.key === "Escape" && document.documentElement.classList.contains("q9-open")) { close(); btn.focus(); } });
+  let x0 = null; dr.addEventListener("touchstart", e => x0 = e.touches[0].clientX, { passive: true });
+  dr.addEventListener("touchend", e => { if (x0 != null && x0 - e.changedTouches[0].clientX > 60) close(); x0 = null; });
+  list.addEventListener("click", e => { const b = e.target.closest("button[data-k]"); if (!b) return; close(); run(b.dataset.k); });
+  DRAWER = { active, open, close, btn, setActive: k => { DRAWER.active = k; draw(); }, badge: (k, n) => { badges[k] = n || 0; draw(); } };
+  draw(); return DRAWER;
+}
+
 /* ---------- Ô tìm hàng: gõ tự nhiên, vd "2pn rainbow dưới 3 tỷ đông nam có pass", "thuê 1pn+ 8tr", "s1.02", "full nội thất view sông" ---------- */
 export const deaccent = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/đ/gi,"d").toLowerCase();
 const ZONE_WORDS = [["beverly solari","solari"],["solari","solari"],["bs","solari"],["rainbow","rainbow"],["origami","origami"],["glory heights","glory"],["glory","glory"],["gh","glory"],
@@ -588,7 +647,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203k";
+export const APP_VER = "20261204a";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
