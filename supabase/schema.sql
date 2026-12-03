@@ -1888,7 +1888,9 @@ language sql stable security definer set search_path = public as $$
     select jsonb_build_object('id', u.id, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
              'furnish', u.furnish, 'price', u.price, 'deal', u.deal,
              -- ảnh cũ nằm trong thư mục mang mã căn → không đưa ra trang công khai
-             'photo', (select p from unnest(u.photos) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+             -- 3 căn có ảnh nhạy cảm: không bao giờ hiện ảnh trên trang công khai
+             'photo', case when u.code in ('S1.01.15.04','S6.05.06.12','S6.05.11.04') then null
+                      else (select p from unnest(u.photos) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1) end) x
     from units u where u.hot and u.status = 'ok' and coalesce(u.pending, false) = false
     order by u.deal, u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 100)) t
 $$;
