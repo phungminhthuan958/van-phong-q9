@@ -1842,3 +1842,41 @@ begin
   return did;
 end $$;
 grant execute on function public.report_deal(uuid, text, numeric, uuid, text, text, uuid) to authenticated;
+-- 45c. Báo chốt: thêm "Chủ nhà (tên + SĐT)" (anh dặn 4/12 1h20). Chỉ Admin và người báo chốt xem lại được.
+alter table public.deals add column if not exists owner text;
+drop function if exists public.report_deal(uuid, text, numeric, uuid, text, text, uuid);
+create or replace function public.report_deal(p_unit uuid, p_deal text, p_price numeric, p_closer uuid, p_client text, p_note text, p_holder uuid default null, p_owner text default null)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare u units%rowtype; did uuid; adm boolean := public.is_admin();
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền'; end if;
+  select * into u from units where id = p_unit;
+  if not found then raise exception 'Không tìm thấy căn'; end if;
+  if exists (select 1 from deals where unit_id = p_unit and status = 'cho') then raise exception 'Căn này đã có người báo chốt, đang chờ Admin xác nhận'; end if;
+  insert into deals(unit_id, unit_code, tower, unit_type, deal, price, closer_id, holder_id, client, owner, note)
+  values (u.id, u.code, u.tower, u.type, case when p_deal in ('ban','thue') then p_deal else coalesce(u.deal,'ban') end,
+          coalesce(p_price, u.price), case when adm then p_closer else auth.uid() end, case when adm then p_holder else u.holder_id end,
+          nullif(left(trim(coalesce(p_client,'')), 200), ''), nullif(left(trim(coalesce(p_owner,'')), 200), ''), nullif(left(trim(coalesce(p_note,'')), 300), ''))
+  returning id into did;
+  insert into activity_log(user_id, action, unit_code, detail) values (auth.uid(), 'bao_chot', u.code, did::text);
+  return did;
+end $$;
+grant execute on function public.report_deal(uuid, text, numeric, uuid, text, text, uuid, text) to authenticated;
+drop function if exists public.deals_list();
+create or replace function public.deals_list()
+returns table(id uuid, unit_id uuid, code text, tower text, unit_type text, deal text, price numeric, closer_name text, closer_me boolean,
+              holder_name text, holder_me boolean, client text, owner text, note text, status text, created_at timestamptz, confirmed_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select d.id, d.unit_id,
+    case when public.is_ctv() and not public.is_admin() then 'Toà ' || coalesce(d.tower,'') else d.unit_code end,
+    d.tower, d.unit_type, d.deal, d.price,
+    coalesce(c.full_name, case when d.closer_id is null then 'Admin' end), d.closer_id = auth.uid(),
+    case when public.is_admin() then h.full_name end, d.holder_id = auth.uid(),
+    case when public.is_admin() or d.closer_id = auth.uid() then d.client end,
+    case when public.is_admin() or d.created_by = auth.uid() then d.owner end,
+    d.note, d.status, d.created_at, d.confirmed_at
+  from deals d left join profiles c on c.id = d.closer_id left join profiles h on h.id = d.holder_id
+  where public.is_admin() or d.closer_id = auth.uid() or d.holder_id = auth.uid() or d.created_by = auth.uid()
+  order by (d.status = 'cho') desc, d.created_at desc limit 300
+$$;
+grant execute on function public.deals_list() to authenticated;
