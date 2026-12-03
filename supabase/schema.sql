@@ -1899,3 +1899,34 @@ grant execute on function public.public_hot_units(int) to anon, authenticated;
 -- 47. (4/12) Đường dẫn ảnh căn chuyển sang unit-photos/u/<id căn>/... và anh/u/<id căn>/ (đã chép, ảnh cũ giữ nguyên).
 --     Đã chạy 1 lần trong SQL editor (update units.photos), bỏ qua 3 căn có ảnh nhạy cảm S1.01.15.04, S6.05.06.12, S6.05.11.04.
 --     Ảnh mới (web + zalo-anh.js) đều lưu ở u/.
+-- 48. (4/12) Chặn ảnh nhạy cảm (sổ, bảng giá, giấy tờ) khỏi MỌI trang công khai (can-ho-grand-park.html, can.html).
+--     Web nội bộ giữ nguyên chờ anh. Thêm ảnh cần chặn: insert into photo_block(url, note).
+create table if not exists public.photo_block (url text primary key, note text, created_at timestamptz not null default now());
+alter table public.photo_block enable row level security;
+drop policy if exists "photo_block_admin" on public.photo_block;
+create policy "photo_block_admin" on public.photo_block for all using (public.is_admin()) with check (public.is_admin());
+insert into public.photo_block(url, note) values
+ ('https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/e1ddaff8-c192-4381-b1ef-6f76f235be12/1796256354940-p5uo6.jpg', 'A.20.13 Lumière: ảnh giống giấy tờ/bảng giá'),
+ ('https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/042892a4-3acf-419f-bafa-f32bf9c62f58/1796084661251-vxzsi.jpg', 'GH6.13.12: ảnh giống bảng giá')
+on conflict do nothing;
+create or replace function public.public_photos(p_code text, p_photos text[]) returns text[]
+language sql stable security definer set search_path = public as $$
+  select case when p_code in ('S1.01.15.04','S6.05.06.12','S6.05.11.04') then '{}'::text[]
+    else coalesce((select array_agg(p order by i) from unnest(p_photos) with ordinality t(p, i)
+                   where not exists (select 1 from photo_block b where b.url = p)), '{}'::text[]) end
+$$;
+do $$ declare d text; begin
+  d := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  d := replace(d, '''photos'', u.photos', '''photos'', public.public_photos(u.code, u.photos)');
+  d := replace(d, 's.photos[1]', '(public.public_photos(s.code, s.photos))[1]');
+  execute d;
+end $$;
+create or replace function public.public_hot_units(p_limit int default 60) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
+             'furnish', u.furnish, 'price', u.price, 'deal', u.deal,
+             'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.hot and u.status = 'ok' and coalesce(u.pending, false) = false
+    order by u.deal, u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 100)) t
+$$;
