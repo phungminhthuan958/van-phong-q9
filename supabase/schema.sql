@@ -1893,3 +1893,7 @@ language sql stable security definer set search_path = public as $$
     order by u.deal, u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 100)) t
 $$;
 grant execute on function public.public_hot_units(int) to anon, authenticated;
+
+-- 47. (4/12) Đường dẫn ảnh căn chuyển sang unit-photos/u/<id căn>/... và anh/u/<id căn>/ (đã chép, ảnh cũ giữ nguyên).
+--     Đã chạy 1 lần trong SQL editor (update units.photos), bỏ qua 3 căn có ảnh nhạy cảm S1.01.15.04, S6.05.06.12, S6.05.11.04.
+--     Ảnh mới (web + zalo-anh.js) đều lưu ở u/.
