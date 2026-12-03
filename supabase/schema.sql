@@ -1880,3 +1880,16 @@ language sql stable security definer set search_path = public as $$
   order by (d.status = 'cho') desc, d.created_at desc limit 300
 $$;
 grant execute on function public.deals_list() to authenticated;
+-- 46. Trang công khai "Căn hộ Grand Park giá tốt" cho Google (anh duyệt 4/12 1h35): danh sách căn Giá tốt còn hàng,
+--     KHÔNG mã căn, KHÔNG tầng, KHÔNG chủ nhà; ai cũng xem được (anon).
+create or replace function public.public_hot_units(p_limit int default 60) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
+             'furnish', u.furnish, 'price', u.price, 'deal', u.deal,
+             -- ảnh cũ nằm trong thư mục mang mã căn → không đưa ra trang công khai
+             'photo', (select p from unnest(u.photos) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.hot and u.status = 'ok' and coalesce(u.pending, false) = false
+    order by u.deal, u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 100)) t
+$$;
+grant execute on function public.public_hot_units(int) to anon, authenticated;
