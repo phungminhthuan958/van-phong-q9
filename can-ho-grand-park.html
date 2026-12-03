@@ -192,7 +192,8 @@ const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
 const num = v => Number(v).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const ty = v => Number(v).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 let ALL = [], D = "", T = "", Z = "";
-const PK = [];   // phân khu đã có ảnh chủ đề trong anh/phan-khu/ (vd "rainbow","origami")
+// Ảnh chủ đề từng phân khu: ảnh toàn cảnh thật (hồ bơi, công viên, toà nhà) chọn từ ảnh các căn trên web, 4/12
+const PK = {"rainbow": "anh/phan-khu/rainbow.jpg","origami": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/1795885353411-mkyzn.jpg","glory": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/1795826266961-9w6y2.jpg","solari": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/0e4b9994-e19b-409f-b77b-c5de61e422a0/1796256271365-x4hn6.jpg","beverly": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/21145394-02e0-47cc-88a5-1f8be7bee318/1796000167577-84veu.jpg","opus": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/6bd0ff35-4cbf-4dad-8b22-b61000a27033/1795920593223-jl2l0.jpg","masteri": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/1795786387837-7k5ox.jpg","lumiere": "https://wmyywhtjitrsbgolmbbp.supabase.co/storage/v1/object/public/unit-photos/u/af65b632-bfab-4216-8eb3-82a03eb05709/1795920527169-j394i.jpg"};
 const typeOk = u => !T || String(u.type || "").toUpperCase().replace(/\s/g, "").startsWith(T.toUpperCase());
 function card(u){
   const z = zoneOf(u.zone), zn = z.name, thue = u.deal === "thue", alt = `${u.type} ${thue ? "cho thuê" : "bán"} ${zn} Vinhomes Grand Park`;
@@ -223,13 +224,13 @@ function hero(){
   $("#eb").textContent = `Cập nhật hôm nay · ${ALL.length} căn`;
   // Ảnh nền đổi theo TỪNG PHÂN KHU (anh dặn 4/12): ưu tiên ảnh chủ đề anh/phan-khu/<id>.jpg (PK), chưa có thì lấy ảnh 1 căn của phân khu đó.
   const zs = [...new Set(ALL.map(u => u.zone))].map(id => ({ id, name: zoneOf(id).name, n: ALL.filter(u => u.zone === id).length,
-    pic: PK.includes(id) ? `anh/phan-khu/${id}.jpg` : (ALL.find(u => u.zone === id && u.photo) || {}).photo })).filter(z => z.pic).sort((a, b) => b.n - a.n);
+    pic: PK[id] || (ALL.find(u => u.zone === id && u.photo) || {}).photo })).filter(z => z.pic).sort((a, b) => b.n - a.n);
   if (!zs.length) return;
   let i = 0; const bg = $("#bg"), zl = $("#zl");
   const show = () => { const z = zs[i % zs.length], im = new Image();
     im.onload = () => { bg.style.backgroundImage = `url("${z.pic}")`; bg.classList.add("on");
       zl.innerHTML = `📍 <b>${esc(z.name)}</b> · ${z.n} căn<span class="zdots">${zs.map((_, k) => `<i class="${k === i % zs.length ? "on" : ""}"></i>`).join("")}</span>`; zl.dataset.z = z.id; zl.hidden = false; zl.style.opacity = 1; };
-    im.src = z.pic; };
+    im.onerror = () => { zs.splice(i % zs.length, 1); if (zs.length) show(); }; im.src = z.pic; };
   show(); if (zs.length > 1) setInterval(() => { bg.classList.remove("on"); zl.style.opacity = 0; setTimeout(() => { i++; show(); }, 800); }, 6000);
   zl.onclick = () => { Z = zl.dataset.z; render(); document.querySelector("#ds").scrollIntoView({ behavior: "smooth" }); };
 }
