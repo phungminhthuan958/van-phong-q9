@@ -364,12 +364,12 @@ export function watchSendButtons(root, findUnit) {
 export async function sendToClient(u, contact, toast, pool = []) {
   const text = clientText(u, contact, pool), phone = onPhone();
   // Điện thoại (anh chốt "cách 1", 3/12 9:21): 1 lần bấm → chép sẵn bài đầy đủ (mã căn + 3 căn tương tự + link) vào bộ nhớ,
-  // đồng thời mở bảng chia sẻ CHỈ có ảnh → gửi ảnh trong Zalo → giữ ô nhập → Dán → gửi bài. Mọi điện thoại, cả 2 trang.
+  // đồng thời mở bảng chia sẻ CHỈ có ảnh → trong Zalo chọn khách, dán bài vào ô nhập tin rồi Gửi 1 lần (anh dặn 4/12 0h30). Mọi điện thoại.
   if (phone && navigator.share) {
     const okP = copyText(text);               // chép ngay trong lúc bấm (trình duyệt chỉ cho chép khi vừa bấm)
     const files = await prepareSend(u);       // thường đã có sẵn nên mở bảng chia sẻ ngay
     const ok = await okP;
-    const tip = ok ? "Đã chép bài. Gửi ảnh xong, giữ ô chat Zalo → Dán → Gửi." : "Chưa chép được bài, bấm Gửi khách lần nữa.";
+    const tip = ok ? "Đã chép bài. Trong Zalo chọn khách, giữ ô nhập tin → Dán → Gửi: ảnh + bài đi cùng 1 lần." : "Chưa chép được bài, bấm Gửi khách lần nữa.";
     if (!files.length || !(navigator.canShare && navigator.canShare({ files }))) {
       try { await navigator.share({ text }); } catch {} return;   // căn chưa có ảnh: chia sẻ bài
     }
@@ -647,7 +647,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261204a";
+export const APP_VER = "20261204b";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
