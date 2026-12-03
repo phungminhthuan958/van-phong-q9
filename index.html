@@ -412,9 +412,9 @@ function cardHtml(u,sg){return `
           <button data-copyonly="${u.code}"><i>📋</i>Chép tin nhắn hỏi căn này</button></div></details>`}
         <details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
           ${IS_SELLER||me.role==="admin"?`<button data-send="${u.code}"><i>📤</i>Gửi khách (bài + ảnh)</button>`:""}
-          <button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
+          ${IS_SELLER||me.role==="admin"?"":`<button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>
           <button data-share="messenger" data-code="${u.code}"><i>✉️</i>Chia sẻ qua Messenger</button>
-          ${navigator.share?`<button data-share="native" data-code="${u.code}"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}
+          ${navigator.share?`<button data-share="native" data-code="${u.code}"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}`}
           <button data-share="copy" data-code="${u.code}"><i>📋</i>Chép bài đăng kèm link</button></div></details></div>
     </article>`}
 function render(){

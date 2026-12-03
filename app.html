@@ -613,13 +613,10 @@ function renderUnits(){
     <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}</td>
     <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài đủ thông tin + ảnh để gửi Zalo khách">📤 Gửi khách</button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
-      ${canEdit && !isDone(u.status)?`<button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
+      ${canEdit && !isDone(u.status)?`<div class="sep"></div><button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
       ${canEdit && !mine(u) && !isDone(u.status)?`<div class="sep"></div><button data-rep="het"><i>📣</i>Báo Admin: căn đã hết</button><button data-rep="hold"><i>📣</i>Báo Admin: đang giữ chỗ</button><div class="sep"></div>`:""}
-      <button data-post><i>📋</i>Chép bài đăng</button>
-      <button data-share="zalo"><i>💬</i>Chia sẻ qua Zalo</button>
-      <button data-share="messenger"><i>✉️</i>Chia sẻ qua Messenger</button>
-      ${navigator.share?`<button data-share="native"><i>↗</i>Chia sẻ ứng dụng khác…</button>`:""}
+      <div class="sep"></div><button data-post><i>📋</i>Chép bài đăng (đăng nhóm/FB)</button>
       ${isAdmin?`<div class="sep"></div><button class="danger" data-del>Xoá căn này</button>`:""}</div></details></div></td>
   </tr>`).join("") || `<tr><td colspan="10" class="empty">Không có căn phù hợp bộ lọc.</td></tr>`;
 }
