@@ -288,7 +288,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261204b";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261204c";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -361,7 +361,6 @@ let SAVED = new Set();
 if (me.kind === "khach" && me.role !== "admin" && sb && !me.demo) { const { data } = await sb.from("saved_units").select("unit_id"); SAVED = new Set((data || []).map(r => r.unit_id)); }
 const goMenu = k => {
   if (STAFF) { if (k === "3d") return; if (k === "logout") return signOut();
-    if (k === "ref") return copyText(refLink(me.id || "demo")).then(ok => toast(ok ? "Đã chép link giới thiệu" : "Trình duyệt chặn chép, bạn thử lại"));
     location.href = "app.html" + (k === "cart" ? "" : "?go=" + k); return; }
   if (k === "logout") return signOut();
   if (k === "cart" || k === "saved") { state.saved = k === "saved"; DRW.setActive(k); showTab("cart"); render(); $("#list").scrollTop = 0; scrollTo(0, 0);

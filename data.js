@@ -420,12 +420,12 @@ export function menuFor(me) {
     I("cart", "🛒", "Giỏ hàng"), I("today", "✅", "Việc anh cần làm · Hôm nay"), I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"),
     I("leads", "📇", "Khách & chủ nhà"), I("follow", "🔁", "Hỏi lại còn/hết"), I("trash", "🗑", "Thùng rác"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), I("notice", "🔔", "Báo hàng mới cho mọi người"), "-",
-    I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Chép link giới thiệu"), "-", I("logout", "⎋", "Đăng xuất")];
+    I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"), "-", I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
     I("follow", "🔁", "Hỏi lại còn/hết", "Căn bạn nắm tới hạn hỏi lại"), I("level", "📊", k === "ctv" ? "Phòng của tôi · lên Sales" : "Phòng của tôi"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), "-",
-    I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Chép link giới thiệu", "Khách đăng ký qua link gắn với bạn"), "-", I("logout", "⎋", "Đăng xuất")];
+    I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Link giới thiệu & thưởng", "100.000đ mỗi deal, 3 deal đầu"), "-", I("logout", "⎋", "Đăng xuất")];
   if (k === "chunha") return [I("cart", "★", "Căn giá tốt"), I("sendUnit", "📤", "Gửi căn cho Admin"), I("contact", "📞", "Liên hệ Admin"), "-", I("logout", "⎋", "Đăng xuất")];
   return [I("cart", "🛒", "Giỏ hàng"), I("saved", "♡", "Căn đã lưu"), I("contact", "📞", "Liên hệ"), "-", I("logout", "⎋", "Đăng xuất")];
 }
@@ -647,7 +647,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261204b";
+export const APP_VER = "20261204c";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

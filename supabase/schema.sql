@@ -1650,3 +1650,27 @@ alter table public.saved_units enable row level security;
 drop policy if exists "saved_units_own" on public.saved_units;
 create policy "saved_units_own" on public.saved_units for all using (user_id = auth.uid()) with check (user_id = auth.uid());
 grant select, insert, delete on public.saved_units to authenticated;
+-- =====================================================================
+-- 43. Thưởng link giới thiệu (04/12/2026, anh chốt): người giới thiệu 1 tài khoản đăng ký qua link,
+--     mỗi deal tài khoản đó chốt được thưởng 100.000đ, tính cho 3 deal đầu tiên (tối đa 300.000đ/tài khoản).
+--     Deal = căn tài khoản đó nắm đã bán/cho thuê, hoặc căn tài khoản đó báo bán/cho thuê (đếm theo mã căn, không trùng).
+--     Admin xem tất cả; mỗi người chỉ xem người mình giới thiệu.
+-- =====================================================================
+insert into app_settings(key, value) values ('ref_reward', '{"amount":100000,"deals":3}') on conflict do nothing;
+create or replace function public.ref_rewards()
+returns table(referrer_id uuid, referrer_name text, referee_name text, referee_kind text, joined date, deals int, paid_deals int, reward int)
+language sql stable security definer set search_path = public as $$
+  with rr as (select coalesce((select value from app_settings where key = 'ref_reward'), '{"amount":100000,"deals":3}'::jsonb) v),
+  s as (
+    select r.id as referrer_id, r.full_name as referrer_name, p.full_name as referee_name, p.kind as referee_kind,
+      (p.created_at at time zone 'Asia/Ho_Chi_Minh')::date as joined,
+      (select count(distinct c) from (
+          select u.code as c from units u where u.holder_id = p.id and u.status in ('sold','rented')
+          union select a.unit_code from activity_log a where a.user_id = p.id and a.action in ('ban','thue') and a.unit_code is not null) d)::int as deals
+    from profiles p join profiles r on r.id = p.sales_id
+    where p.status = 'approved' and (public.is_admin() or p.sales_id = auth.uid()))
+  select s.referrer_id, s.referrer_name, s.referee_name, s.referee_kind, s.joined, s.deals,
+         least(s.deals, (rr.v->>'deals')::int), least(s.deals, (rr.v->>'deals')::int) * (rr.v->>'amount')::int
+  from s, rr order by s.referrer_name, s.joined desc
+$$;
+grant execute on function public.ref_rewards() to authenticated;

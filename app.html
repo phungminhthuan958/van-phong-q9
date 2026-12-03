@@ -417,6 +417,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
     </table></div>
   </section>
   <section id="paneMine" hidden></section>
+  <section id="paneRef" hidden></section>
   <section id="paneToday" hidden>
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
       <label class="f" style="min-width:0">Ngày<input type="date" id="tdDay"></label>
@@ -440,7 +441,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204b";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204c";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -510,26 +511,26 @@ $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
 
-function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; $("#paneFollow").hidden=t!=="follow"; if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
+function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#paneCart").hidden=t!=="cart"; $("#panePeople").hidden=t!=="people"; $("#paneMine").hidden=t!=="mine"; $("#paneLeads").hidden=t!=="leads"; $("#paneToday").hidden=t!=="today"; $("#paneFollow").hidden=t!=="follow"; $("#paneRef").hidden=t!=="ref"; if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): mọi tác vụ chính, đúng theo loại tài khoản */
 var MINE = false, GO_SET = false;
 const MENU = menuFor(me), menuHas = k => MENU.some(x => x.key === k);
 const go = k => {
   if (!menuHas(k)) k = "cart";
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"today" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"today", ref:"ref" }[k];
   if (["cart","mine","clients"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; d.scrollIntoView({ block: "start" }); $("#mcNeed")?.focus({ preventScroll: true }); }
     if (k === "trash") { const d = $("#trashBox"); d.open = true; setTimeout(() => d.scrollIntoView({ block: "start" }), 50); }
     if (k === "level") renderLevel();
+    if (k === "ref") renderRef();
     return; }
   if (k === "add") { showTab("cart"); DR.setActive("cart"); return $("#addBtn").click(); }
   if (k === "bulk") { showTab("cart"); DR.setActive("cart"); return $("#bulkBtn").click(); }
   if (k === "zalo") { showTab("cart"); DR.setActive("cart"); return $("#zaloBtn").click(); }
   if (k === "notice") { showTab("cart"); DR.setActive("cart"); return $("#noticeBtn").click(); }
   if (k === "3d") return location.href = "index.html";
-  if (k === "ref") return copyText(refLink(me.id || "demo")).then(ok => toast(ok ? "Đã chép link giới thiệu. Gửi cho khách: khách đăng ký qua link sẽ gắn với bạn" : "Trình duyệt chặn chép, bạn thử lại"));
   if (k === "logout") return signOut();
 };
 const DR = mountDrawer({ host: document.querySelector("header.top"), me, items: MENU, run: go,
@@ -537,6 +538,24 @@ const DR = mountDrawer({ host: document.querySelector("header.top"), me, items: 
 { const sync = (id, k) => { const e = $(id); if (!e) return; const f = () => DR.badge(k, e.hidden ? 0 : +e.textContent || 0); new MutationObserver(f).observe(e, { attributes: true, childList: true, characterData: true, subtree: true }); f(); };
   sync("#todoCount", "today"); sync("#pendingCount", "people"); sync("#followCount", "follow"); }
 $("#mineBar").addEventListener("click", e => { if (e.target.closest("[data-mx]")) go("cart"); });
+/* Link giới thiệu & thưởng (SQL mục 43, anh chốt 4/12): giới thiệu 1 tài khoản đăng ký qua link,
+   mỗi deal tài khoản đó chốt thưởng 100.000đ, tính 3 deal đầu tiên. Admin xem tất cả, mỗi người xem người mình giới thiệu. */
+const vnd = n => (+n || 0).toLocaleString("vi-VN") + "đ";
+async function renderRef(){
+  const box = $("#paneRef"), link = refLink(me.id || "demo");
+  let rows = [];
+  if (me.demo) rows = [{ referrer_name:"Thử", referee_name:"Nguyễn Văn B", referee_kind:"sales", joined:"2026-11-28", deals:1, paid_deals:1, reward:100000 }, { referrer_name:"Thử", referee_name:"Trần C", referee_kind:"ctv", joined:"2026-12-01", deals:0, paid_deals:0, reward:0 }];
+  else { box.innerHTML = `<div class="panel muted">Đang tải…</div>`; const r = await sb.rpc("ref_rewards"); if (r.error) { box.innerHTML = `<div class="panel">Chưa tải được: ${esc(r.error.message)}</div>`; return; } rows = r.data || []; }
+  const total = rows.reduce((a, x) => a + (+x.reward || 0), 0);
+  const byRef = {}; rows.forEach(x => { const k = x.referrer_name || "?"; (byRef[k] ||= { n:0, deals:0, reward:0 }); byRef[k].n++; byRef[k].deals += x.paid_deals; byRef[k].reward += x.reward; });
+  box.innerHTML = `<h2 style="margin:4px 0 12px">Link giới thiệu & thưởng</h2>
+    <div class="panel" style="padding:12px 14px;border-color:var(--brass)"><div><b>Thưởng giới thiệu:</b> người đăng ký qua link của bạn, mỗi deal họ chốt bạn được <b>100.000đ</b>, tính cho <b>3 deal đầu tiên</b> của mỗi người (tối đa 300.000đ/người).</div></div>
+    <div class="panel" style="padding:12px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span style="flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px">${esc(link)}</span><button class="btn primary sm" type="button" id="refCopyPane">🔗 Chép link</button></div>
+    ${isAdmin && Object.keys(byRef).length ? `<div class="panel" style="padding:12px 14px"><b>Tổng thưởng cần trả: ${vnd(total)}</b>${Object.entries(byRef).map(([k, v]) => `<div class="muted" style="font-size:13px;margin-top:4px">${esc(k)}: giới thiệu ${v.n} người · ${v.deals} deal tính thưởng · <b style="color:var(--text)">${vnd(v.reward)}</b></div>`).join("")}</div>` : ""}
+    <div class="panel" style="padding:12px 14px"><b>${isAdmin ? "Tất cả người được giới thiệu" : `Người bạn đã giới thiệu: ${rows.length}`}</b>${!isAdmin ? ` · thưởng của bạn <b>${vnd(total)}</b>` : ""}
+      ${rows.length ? `<div class="tablewrap" style="margin-top:8px"><table><thead><tr>${isAdmin ? "<th>Người giới thiệu</th>" : ""}<th>Người đăng ký</th><th>Ngày vào</th><th>Deal đã chốt</th><th>Thưởng</th></tr></thead><tbody>${rows.map(x => `<tr>${isAdmin ? `<td>${esc(x.referrer_name || "")}</td>` : ""}<td>${esc(x.referee_name || "")} <span class="muted">${esc(KINDS[x.referee_kind] || "")}</span></td><td>${x.joined ? new Date(x.joined).toLocaleDateString("vi-VN") : ""}</td><td>${x.deals}${x.deals > 3 ? ` <span class="muted">(tính 3)</span>` : ""}</td><td><b>${vnd(x.reward)}</b></td></tr>`).join("")}</tbody></table></div>` : `<p class="muted" style="margin:6px 0 0">Chưa có ai đăng ký qua link. Gửi link ở trên cho sales/khách để bắt đầu.</p>`}</div>`;
+  $("#refCopyPane").onclick = () => copyText(link).then(ok => toast(ok ? "Đã chép link giới thiệu" : "Trình duyệt chặn chép, bạn thử lại"));
+}
 /* Phòng của tôi: Sales/CTV xem tiến độ của chính mình (SQL mục 42) */
 async function renderLevel(){
   const box = $("#paneMine");
