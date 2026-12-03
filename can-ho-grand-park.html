@@ -37,6 +37,9 @@ a{color:inherit}
 .hero{position:relative;overflow:hidden;isolation:isolate}
 .hero .bgimg{position:absolute;inset:0;background:#0f1d22 center/cover no-repeat;z-index:-2;transform:scale(1.04);transition:opacity .8s;opacity:0}
 .hero .bgimg.on{opacity:1}
+.zlabel{position:absolute;right:16px;bottom:18px;z-index:2;border:1px solid rgba(224,181,106,.5);background:rgba(11,20,24,.72);backdrop-filter:blur(6px);color:#f4efe4;border-radius:999px;padding:8px 14px;font:600 14px var(--body);cursor:pointer;transition:opacity .5s}
+.zlabel b{color:var(--gold)}
+.zdots{display:inline-flex;gap:5px;margin-left:10px;vertical-align:middle}.zdots i{width:6px;height:6px;border-radius:50%;background:rgba(255,255,255,.35)}.zdots i.on{background:var(--gold)}
 .hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(100deg,rgba(11,20,24,.96) 0%,rgba(11,20,24,.84) 48%,rgba(11,20,24,.4) 100%),linear-gradient(0deg,var(--bg) 0%,transparent 35%)}
 .hero .in{padding-top:56px;padding-bottom:56px}
 .eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600;color:var(--gold);background:rgba(224,181,106,.1);border:1px solid rgba(224,181,106,.3);padding:5px 12px;border-radius:999px}
@@ -119,7 +122,7 @@ footer a{color:var(--gold)}
   <a class="ln" href="login.html">Sales/CTV đăng nhập</a>
 </div></header>
 
-<div class="hero"><div class="bgimg" id="bg"></div><div class="in">
+<div class="hero"><div class="bgimg" id="bg"></div><button class="zlabel" id="zl" hidden></button><div class="in">
   <span class="eyebrow" id="eb">Cập nhật mỗi ngày</span>
   <h1>Căn hộ <em>Vinhomes Grand Park</em> giá tốt, ảnh thật, xem nhà ngay</h1>
   <p class="sub">Thuê và mua Studio, 1PN, 2PN, 3PN ở The Rainbow, The Origami, Glory Heights, The Beverly và các phân khu khác tại TP Thủ Đức (Quận 9 cũ). Nhắn Zalo là có ảnh thật và giá trong vài phút.</p>
@@ -131,7 +134,7 @@ footer a{color:var(--gold)}
 <main class="in">
   <section id="ds">
     <h2>Căn giá tốt đang có</h2>
-    <p class="h2s">Bấm vào căn để xem ảnh và thông tin chi tiết.</p>
+    <p class="h2s" id="dsSub">Bấm vào căn để xem ảnh và thông tin chi tiết.</p>
     <div class="filters" id="f">
       <button class="chip on" data-d="">Tất cả</button><button class="chip" data-d="thue">Cho thuê</button><button class="chip" data-d="ban">Mua bán</button>
       <span class="sep"></span>
@@ -188,7 +191,8 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
 const num = v => Number(v).toLocaleString("vi-VN", { maximumFractionDigits: 1 });
 const ty = v => Number(v).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-let ALL = [], D = "", T = "";
+let ALL = [], D = "", T = "", Z = "";
+const PK = [];   // phân khu đã có ảnh chủ đề trong anh/phan-khu/ (vd "rainbow","origami")
 const typeOk = u => !T || String(u.type || "").toUpperCase().replace(/\s/g, "").startsWith(T.toUpperCase());
 function card(u){
   const z = zoneOf(u.zone), zn = z.name, thue = u.deal === "thue", alt = `${u.type} ${thue ? "cho thuê" : "bán"} ${zn} Vinhomes Grand Park`;
@@ -206,7 +210,8 @@ function card(u){
       <div class="more">Xem ảnh và chi tiết →</div></div></a>`;
 }
 function render(){
-  const rows = ALL.filter(u => (!D || u.deal === D) && typeOk(u)).sort((a, b) => !!b.photo - !!a.photo);
+  const rows = ALL.filter(u => (!D || u.deal === D) && (!Z || u.zone === Z) && typeOk(u)).sort((a, b) => !!b.photo - !!a.photo);
+  $("#dsSub").textContent = Z ? `Đang xem phân khu ${zoneOf(Z).name}. Bấm "Tất cả" để xem mọi phân khu.` : "Bấm vào căn để xem ảnh và thông tin chi tiết.";
   $("#list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">Hiện chưa có căn ở mục này. Nhắn Zalo 0933 114 527 để được gửi căn phù hợp.</div>`;
 }
 function hero(){
@@ -216,13 +221,20 @@ function hero(){
     t.length ? `<div class="stat"><b>${num(min(t))} tr</b><span>thuê chỉ từ / tháng</span></div>` : "",
     b.length ? `<div class="stat"><b>${ty(min(b))} tỷ</b><span>mua chỉ từ</span></div>` : ""].join("");
   $("#eb").textContent = `Cập nhật hôm nay · ${ALL.length} căn`;
-  const pics = ALL.filter(u => u.photo).map(u => u.photo);
-  if (!pics.length) return;
-  let i = 0; const bg = $("#bg");
-  const show = () => { const src = pics[i % pics.length], im = new Image(); im.onload = () => { bg.style.backgroundImage = `url("${src}")`; bg.classList.add("on"); }; im.src = src; };
-  show(); setInterval(() => { bg.classList.remove("on"); setTimeout(() => { i++; show(); }, 800); }, 6000);
+  // Ảnh nền đổi theo TỪNG PHÂN KHU (anh dặn 4/12): ưu tiên ảnh chủ đề anh/phan-khu/<id>.jpg (PK), chưa có thì lấy ảnh 1 căn của phân khu đó.
+  const zs = [...new Set(ALL.map(u => u.zone))].map(id => ({ id, name: zoneOf(id).name, n: ALL.filter(u => u.zone === id).length,
+    pic: PK.includes(id) ? `anh/phan-khu/${id}.jpg` : (ALL.find(u => u.zone === id && u.photo) || {}).photo })).filter(z => z.pic).sort((a, b) => b.n - a.n);
+  if (!zs.length) return;
+  let i = 0; const bg = $("#bg"), zl = $("#zl");
+  const show = () => { const z = zs[i % zs.length], im = new Image();
+    im.onload = () => { bg.style.backgroundImage = `url("${z.pic}")`; bg.classList.add("on");
+      zl.innerHTML = `📍 <b>${esc(z.name)}</b> · ${z.n} căn<span class="zdots">${zs.map((_, k) => `<i class="${k === i % zs.length ? "on" : ""}"></i>`).join("")}</span>`; zl.dataset.z = z.id; zl.hidden = false; zl.style.opacity = 1; };
+    im.src = z.pic; };
+  show(); if (zs.length > 1) setInterval(() => { bg.classList.remove("on"); zl.style.opacity = 0; setTimeout(() => { i++; show(); }, 800); }, 6000);
+  zl.onclick = () => { Z = zl.dataset.z; render(); document.querySelector("#ds").scrollIntoView({ behavior: "smooth" }); };
 }
 $("#f").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return;
+  Z = "";
   if ("d" in b.dataset) { D = b.dataset.d; document.querySelectorAll("#f [data-d]").forEach(x => x.classList.toggle("on", x === b)); }
   else { T = b.dataset.t; document.querySelectorAll("#f [data-t]").forEach(x => x.classList.toggle("on", x === b)); }
   render(); });
