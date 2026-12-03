@@ -314,6 +314,17 @@ async function shrinkImage(b, name) {
   return new File([b], name + "." + ((b.type.split("/")[1] || "jpg").replace("jpeg", "jpg")), { type: b.type || "image/jpeg" });
 }
 
+// Nút lớn ở cuối màn hình cho bước kế tiếp (navigator.share cần 1 lần bấm mới)
+function nextStep(label, fn) {
+  document.getElementById("q9Next")?.remove();
+  const w = document.createElement("div"); w.id = "q9Next";
+  w.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9999;display:flex;gap:8px";
+  w.innerHTML = `<button style="flex:1;padding:16px;border:0;border-radius:14px;background:#e0a96d;color:#111;font:600 17px system-ui;box-shadow:0 6px 24px #0008">${label}</button><button aria-label="Đóng" style="padding:0 18px;border:0;border-radius:14px;background:#333;color:#fff;font-size:18px">✕</button>`;
+  const [go, x] = w.querySelectorAll("button");
+  go.onclick = () => { w.remove(); fn(); }; x.onclick = () => w.remove();
+  document.body.appendChild(w);
+}
+
 export async function sendToClient(u, contact, toast) {
   const link = unitLink(u, HIDE_UNIT_CODE), phone = onPhone();
   // anh dặn 3/12: bài + ảnh đã đủ căn gửi, nên link trong bài dẫn tới 3 căn tương tự
@@ -326,11 +337,16 @@ export async function sendToClient(u, contact, toast) {
   }
   if (phone && navigator.share) {
     const ok = await copyText(text);
-    // Zalo trên iPhone báo lỗi khi nhận cùng lúc ảnh + chữ: chỉ chia sẻ ảnh, bài đã chép sẵn để dán
     if (files.length && navigator.canShare && navigator.canShare({ files })) {
-      // Mọi điện thoại (anh dặn 3/12): gửi 1 lần ảnh (đã thu nhỏ, ≤4) + bài đủ thông tin; bài vẫn chép sẵn phòng Zalo không hiện chữ
-      try { await navigator.share({ files, text }); toast("Đã gửi ảnh + bài. Nếu Zalo không hiện chữ, giữ ô chat → Dán."); return; }
-      catch (e) { if (e.name === "AbortError") { toast(ok ? "Bài đã chép sẵn, dán vào Zalo khách." : "Đã huỷ"); return; } }
+      // iPhone: Zalo báo "Có lỗi xảy ra" khi nhận ảnh + chữ cùng lúc (anh thử 3/12 8:26, kể cả ảnh đã thu nhỏ)
+      // → bước 1 gửi ảnh, rồi hiện nút lớn "Gửi tiếp bài" (bước 2 gửi bài). Android: gửi 1 lần ảnh + bài.
+      const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      try {
+        if (!ios) { await navigator.share({ files, text }); toast("Đã gửi ảnh + bài. Nếu Zalo không hiện chữ, giữ ô chat → Dán."); return; }
+        await navigator.share({ files });
+        nextStep("📝 Bấm để gửi tiếp BÀI cho khách", async () => { try { await navigator.share({ text }); } catch {} });
+        return;
+      } catch (e) { if (e.name === "AbortError") { toast(ok ? "Bài đã chép sẵn, dán vào Zalo khách." : "Đã huỷ"); return; } }
     }
     try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
