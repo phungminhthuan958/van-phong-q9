@@ -335,7 +335,9 @@ export function similarUnits(u, pool = [], n = 3) {
 export function clientText(u, contact, pool = []) {
   const sims = similarUnits(u, pool);
   const simTxt = sims.length ? "\n\n✨ Gợi ý thêm " + sims.length + " căn tương tự:\n" + sims.map(x => `• ${zoneOf(x.zone).name} · Toà ${x.tower} · ${x.type} ${x.area}m²${x.dir ? " · BC " + x.dir : ""} · ${x.deal === "thue" ? "Thuê " : ""}${fmtPrice(x.price, x.deal)}`).join("\n") + "\n(Nhắn em để nhận ảnh các căn này)" : "";
-  const link = sims.length ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
+  // iPhone: Zalo báo "Có lỗi xảy ra" khi nhận ảnh + bài có link cùng lúc (video anh 3/12 8:46); bỏ link thì gửi 1 lần được (8:41)
+  const ios = typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
+  const link = sims.length && !ios ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
   return postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, (m, tags) => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)") + "\n\n" + tags);
 }
 // Chuẩn bị sẵn ảnh (thu nhỏ) để bấm là mở bảng chia sẻ ngay (iPhone chỉ cho mở trong lúc bấm)
@@ -364,14 +366,7 @@ export async function sendToClient(u, contact, toast, pool = []) {
   if (phone && navigator.share) {
     const files = await prepareSend(u);   // thường đã có sẵn nên mở bảng chia sẻ ngay
     const data = files.length && navigator.canShare && navigator.canShare({ files, text }) ? { files, text } : { text };
-    // iPhone (anh chốt 3/12): Zalo lỗi khi ảnh + bài có link cùng lúc → gửi ẢNH trước, rồi nút lớn gửi tiếp BÀI + link
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (ios && data.files) {
-      const sendText = () => nextStep("📝 Bấm gửi tiếp BÀI + link cho khách", () => navigator.share({ text }).catch(() => {}));
-      try { await navigator.share({ files }); sendText(); }
-      catch (e) { if (e.name !== "AbortError") nextStep(`📷 Bấm gửi ${files.length} ẢNH cho khách`, () => navigator.share({ files }).then(sendText, () => {})); }
-      return;
-    }
+    // Mọi điện thoại 1 lần bấm (anh chốt 3/12 8:47): ảnh + bài cùng lúc
     try { await navigator.share(data); return; }
     catch (e) {
       if (e.name === "AbortError") return;
@@ -587,4 +582,16 @@ function needText(f){
   if (f.pass) p.push("có pass"); if (f.furn) p.push(FURN[f.furn]); if (f.high) p.push("tầng cao"); if (f.low) p.push("tầng thấp");
   if (f.invest) p.push("đầu tư"); if (f.cheap) p.push("ưu tiên giá tốt");
   return p.join(" · ");
+}
+
+/* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
+export const APP_VER = "20261203a";
+if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
+  const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
+    if (!v || !v.ver || v.ver <= APP_VER) return;
+    try { if (sessionStorage.getItem("q9Reload") === v.ver) return; sessionStorage.setItem("q9Reload", v.ver); } catch {}
+    location.reload();
+  }).catch(() => {});
+  setTimeout(chk, 1500);
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chk(); });
 }
