@@ -336,8 +336,9 @@ export function clientText(u, contact, pool = []) {
   const sims = similarUnits(u, pool);
   const simTxt = sims.length ? "\n\n✨ Gợi ý thêm " + sims.length + " căn tương tự:\n" + sims.map(x => `• ${zoneOf(x.zone).name} · Toà ${x.tower} · ${x.type} ${x.area}m²${x.dir ? " · BC " + x.dir : ""} · ${x.deal === "thue" ? "Thuê " : ""}${fmtPrice(x.price, x.deal)}`).join("\n") + "\n(Nhắn em để nhận ảnh các căn này)" : "";
   // Anh thử trang thu-zalo.html trên iPhone 3/12 8:57: "4 ảnh + bài đầy đủ + link" gửi được → mọi điện thoại đều kèm link
-  const link = sims.length ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
-  return postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, (m, tags) => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)") + "\n\n" + tags);
+  const link = sims.length ? "\n👉 Xem ảnh " + sims.length + " căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
+  return (postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, (m, tags) => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)") + "\n\n" + tags))
+    .replace(/\n{2,}/g, "\n");   // Zalo iPhone báo "Có lỗi xảy ra" nếu bài có dòng trống kèm ảnh (anh thử 3/12 9:05: chỉ nút 10 "bỏ dòng trống" gửi được)
 }
 // Chuẩn bị sẵn ảnh (thu nhỏ) để bấm là mở bảng chia sẻ ngay (iPhone chỉ cho mở trong lúc bấm)
 const PREP = new Map();
@@ -584,7 +585,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203c";
+export const APP_VER = "20261203d";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
