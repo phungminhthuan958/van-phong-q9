@@ -338,17 +338,22 @@ export async function sendToClient(u, contact, toast) {
   if (phone && navigator.share) {
     const ok = await copyText(text);
     if (files.length && navigator.canShare && navigator.canShare({ files })) {
-      // iPhone: Zalo báo "Có lỗi xảy ra" khi nhận ảnh + chữ cùng lúc (anh thử 3/12 8:26, kể cả ảnh đã thu nhỏ)
-      // → bước 1 gửi ảnh, rồi hiện nút lớn "Gửi tiếp bài" (bước 2 gửi bài). Android: gửi 1 lần ảnh + bài.
+      // Tải ảnh mất vài giây nên điện thoại (nhất là iPhone) không cho mở bảng chia sẻ nữa → hiện nút lớn để bấm gửi.
+      // iPhone: Zalo báo lỗi khi nhận ảnh + chữ cùng lúc → bấm 1 gửi ảnh, bấm 2 gửi bài. Android: 1 lần ảnh + bài.
       const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-      try {
-        if (!ios) { await navigator.share({ files, text }); toast("Đã gửi ảnh + bài. Nếu Zalo không hiện chữ, giữ ô chat → Dán."); return; }
-        await navigator.share({ files });
-        nextStep("📝 Bấm để gửi tiếp BÀI cho khách", async () => { try { await navigator.share({ text }); } catch {} });
+      const sendText = () => nextStep("📝 Bấm gửi tiếp BÀI cho khách", () => navigator.share({ text }).catch(() => {}));
+      if (ios) {
+        nextStep(`📷 Bấm gửi ${files.length} ẢNH cho khách`, () => navigator.share({ files }).then(sendText, e => { if (e.name !== "AbortError") sendText(); }));
         return;
-      } catch (e) { if (e.name === "AbortError") { toast(ok ? "Bài đã chép sẵn, dán vào Zalo khách." : "Đã huỷ"); return; } }
+      }
+      try { await navigator.share({ files, text }); toast("Đã gửi ảnh + bài. Nếu Zalo không hiện chữ, giữ ô chat → Dán."); return; }
+      catch (e) {
+        if (e.name === "AbortError") return;
+        nextStep("📤 Bấm gửi ảnh + bài cho khách", () => navigator.share({ files, text }).catch(() => {}));
+        return;
+      }
     }
-    try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; }
+    try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; nextStep("📝 Bấm gửi bài cho khách", () => navigator.share({ text }).catch(() => {})); return; }
   }
   const ok = await copyText(text);
   files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
