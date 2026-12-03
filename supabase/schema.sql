@@ -1674,3 +1674,16 @@ language sql stable security definer set search_path = public as $$
   from s, rr order by s.referrer_name, s.joined desc
 $$;
 grant execute on function public.ref_rewards() to authenticated;
+-- =====================================================================
+-- 44. Phí hợp tác rõ ràng cho sales (04/12/2026, anh chốt): sales chốt khách hoặc chốt hàng nhận 45%/căn;
+--     hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) sales nhận 50%.
+--     own_units(): danh sách căn là hàng trực tiếp của Admin (người nhập là Admin/nhân viên hoặc không rõ người nhập).
+--     Chỉ Admin, nhân viên, Sales, CTV gọi được (khách/chủ nhà không thấy phí).
+-- =====================================================================
+create or replace function public.own_units() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select u.id from units u
+  where exists (select 1 from profiles me where me.id = auth.uid() and me.status = 'approved' and (me.role = 'admin' or me.kind in ('nhanvien','sales','ctv')))
+    and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind = 'nhanvien')))
+$$;
+grant execute on function public.own_units() to authenticated;
