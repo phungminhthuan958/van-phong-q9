@@ -288,7 +288,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261203i";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261203j";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -429,6 +429,7 @@ function cardHtml(u,sg){return `
           <a href="tel:${VIEW_CONTACT.phone}"><i>📞</i>Gọi ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
           <button data-copyonly="${u.code}"><i>📋</i>Chép tin nhắn hỏi căn này</button></div></details>`}
         ${IS_SELLER||me.role==="admin"?`<button class="btn" data-send="${u.code}">📤 Gửi khách</button><details class="dd"><summary class="btn">Thao tác</summary><div class="dd-menu">
+          <a href="app.html?sua=${encodeURIComponent(u.id||"")}#sua"><i>✏️</i>Sửa căn này</a>
           <button data-share="copy" data-code="${u.code}"><i>📋</i>Chép bài đăng (đăng nhóm/FB)</button></div></details>`
         :`<details class="dd"><summary class="btn">↗ Chia sẻ</summary><div class="dd-menu">
           <button data-share="zalo" data-code="${u.code}"><i>💬</i>Chia sẻ qua Zalo</button>

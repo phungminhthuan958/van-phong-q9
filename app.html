@@ -440,7 +440,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261203i";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261203j";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -895,6 +895,12 @@ $("#unitForm").addEventListener("submit", async e => {
 });
 renderUnits();
 initMenus();
+// Từ giỏ 3D bấm "✏️ Sửa căn này" → app.html?sua=<id>: mở ngay khung sửa căn đó (anh dặn 3/12 13h53)
+{ const sid = new URLSearchParams(location.search).get("sua");
+  if (sid) { history.replaceState(null, "", location.pathname); const u = UNITS.find(x => String(x.id) === sid);
+    if (!u) toast("Không tìm thấy căn này trong giỏ hàng");
+    else if (canEdit && mine(u)) openForm(u);
+    else toast("Căn này do người khác nhập, chỉ Admin sửa được. Dùng Thao tác → Báo Admin."); } }
 watchSendButtons(document.body, b => { const id = b.closest("[data-u]")?.dataset.u ?? b.closest("tr")?.dataset.id; return UNITS.find(x => String(x.id) === String(id)); });
 /* ====== Báo "đã có nguồn hàng mới" cho mọi tài khoản con (chỉ Admin) ====== */
 $("#noticeBtn").hidden = !isAdmin || !!me.demo;
