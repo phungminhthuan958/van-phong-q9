@@ -443,7 +443,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204d";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204e";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -584,13 +584,13 @@ async function renderLevel(){
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
-   Trang này chỉ Admin/nhân viên/Sales/CTV vào được, khách và chủ nhà không thấy phí. */
+   Anh dặn 4/12: tài khoản nào cũng thấy (giỏ khách/chủ nhà bên index.html cũng ghi). Bài gửi khách không kèm phí. */
 let OWN = new Set();
 async function loadOwn(){ if (me.demo) { OWN = new Set(UNITS.filter((u,i) => i % 2 === 0).map(u => u.id)); return; } const { data } = await sb.rpc("own_units"); if (Array.isArray(data)) OWN = new Set(data.map(x => typeof x === "string" ? x : x.own_units)); }
 await loadOwn();
 const FEE_RULE = "Phí cho sales: chốt khách hoặc chốt hàng nhận <b>45%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận <b>50%</b>.";
 const feeOf = u => OWN.has(u.id) ? 50 : 45;
-const feeTag = u => `<span class="fee${feeOf(u) === 50 ? " hi" : ""}" title="${feeOf(u) === 50 ? "Hàng trực tiếp của Admin: sales nhận 50% phí" : "Sales nhận 45% phí"}">Sales nhận ${feeOf(u)}%</span>`;
+const feeTag = u => `<span class="fee${feeOf(u) === 50 ? " hi" : ""}" title="${feeOf(u) === 50 ? "Hàng trực tiếp của Admin: sales nhận 50% phí" : "Sales nhận 45% phí"}">Phí sales ${feeOf(u)}%</span>`;
 { const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen") === "1"; } catch {}
   if (!isAdmin && !seen) { box.innerHTML = `<div style="flex:1">💰 ${FEE_RULE}</div><button class="btn sm" type="button" id="feeOk">Đã hiểu</button>`; box.hidden = false;
     $("#feeOk").onclick = () => { box.hidden = true; try { localStorage.setItem("q9FeeSeen", "1"); } catch {} }; } }

@@ -1687,3 +1687,11 @@ language sql stable security definer set search_path = public as $$
     and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind = 'nhanvien')))
 $$;
 grant execute on function public.own_units() to authenticated;
+-- 44b. (04/12/2026) Anh dặn: tài khoản nào cũng thấy phí sales trên từng căn → mọi tài khoản đã duyệt gọi được own_units().
+create or replace function public.own_units() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select u.id from units u
+  where public.is_approved()
+    and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind = 'nhanvien')))
+$$;
+grant execute on function public.own_units() to authenticated;

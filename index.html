@@ -226,6 +226,7 @@ body.lite .views .chip[data-view]{display:none}
 html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulation}
 @media (max-width:860px){select,input{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+.fee{display:inline-block;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:500;white-space:nowrap}.fee.hi{border-color:var(--ok);color:var(--ok)}
 </style>
 </head>
 <body>
@@ -288,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261204d";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261204e";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -342,6 +343,11 @@ if(!me.demo&&(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"))s
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // giữ chỗ quá 30 phút → Còn hàng
 const RAW0 = IS_SAMPLE ? sampleUnits().map((u,i)=>({...u,id:"demo"+i,hot:i%3===0})) : (await loadUnits(HIDE_CODE)) || [];
 let UNITS = RAW0.filter(SHOW);
+/* Phí sales trên từng căn (anh dặn 4/12: tài khoản nào cũng thấy): hàng trực tiếp của Admin 50%, còn lại 45% (SQL mục 44) */
+let OWN = new Set();
+async function loadOwn(){ if (IS_SAMPLE) { OWN = new Set(RAW0.filter((u,i) => i % 2 === 0).map(u => u.id)); return; } if (!sb) return; const { data } = await sb.rpc("own_units"); if (Array.isArray(data)) OWN = new Set(data.map(x => typeof x === "string" ? x : x.own_units)); }
+await loadOwn();
+const feeOf = u => OWN.has(u.id) ? 50 : 45;
 let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng điện tử đếm tổng căn còn hàng
 
 /* ====== Giỏ hàng UI ====== */
@@ -438,6 +444,7 @@ function cardHtml(u,sg){return `
         <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor}</b></div>
         ${u.dir||u.view?`<div class="u-line">${u.dir?`BC <b>${u.dir}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${escA(u.view)}</b>`:""}</div>`:""}
         ${u.furnish?`<div class="u-line">🛋 ${escA(u.furnish)}</div>`:""}
+        <div class="u-line"><span class="fee${feeOf(u)===50?" hi":""}" title="${feeOf(u)===50?"Hàng trực tiếp của Admin: sales nhận 50% phí":"Sales chốt khách hoặc chốt hàng nhận 45% phí"}">Phí sales ${feeOf(u)}%</span></div>
       </div></div>
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
       <div class="u-act">
@@ -1562,7 +1569,7 @@ addEventListener("hashchange",openFromHash);
 let reloadT;
 async function reloadUnits(){
   const d=await loadUnits(HIDE_CODE); if(!d) return;
-  ALLU=d; UNITS=d.filter(SHOW); render(); drawScreen(); checkDeals(d);
+  ALLU=d; UNITS=d.filter(SHOW); await loadOwn(); render(); drawScreen(); checkDeals(d);
   if(state.active&&!UNITS.some(u=>u.code===state.active)){state.active="";highlight()}
 }
 if(sb&&!me.demo){
