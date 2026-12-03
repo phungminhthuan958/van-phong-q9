@@ -303,12 +303,12 @@ export async function shareUnit(u, contact, via, toast) {
    Điện thoại: mở bảng chia sẻ kèm ảnh + chữ → chọn Zalo → chọn khách → gửi.
    Máy tính: chép bài và tải ảnh về máy (dán bài + kéo ảnh vào Zalo). */
 // Thu nhỏ ảnh (cạnh dài ≤1600px, JPEG) để Zalo trên điện thoại nhận được
-async function shrinkImage(b, name) {
+async function shrinkImage(b, name, max = 1600) {
   try {
-    const bmp = await createImageBitmap(b), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(b), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
     c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
-    const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    const out = await new Promise(r => c.toBlob(r, "image/jpeg", max < 1600 ? 0.8 : 0.85));
     if (out) return new File([out], name + ".jpg", { type: "image/jpeg" });
   } catch {}
   return new File([b], name + "." + ((b.type.split("/")[1] || "jpg").replace("jpeg", "jpg")), { type: b.type || "image/jpeg" });
@@ -336,8 +336,9 @@ export function clientText(u, contact, pool = []) {
   const sims = similarUnits(u, pool);
   const simTxt = sims.length ? "\n\n✨ Gợi ý thêm " + sims.length + " căn tương tự:\n" + sims.map(x => `• ${zoneOf(x.zone).name} · Toà ${x.tower} · ${x.type} ${x.area}m²${x.dir ? " · BC " + x.dir : ""} · ${x.deal === "thue" ? "Thuê " : ""}${fmtPrice(x.price, x.deal)}`).join("\n") + "\n(Nhắn em để nhận ảnh các căn này)" : "";
   // Anh thử trang thu-zalo.html trên iPhone 3/12 8:57: "4 ảnh + bài đầy đủ + link" gửi được → mọi điện thoại đều kèm link
-  const link = sims.length ? "\n👉 Xem ảnh " + sims.length + " căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
-  return (postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, (m, tags) => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)") + "\n\n" + tags))
+  const link = sims.length ? "\n👉 Xem ảnh " + sims.length + " căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "_t" : "";
+  // Gửi khách: KHÔNG hashtag (chỉ cần cho bài đăng FB/nhóm), bài ngắn gọn để Zalo iPhone nhận ổn định
+  return (postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, () => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)")))
     .replace(/\n{2,}/g, "\n");   // Zalo iPhone báo "Có lỗi xảy ra" nếu bài có dòng trống kèm ảnh (anh thử 3/12 9:05: chỉ nút 10 "bỏ dòng trống" gửi được)
 }
 // Chuẩn bị sẵn ảnh (thu nhỏ) để bấm là mở bảng chia sẻ ngay (iPhone chỉ cho mở trong lúc bấm)
@@ -346,8 +347,8 @@ export function prepareSend(u) {
   if (!u) return Promise.resolve([]);
   const key = u.id || u.code;
   if (!PREP.has(key)) PREP.set(key, (async () => {
-    const urls = (u.photos || []).filter(Boolean).slice(0, 4), files = [];
-    for (const [i, url] of urls.entries()) { try { const b = await (await fetch(url)).blob(); files.push(await shrinkImage(b, `anh-${i + 1}`)); } catch {} }
+    const urls = (u.photos || []).filter(Boolean).slice(0, 3), files = [];   // Zalo iPhone hay lỗi khi nhận nhiều ảnh lớn: 3 ảnh, cạnh 1080px
+    for (const [i, url] of urls.entries()) { try { const b = await (await fetch(url)).blob(); files.push(await shrinkImage(b, `anh-${i + 1}`, 1080)); } catch {} }
     return files;
   })());
   return PREP.get(key);
@@ -585,7 +586,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203e";
+export const APP_VER = "20261203f";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

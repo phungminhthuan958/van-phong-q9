@@ -68,13 +68,13 @@ h2{font-size:16px;margin:22px 0 10px}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261203e";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261203f";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
 const vnPhone = s => { const d = digits(s); return d.startsWith("84") && d.length >= 11 ? "0" + d.slice(2) : d; };   // 84933… → 0933…
 // Link mới: ?id=<căn>_<người gửi>[_h] (không có "&" để Zalo iPhone nhận được); link cũ ?id=..&s=..&h=1 vẫn chạy
-const P = new URLSearchParams(location.search), IDP = (P.get("id") || "").split("_"), ID = IDP[0] || "", REF = P.get("s") || (IDP[1] && IDP[1] !== "h" ? IDP[1] : ""), HIDE = P.get("h") === "1" || IDP.includes("h");
+const P = new URLSearchParams(location.search), IDP = (P.get("id") || "").split("_"), ID = IDP[0] || "", REF = P.get("s") || (IDP[1] && IDP[1].length > 2 ? IDP[1] : ""), HIDE = P.get("h") === "1" || IDP.includes("h");
 const isUuid = s => /^[0-9a-f-]{36}$/i.test(s);
 let toastT; const toast = t => { const e = $("#toast"); e.textContent = t; e.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => e.hidden = true, 2600); };
 async function copy(t){ try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
@@ -131,7 +131,7 @@ function render(d){
   gal.addEventListener("click", e => { const im = e.target.closest("img"); if (im) openLb(photos, +im.dataset.i); });
   // Link "Xem thêm 3 căn tương tự" (anh dặn 3/12): bài + ảnh căn chính khách đã có trong Zalo → trang chỉ hiện căn tương tự
   const tt = document.getElementById("tuong-tu");
-  if (location.hash === "#tuong-tu" && tt) {
+  if ((location.hash === "#tuong-tu" || IDP.includes("t")) && tt) {
     const m = $("#main"), ct = m.querySelector(".contact");
     [...m.children].forEach(el => { if (el === tt) return; if (el.compareDocumentPosition(tt) & Node.DOCUMENT_POSITION_FOLLOWING) el.remove(); });
     tt.innerHTML = `${d.similar.length} căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span>`;
