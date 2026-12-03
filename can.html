@@ -68,7 +68,7 @@ h2{font-size:16px;margin:22px 0 10px}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261202r";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261202s";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -128,7 +128,16 @@ function render(d){
   const gal = $("#gal"), dots = [...document.querySelectorAll("#dots i")];
   gal.addEventListener("scroll", () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((x, k) => x.classList.toggle("on", k === i)); }, { passive: true });
   gal.addEventListener("click", e => { const im = e.target.closest("img"); if (im) openLb(photos, +im.dataset.i); });
-  if (location.hash === "#tuong-tu") setTimeout(() => document.getElementById("tuong-tu")?.scrollIntoView({ behavior: "smooth" }), 300);
+  // Link "Xem thêm 3 căn tương tự" (anh dặn 3/12): bài + ảnh căn chính khách đã có trong Zalo → trang chỉ hiện căn tương tự
+  const tt = document.getElementById("tuong-tu");
+  if (location.hash === "#tuong-tu" && tt) {
+    const m = $("#main"), ct = m.querySelector(".contact");
+    [...m.children].forEach(el => { if (el === tt) return; if (el.compareDocumentPosition(tt) & Node.DOCUMENT_POSITION_FOLLOWING) el.remove(); });
+    tt.innerHTML = `${d.similar.length} căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span>`;
+    tt.style.marginTop = "4px";
+    m.querySelector(".sims").after(ct);
+    window.scrollTo(0, 0);
+  }
 }
 function contactBar(c, u){
   const bar = $("#bar"); c = c || { name: "Admin", phone: CONTACT.phone, admin: true };
