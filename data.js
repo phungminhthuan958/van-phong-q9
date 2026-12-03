@@ -335,9 +335,7 @@ export function similarUnits(u, pool = [], n = 3) {
 export function clientText(u, contact, pool = []) {
   const sims = similarUnits(u, pool);
   const simTxt = sims.length ? "\n\n✨ Gợi ý thêm " + sims.length + " căn tương tự:\n" + sims.map(x => `• ${zoneOf(x.zone).name} · Toà ${x.tower} · ${x.type} ${x.area}m²${x.dir ? " · BC " + x.dir : ""} · ${x.deal === "thue" ? "Thuê " : ""}${fmtPrice(x.price, x.deal)}`).join("\n") + "\n(Nhắn em để nhận ảnh các căn này)" : "";
-  // Android: kèm link xem ảnh 3 căn tương tự. iPhone: Zalo báo "Có lỗi xảy ra" khi bài có link kèm ảnh (3/12) → chỉ ghi danh sách
-  const ios = typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-  const link = sims.length && !ios ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
+  const link = sims.length ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
   return postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, (m, tags) => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)") + "\n\n" + tags);
 }
 // Chuẩn bị sẵn ảnh (thu nhỏ) để bấm là mở bảng chia sẻ ngay (iPhone chỉ cho mở trong lúc bấm)
@@ -366,6 +364,14 @@ export async function sendToClient(u, contact, toast, pool = []) {
   if (phone && navigator.share) {
     const files = await prepareSend(u);   // thường đã có sẵn nên mở bảng chia sẻ ngay
     const data = files.length && navigator.canShare && navigator.canShare({ files, text }) ? { files, text } : { text };
+    // iPhone (anh chốt 3/12): Zalo lỗi khi ảnh + bài có link cùng lúc → gửi ẢNH trước, rồi nút lớn gửi tiếp BÀI + link
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (ios && data.files) {
+      const sendText = () => nextStep("📝 Bấm gửi tiếp BÀI + link cho khách", () => navigator.share({ text }).catch(() => {}));
+      try { await navigator.share({ files }); sendText(); }
+      catch (e) { if (e.name !== "AbortError") nextStep(`📷 Bấm gửi ${files.length} ẢNH cho khách`, () => navigator.share({ files }).then(sendText, () => {})); }
+      return;
+    }
     try { await navigator.share(data); return; }
     catch (e) {
       if (e.name === "AbortError") return;
