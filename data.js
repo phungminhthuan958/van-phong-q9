@@ -315,7 +315,7 @@ async function shrinkImage(b, name) {
 }
 
 export async function sendToClient(u, contact, toast) {
-  const text = shareText(u, contact, true), phone = onPhone();
+  const text = shareText(u, contact, HIDE_UNIT_CODE), phone = onPhone();   // anh dặn 3/12: bài gửi khách ĐỦ mã căn + tầng (CTV vẫn ẩn); 3 căn tương tự trên trang xem căn không mã
   const urls = (u.photos || []).filter(Boolean).slice(0, phone ? 4 : 5);
   toast(urls.length ? "Đang chuẩn bị ảnh…" : "Căn chưa có ảnh, chỉ gửi bài");
   const files = [];
@@ -333,7 +333,7 @@ export async function sendToClient(u, contact, toast) {
   }
   const ok = await copyText(text);
   files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
-  toast((ok ? "Đã chép bài (không mã căn)" : "Chưa chép được bài") + (files.length ? ` và tải ${files.length} ảnh về máy. Mở Zalo khách, dán bài rồi gửi kèm ảnh.` : ". Dán vào Zalo khách để gửi."));
+  toast((ok ? "Đã chép bài" : "Chưa chép được bài") + (files.length ? ` và tải ${files.length} ảnh về máy. Mở Zalo khách, dán bài rồi gửi kèm ảnh.` : ". Dán vào Zalo khách để gửi."));
 }
 
 /* ---------- Thanh thả xuống (menu) dùng chung ---------- */
