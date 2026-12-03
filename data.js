@@ -363,28 +363,20 @@ export function watchSendButtons(root, findUnit) {
 
 export async function sendToClient(u, contact, toast, pool = []) {
   const text = clientText(u, contact, pool), phone = onPhone();
-  // Điện thoại: KHÔNG chép bài trước khi chia sẻ (làm giống hệt nút 4 trang thử, đã gửi được trên iPhone)
+  // Điện thoại (anh chốt "cách 1", 3/12 9:21): 1 lần bấm → chép sẵn bài đầy đủ (mã căn + 3 căn tương tự + link) vào bộ nhớ,
+  // đồng thời mở bảng chia sẻ CHỈ có ảnh → gửi ảnh trong Zalo → giữ ô nhập → Dán → gửi bài. Mọi điện thoại, cả 2 trang.
   if (phone && navigator.share) {
-    const files = await prepareSend(u);   // thường đã có sẵn nên mở bảng chia sẻ ngay
-    const data = files.length && navigator.canShare && navigator.canShare({ files, text }) ? { files, text } : { text };
-    // iPhone: Zalo lúc được lúc lỗi khi nhận ảnh + chữ cùng lúc (thử cả buổi sáng 3/12) → cách CHẮC CHẮN:
-    // lần 1 chia sẻ ẢNH (luôn gửi được), web hiện nút lớn → lần 2 chia sẻ BÀI + link (chỉ chữ, luôn gửi được).
-    // iPhone không cho tự mở bảng chia sẻ lần 2 nếu không bấm, nên cần 1 lần bấm nút cam.
-    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-    if (ios && data.files) {
-      const step2 = () => nextStep("📝 Bấm gửi tiếp BÀI + link cho khách", () => navigator.share({ text }).catch(() => {}));
-      try { await navigator.share({ files }); step2(); }
-      catch (e) { if (e.name !== "AbortError") nextStep(`📷 Bấm gửi ${files.length} ẢNH cho khách`, () => navigator.share({ files }).then(step2, () => {})); }
-      return;
+    const okP = copyText(text);               // chép ngay trong lúc bấm (trình duyệt chỉ cho chép khi vừa bấm)
+    const files = await prepareSend(u);       // thường đã có sẵn nên mở bảng chia sẻ ngay
+    const ok = await okP;
+    const tip = ok ? "Đã chép bài. Gửi ảnh xong, giữ ô chat Zalo → Dán → Gửi." : "Chưa chép được bài, bấm Gửi khách lần nữa.";
+    if (!files.length || !(navigator.canShare && navigator.canShare({ files }))) {
+      try { await navigator.share({ text }); } catch {} return;   // căn chưa có ảnh: chia sẻ bài
     }
-    // Android: 1 lần bấm, ảnh + bài cùng lúc (đã chạy tốt)
-    try { await navigator.share(data); return; }
-    catch (e) {
-      if (e.name === "AbortError") return;
-      // ảnh chưa kịp chuẩn bị → điện thoại không cho mở: hiện 1 nút để bấm gửi lại (vẫn 1 lần, ảnh + bài)
-      nextStep("📤 Bấm để gửi ảnh + bài cho khách", () => navigator.share(data).catch(() => {}));
-      return;
-    }
+    toast(tip);
+    try { await navigator.share({ files }); toast(tip); }
+    catch (e) { if (e.name !== "AbortError") nextStep(`📷 Bấm gửi ${files.length} ảnh (bài đã chép sẵn)`, () => navigator.share({ files }).then(() => toast(tip), () => {})); }
+    return;
   }
   const ok = await copyText(text), files = await prepareSend(u);
   files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
@@ -596,7 +588,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203g";
+export const APP_VER = "20261203h";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
