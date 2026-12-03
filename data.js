@@ -367,7 +367,17 @@ export async function sendToClient(u, contact, toast, pool = []) {
   if (phone && navigator.share) {
     const files = await prepareSend(u);   // thường đã có sẵn nên mở bảng chia sẻ ngay
     const data = files.length && navigator.canShare && navigator.canShare({ files, text }) ? { files, text } : { text };
-    // Mọi điện thoại 1 lần bấm (anh chốt 3/12 8:47): ảnh + bài cùng lúc
+    // iPhone: Zalo lúc được lúc lỗi khi nhận ảnh + chữ cùng lúc (thử cả buổi sáng 3/12) → cách CHẮC CHẮN:
+    // lần 1 chia sẻ ẢNH (luôn gửi được), web hiện nút lớn → lần 2 chia sẻ BÀI + link (chỉ chữ, luôn gửi được).
+    // iPhone không cho tự mở bảng chia sẻ lần 2 nếu không bấm, nên cần 1 lần bấm nút cam.
+    const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (ios && data.files) {
+      const step2 = () => nextStep("📝 Bấm gửi tiếp BÀI + link cho khách", () => navigator.share({ text }).catch(() => {}));
+      try { await navigator.share({ files }); step2(); }
+      catch (e) { if (e.name !== "AbortError") nextStep(`📷 Bấm gửi ${files.length} ẢNH cho khách`, () => navigator.share({ files }).then(step2, () => {})); }
+      return;
+    }
+    // Android: 1 lần bấm, ảnh + bài cùng lúc (đã chạy tốt)
     try { await navigator.share(data); return; }
     catch (e) {
       if (e.name === "AbortError") return;
@@ -586,7 +596,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203f";
+export const APP_VER = "20261203g";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
