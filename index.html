@@ -152,6 +152,16 @@ details.dept .d-body{display:grid;gap:8px;padding:0 12px 12px}
 .d-tools{display:flex;gap:6px;padding:8px 12px 0;flex-wrap:wrap}
 .d-tools button[aria-pressed="true"]{border-color:var(--brass);color:var(--text)}
 .d-tools button{font:inherit;font-size:11.5px;color:var(--muted);background:none;border:1px solid var(--line);border-radius:6px;padding:3px 8px;cursor:pointer}
+.u-body{display:grid;grid-template-columns:38% 1fr;gap:10px;align-items:start}
+.u-pic{position:relative;aspect-ratio:1/1;border-radius:8px;overflow:hidden;cursor:zoom-in;background:var(--panel,#1b2530)}
+.u-pic img{width:100%;height:100%;object-fit:cover;display:block}
+.u-pic .more{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.7);color:#fff;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px}
+.u-pic.none{display:grid;place-items:center;font-size:12px;color:var(--muted);cursor:default;border:1px dashed var(--line)}
+.u-info{min-width:0;display:grid;gap:3px;align-content:start}
+.u-info .u-price{font-size:17px;margin:2px 0 3px}
+.u-info .u-price small{font-size:11.5px;color:var(--muted);font-weight:500}
+.u-line{font-size:12.5px;line-height:1.4;color:var(--muted)}
+.u-line b{color:var(--text);font-weight:500}
 .u-photos{position:relative;display:grid;grid-template-columns:2fr 1fr;gap:4px;height:132px;border-radius:8px;overflow:hidden;cursor:zoom-in}
 .u-photos.one{grid-template-columns:1fr}
 .u-photos img{width:100%;height:100%;object-fit:cover;display:block;min-height:0}
@@ -278,7 +288,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261203h";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261203i";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -362,6 +372,12 @@ TYPES.forEach(t=>$("#fType").insertAdjacentHTML("beforeend",`<option>${t.n}</opt
 $("#legend").hidden=true;$("#legend").innerHTML=`<span style="color:var(--muted)">Sa bàn theo mặt bằng tổng thể, tỉ lệ gần đúng</span>`+ZONES.map(z=>`<span><i style="background:#${z.color.toString(16).padStart(6,"0")}"></i>${z.name}</span>`).join("");
 
 const escA=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+// Thẻ căn: ảnh 1 bên, thông tin 1 bên (anh dặn 3/12 10h10: dễ xem, dễ nhận diện)
+function photoSide(u){
+  const p=(u.photos||[]).filter(Boolean);
+  if(!p.length) return `<div class="u-pic none">Chưa có ảnh</div>`;
+  return `<div class="u-pic" data-photos="${escA(u.code)}"><img src="${escA(p[0])}" alt="Ảnh căn ${escA(shownCode(u))}" loading="lazy">${p.length>1?`<span class="more">📷 ${p.length}</span>`:""}</div>`;
+}
 function photosHtml(u){
   const p=u.photos||[]; if(!p.length) return "";
   const img=(x,i)=>`<img src="${escA(x)}" alt="Ảnh căn ${escA(shownCode(u))} số ${i+1}" loading="lazy">`;
@@ -397,12 +413,14 @@ addEventListener("keydown",e=>{if(!LB)return;if(e.key==="Escape")closeAlbum();if
 function msgFor(u){return HIDE_CODE?`Chào anh/chị, em có khách quan tâm căn ở Toà ${u.tower} (${zoneOf(u.zone).name}, ${u.type}, ${u.area}m², ${fmtPrice(u.price,u.deal)}). Link căn: ${unitLink(u)}`:`Chào anh/chị, em quan tâm căn ${u.code} (${zoneOf(u.zone).name}, ${u.type}, ${u.area}m², ${fmtPrice(u.price,u.deal)}). Anh/chị tư vấn giúp em nhé.`}
 function cardHtml(u,sg){return `
     <article class="unit ${isDone(u.status)?"sold-out":""} ${state.active===u.code?"active":""}" data-code="${u.code}">
-      <div class="u-top"><div><div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div></div>
-        <div class="u-price">${u.deal==="thue"?"Cho thuê · ":""}${fmtPrice(u.price,u.deal)}</div></div>
+      <div class="u-body">${photoSide(u)}<div class="u-info">
+        <div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div>
+        <div class="u-price">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div>
+        <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor}</b></div>
+        ${u.dir||u.view?`<div class="u-line">${u.dir?`BC <b>${u.dir}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${escA(u.view)}</b>`:""}</div>`:""}
+        ${u.furnish?`<div class="u-line">🛋 ${escA(u.furnish)}</div>`:""}
+      </div></div>
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
-      ${photosHtml(u)}
-      <div class="u-meta"><span><b>${u.type}</b></span><span><b>${u.area}</b> m²</span><span>Tầng <b>${u.floor}</b></span>
-        ${u.dir?`<span>BC <b>${u.dir}</b></span>`:""}${u.view?`<span>View <b>${u.view}</b></span>`:""}${u.deal==="thue"?"":`<span>≈ <b>${Math.round(u.price*1000/u.area)}</b> tr/m²</span>`}${u.furnish?`<span>${u.furnish}</span>`:""}</div>
       <div class="u-act">
         <span class="st ${u.status}">${stOf(u.status,u.deal)}</span>${u.has_pass?`<span class="st ok" title="Có pass, xem nhà dễ dàng">🔑 Có pass</span>`:""}<span class="sp"></span>
         ${isDone(u.status)?"":`<details class="dd"><summary class="btn zalo">💬 Liên hệ</summary><div class="dd-menu">

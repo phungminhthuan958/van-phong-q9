@@ -106,6 +106,15 @@ main>section{min-width:0;display:grid;gap:14px}
   td{padding:0;border:none}
   td:first-child{flex-basis:100%;font-size:15px}
   td:last-child{flex-basis:100%}
+  /* Thẻ căn: ảnh 1 bên, thông tin 1 bên (anh dặn 3/12 10h10) */
+  #units tr[data-id]{display:grid;grid-template-columns:38% minmax(0,1fr);gap:4px 12px;align-items:start}
+  #units tr[data-id]>td{grid-column:2}
+  #units tr[data-id]>td.mpic{display:block;grid-column:1;grid-row:1/span 4}
+  #units tr[data-id]>td.minfo{display:grid;gap:2px;font-size:12.5px;line-height:1.4}
+  #units tr[data-id]>td.dk{display:none}
+  #units tr[data-id]>td:last-child{grid-column:1/-1}
+  #units tr[data-id] .thumb{display:none}
+
   td.num::after{content:" " attr(data-u)}
   td select{width:100%}
   .grid{grid-template-columns:1fr 1fr}
@@ -124,6 +133,14 @@ main>section{min-width:0;display:grid;gap:14px}
 .ph-paste:empty::before{content:"📋 Dán ảnh vào đây: bấm vào ô rồi Ctrl+V (điện thoại: giữ ngón tay → Dán). Hoặc kéo thả ảnh vào khung."}
 .ph-paste:focus{border-color:var(--brass);background:rgba(214,167,92,.06)}
 .photos-box.drag{border-color:var(--brass);background:rgba(214,167,92,.08)}
+td.mpic,td.minfo{display:none}
+.mpic{position:relative}
+.mpic img,.mpic .none{width:100%;aspect-ratio:1/1;object-fit:cover;border-radius:8px;display:block}
+.mpic .none{display:grid;place-items:center;font-size:12px;color:var(--muted);border:1px dashed var(--line)}
+.mpic span{position:absolute;right:5px;bottom:5px;background:rgba(0,0,0,.7);color:#fff;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:999px}
+.minfo .mp{font-weight:600;font-size:16px;color:var(--brass)}
+.minfo .mp small{font-size:11px;color:var(--muted);font-weight:500}
+.minfo b{color:var(--text);font-weight:500}
 .thumb{width:44px;height:34px;object-fit:cover;border-radius:5px;vertical-align:middle;margin-right:6px;border:1px solid var(--line)}
 .btn.star{color:var(--muted)}
 .btn.star.on{color:var(--ink);background:var(--brass);border-color:var(--brass);font-weight:600}
@@ -423,7 +440,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261203h";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261203i";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -604,11 +621,13 @@ function renderUnits(){
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
+    <td class="mpic">${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
     <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${u.pending?` <span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
-    <td>${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
-    <td>${esc(u.type)}</td><td class="num" data-u="m²">${u.area}</td><td class="num" data-u="">Tầng ${u.floor ?? "-"}</td>
-    <td>${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
-    <td class="price">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
+    <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor ?? "-"}</b></div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div></td>
+    <td class="dk">${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
+    <td class="dk">${esc(u.type)}</td><td class="num dk" data-u="m²">${u.area}</td><td class="num dk" data-u="">Tầng ${u.floor ?? "-"}</td>
+    <td class="dk">${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
+    <td class="price dk">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     <td class="khai">${khaiCell(u)}</td>
     <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}</td>
     <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài đủ thông tin + ảnh để gửi Zalo khách">📤 Gửi khách</button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
