@@ -440,7 +440,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261203j";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261203k";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -1082,7 +1082,7 @@ const inviteText = name => {
   // Xưng hô (anh dặn 2/12): xem lịch sử tin nhắn trước rồi mới chọn "Anh ơi"/"Chị ơi" (có thể kèm tên); mặc định "Anh ơi"
   return `${name || "Anh"} ơi, tuần này Minh Thuận Group có thêm căn giá tốt ở Grand Park:\n` +
     hot.map(u => `• ${zoneOf(u.zone).name} · Toà ${u.tower} · ${u.type} ${u.area}m² · ${fmtPrice(u.price, u.deal)}\n  Xem ảnh: ${unitLink(u, true)}`).join("\n") +
-    `\nXem đủ giỏ hàng: ${new URL("login.html", "https://phungminhthuan958.github.io/van-phong-q9/").href}\nCần hỗ trợ nhắn Admin ${CONTACT.phone} (Zalo).`;
+    `\nXem đủ giỏ hàng: ${new URL("login.html", "https://mtgroupq9.com/").href}\nCần hỗ trợ nhắn Admin ${CONTACT.phone} (Zalo).`;
 };
 async function loadIdle(){
   if (me.demo) IDLE = [{ id:"x1", full_name:"Trần Thị B", phone:"0912345678", kind:"khach", last_seen:null, nudged_at:null, days_left:23 }];

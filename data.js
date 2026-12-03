@@ -260,12 +260,12 @@ function parseRest(raw, b, rent, tower, zone, num){
 let SHARE_REF = "", HIDE_UNIT_CODE = false;
 export function setShareRef(id) { SHARE_REF = id || ""; }
 // Link giới thiệu chung của Sales/CTV: khách mở link sẽ vào thẳng trang Đăng ký, đăng ký xong tự gắn với người giới thiệu
-export const refLink = id => new URL("login.html", location.href.startsWith("http") ? location.href : "https://phungminhthuan958.github.io/van-phong-q9/").href + "?s=" + encodeURIComponent(id) + "&dk=1";
+export const refLink = id => new URL("login.html", location.href.startsWith("http") ? location.href : "https://mtgroupq9.com/").href + "?s=" + encodeURIComponent(id) + "&dk=1";
 // Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
 export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
 export function unitLink(u, hide = false) {
-  const base = location.href.startsWith("http") ? location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "") : "https://phungminhthuan958.github.io/van-phong-q9/";
+  const base = location.href.startsWith("http") ? location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "") : "https://mtgroupq9.com/";
   // Trang xem căn KHÔNG cần đăng nhập (anh duyệt 2/12): hiện liên hệ của người gửi (s), h=1 thì ẩn mã căn + tầng
   if (/^[0-9a-f-]{36}$/i.test(u.id || "")) return base + "can.html?id=" + u.id + (SHARE_REF ? "_" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "_h" : "");   // không dùng "&" trong link: Zalo iPhone bỏ chữ khi bài kèm ảnh có link chứa "&" (3/12)
   return base + "index.html" + (SHARE_REF ? "?s=" + encodeURIComponent(SHARE_REF) : "") + (HIDE_UNIT_CODE || hide ? "#u=" + encodeURIComponent(u.id) : "#can=" + encodeURIComponent(u.code));
@@ -588,7 +588,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203j";
+export const APP_VER = "20261203k";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
