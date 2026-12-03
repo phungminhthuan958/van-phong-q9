@@ -217,7 +217,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .f.wide{grid-column:span 2}
 @media (max-width:640px){.f.wide{grid-column:auto}.g2 .f.wide{grid-column:1/-1}}
 .vw-acts{display:flex;flex-wrap:wrap;gap:8px}
-.fee{display:inline-block;margin-top:3px;padding:1px 7px;border-radius:9px;border:1px solid var(--line);color:var(--muted);font-size:11.5px;font-weight:500;white-space:nowrap}.fee.hi{border-color:var(--ok);color:var(--ok)}
+.fee{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:10px;background:#d9a85b;color:#1a1305;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 0 0 1px rgba(217,168,91,.5),0 2px 8px rgba(217,168,91,.25)}.fee::before{content:"💰 "}.fee.hi{background:#3fbf7f;color:#04140b;box-shadow:0 0 0 1px rgba(63,191,127,.5),0 2px 8px rgba(63,191,127,.25)}
 </style>
 </head>
 <body>
@@ -454,7 +454,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204i";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204j";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
