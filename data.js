@@ -335,9 +335,8 @@ export function similarUnits(u, pool = [], n = 3) {
 export function clientText(u, contact, pool = []) {
   const sims = similarUnits(u, pool);
   const simTxt = sims.length ? "\n\n✨ Gợi ý thêm " + sims.length + " căn tương tự:\n" + sims.map(x => `• ${zoneOf(x.zone).name} · Toà ${x.tower} · ${x.type} ${x.area}m²${x.dir ? " · BC " + x.dir : ""} · ${x.deal === "thue" ? "Thuê " : ""}${fmtPrice(x.price, x.deal)}`).join("\n") + "\n(Nhắn em để nhận ảnh các căn này)" : "";
-  // iPhone: Zalo báo "Có lỗi xảy ra" khi nhận ảnh + bài có link cùng lúc (video anh 3/12 8:46); bỏ link thì gửi 1 lần được (8:41)
-  const ios = typeof navigator !== "undefined" && (/iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
-  const link = sims.length && !ios ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
+  // Anh thử trang thu-zalo.html trên iPhone 3/12 8:57: "4 ảnh + bài đầy đủ + link" gửi được → mọi điện thoại đều kèm link
+  const link = sims.length ? "\n👉 Xem ảnh 3 căn tương tự: " + unitLink(u, HIDE_UNIT_CODE) + "#tuong-tu" : "";
   return postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, (m, tags) => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)") + "\n\n" + tags);
 }
 // Chuẩn bị sẵn ảnh (thu nhỏ) để bấm là mở bảng chia sẻ ngay (iPhone chỉ cho mở trong lúc bấm)
@@ -347,7 +346,7 @@ export function prepareSend(u) {
   const key = u.id || u.code;
   if (!PREP.has(key)) PREP.set(key, (async () => {
     const urls = (u.photos || []).filter(Boolean).slice(0, 4), files = [];
-    for (const [i, url] of urls.entries()) { try { const b = await (await fetch(url)).blob(); files.push(await shrinkImage(b, `can-${u.tower}-${i + 1}`)); } catch {} }
+    for (const [i, url] of urls.entries()) { try { const b = await (await fetch(url)).blob(); files.push(await shrinkImage(b, `anh-${i + 1}`)); } catch {} }
     return files;
   })());
   return PREP.get(key);
@@ -362,7 +361,7 @@ export function watchSendButtons(root, findUnit) {
 
 export async function sendToClient(u, contact, toast, pool = []) {
   const text = clientText(u, contact, pool), phone = onPhone();
-  const ok = await copyText(text);
+  // Điện thoại: KHÔNG chép bài trước khi chia sẻ (làm giống hệt nút 4 trang thử, đã gửi được trên iPhone)
   if (phone && navigator.share) {
     const files = await prepareSend(u);   // thường đã có sẵn nên mở bảng chia sẻ ngay
     const data = files.length && navigator.canShare && navigator.canShare({ files, text }) ? { files, text } : { text };
@@ -375,7 +374,7 @@ export async function sendToClient(u, contact, toast, pool = []) {
       return;
     }
   }
-  const files = await prepareSend(u);
+  const ok = await copyText(text), files = await prepareSend(u);
   files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
   toast((ok ? "Đã chép bài" : "Chưa chép được bài") + (files.length ? ` và tải ${files.length} ảnh về máy. Mở Zalo khách, dán bài rồi gửi kèm ảnh.` : ". Dán vào Zalo khách để gửi."));
 }
@@ -585,7 +584,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261203a";
+export const APP_VER = "20261203b";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
