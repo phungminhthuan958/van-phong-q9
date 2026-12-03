@@ -302,17 +302,34 @@ export async function shareUnit(u, contact, via, toast) {
 /* ---------- Nút "📤 Gửi khách" (anh duyệt 2/12): 1 chạm = bài KHÔNG mã căn + link xem ảnh + 3–5 ảnh ----------
    Điện thoại: mở bảng chia sẻ kèm ảnh + chữ → chọn Zalo → chọn khách → gửi.
    Máy tính: chép bài và tải ảnh về máy (dán bài + kéo ảnh vào Zalo). */
+// Thu nhỏ ảnh (cạnh dài ≤1600px, JPEG) để Zalo trên điện thoại nhận được
+async function shrinkImage(b, name) {
+  try {
+    const bmp = await createImageBitmap(b), k = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, "image/jpeg", 0.85));
+    if (out) return new File([out], name + ".jpg", { type: "image/jpeg" });
+  } catch {}
+  return new File([b], name + "." + ((b.type.split("/")[1] || "jpg").replace("jpeg", "jpg")), { type: b.type || "image/jpeg" });
+}
+
 export async function sendToClient(u, contact, toast) {
-  const text = shareText(u, contact, true), urls = (u.photos || []).filter(Boolean).slice(0, 5);
+  const text = shareText(u, contact, true), phone = onPhone();
+  const urls = (u.photos || []).filter(Boolean).slice(0, phone ? 4 : 5);
   toast(urls.length ? "Đang chuẩn bị ảnh…" : "Căn chưa có ảnh, chỉ gửi bài");
   const files = [];
   for (const [i, url] of urls.entries()) {
-    try { const b = await (await fetch(url)).blob(); files.push(new File([b], `can-${u.tower}-${i + 1}.${(b.type.split("/")[1] || "jpg").replace("jpeg", "jpg")}`, { type: b.type || "image/jpeg" })); } catch {}
+    try { const b = await (await fetch(url)).blob(); files.push(await shrinkImage(b, `can-${u.tower}-${i + 1}`)); } catch {}
   }
-  if (onPhone() && navigator.canShare && files.length && navigator.canShare({ files })) {
-    await copyText(text);
-    try { await navigator.share({ files, text }); toast("Bài đã chép sẵn. Nếu Zalo không hiện chữ, giữ ô nhập và Dán."); return; }
-    catch (e) { if (e.name === "AbortError") return; }
+  if (phone && navigator.share) {
+    const ok = await copyText(text);
+    // Zalo trên iPhone báo lỗi khi nhận cùng lúc ảnh + chữ: chỉ chia sẻ ảnh, bài đã chép sẵn để dán
+    if (files.length && navigator.canShare && navigator.canShare({ files })) {
+      try { await navigator.share({ files }); toast((ok ? "Đã chép bài sẵn. " : "") + "Gửi ảnh xong, giữ ô chat Zalo → Dán để gửi bài."); return; }
+      catch (e) { if (e.name === "AbortError") { toast(ok ? "Bài đã chép sẵn, dán vào Zalo khách." : "Đã huỷ"); return; } }
+    }
+    try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; }
   }
   const ok = await copyText(text);
   files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
