@@ -328,7 +328,9 @@ export async function sendToClient(u, contact, toast) {
     const ok = await copyText(text);
     // Zalo trên iPhone báo lỗi khi nhận cùng lúc ảnh + chữ: chỉ chia sẻ ảnh, bài đã chép sẵn để dán
     if (files.length && navigator.canShare && navigator.canShare({ files })) {
-      try { await navigator.share({ files }); toast((ok ? "Đã chép bài sẵn. " : "") + "Gửi ảnh xong, giữ ô chat Zalo → Dán để gửi bài."); return; }
+      // Android: Zalo nhận ảnh + bài cùng lúc (anh thử 3/12 7:57 OK). iPhone: Zalo báo lỗi nếu kèm chữ → chỉ ảnh, bài dán sau
+      const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+      try { await navigator.share(ios ? { files } : { files, text }); toast(ios ? (ok ? "Đã chép bài sẵn. " : "") + "Gửi ảnh xong, giữ ô chat Zalo → Dán để gửi bài." : "Đã gửi ảnh + bài. Nếu Zalo không hiện chữ, giữ ô chat → Dán."); return; }
       catch (e) { if (e.name === "AbortError") { toast(ok ? "Bài đã chép sẵn, dán vào Zalo khách." : "Đã huỷ"); return; } }
     }
     try { await navigator.share({ text }); return; } catch (e) { if (e.name === "AbortError") return; }
