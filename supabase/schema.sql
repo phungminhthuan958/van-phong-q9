@@ -2036,3 +2036,59 @@ create policy "unit_private_holder_update" on public.unit_private for update
   using (exists (select 1 from units u where u.id = unit_id and u.holder_id = auth.uid()))
   with check (exists (select 1 from units u where u.id = unit_id and u.holder_id = auth.uid()));
 select 'ok 51';
+-- 52. (4/12 23h, anh duyệt) Mục Khách = SỔ DUY NHẤT cho khách/chủ từ Zalo, FB, TikTok: nhu cầu, ai chăm, lần nhắn cuối,
+--     việc tiếp theo, ngày hẹn, cần anh gọi + LỊCH SỬ TRÒ CHUYỆN từng người (anh dặn "nên có lịch sử trò chuyện").
+alter table public.leads add column if not exists next_step text;          -- việc tiếp theo
+alter table public.leads add column if not exists due_at timestamptz;      -- hẹn ngày nào (xem nhà / gọi lại)
+alter table public.leads add column if not exists call_me boolean not null default false;   -- cần anh gọi
+create table if not exists public.lead_msgs (
+  id bigint generated always as identity primary key,
+  lead_id uuid not null references public.leads(id) on delete cascade,
+  at timestamptz not null default now(),
+  dir text not null default 'in' check (dir in ('in','out','note')),   -- in: họ nhắn · out: mình nhắn · note: ghi chú
+  channel text,                                                         -- zalo / facebook / tiktok / goi / web
+  body text not null check (length(body) <= 2000),
+  ext text,                                                             -- mã tin gốc (chống ghi trùng khi đọc lại)
+  by uuid references auth.users(id) on delete set null default auth.uid());
+create index if not exists lead_msgs_lead on public.lead_msgs(lead_id, at desc);
+create unique index if not exists lead_msgs_ext on public.lead_msgs(lead_id, ext) where ext is not null;
+alter table public.lead_msgs enable row level security;
+drop policy if exists lead_msgs_all on public.lead_msgs;
+create policy lead_msgs_all on public.lead_msgs for all using (public.can_work_leads()) with check (public.can_work_leads());
+grant select, insert, update, delete on public.lead_msgs to authenticated;
+create or replace function public.lead_msgs_touch() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.dir in ('in','out') then update leads set contacted_at = greatest(coalesce(contacted_at, new.at), new.at) where id = new.lead_id; end if;
+  return new;
+end $$;
+drop trigger if exists lead_msgs_touch on public.lead_msgs;
+create trigger lead_msgs_touch after insert on public.lead_msgs for each row execute function public.lead_msgs_touch();
+-- Lịch trên máy / phòng ban ghi 1 lần: tìm người theo SĐT (chưa có thì tạo), cập nhật các ô gửi kèm, ghi tin vào lịch sử.
+-- p: {phone, name, who, dept, source, need, next_step, due_at, status, assignee, call_me, msgs:[{dir, body, at, channel, ext}]}
+create or replace function public.lead_log(p jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare lid uuid; m jsonb; ph text := regexp_replace(coalesce(p->>'phone',''), '[^0-9+]', '', 'g');
+begin
+  if not public.can_work_leads() then raise exception 'Không có quyền'; end if;
+  if length(public.norm_phone(ph)) < 9 then raise exception 'SĐT chưa đúng'; end if;
+  select id into lid from leads where public.norm_phone(phone) = public.norm_phone(ph) limit 1;
+  if lid is null then
+    insert into leads(phone, name, who, dept, source, need, status) values (ph, p->>'name', coalesce(p->>'who','khach'), p->>'dept', p->>'source', p->>'need', coalesce(p->>'status','moi'))
+    returning id into lid;
+  end if;
+  update leads set
+    name = coalesce(nullif(p->>'name',''), name), need = coalesce(nullif(p->>'need',''), need), source = coalesce(source, nullif(p->>'source','')),
+    dept = coalesce(dept, nullif(p->>'dept','')), next_step = case when p ? 'next_step' then nullif(p->>'next_step','') else next_step end,
+    due_at = case when p ? 'due_at' then nullif(p->>'due_at','')::timestamptz else due_at end,
+    status = coalesce(nullif(p->>'status',''), status), assignee = coalesce(nullif(p->>'assignee',''), assignee),
+    call_me = case when p ? 'call_me' then (p->>'call_me')::boolean else call_me end
+  where id = lid;
+  for m in select * from jsonb_array_elements(coalesce(p->'msgs','[]'::jsonb)) loop
+    insert into lead_msgs(lead_id, at, dir, channel, body, ext)
+    values (lid, coalesce(nullif(m->>'at','')::timestamptz, now()), coalesce(nullif(m->>'dir',''),'in'), coalesce(m->>'channel', p->>'channel'), left(m->>'body', 2000), m->>'ext')
+    on conflict (lead_id, ext) where ext is not null do nothing;
+  end loop;
+  return lid;
+end $$;
+grant execute on function public.lead_log(jsonb) to authenticated;
+select 'ok 52';

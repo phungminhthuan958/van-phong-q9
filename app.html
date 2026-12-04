@@ -185,7 +185,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sg-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:700px){.sg{grid-template-columns:auto minmax(0,1fr)}.sg-a{grid-column:1/-1;justify-content:flex-start}}
 .quick{border:1px dashed rgba(214,167,92,.6);background:rgba(214,167,92,.06);border-radius:10px;padding:8px 12px}
-.quick{position:sticky;top:-12px;z-index:5;background:linear-gradient(rgba(214,167,92,.08),rgba(214,167,92,.08)),var(--panel);box-shadow:0 6px 12px -6px rgba(0,0,0,.6)}.qk-h{font-size:13px;color:#f0cf98;font-weight:600}.howto{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}.howto>summary{cursor:pointer;font-weight:600;color:#9fc6ff}.howto ol{margin:8px 0 2px;padding-left:20px;display:grid;gap:6px;line-height:1.45}
+.quick{position:sticky;top:-12px;z-index:5;background:linear-gradient(rgba(214,167,92,.08),rgba(214,167,92,.08)),var(--panel);box-shadow:0 6px 12px -6px rgba(0,0,0,.6)}.qk-h{font-size:13px;color:#f0cf98;font-weight:600}.lh-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:4px}.lcall{font-size:12px;display:inline-flex;gap:4px;align-items:center;white-space:nowrap}.lh-list{display:grid;gap:8px;max-height:52vh;overflow:auto;margin:10px 0;padding:4px}.lh-m{border:1px solid var(--line);border-radius:10px;padding:8px 10px;max-width:88%}.lh-m.out{justify-self:end;background:rgba(63,191,127,.12)}.lh-m.note{justify-self:center;background:rgba(214,167,92,.1);font-style:italic}.lh-meta{font-size:11.5px;opacity:.7;margin-bottom:2px}.lh-form{display:grid;grid-template-columns:1fr 1fr;gap:6px}.lh-form textarea{grid-column:1/-1}.lh-form button{grid-column:1/-1}.howto{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}.howto>summary{cursor:pointer;font-weight:600;color:#9fc6ff}.howto ol{margin:8px 0 2px;padding-left:20px;display:grid;gap:6px;line-height:1.45}
 .quick textarea{margin-top:6px;resize:vertical;width:100%;box-sizing:border-box}
 /* Ô nhập/sửa căn: bảng nổi gọn, đầu và nút Lưu luôn thấy (điện thoại: toàn màn hình) */
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
@@ -409,11 +409,13 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <label class="f">Phòng đưa về<select id="l_dept"><option value="">-</option></select></label>
         <label class="f">Ai chăm<input id="l_assignee" placeholder="Tên người chăm"></label>
         <label class="f">Ghi chú<input id="l_note"></label>
+        <label class="f">Việc tiếp theo<input id="l_next" placeholder="VD: gửi 3 căn 2PN, gọi lại"></label>
+        <label class="f">Hẹn ngày<input id="l_due" type="datetime-local"></label>
       </div>
       <div class="acts"><button class="btn primary" type="submit">Thêm</button></div>
     </form>
     <div class="tablewrap"><table>
-      <thead><tr><th>SĐT · Tên</th><th>Là</th><th>Phòng · Nguồn</th><th>Nhu cầu · Ghi chú</th><th>Trạng thái</th><th>Ai chăm</th><th>Nhắn lần cuối</th></tr></thead>
+      <thead><tr><th>SĐT · Tên</th><th>Là</th><th>Phòng · Nguồn</th><th>Nhu cầu · Ghi chú</th><th>Trạng thái</th><th>Ai chăm</th><th>Việc tiếp theo · Hẹn</th><th>Nhắn lần cuối</th></tr></thead>
       <tbody id="leads"></tbody>
     </table></div>
   </section>
@@ -468,7 +470,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204y";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261205a";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -1457,23 +1459,31 @@ function renderLeads(){
   $("#leadKpi").innerHTML = [["", "Tổng số", LEADS.length], ["new", "Mới hôm nay", LEADS.filter(l=>vnDay(l.created_at)===today).length, "good"], ["moi", "Chưa nhắn", cnt("moi"), cnt("moi")?"warn":""], ["co_nhu_cau", "Có nhu cầu", cnt("co_nhu_cau")], ["hen_xem", "Hẹn xem nhà", cnt("hen_xem"), "good"], ["da_chot", "Đã chốt", cnt("da_chot"), "good"]]
     .map(([k,l,n,c])=>`<button class="kpi ${c||""}" type="button" data-lk="${k}"><b>${n}</b><span>${l}</span></button>`).join("");
   $("#leads").innerHTML = LEADS.filter(l=>(!q||(l.phone+" "+(l.name||"")+" "+(l.need||"")+" "+(l.assignee||"")).toLowerCase().includes(q))&&(!w||l.who===w)&&(!s||l.status===s)&&(!dp||l.dept===dp)).map(l=>`<tr data-id="${esc(l.id)}">
-    <td><b>${esc(l.phone)}</b><div class="muted" style="font-size:12px">${esc(l.name||"")}</div></td>
+    <td><b>${esc(l.phone)}</b><div class="muted" style="font-size:12px">${esc(l.name||"")}</div><div class="lh-acts"><button class="btn sm" type="button" data-lh>💬 Lịch sử</button><label class="lcall" title="Hiện ở Việc anh cần làm"><input type="checkbox" data-call ${l.call_me?"checked":""}> 📞 Cần anh gọi</label></div></td>
     <td>${esc(LWHO[l.who]||l.who)}</td><td>${esc(deptOf(l.dept)?.name||"-")}<div class="muted" style="font-size:12px">${esc(l.source||"")}</div></td>
     <td>${esc(l.need||"-")}${l.note?`<div class="muted" style="font-size:12px">${esc(l.note)}</div>`:""}${leadMatch(l)}</td>
     <td><select data-lst>${Object.entries(LST).map(([k,v])=>opt(k,v,l.status)).join("")}</select></td>
     <td><input class="assignee" data-as value="${esc(l.assignee||"")}" placeholder="Ai chăm"></td>
+    <td><input class="assignee" data-ns value="${esc(l.next_step||"")}" placeholder="Việc tiếp theo"><input type="datetime-local" data-due value="${l.due_at?toLocalDT(l.due_at):""}" style="margin-top:4px" aria-label="Hẹn ngày">${l.due_at&&new Date(l.due_at)<Date.now()&&!["da_chot","khong_nhu_cau"].includes(l.status)?`<div style="color:#e2574c;font-size:12px">⏰ Đã tới hẹn</div>`:""}</td>
     <td class="muted">${l.contacted_at?new Date(l.contacted_at).toLocaleString("vi-VN",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"-"}</td></tr>`).join("")
-    || `<tr><td colspan="7" class="empty">Chưa có số nào phù hợp.</td></tr>`;
+    || `<tr><td colspan="8" class="empty">Chưa có số nào phù hợp.</td></tr>`;
 }
 ["#lq","#lWho","#lStatus","#lDept"].forEach(s=>$(s).addEventListener("input",renderLeads));
 $("#leadKpi").addEventListener("click", e => { const k = e.target.closest("[data-lk]")?.dataset.lk; if (k === undefined) return; $("#lStatus").value = k === "new" ? "" : k; renderLeads(); });
 $("#leads").addEventListener("click", async e => {
+  const hb = e.target.closest("[data-lh]"); if (hb) return openLeadHist(LEADS.find(x => String(x.id) === hb.closest("tr").dataset.id));
   const b = e.target.closest("[data-lu],[data-lcopy]"); if (!b) return;
   if (b.dataset.lu) { const u = UNITS.find(x => String(x.id) === b.dataset.lu); if (u) openView(u); return; }
   const list = LMATCH[b.dataset.lcopy] || [];
   toast(await copyText(list.map(u => shareText(u, SHARE_CONTACT, !!HIDE)).join("\n\n— — —\n\n")) ? `Đã chép ${list.length} căn kèm link xem ảnh, dán gửi khách` : "Trình duyệt chặn chép, bạn thử lại");
 });
 $("#leads").addEventListener("change", async e => {
+  if (e.target.matches("[data-ns],[data-due],[data-call]")) {
+    const id = e.target.closest("tr").dataset.id, l = LEADS.find(x=>String(x.id)===id);
+    const patch = e.target.hasAttribute("data-ns") ? { next_step: e.target.value.trim() || null } : e.target.hasAttribute("data-due") ? { due_at: e.target.value ? new Date(e.target.value).toISOString() : null } : { call_me: e.target.checked };
+    if (!me.demo) { const { error } = await sb.from("leads").update(patch).eq("id", id); if (error) return toast("Không lưu được: "+error.message); }
+    Object.assign(l, patch); renderLeads(); return toast("Đã lưu " + (l.name || l.phone));
+  }
   if (e.target.hasAttribute("data-as")) {
     const id = e.target.closest("tr").dataset.id, l = LEADS.find(x=>String(x.id)===id), assignee = e.target.value.trim() || null;
     if (!me.demo) { const { error } = await sb.from("leads").update({ assignee }).eq("id", id); if (error) { e.target.value = l.assignee||""; return toast("Không lưu được: "+error.message); } }
@@ -1486,13 +1496,39 @@ $("#leads").addEventListener("change", async e => {
 });
 $("#leadForm").addEventListener("submit", async e => {
   e.preventDefault();
-  const row = { phone: $("#l_phone").value.replace(/[^\d+]/g,""), name: $("#l_name").value.trim()||null, who: $("#l_who").value, source: $("#l_source").value.trim()||null, need: $("#l_need").value.trim()||null, dept: $("#l_dept").value||null, assignee: $("#l_assignee").value.trim()||null, note: $("#l_note").value.trim()||null };
+  const row = { phone: $("#l_phone").value.replace(/[^\d+]/g,""), name: $("#l_name").value.trim()||null, who: $("#l_who").value, source: $("#l_source").value.trim()||null, need: $("#l_need").value.trim()||null, dept: $("#l_dept").value||null, assignee: $("#l_assignee").value.trim()||null, note: $("#l_note").value.trim()||null, next_step: $("#l_next").value.trim()||null, due_at: $("#l_due").value ? new Date($("#l_due").value).toISOString() : null };
   if (row.phone.length < 9) return toast("SĐT chưa đúng");
   if (me.demo) LEADS.unshift({ ...row, id:"l"+Date.now(), status:"moi", created_at:new Date().toISOString() });
   else { const { error } = await sb.from("leads").insert(row); if (error) return toast(error.code==="23505" ? "Số này đã có trong danh sách" : "Không lưu được: "+error.message); await loadLeads(); }
   e.target.reset(); $("#l_dept").value = me.dept || ""; renderLeads(); toast("Đã thêm "+row.phone);
 });
 if (canLeads) loadLeads();
+/* Lịch sử trò chuyện từng khách / chủ (anh duyệt 4/12 23h): lịch trên máy ghi bằng rpc lead_log, người ghi tay ở đây */
+function toLocalDT(d){ const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 16); }
+const LDIR = { in:"Họ nhắn", out:"Mình nhắn", note:"Ghi chú" }, LCH = { zalo:"Zalo", facebook:"Facebook", tiktok:"TikTok", goi:"Gọi điện", web:"Web" };
+document.body.insertAdjacentHTML("beforeend", `<dialog class="view" id="lhDlg" style="max-width:560px"><div class="vw-head"><h3 id="lhTitle">Lịch sử trò chuyện</h3><button class="btn sm" type="button" id="lhClose">Đóng ✕</button></div>
+  <div class="vw-body"><div id="lhInfo" class="muted" style="font-size:13px"></div><div id="lhList" class="lh-list"></div>
+  <form id="lhForm" class="lh-form"><select id="lhDir">${Object.entries(LDIR).map(([k,v])=>opt(k,v)).join("")}</select><select id="lhCh">${Object.entries(LCH).map(([k,v])=>opt(k,v)).join("")}</select>
+  <textarea id="lhBody" rows="2" required maxlength="2000" placeholder="Ghi nội dung tin nhắn / cuộc gọi…"></textarea><button class="btn primary sm" type="submit">＋ Ghi vào lịch sử</button></form></div></dialog>`);
+let LH = null;
+async function openLeadHist(l){
+  if (!l) return; LH = l; $("#lhTitle").textContent = "💬 " + (l.name || l.phone);
+  $("#lhInfo").innerHTML = [l.phone, LWHO[l.who] || l.who, l.need, l.assignee ? l.assignee + " chăm" : "", l.next_step ? "Tiếp theo: " + l.next_step : "", l.due_at ? "Hẹn " + new Date(l.due_at).toLocaleString("vi-VN", { hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" }) : ""].filter(Boolean).map(esc).join(" · ");
+  $("#lhList").innerHTML = `<div class="muted">Đang tải…</div>`; $("#lhDlg").showModal();
+  let rows = [];
+  if (me.demo) rows = l._msgs || (l._msgs = [{ at:new Date(Date.now()-864e5).toISOString(), dir:"in", channel:"zalo", body:"Chào em, còn căn 2PN+ Lumière nhà trống không?" }, { at:new Date().toISOString(), dir:"out", channel:"zalo", body:"Dạ còn anh, em gửi anh ảnh + giá nhé 🍀" }]);
+  else { const { data, error } = await sb.from("lead_msgs").select("*").eq("lead_id", l.id).order("at", { ascending:true }).limit(300); if (error) { $("#lhList").innerHTML = `<div class="muted">Chưa tải được: ${esc(error.message)}</div>`; return; } rows = data; }
+  $("#lhList").innerHTML = rows.length ? rows.map(m => `<div class="lh-m ${m.dir}"><div class="lh-meta">${esc(LDIR[m.dir]||m.dir)}${m.channel ? " · " + esc(LCH[m.channel] || m.channel) : ""} · ${new Date(m.at).toLocaleString("vi-VN",{ hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" })}</div><div style="white-space:pre-wrap">${esc(m.body)}</div></div>`).join("") : `<div class="muted">Chưa có tin nào. Lịch Zalo/FB sẽ tự ghi khi nhắn, hoặc ghi tay bên dưới.</div>`;
+  const box = $("#lhList"); box.scrollTop = box.scrollHeight;
+}
+$("#lhClose").addEventListener("click", () => $("#lhDlg").close());
+$("#lhForm").addEventListener("submit", async e => {
+  e.preventDefault(); if (!LH) return; const body = $("#lhBody").value.trim(); if (!body) return;
+  const row = { lead_id: LH.id, dir: $("#lhDir").value, channel: $("#lhCh").value, body };
+  if (me.demo) (LH._msgs = LH._msgs || []).push({ ...row, at: new Date().toISOString() });
+  else { const { error } = await sb.from("lead_msgs").insert(row); if (error) return toast("Không lưu được: " + error.message); if (row.dir !== "note") LH.contacted_at = new Date().toISOString(); }
+  $("#lhBody").value = ""; openLeadHist(LH); renderLeads();
+});
 
 
 /* ---------- Hỏi lại còn/hết: căn nào tới hạn, hỏi ai, ghi kết quả ---------- */
@@ -1601,12 +1637,13 @@ function renderMyTodo(){
   const hm = d => new Date(d).toLocaleString("vi-VN", { hour:"2-digit", minute:"2-digit", day:"2-digit", month:"2-digit" });
   const pendP = PEOPLE.filter(p => p.status === "pending");
   const pendU = UNITS.filter(u => u.pending);
-  let meet = []; try { meet = LEADS.filter(l => l.status === "hen_xem"); } catch {}
+  let meet = [], callMe = [], dueL = []; try { meet = LEADS.filter(l => l.status === "hen_xem"); callMe = LEADS.filter(l => l.call_me && l.status !== "hen_xem"); dueL = LEADS.filter(l => l.due_at && new Date(l.due_at) <= new Date(new Date().setHours(23,59,59)) && !l.call_me && !["hen_xem","da_chot","khong_nhu_cau"].includes(l.status)); } catch {}
   const holds = UNITS.filter(u => u.status === "hold");
   const seen = feedSeen(), feedNew = FEED.filter(f => new Date(f.at).getTime() > seen);
   const todos = (REPORTS || []).flatMap(r => (r.todo || "").split("\n").map(t => t.trim()).filter(Boolean).map(t => ({ dept: r.dept, t })));
   const who = id => { const p = PEOPLE.find(x => x.id === id); return p ? (p.full_name || p.email) : ""; };
   const up = (CTVS || []).filter(c => c.eligible);
+  const LROW = l => `<div class="mt-row"><span><b>${esc(l.name || l.phone)}</b> · ${esc(l.phone)} · ${esc(l.need || "")}${l.due_at ? ` · <b>${hm(l.due_at)}</b>` : ""}${l.next_step ? ` · ${esc(l.next_step)}` : ""}${l.assignee ? ` <span class="muted">· ${esc(l.assignee)} chăm</span>` : ""}</span></div>`;
   const sec = (title, n, body) => n ? `<div class="mt-sec"><h4>${title} <b>${n}</b></h4>${body}</div>` : "";
   const dp = (typeof DLS !== "undefined" ? DLS : []).filter(d => d.status === "cho");
   const html =
@@ -1614,12 +1651,14 @@ function renderMyTodo(){
     sec("👤 Tài khoản chờ duyệt", pendP.length, `<div class="mt-row">${pendP.slice(0, 6).map(p => esc(p.full_name || p.email)).join(" · ")}${pendP.length > 6 ? " …" : ""} <button class="btn sm" type="button" data-mt="people">Duyệt ›</button></div>`) +
     sec("🏠 Căn Sales/CTV mới đăng, chờ duyệt", pendU.length, pendU.map(u => `<div class="mt-row" data-uid="${esc(u.id)}"><span><b>${esc(u.code)}</b> · ${esc(u.type)} ${esc(u.area)}m² · ${fmtPrice(u.price, u.deal)}${who(u.holder_id) ? ` <span class="muted">· ${esc(who(u.holder_id))}</span>` : ""}</span>
       <span class="mt-acts"><button class="btn sm" type="button" data-mtv>🔍 Xem</button><button class="btn sm ok" type="button" data-mtu="1">✓ Duyệt</button><button class="btn sm no" type="button" data-mtu="0">✕ Bỏ</button></span></div>`).join("")) +
-    sec("📅 Khách hẹn xem nhà", meet.length, meet.map(l => `<div class="mt-row"><span><b>${esc(l.name || l.phone)}</b> · ${esc(l.phone)} · ${esc(l.need || "")}${l.assignee ? ` <span class="muted">· ${esc(l.assignee)} chăm</span>` : ""}</span></div>`).join("")) +
+    sec("📅 Khách hẹn xem nhà", meet.length, meet.map(LROW).join("")) +
+    sec("📞 Khách cần anh gọi", callMe.length, callMe.map(LROW).join("")) +
+    sec("⏰ Tới hẹn hôm nay", dueL.length, dueL.map(LROW).join("")) +
     sec("⏳ Căn đang giữ chỗ", holds.length, holds.map(u => `<div class="mt-row"><span><b>${esc(u.code)}</b> · giữ cho ${esc(u.hold_note || "chưa ghi")}${holdLeft(u) != null ? ` · <b style="color:var(--hold)">còn ${holdLeft(u)} phút</b>` : ""}</span></div>`).join("")) +
     sec("🔄 Sales/CTV đổi trạng thái căn", feedNew.length, feedNew.slice(0, 12).map(f => `<div class="mt-row"><span><b>${esc(f.who)}</b> · ${esc(f.unit_code || "")}: ${esc(feedText(f))}</span><span class="muted">${hm(f.at)}</span></div>`).join("") + `<button class="btn sm" type="button" data-mt="seen">✓ Đã xem hết</button>`) +
     sec("⬆ CTV đủ điều kiện lên Sales", up.length, up.map(c => `<div class="mt-row" data-ctv="${esc(c.id)}"><span><b>${esc(c.full_name || c.phone)}</b> · ${ctvScore(c)}</span><span class="mt-acts"><button class="btn sm ok" type="button" data-up>⬆ Lên Sales</button></span></div>`).join("")) +
     sec("💬 Phòng ban cần anh xử lý (chủ mặc cả phí, hỏi chia phí…)", todos.length, todos.map(x => `<div class="mt-row"><span>${esc(x.t)} <span class="muted">· ${esc(deptOf(x.dept)?.name || x.dept)}</span></span><button class="btn sm ok" type="button" data-mtdone="${esc(x.dept)}" data-line="${esc(x.t)}">✓ Xong</button></div>`).join(""));
-  const n = pendP.length + pendU.length + meet.length + holds.length + feedNew.length + todos.length + up.length;
+  const n = pendP.length + pendU.length + meet.length + callMe.length + dueL.length + holds.length + feedNew.length + todos.length + up.length;
   box.hidden = false;
   box.innerHTML = `<h3 style="margin:0 0 8px">✅ Việc anh cần làm${n ? ` <b style="color:var(--brass)">(${n})</b>` : ""}</h3>` + (html || `<p class="muted" style="margin:0">Hiện không có việc nào cần anh xử lý.</p>`);
   $("#todoCount").hidden = !n; $("#todoCount").textContent = n;
