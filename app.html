@@ -457,7 +457,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204s";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204t";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -702,7 +702,23 @@ function applyCode(v, hint){
   if (z) { $("#u_zone").value = z.id; fillTowers(cp.tower); }
   if (cp.floor) $("#u_floor").value = cp.floor;
 }
-$("#u_code").addEventListener("change", () => applyCode($("#u_code").value));
+$("#u_code").addEventListener("change", () => { applyCode($("#u_code").value); fillStack(); });
+// Gõ mã căn tới đâu tự điền Vị trí tới đó (phân khu, toà, tầng), anh dặn 4/12 10h22
+let codeT; $("#u_code").addEventListener("input", () => { clearTimeout(codeT); codeT = setTimeout(() => {
+  const v = $("#u_code").value, pc = parseCode(v); if (!pc || !pc.known) return;
+  const keep = v; applyCode(v); $("#u_code").value = keep; fillStack();
+}, 350); });
+// Căn cùng trục (cùng toà, cùng số căn, khác tầng) thường cùng loại, diện tích, hướng, view: điền sẵn các ô còn trống
+function fillStack(){
+  const cp = codeParts(parseCode($("#u_code").value)?.code || $("#u_code").value); if (!cp) return;
+  const same = UNITS.filter(x => x.code && x.id !== editing?.id && codeParts(x.code)?.tower === cp.tower && codeParts(x.code)?.no === cp.no);
+  if (!same.length) return; const s = same[0], got = [];
+  if (!$("#u_type").value && s.type) { setSel("#u_type", s.type); got.push(s.type); }
+  if (!$("#u_area").value && s.area) { $("#u_area").value = s.area; got.push(s.area + "m²"); }
+  if (!$("#u_dir").value && s.dir) { setSel("#u_dir", s.dir); got.push("hướng " + s.dir); }
+  if (!$("#u_view").value && s.view) { $("#u_view").value = s.view; got.push("view " + s.view); }
+  if (got.length) toast("Lấy theo căn cùng trục " + shownCode(s) + ": " + got.join(", "));
+}
 // Dán nhanh: đọc tin rồi điền các ô
 const setSel = (id, v) => { const el = $(id); if (!v) return false; if (![...el.options].some(o=>o.value===v)) el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; return true; };
 let quickT;
@@ -721,6 +737,7 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   if (r.furnish && (r.furnishFound || !$("#u_furnish").value)) { if (r.furnishFound) { $("#u_furnish").value = r.furnish; got.push(r.furnish.toLowerCase()); } }
   if (r.statusKey && r.statusKey !== "ok") { $("#u_status").value = r.statusKey; got.push(ST[r.statusKey]); }
   if (r.holder && !$("#privGrid").hidden && !$("#p_poster_phone").value) { $("#p_poster_phone").value = r.holder; got.push("SĐT sales liên hệ"); }
+  fillStack();
   const miss = [["#u_code","mã căn"],["#u_price","giá"],["#u_area","diện tích"],["#u_type","loại"],["#u_furnish","nội thất"],["#u_floor","tầng"],["#u_dir","hướng"]].filter(([id])=>!$(id).value.trim() && !(HIDE && editing && (id==="#u_code"||id==="#u_floor"))).map(x=>x[1]);
   $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + (miss.length ? " Còn thiếu: " + miss.join(", ") + "." : " Đủ rồi, kiểm tra lại rồi bấm Lưu.");
 }, 250); });
