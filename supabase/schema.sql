@@ -1930,3 +1930,64 @@ language sql stable security definer set search_path = public as $$
     from units u where u.hot and u.status = 'ok' and coalesce(u.pending, false) = false
     order by u.deal, u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 100)) t
 $$;
+-- 49. (4/12 10h, anh chốt) Nhập MỚI trùng mã căn đang CÒN HÀNG (ok/giữ chỗ): giá THẤP HƠN thì lưu bình thường,
+--     giá BẰNG hoặc CAO HƠN thì báo người nhập sau "Căn đã có trên Giỏ hàng" (lỗi CAN_DA_CO), không đổi gì.
+--     Căn cũ đã bán/đã thuê mà có người nhập lại (còn hàng) thì nhận như hàng mới, lấy giá mới.
+--     Chỉ áp cho dòng nhập mới (không có p_id) mang trạng thái còn hàng; báo hết/bán/thuê và Admin bấm Sửa đúng căn vẫn như cũ.
+create or replace function public.save_unit(p_id uuid, p jsonb, p_force boolean default false) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare
+  rid uuid := p_id;
+  cols text;
+  q jsonb := p - 'id' - 'updated_by' - 'updated_at' - 'created_at';
+  ex units%rowtype;
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  if p_force and p_id is not null and public.is_admin() then perform set_config('q9.force_price', '1', true); end if;
+  if rid is null and q ? 'code' then
+    select * into ex from units where code = q->>'code' and deal = coalesce(q->>'deal', 'ban')
+      and (not (q ? 'zone') or zone = q->>'zone') limit 1;
+    rid := ex.id;
+    if rid is not null and coalesce(q->>'status', 'ok') = 'ok' then
+      if ex.status in ('ok', 'hold') then
+        if (q->>'price') is null or (q->>'price')::numeric >= ex.price then
+          raise exception 'CAN_DA_CO' using hint = 'Căn đã có trên Giỏ hàng (giá bằng hoặc thấp hơn)';
+        end if;
+      else
+        perform set_config('q9.force_price', '1', true);   -- căn đã bán/thuê nay có lại: nhận như hàng mới
+      end if;
+    end if;
+  end if;
+  if rid is not null and (p_id is null or public.is_ctv()) then q := q - 'code' - 'deal'; end if;
+  select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+    where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+  if rid is null then
+    if cols is null then raise exception 'Thiếu thông tin căn'; end if;
+    execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+  elsif cols is not null then
+    execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)) where id = $2', cols, cols) using q, rid;
+  end if;
+  perform set_config('q9.force_price', '', true);
+  return rid;
+end $$;
+grant execute on function public.save_unit(uuid, jsonb, boolean) to authenticated;
+create or replace function public.import_units(p_rows jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare
+  r jsonb; rid uuid; ids jsonb := '[]'; rejected jsonb := '[]'; hide boolean := public.is_ctv();
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  for r in select * from jsonb_array_elements(p_rows) loop
+    begin
+      rid := public.save_unit(null, r, false);
+      ids := ids || jsonb_build_object('code', r->>'code', 'id', rid);
+    exception when others then
+      if sqlerrm in ('GIA_KHONG_TOT_HON', 'CAN_DA_CO') then
+        rejected := rejected || jsonb_build_object('code', case when hide then null else r->>'code' end, 'tower', r->>'tower', 'price', r->'price', 'reason', sqlerrm);
+      else raise; end if;
+    end;
+  end loop;
+  return jsonb_build_object('saved', jsonb_array_length(ids), 'ids', ids, 'rejected', rejected);
+end $$;
+grant execute on function public.import_units(jsonb) to authenticated;
+select 'ok 49';
