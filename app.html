@@ -185,7 +185,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sg-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:700px){.sg{grid-template-columns:auto minmax(0,1fr)}.sg-a{grid-column:1/-1;justify-content:flex-start}}
 .quick{border:1px dashed rgba(214,167,92,.6);background:rgba(214,167,92,.06);border-radius:10px;padding:8px 12px}
-.quick{position:sticky;top:-12px;z-index:5;background:linear-gradient(rgba(214,167,92,.08),rgba(214,167,92,.08)),var(--panel);box-shadow:0 6px 12px -6px rgba(0,0,0,.6)}.qk-h{font-size:13px;color:#f0cf98;font-weight:600}
+.quick{position:sticky;top:-12px;z-index:5;background:linear-gradient(rgba(214,167,92,.08),rgba(214,167,92,.08)),var(--panel);box-shadow:0 6px 12px -6px rgba(0,0,0,.6)}.qk-h{font-size:13px;color:#f0cf98;font-weight:600}.howto{border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}.howto>summary{cursor:pointer;font-weight:600;color:#9fc6ff}.howto ol{margin:8px 0 2px;padding-left:20px;display:grid;gap:6px;line-height:1.45}
 .quick textarea{margin-top:6px;resize:vertical;width:100%;box-sizing:border-box}
 /* Ô nhập/sửa căn: bảng nổi gọn, đầu và nút Lưu luôn thấy (điện thoại: toàn màn hình) */
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
@@ -303,6 +303,16 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <textarea id="u_quick" rows="2" aria-label="Dán nhanh" placeholder="VD: s1010302 ct 12tr3 33m2 1pn+ ntrong bc dn view cv · LBV E2 1805 2pn+ 74,3m 3ty45 full · LH 0909..."></textarea>
         <div class="muted" id="quickNote" style="font-size:12.5px;min-height:1em"></div>
       </div>
+      <details class="howto"><summary>📘 Hướng dẫn nhập căn (bấm để xem)</summary><ol>
+        <li><b>Dán tin Zalo hoặc gõ tắt</b> vào ô vàng trên cùng, web tự điền các ô. VD: <i>s1021509 ct 7tr5 47m 1n+ bếp rèm bc tb lh 09…</i></li>
+        <li><b>Mã căn</b> ghi TOÀ.TẦNG.CĂN: S1.02.15.09, GH1.21.32, BS10.12.09, LBV E2 1805, MCP A 1207. Gõ xong web tự điền phân khu, toà, tầng và đề xuất loại căn, diện tích, hướng, view theo sổ tra căn. Kiểm tra lại cho đúng.</li>
+        <li><b>Giá</b>: căn bán ghi <b>tỷ</b> (3,45), căn thuê ghi <b>triệu/tháng</b> (7,5). Dùng dấu phẩy hay dấu chấm đều được.</li>
+        <li>Ô có dấu <b class="rq">*</b> phải nhập đủ mới lưu được; thiếu ô nào web báo ô đó. View tự ghi, không bắt buộc.</li>
+        <li><b>🔒 Nội bộ</b>: ghi SĐT sales liên hệ hoặc SĐT chủ nhà (ít nhất 1 số). Chỉ bạn và Admin xem lại được.</li>
+        <li><b>Ảnh</b>: Tải ảnh lên, Lấy ảnh từ video hoặc dán ảnh. Ảnh đầu tiên là ảnh bìa. KHÔNG đưa ảnh sổ, bảng giá, giấy tờ, ảnh chụp màn hình, ảnh có SĐT.</li>
+        <li>Căn <b>đã có trên Giỏ hàng</b> (còn hàng): chỉ nhận khi giá bạn nhập <b>thấp hơn</b>, bằng hoặc cao hơn web sẽ báo căn đã có.</li>
+        <li>Xem lại căn mình đã nhập: <b>☰ → Căn của tôi</b>. Bạn sửa được căn mình nhập; căn đổi trạng thái thì Admin được báo.</li>
+      </ol></details>
       <fieldset><legend>Thông tin căn</legend><div class="g2">
         <label class="f"><span>Mã căn (TOÀ.TẦNG.CĂN)<b class="rq">*</b></span><input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
         <label class="f">Thuê / bán<select id="u_deal"><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
@@ -457,7 +467,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204v";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204w";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -684,7 +694,8 @@ setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ,
 }, 60000);
 // Thông tin nội bộ (người nắm hàng, chủ nhà): chỉ tải khi có quyền.
 const PRIV = {}; const PF = ["poster_name","poster_phone","owner_name","owner_phone","note"];   // form chỉ còn 3 ô nội bộ: Zalo sale, SĐT sales, SĐT chủ nhà
-async function loadPriv(){ if (!isAdmin || me.demo) return; const { data } = await sb.from("unit_private").select("*"); (data||[]).forEach(r=>PRIV[r.unit_id]=r); }
+const ownU = u => !!u?.holder_id && u.holder_id === me.id;   // căn do chính tài khoản này nhập (anh dặn 4/12: ai cũng xem lại được căn mình, Admin xem tổng)
+async function loadPriv(){ if (me.demo) return; const { data } = await sb.from("unit_private").select("*"); for (const k in PRIV) delete PRIV[k]; (data||[]).forEach(r=>PRIV[r.unit_id]=r); }
 const SEE_PASS = isAdmin || ["sales","nhanvien"].includes(me.kind) || me.demo; const PASS = {};
 async function loadPass(){ if (!SEE_PASS || me.demo) return; const { data } = await sb.from("unit_pass").select("unit_id,pass"); for (const k in PASS) delete PASS[k]; (data||[]).forEach(r=>PASS[r.unit_id]=r.pass); }
 await loadPriv(); await loadPass();
@@ -897,8 +908,8 @@ function openForm(u){
   PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || "");
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; 
   $("#u_pass").checked = !!u?.has_pass;
-  const privOk = isAdmin || !u; $("#privGrid").hidden = !privOk;
-  $("#privNote").textContent = isAdmin ? "Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy \"Liên hệ Admin\"." : (u ? "Zalo sale, SĐT sales và SĐT chủ nhà của căn này chỉ quản trị xem và sửa được." : "Bạn có thể ghi Zalo sale, SĐT sales và SĐT chủ nhà bên dưới. Sau khi lưu, chỉ quản trị xem được, kể cả bạn cũng không xem lại được.");
+  const privOk = isAdmin || !u || ownU(u); $("#privGrid").hidden = !privOk;
+  $("#privNote").textContent = isAdmin ? "Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy \"Liên hệ Admin\"." : (u && !ownU(u) ? "Zalo sale, SĐT sales và SĐT chủ nhà của căn này chỉ quản trị và người nhập căn xem được." : "Ghi Zalo sale, SĐT sales, SĐT chủ nhà bên dưới. Chỉ BẠN (người nhập căn) và Admin xem lại được, người khác không thấy.");
   PHOTOS = [...(u?.photos || [])]; renderPhotos(); $("#vidPick").hidden = true;
   // Căn nhập từ nhóm Zalo có thể ghi loại căn, hướng, view, nội thất khác danh sách sẵn: thêm vào lựa chọn để không bị mất khi sửa
   ["type","dir"].forEach(k => { const v = u?.[k], el = $("#u_"+k); if (v && ![...el.options].some(o=>o.value===v)) { el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; } });
@@ -1086,8 +1097,8 @@ $("#unitForm").addEventListener("submit", async e => {
     const { data, error } = await q;
     if (error) return toast(/GIA_KHONG_TOT_HON/.test(error.message||"") ? PRICE_MSG : /CAN_DA_CO/.test(error.message||"") ? DUP_MSG : "Không lưu được: "+errText(error));
     const hasPriv = Object.values(priv).some(Boolean);
-    if (isAdmin || (!editing && hasPriv)) {
-      const { error: e2 } = await sb.from("unit_private").upsert({ unit_id: data.id, ...priv, ...(isAdmin ? { holder: null } : {}), updated_at: new Date().toISOString() }, isAdmin ? {} : { ignoreDuplicates:true });
+    if (isAdmin || (editing ? ownU(editing) : hasPriv)) {
+      const { error: e2 } = await sb.from("unit_private").upsert({ unit_id: data.id, ...priv, ...(isAdmin ? { holder: null } : {}), updated_at: new Date().toISOString() }, (isAdmin || editing) ? {} : { ignoreDuplicates:true });
       if (e2) toast("Đã lưu căn, nhưng chưa lưu được thông tin nội bộ: "+e2.message);
     }
     if (passChanged) { const { error: e3 } = await sb.rpc("set_unit_pass", { p_unit: data.id, p_pass: pass }); if (e3) toast("Đã lưu căn, nhưng chưa lưu được pass: "+e3.message); }
@@ -1141,7 +1152,7 @@ function openView(u){
       ${row("View",u.view)}${row("Nội thất",u.furnish)}${row("Văn phòng 3D",u.hot?"★ Đang hiện (Giá tốt)":"Không hiện")}${row("🔑 Pass nhà",u.has_pass?"Có pass, xem nhà dễ":"Không pass")}
     </dl>
     ${u.note?`<div><div class="muted" style="font-size:12px">Ghi chú</div><div style="white-space:pre-wrap">${esc(u.note)}</div></div>`:""}
-    ${isAdmin&&Object.values(pv).some(Boolean)?`<div class="vw-priv"><b>Nội bộ (chỉ quản trị thấy)</b><dl class="vw-grid" style="margin-top:6px">
+    ${(isAdmin||ownU(u))&&Object.values(pv).some(Boolean)?`<div class="vw-priv"><b>${isAdmin?"Nội bộ (chỉ quản trị thấy)":"Nội bộ (chỉ bạn và Admin thấy)"}</b><dl class="vw-grid" style="margin-top:6px">
       ${row("Zalo sale",pv.poster_name)}${row("SĐT sales liên hệ",pv.poster_phone||pv.holder)}${row("SĐT chủ nhà",pv.owner_phone)}${row("Chủ nhà",pv.owner_name)}${row("Ghi chú nội bộ",pv.note)}</dl></div>`:""}
     ${u.updated_at?`<div class="muted" style="font-size:12px">Cập nhật ${new Date(u.updated_at).toLocaleString("vi-VN")}</div>`:""}
     <div class="vw-acts">${canEdit && mine(u)?`<button class="btn primary sm" data-vw="edit">Sửa căn</button>`:""}<button class="btn sm" data-vw="post">📋 Chép bài đăng</button><button class="btn sm" data-vw="zalo">💬 Gửi Zalo</button><button class="btn sm" data-vw="messenger">✉️ Messenger</button></div>`;

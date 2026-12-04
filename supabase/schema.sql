@@ -2027,3 +2027,12 @@ begin
 end $$;
 grant execute on function public.layout_set(text, text, text, numeric, text, text, text) to authenticated;
 select 'ok 50';
+-- 51. (4/12 10h44, anh dặn) Mỗi tài khoản xem lại (và sửa) được thông tin nội bộ của CĂN MÌNH NHẬP; Admin xem tổng.
+drop policy if exists "unit_private_holder_select" on public.unit_private;
+drop policy if exists "unit_private_holder_update" on public.unit_private;
+create policy "unit_private_holder_select" on public.unit_private for select
+  using (exists (select 1 from units u where u.id = unit_id and u.holder_id = auth.uid()));
+create policy "unit_private_holder_update" on public.unit_private for update
+  using (exists (select 1 from units u where u.id = unit_id and u.holder_id = auth.uid()))
+  with check (exists (select 1 from units u where u.id = unit_id and u.holder_id = auth.uid()));
+select 'ok 51';
