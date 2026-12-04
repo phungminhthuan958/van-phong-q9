@@ -363,9 +363,10 @@ export function prepareSend(u) {
   if (!u) return Promise.resolve([]);
   const key = u.id || u.code;
   if (!PREP.has(key)) PREP.set(key, (async () => {
-    const urls = (u.photos || []).filter(Boolean).slice(0, 3), files = [];   // Zalo iPhone hay lỗi khi nhận nhiều ảnh lớn: 3 ảnh, cạnh 1080px
-    for (const [i, url] of urls.entries()) { try { const b = await (await fetch(url)).blob(); files.push(await shrinkImage(b, `anh-${i + 1}`, 1080)); } catch {} }
-    return files;
+    // Anh dặn 4/12 11h14: căn có bao nhiêu ảnh thì gửi TẤT CẢ (tối đa 20). Ảnh thu nhỏ để Zalo iPhone nhận ổn định; tải song song cho nhanh.
+    const urls = [...new Set((u.photos || []).filter(Boolean))].slice(0, 20), side = urls.length > 6 ? 960 : 1080;
+    const got = await Promise.all(urls.map(async (url, i) => { try { const b = await (await fetch(url)).blob(); return await shrinkImage(b, `anh-${i + 1}`, side); } catch { return null; } }));
+    return got.filter(Boolean);
   })());
   return PREP.get(key);
 }
@@ -663,7 +664,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261204x";
+export const APP_VER = "20261204y";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
