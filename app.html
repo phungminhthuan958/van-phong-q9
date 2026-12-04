@@ -345,7 +345,10 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <div class="g2" id="privGrid">
           <label class="f">1. Zalo sale<input id="p_poster_name" placeholder="Tên Zalo của sale đăng căn"></label>
           <label class="f">2. SĐT sales liên hệ<input id="p_poster_phone" type="tel" inputmode="tel" placeholder="09..."></label>
-          <label class="f wide">3. SĐT chủ nhà<input id="p_owner_phone" type="tel" inputmode="tel" placeholder="09..."></label>
+          <label class="f">3. Tên chủ nhà<input id="p_owner_name" placeholder="Tên chủ nhà (nếu có)"></label>
+          <label class="f">4. SĐT chủ nhà<input id="p_owner_phone" type="tel" inputmode="tel" placeholder="09..."></label>
+          <label class="f wide">5. Ghi chú nội bộ<input id="p_note" placeholder="Giá chốt, hoa hồng... (chỉ Admin thấy)"></label>
+          <div class="muted wide" style="font-size:12px">Căn trực tiếp chủ (hàng của anh): xoá trống ô 1 và 2 rồi Lưu → căn tính phí sales 50%.</div>
         </div>
       </fieldset>
       </div>
@@ -454,7 +457,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204m";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204n";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -679,7 +682,7 @@ setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ,
   if (!$("#paneCart").hidden && !document.querySelector("#units select:focus")) renderUnits();
 }, 60000);
 // Thông tin nội bộ (người nắm hàng, chủ nhà): chỉ tải khi có quyền.
-const PRIV = {}; const PF = ["poster_name","poster_phone","owner_phone"];   // form chỉ còn 3 ô nội bộ: Zalo sale, SĐT sales, SĐT chủ nhà
+const PRIV = {}; const PF = ["poster_name","poster_phone","owner_name","owner_phone","note"];   // form chỉ còn 3 ô nội bộ: Zalo sale, SĐT sales, SĐT chủ nhà
 async function loadPriv(){ if (!isAdmin || me.demo) return; const { data } = await sb.from("unit_private").select("*"); (data||[]).forEach(r=>PRIV[r.unit_id]=r); }
 const SEE_PASS = isAdmin || ["sales","nhanvien"].includes(me.kind) || me.demo; const PASS = {};
 async function loadPass(){ if (!SEE_PASS || me.demo) return; const { data } = await sb.from("unit_pass").select("unit_id,pass"); for (const k in PASS) delete PASS[k]; (data||[]).forEach(r=>PASS[r.unit_id]=r.pass); }
@@ -864,7 +867,7 @@ function openForm(u){
   { const lab=$("#u_code").closest("label")||$("#u_code").parentElement; lab.hidden = !!(HIDE && u); $("#u_code").required = !(HIDE && u); }
   F.forEach(k => { if (k!=="tower") $("#u_"+k).value = u ? (u[k] ?? "") : (k==="status"?"ok":k==="zone"?ZONES[0].id:""); });
   if (!u) { $("#u_type").value=TYPES[0].n; $("#u_dir").value=DIRS[0]; $("#u_view").value=VIEWS[0]; $("#u_furnish").value=""; }
-  PF.forEach(k => $("#p_"+k).value = (u && PRIV[u.id]?.[k]) || "");
+  PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || "");
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; $("#u_quick").closest(".quick").open = !u;
   $("#u_pass").checked = !!u?.has_pass;
   const privOk = isAdmin || !u; $("#privGrid").hidden = !privOk;
@@ -1044,7 +1047,7 @@ $("#unitForm").addEventListener("submit", async e => {
     if (error) return toast(/GIA_KHONG_TOT_HON/.test(error.message||"") ? PRICE_MSG : "Không lưu được: "+errText(error));
     const hasPriv = Object.values(priv).some(Boolean);
     if (isAdmin || (!editing && hasPriv)) {
-      const { error: e2 } = await sb.from("unit_private").upsert({ unit_id: data.id, ...priv, updated_at: new Date().toISOString() }, isAdmin ? {} : { ignoreDuplicates:true });
+      const { error: e2 } = await sb.from("unit_private").upsert({ unit_id: data.id, ...priv, ...(isAdmin ? { holder: null } : {}), updated_at: new Date().toISOString() }, isAdmin ? {} : { ignoreDuplicates:true });
       if (e2) toast("Đã lưu căn, nhưng chưa lưu được thông tin nội bộ: "+e2.message);
     }
     if (passChanged) { const { error: e3 } = await sb.rpc("set_unit_pass", { p_unit: data.id, p_pass: pass }); if (e3) toast("Đã lưu căn, nhưng chưa lưu được pass: "+e3.message); }
