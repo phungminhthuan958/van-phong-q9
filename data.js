@@ -219,7 +219,7 @@ export function parseOne(text){
 }
 function parseBlock(raw, allowRent){
     const b = raw.toLowerCase();
-    const rent = /cho thuê|thuê\b/.test(b) && !/bán/.test(b);
+    const rent = isRent(b, ascii(raw));
     if (rent && !allowRent) return null;                 // đọc nhóm Zalo: tạm bỏ tin cho thuê
     const tm = raw.match(/\b(S\s?\d{1,2}\.\d{2}|GH\s?\d{1,2}|O[PS]\s?\d|BS\s?\d{1,2}|BE\s?\d{1,2}|B\s?\d{1,2})\b/i)
       || (/masteri|mcp|centre point/.test(b) && raw.match(/\b(E\s?[12]|[A-D])(?=\s?[.\-]\s?\d|\s+\d)/i))      // Masteri: block A–D, E1, E2 (vd "A.12.07", "E1-1508"), chỉ khi tin có nhắc Masteri
@@ -233,25 +233,41 @@ function parseBlock(raw, allowRent){
     const num = dot ? dot[1].padStart(2,"0")+dot[2] : (after.match(/^\s*[-.\s]\s*(\d{3,4})\b/) || raw.match(/căn\s*(?:số\s*)?(\d{3,4})\b/i) || [])[1];
     return parseRest(raw, b, rent, tower, zone, num);
 }
+// Bỏ dấu để đọc được tin gõ không dấu / viết tắt (anh dặn 4/12: nhiều tài khoản ghi tắt, phải nhận biết thông minh)
+export const ascii = s => String(s||"").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
+const isRent = (b, a) => { const s = " " + a.replace(/ban\s*cong|bancong/g, "bc") + " ";
+  const sale = /bán/.test(b.replace(/bán\s*công/g, "")) || /[\s,.:;](?:can ban|ban gap|ban nhanh|ban)(?=[\s,.:;])/.test(s);
+  return (/thuê/.test(b) || /cho thue|\bthue\b|\bct\b|c\.thue|cthue/.test(s)) && !sale; };
 function parseRest(raw, b, rent, tower, zone, num){
-    let floor = (b.match(/tầng\s*(\d{1,2})\b/) || [])[1]; floor = floor ? +floor : (num ? Math.floor(+num/100) : null);
-    const ty = (b.match(/studio|[123]\s?pn\s?\+?\s?1?|[123]\s?(?:phòng ngủ|pn)/) || [""])[0];
-    const type = /studio/.test(ty) ? "Studio" : ty ? `${ty.match(/\d/)[0]}PN${/\+|\d\s?pn\s?1/.test(ty.replace(/^\d/,""))?"+":""}` : "";
-    const area = (b.match(/(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m2|m²|m\b|met)/) || [])[1];
+    const a = " " + ascii(raw).replace(/\s+/g, " ") + " ";
+    let floor = (a.match(/(?:tang|\bt|\blau)\s*\.?\s*:?\s*(\d{1,2})(?!\d|\s*(?:tr|ty|ti|m\b|m2|pn|n\b|wc))/) || [])[1]; floor = floor ? +floor : (num ? Math.floor(+num/100) : null);
+    // Loại căn: studio/st, 1pn/1n, 1pn+/1n+/1pn+1, 2pn2wc = 2PN, 2pn+ ...
+    const a2 = a.replace(/(\d)\s*(?:wc|vs|toilet)\b/g, " ");
+    let type = "";
+    if (/\bstudio\b|\bstu\b|\bst\b(?!\s*\d)/.test(a2)) type = "Studio";
+    else { const tm2 = a2.match(/\b([123])\s*(?:pn|n|phong ngu|ngu|br)\s*(\+|plus|\s*\+?\s*1\b)?/); if (tm2) type = tm2[1] + "PN" + (tm2[2] ? "+" : ""); }
+    const area = (a.match(/(\d{2,3}(?:[.,]\d{1,2})?)\s*(?:m2|m²|m\b|met|mv)/) || a.match(/\b(?:dt|dien tich)\s*:?\s*(\d{2,3}(?:[.,]\d{1,2})?)/) || [])[1];
     let price = null, pm;
-    if ((pm = b.match(/(\d+(?:[.,]\d+)?)\s*(?:tỷ|tỉ|ty|ti)\s*(\d{1,3})?/))) price = parseFloat(pm[1].replace(",",".")) + (pm[2] ? +pm[2] / Math.pow(10, pm[2].length) : 0);
-    else if (rent && (pm = b.match(/(\d+(?:[.,]\d+)?)\s*(?:tr|triệu)/))) price = parseFloat(pm[1].replace(",","."));   // thuê: triệu/tháng
-    else if ((pm = b.match(/(\d{3,5})\s*(?:tr|triệu)\b/))) price = +pm[1] / 1000;
-    const dm = b.match(/(?:bc|ban công|hướng|h\.)\s*:?\s*(đông nam|đông bắc|tây nam|tây bắc|đn|đb|tn|tb|đông|tây|nam|bắc)\b/);
-    const dir = dm ? DIR_WORDS.find(([k])=>k===dm[1])[1] : "";
-    const vm = b.match(/view\s*:?\s*(công viên|hồ bơi|nội khu|ngoại khu|sông|thành phố|landmark|trực diện[^,.\n]*)/);
-    const view = vm ? vm[1].replace(/^./, c => c.toUpperCase()) : "";
-    const furnish = /full|nội thất đầy đủ|ntđđ/.test(b) ? "Full nội thất" : /ntcb|nội thất cơ bản/.test(b) ? "Nội thất cơ bản" : /nhà trống|trống/.test(b) ? "Nhà trống" : "Bàn giao cơ bản";
-    const status = /đã cho thuê|đã thuê/.test(b) ? "rented" : /đã bán|đã cọc|đã chốt|out\b/.test(b) ? (/cọc/.test(b) ? "hold" : "sold") : "ok";
+    const n = s => parseFloat(String(s).replace(",", "."));
+    if ((pm = a.match(/(\d+(?:[.,]\d+)?)\s*(?:ty|ti)(?![a-z])(?:\s?(\d{1,3})(?![\d.,]|\+|\s*(?:pn|n\b|m\b|m2|wc|tr|phong)))?/))) price = n(pm[1]) + (pm[2] ? +pm[2] / Math.pow(10, pm[2].length) : 0);
+    else if ((pm = a.match(/(\d+(?:[.,]\d+)?)\s*(?:trieu|tr|cu)(\d{1,3})?(?![a-z])/))) { const v = n(pm[1]) + (pm[2] ? +pm[2] / Math.pow(10, pm[2].length) : 0); price = rent ? v : (v >= 300 ? v / 1000 : v); if (!rent && v < 300) rent = true; }
+    else if ((pm = a.match(/\b(?:gia|g)\s*:?\s*(\d+(?:[.,]\d+)?)/))) { const v = n(pm[1]); price = rent ? v : v >= 300 ? v / 1000 : v; }
+    const DIRA = [["dong nam","Đông Nam"],["dong bac","Đông Bắc"],["tay nam","Tây Nam"],["tay bac","Tây Bắc"],["dn","Đông Nam"],["db","Đông Bắc"],["tn","Tây Nam"],["tb","Tây Bắc"],["dong","Đông"],["tay","Tây"],["nam","Nam"],["bac","Bắc"]];
+    const dm = a.match(/(?:\bbc|ban cong|huong|\bh\.?|\bhb)\s*:?\s*(dong nam|dong bac|tay nam|tay bac|dn|db|tn|tb|dong|tay|nam|bac)\b/) || a.match(/\b(dong nam|dong bac|tay nam|tay bac)\b/) || (/(?:^|\s)(đn|đb)(?=\s|[,.]|$)/i.test(raw) && [0, ascii(raw.match(/(?:^|\s)(đn|đb)(?=\s|[,.]|$)/i)[1])]);
+    const dir = dm ? (DIRA.find(([k])=>k===dm[1])||[])[1] || "" : "";
+    const view = /cong vien|\bcv\b|36ha|\bvcv\b/.test(a) ? "Công viên 36ha" : /ho boi|\bvhb\b|\bview hb\b/.test(a) ? "Hồ bơi" : /\bsong\b|view song/.test(a) ? "Sông" : /landmark|thanh pho|\btp\b|\bq1\b|bitexco|toan canh/.test(a) ? "Thành phố" : /ngoai khu|\bnk ngoai\b|view duong|\bvnk2\b/.test(a) ? "Ngoại khu" : /noi khu|\bvnk\b|\bview nk\b/.test(a) ? "Nội khu" : "";
+    let furnish = "", furnishFound = true;
+    if (/\bfull\b|\bfnt\b|full nt|noi that day du|\bntdd\b|day du noi that|du do|\bfull do\b/.test(a)) furnish = "Full nội thất";
+    else if (/bep\s*,?\s*(?:\+|va)?\s*rem|rem\s*,?\s*(?:\+|va)?\s*bep/.test(a)) furnish = "Bếp, rèm";
+    else if (/\bntcb\b|nt cb|noi that co ban|co ban/.test(a) && !/ban giao co ban|\bbgcb\b/.test(a)) furnish = "Nội thất cơ bản";
+    else if (/nha trong|\bntrong\b|\bnha tr\b|\btrong\b/.test(a)) furnish = "Nhà trống";
+    else if (/ban giao co ban|\bbgcb\b|\bcdt\b|chu dau tu/.test(a)) furnish = "Bàn giao cơ bản";
+    else { furnish = "Bàn giao cơ bản"; furnishFound = false; }
+    const status = /da cho thue|da thue/.test(a) ? "rented" : /da ban|da coc|da chot|\bout\b|\bhet\b/.test(a) ? (/coc/.test(a) ? "hold" : "sold") : "ok";
     const phone = (raw.match(/(?:\+?84|0)[\s.]?\d{2,3}[\s.]?\d{3}[\s.]?\d{3,4}/) || [""])[0].replace(/[\s.]/g,"");
     const code = !tower ? "" : num ? `${tower}.${String(num).padStart(4,"0").slice(0,2)}.${String(num).padStart(4,"0").slice(2)}` : `${tower}.??.??`;
     return { code, zone, tower, type, area: area ? area.replace(".",",") : "", floor: floor ?? "", dir, view, deal: rent ? "thue" : "ban", statusKey: status,
-      price: price ? String(Math.round(price*100)/100).replace(".",",") : "", status: ST[status], furnish, holder: phone, raw };
+      price: price ? String(Math.round(price*100)/100).replace(".",",") : "", status: ST[status], furnish, furnishFound, holder: phone, raw };
 }
 
 /* ---------- Chia sẻ căn qua Zalo / Messenger ---------- */
@@ -647,7 +663,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261204q";
+export const APP_VER = "20261204r";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

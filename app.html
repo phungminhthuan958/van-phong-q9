@@ -185,8 +185,8 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sg-a{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 @media (max-width:700px){.sg{grid-template-columns:auto minmax(0,1fr)}.sg-a{grid-column:1/-1;justify-content:flex-start}}
 .quick{border:1px dashed rgba(214,167,92,.6);background:rgba(214,167,92,.06);border-radius:10px;padding:8px 12px}
-.quick>summary{cursor:pointer;font-size:13px;color:#f0cf98;font-weight:600}
-.quick textarea{margin-top:8px;resize:vertical}
+.quick{position:sticky;top:-12px;z-index:5;background:linear-gradient(rgba(214,167,92,.08),rgba(214,167,92,.08)),var(--panel);box-shadow:0 6px 12px -6px rgba(0,0,0,.6)}.qk-h{font-size:13px;color:#f0cf98;font-weight:600}
+.quick textarea{margin-top:6px;resize:vertical;width:100%;box-sizing:border-box}
 /* Ô nhập/sửa căn: bảng nổi gọn, đầu và nút Lưu luôn thấy (điện thoại: toàn màn hình) */
 .sheet{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.6);display:flex;justify-content:center;align-items:flex-start;padding:24px 12px;overflow:auto}
 .sheet[hidden]{display:none}
@@ -299,24 +299,24 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
      <div class="sh-box">
       <div class="sh-head"><h3 id="formTitle">Thêm căn</h3><button class="btn sm" type="button" id="closeForm" aria-label="Đóng">✕</button></div>
       <div class="sh-body">
-      <details class="quick" open><summary>⚡ Dán nhanh tin Zalo hoặc mã căn, web tự điền</summary>
-        <textarea id="u_quick" rows="2" aria-label="Dán nhanh" placeholder="Cho thuê LBV E2 1805 2PN+ 74,3m2 BC Tây Bắc view nội khu giá 11tr. LH 0909..."></textarea>
+      <div class="quick"><div class="qk-h">⚡ Dán tin Zalo hoặc gõ tắt, web tự điền các ô bên dưới</div>
+        <textarea id="u_quick" rows="2" aria-label="Dán nhanh" placeholder="VD: s1010302 ct 12tr3 33m2 1pn+ ntrong bc dn view cv · LBV E2 1805 2pn+ 74,3m 3ty45 full · LH 0909..."></textarea>
         <div class="muted" id="quickNote" style="font-size:12.5px;min-height:1em"></div>
-      </details>
+      </div>
       <fieldset><legend>Thông tin căn</legend><div class="g2">
-        <label class="f">Mã căn (TOÀ.TẦNG.CĂN)<b class="rq">*</b><input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
+        <label class="f"><span>Mã căn (TOÀ.TẦNG.CĂN)<b class="rq">*</b></span><input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
         <label class="f">Thuê / bán<select id="u_deal"><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
-        <label class="f"><span id="priceLbl">Giá (tỷ)</span><b class="rq">*</b><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
-        <label class="f">Diện tích (m²)<b class="rq">*</b><input id="u_area" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 47,5"></label>
-        <label class="f">Loại căn<b class="rq">*</b><select id="u_type"></select></label>
-        <label class="f">Nội thất<b class="rq">*</b><input id="u_furnish" list="furnishList" autocomplete="off" placeholder="Full / NTCB / Nhà trống"><datalist id="furnishList"><option value="Bàn giao cơ bản"><option value="Nội thất cơ bản"><option value="Full nội thất"><option value="Nhà trống"></datalist></label>
+        <label class="f"><span><span id="priceLbl">Giá (tỷ)</span><b class="rq">*</b></span><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
+        <label class="f"><span>Diện tích (m²)<b class="rq">*</b></span><input id="u_area" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 47,5"></label>
+        <label class="f"><span>Loại căn<b class="rq">*</b></span><select id="u_type"></select></label>
+        <label class="f"><span>Nội thất<b class="rq">*</b></span><input id="u_furnish" list="furnishList" autocomplete="off" placeholder="Full / NTCB / Nhà trống"><datalist id="furnishList"><option value="Bàn giao cơ bản"><option value="Nội thất cơ bản"><option value="Full nội thất"><option value="Nhà trống"></datalist></label>
       </div></fieldset>
       <fieldset><legend>Vị trí</legend><div class="g2">
-        <label class="f">Phân khu<b class="rq">*</b><select id="u_zone"></select></label>
-        <label class="f">Toà<b class="rq">*</b><select id="u_tower"></select></label>
-        <label class="f">Tầng<b class="rq">*</b><input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
-        <label class="f">Hướng ban công<b class="rq">*</b><select id="u_dir"></select></label>
-        <label class="f">View<b class="rq">*</b><select id="u_view"></select></label>
+        <label class="f"><span>Phân khu<b class="rq">*</b></span><select id="u_zone"></select></label>
+        <label class="f"><span>Toà<b class="rq">*</b></span><select id="u_tower"></select></label>
+        <label class="f"><span>Tầng<b class="rq">*</b></span><input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
+        <label class="f"><span>Hướng ban công<b class="rq">*</b></span><select id="u_dir"></select></label>
+        <label class="f"><span>View<b class="rq">*</b></span><select id="u_view"></select></label>
       </div></fieldset>
       <fieldset><legend>Bán hàng</legend><div class="g2">
         <label class="f">Trạng thái<select id="u_status"><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select></label>
@@ -457,7 +457,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204q";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204r";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -718,10 +718,11 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   if (setSel("#u_type", r.type)) got.push(r.type);
   if (setSel("#u_dir", r.dir)) got.push("hướng " + r.dir);
   if (setSel("#u_view", r.view)) got.push("view " + r.view);
-  if (r.furnish && (r.furnish !== "Bàn giao cơ bản" || !$("#u_furnish").value)) { $("#u_furnish").value = r.furnish; got.push(r.furnish.toLowerCase()); }
+  if (r.furnish && (r.furnishFound || !$("#u_furnish").value)) { if (r.furnishFound) { $("#u_furnish").value = r.furnish; got.push(r.furnish.toLowerCase()); } }
   if (r.statusKey && r.statusKey !== "ok") { $("#u_status").value = r.statusKey; got.push(ST[r.statusKey]); }
   if (r.holder && !$("#privGrid").hidden && !$("#p_poster_phone").value) { $("#p_poster_phone").value = r.holder; got.push("SĐT sales liên hệ"); }
-  $("#quickNote").textContent = got.length ? "✓ Đã điền: " + got.join(", ") + ". Anh kiểm tra lại rồi bấm Lưu." : "Chưa đọc được, anh điền tay giúp em.";
+  const miss = [["#u_code","mã căn"],["#u_price","giá"],["#u_area","diện tích"],["#u_type","loại"],["#u_furnish","nội thất"],["#u_floor","tầng"],["#u_dir","hướng"],["#u_view","view"]].filter(([id])=>!$(id).value.trim() && !(HIDE && editing && (id==="#u_code"||id==="#u_floor"))).map(x=>x[1]);
+  $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + (miss.length ? " Còn thiếu: " + miss.join(", ") + "." : " Đủ rồi, kiểm tra lại rồi bấm Lưu.");
 }, 250); });
 $("#u_zone").addEventListener("change", ()=>fillTowers()); fillTowers();
 ["#q","#fZone","#fType","#fStatus","#fHot","#fDeal","#fPass","#fSort"].forEach(s=>$(s).addEventListener("input",renderUnits));
@@ -871,7 +872,7 @@ function openForm(u){
   ["type","dir","view"].forEach(k => { const el=$("#u_"+k); if (![...el.options].some(o=>o.value==="")) el.insertAdjacentHTML("afterbegin", '<option value="">— Chọn —</option>'); });
   if (!u) { $("#u_type").value=""; $("#u_dir").value=""; $("#u_view").value=""; $("#u_furnish").value=""; }
   PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || "");
-  $("#u_quick").value = ""; $("#quickNote").textContent = ""; $("#u_quick").closest(".quick").open = !u;
+  $("#u_quick").value = ""; $("#quickNote").textContent = ""; 
   $("#u_pass").checked = !!u?.has_pass;
   const privOk = isAdmin || !u; $("#privGrid").hidden = !privOk;
   $("#privNote").textContent = isAdmin ? "Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy \"Liên hệ Admin\"." : (u ? "Zalo sale, SĐT sales và SĐT chủ nhà của căn này chỉ quản trị xem và sửa được." : "Bạn có thể ghi Zalo sale, SĐT sales và SĐT chủ nhà bên dưới. Sau khi lưu, chỉ quản trị xem được, kể cả bạn cũng không xem lại được.");
