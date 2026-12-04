@@ -289,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261205a";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261205b";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -541,7 +541,7 @@ function renderDepts(){
   const card=(id,color,name,count,body,open)=>`<details class="dept ${state.dept===id?"active":""}" id="d-${id}" data-id="${id}" ${open?"open":""}>
   <summary><i style="background:${color}"></i><span class="d-name">${name}</span><span class="d-run" data-run="${id}"></span><span class="d-n">${count}</span><button type="button" class="d-go" data-go="${id}" title="${id==="led"?"Đi tới bảng điện tử":id==="boss"?"Đi tới bàn Giám đốc":"Đi tới phòng"}">Đi tới ➜</button><span class="chev" aria-hidden="true">▾</span></summary>
   <div class="d-body">${body}</div></details>`;
-  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>`,OPEN_D.has("led")||state.dept==="led")+card("boss","#f0cf98","Bàn Giám đốc","2 vị trí",`<p class="d-desc">Bàn giữa sảnh, sau quầy logo.</p><ul class="roles"><li><div class="r-h"><b>1. Giám đốc (anh Minh Thuận)</b></div><span>Duyệt giá, phí, hẹn xem và hỗ trợ giao dịch: đặt cọc, hợp đồng, bàn giao.</span></li><li><div class="r-h"><b>2. Quản lý tổng</b><em>7:45</em><em>13:45</em><em>20:45</em></div><span>Kiểm tra lịch các phòng, tự sửa lỗi, tóm tắt báo cáo cuối ngày.</span></li></ul>`,OPEN_D.has("boss"))+DEPTS.map(d=>card(d.id,hex(d.color),d.name,staffOf(d)?`${staffOf(d)} vị trí`:`Chưa có người`,`<p class="d-desc">${d.desc}</p>
+  $("#deptList").innerHTML=card("led","#ffb03a","Bảng điện tử","Căn giá tốt",`<p class="d-desc">Màn hình LED trên tường: tổng số căn giá tốt, căn mới hôm nay, danh sách căn chạy liên tục và lời chúc mừng mỗi khi có căn vừa chốt.</p>`,OPEN_D.has("led")||state.dept==="led")+card("boss","#f0cf98","Bàn Giám đốc","2 vị trí",`<p class="d-desc">Bàn giữa sảnh, sau quầy logo.</p><ul class="roles"><li><div class="r-h"><b>1. Giám đốc (anh Minh Thuận)</b></div><span>Duyệt giá, phí, hẹn xem và hỗ trợ giao dịch: đặt cọc, hợp đồng, bàn giao.</span></li><li><div class="r-h"><b>2. Quản lý tổng</b><em>20:45</em><em>21:05</em></div><span>20:45 kiểm tra lịch các phòng, xử lý việc tồn, tự sửa lỗi; 21:05 gửi báo cáo tổng cuối ngày cho anh.</span></li></ul>`,OPEN_D.has("boss"))+DEPTS.map(d=>card(d.id,hex(d.color),d.name,staffOf(d)?`${staffOf(d)} vị trí`:`Chưa có người`,`<p class="d-desc">${d.desc}</p>
   <ul class="roles">${d.roles.map((r,k)=>`${r.g&&r.g!==d.roles[k-1]?.g?`<li class="rg">${r.g}</li>`:""}<li data-r="${d.id}:${k}"${r.off?` class="off"`:""}><div class="r-h"><b>${k+1}. ${r.t}</b>${r.off?`<em>Bàn trống</em>`:chips(r)}<span class="live">● Đang chạy</span></div><span>${r.d}</span></li>`).join("")}</ul>`,OPEN_D.has(d.id)||state.dept===d.id)).join("");
   window.deptStatus?.();
 }
@@ -1364,7 +1364,7 @@ function computer(g,x,z,s=1,rotY=0,kind="table"){
     const tag=label(lbl,css,true);tag.position.y=2.0;tag.scale.multiplyScalar(.72);h.add(tag);
     const seat={x,z:-6.4+cz+.08,rot:0},sx=x>0?3.55:-3.55,working=x===0?true:hr()<.6;   // lối ra sau bàn -> hông bàn -> sảnh
     const agent={h,exec:true,mode:working?"sit":"walk",timer:working?8+hr()*30:0,seat,speed:.8+hr()*.2,route:[],exit:[[x,-7.45],[sx,-7.45],[sx,-5.3]],scr:pc.userData.scr,idleMat:pc.userData.scr.material,kind:"dash",
-      r:x?{t:"Kiểm tra lịch các phòng, sửa lỗi",at:["07:45","13:45","20:45"],dur:20,kind:"dash",steps:["Xem lịch các vị trí đã chạy","Kiểm tra lỗi từng phòng","Tự sửa lỗi","Ghi sổ tay quản lý"]}:null};
+      r:x?{t:"Kiểm tra lịch các phòng, sửa lỗi",at:["20:45","21:05"],dur:20,kind:"dash",steps:["Xem lịch các vị trí đã chạy","Xử lý việc tồn từng phòng","Tự sửa lỗi","Gửi báo cáo tổng 21:05"]}:null};
     h.position.set(seat.x,0,seat.z);h.rotation.y=0;
     if(!working){const p0=pick(WALK_PTS);h.position.set(p0[0],0,p0[1]);agent.route=[...routeTo(p0,agent.exit[2]),agent.exit[1],agent.exit[0],[seat.x,seat.z]]}
     AGENTS.push(agent);
