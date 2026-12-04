@@ -1991,3 +1991,39 @@ begin
 end $$;
 grant execute on function public.import_units(jsonb) to authenticated;
 select 'ok 49';
+-- 50. (4/12 10h30, anh dặn) Nhập căn (mọi tài khoản): web tự đề xuất loại căn, diện tích, hướng, view theo "sổ tra căn".
+--     layout_book = sổ tra theo mặt bằng từng toà (tower + số căn), Quản lý/lịch Zalo ghi khi tra mặt bằng vinhome-grand-park.vn.
+--     Chưa có trong sổ thì lấy theo các căn CÙNG TRỤC đã nhập (cùng toà, cùng số căn), chọn giá trị gặp nhiều nhất.
+create table if not exists public.layout_book (
+  tower text not null, no text not null, type text, area numeric, dir text, view text, source text,
+  updated_at timestamptz not null default now(), primary key (tower, no));
+alter table public.layout_book enable row level security;
+drop policy if exists "layout_book_staff" on public.layout_book;
+create policy "layout_book_staff" on public.layout_book for all using (public.is_staff()) with check (public.is_staff());
+create or replace function public.stack_info(p_tower text, p_no text) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare b layout_book%rowtype; r jsonb;
+begin
+  if not public.is_approved() then return null; end if;
+  select * into b from layout_book where upper(tower) = upper(p_tower) and no = lpad(p_no, 2, '0');
+  if found then return jsonb_build_object('src','mat_bang','type',b.type,'area',b.area,'dir',b.dir,'view',b.view); end if;
+  select jsonb_build_object('src','cung_truc','n',count(*),
+           'type', mode() within group (order by type) filter (where coalesce(type,'') <> ''),
+           'area', mode() within group (order by area) filter (where area > 0),
+           'dir',  mode() within group (order by dir)  filter (where coalesce(dir,'') <> ''),
+           'view', mode() within group (order by view) filter (where coalesce(view,'') <> ''))
+    into r from units where upper(tower) = upper(p_tower) and right(code, 3) = '.' || lpad(p_no, 2, '0');
+  return case when (r->>'n')::int > 0 then r else null end;
+end $$;
+grant execute on function public.stack_info(text, text) to authenticated;
+create or replace function public.layout_set(p_tower text, p_no text, p_type text, p_area numeric, p_dir text, p_view text, p_source text default 'mat_bang')
+returns text language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_staff() then raise exception 'Không có quyền'; end if;
+  insert into layout_book(tower, no, type, area, dir, view, source) values (upper(p_tower), lpad(p_no, 2, '0'), nullif(p_type,''), p_area, nullif(p_dir,''), nullif(p_view,''), p_source)
+  on conflict (tower, no) do update set type = coalesce(excluded.type, layout_book.type), area = coalesce(excluded.area, layout_book.area),
+    dir = coalesce(excluded.dir, layout_book.dir), view = coalesce(excluded.view, layout_book.view), source = excluded.source, updated_at = now();
+  return 'ok';
+end $$;
+grant execute on function public.layout_set(text, text, text, numeric, text, text, text) to authenticated;
+select 'ok 50';

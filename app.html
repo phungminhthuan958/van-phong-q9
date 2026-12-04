@@ -457,7 +457,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204t";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204u";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -708,16 +708,21 @@ let codeT; $("#u_code").addEventListener("input", () => { clearTimeout(codeT); c
   const v = $("#u_code").value, pc = parseCode(v); if (!pc || !pc.known) return;
   const keep = v; applyCode(v); $("#u_code").value = keep; fillStack();
 }, 350); });
-// Căn cùng trục (cùng toà, cùng số căn, khác tầng) thường cùng loại, diện tích, hướng, view: điền sẵn các ô còn trống
-function fillStack(){
-  const cp = codeParts(parseCode($("#u_code").value)?.code || $("#u_code").value); if (!cp) return;
-  const same = UNITS.filter(x => x.code && x.id !== editing?.id && codeParts(x.code)?.tower === cp.tower && codeParts(x.code)?.no === cp.no);
-  if (!same.length) return; const s = same[0], got = [];
-  if (!$("#u_type").value && s.type) { setSel("#u_type", s.type); got.push(s.type); }
-  if (!$("#u_area").value && s.area) { $("#u_area").value = s.area; got.push(s.area + "m²"); }
-  if (!$("#u_dir").value && s.dir) { setSel("#u_dir", s.dir); got.push("hướng " + s.dir); }
-  if (!$("#u_view").value && s.view) { $("#u_view").value = s.view; got.push("view " + s.view); }
-  if (got.length) toast("Lấy theo căn cùng trục " + shownCode(s) + ": " + got.join(", "));
+// Sổ tra căn (anh dặn 4/12): gõ mã căn → máy chủ tra mặt bằng / các căn CÙNG TRỤC (cùng toà, cùng số căn) → tự điền loại, diện tích, hướng, view còn trống
+let stackSeq = 0;
+async function fillStack(){
+  const cp = codeParts(parseCode($("#u_code").value)?.code || $("#u_code").value); if (!cp || !cp.no) return;
+  const seq = ++stackSeq; let s = null, src = "";
+  if (!me.demo) { const { data } = await sb.rpc("stack_info", { p_tower: cp.tower, p_no: cp.no }); if (data) { s = data; src = data.src === "mat_bang" ? "theo mặt bằng" : "theo căn cùng trục"; } }
+  else { const x = UNITS.find(x => x.code && x.id !== editing?.id && codeParts(x.code)?.tower === cp.tower && codeParts(x.code)?.no === cp.no); if (x) { s = x; src = "theo căn cùng trục"; } }
+  if (!s || seq !== stackSeq) return;
+  const got = [], diff = [];
+  const put = (id, v, label, isSel) => { if (v == null || v === "") return; const cur = $(id).value.trim();
+    if (!cur) { isSel ? setSel(id, String(v)) : ($(id).value = v); got.push(label(v)); }
+    else if (String(cur).replace(",", ".") !== String(v)) diff.push(label(v)); };
+  put("#u_type", s.type, v => v, true); put("#u_area", s.area, v => v + "m²"); put("#u_dir", s.dir, v => "hướng " + v, true); put("#u_view", s.view, v => "view " + v);
+  const msg = (got.length ? "💡 Tự điền " + src + ": " + got.join(", ") + "." : "") + (diff.length ? " ⚠ Sổ tra căn ghi: " + diff.join(", ") + ", kiểm tra lại ô đang nhập." : "");
+  if (msg) { const n = $("#quickNote"); const base = n.textContent.replace(/\s*(💡|⚠).*$/u, ""); n.textContent = (base ? base + " " : "") + msg.trim(); toast(msg.trim()); }
 }
 // Dán nhanh: đọc tin rồi điền các ô
 const setSel = (id, v) => { const el = $(id); if (!v) return false; if (![...el.options].some(o=>o.value===v)) el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; return true; };
