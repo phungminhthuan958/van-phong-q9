@@ -199,7 +199,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sheet fieldset{border:1px solid var(--line);border-radius:10px;padding:8px 12px 12px;margin:0;min-width:0}
 .sheet legend{font-family:var(--display);font-size:12.5px;font-weight:600;color:var(--brass);padding:0 6px}
 .g2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 10px}
-.g2 .wide,.g2 .f.wide{grid-column:1/-1}
+.g2 .wide,.g2 .f.wide{grid-column:1/-1}.rq{color:#e2574c;margin-left:2px}
 .g2 label.f{min-width:0}
 .tg{display:flex;gap:8px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:6px 10px;cursor:pointer;align-self:end;min-height:40px}
 .tg:has(input:checked){border-color:var(--brass);background:rgba(214,167,92,.1)}
@@ -304,19 +304,19 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <div class="muted" id="quickNote" style="font-size:12.5px;min-height:1em"></div>
       </details>
       <fieldset><legend>Thông tin căn</legend><div class="g2">
-        <label class="f">Mã căn (TOÀ.TẦNG.CĂN)<input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
+        <label class="f">Mã căn (TOÀ.TẦNG.CĂN)<b class="rq">*</b><input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
         <label class="f">Thuê / bán<select id="u_deal"><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></label>
-        <label class="f"><span id="priceLbl">Giá (tỷ)</span><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
-        <label class="f">Diện tích (m²)<input id="u_area" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 47,5"></label>
-        <label class="f">Loại căn<select id="u_type"></select></label>
-        <label class="f">Nội thất<input id="u_furnish" list="furnishList" autocomplete="off" placeholder="Full / NTCB / Nhà trống"><datalist id="furnishList"><option value="Bàn giao cơ bản"><option value="Nội thất cơ bản"><option value="Full nội thất"><option value="Nhà trống"></datalist></label>
+        <label class="f"><span id="priceLbl">Giá (tỷ)</span><b class="rq">*</b><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
+        <label class="f">Diện tích (m²)<b class="rq">*</b><input id="u_area" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 47,5"></label>
+        <label class="f">Loại căn<b class="rq">*</b><select id="u_type"></select></label>
+        <label class="f">Nội thất<b class="rq">*</b><input id="u_furnish" list="furnishList" autocomplete="off" placeholder="Full / NTCB / Nhà trống"><datalist id="furnishList"><option value="Bàn giao cơ bản"><option value="Nội thất cơ bản"><option value="Full nội thất"><option value="Nhà trống"></datalist></label>
       </div></fieldset>
       <fieldset><legend>Vị trí</legend><div class="g2">
-        <label class="f">Phân khu<select id="u_zone"></select></label>
-        <label class="f">Toà<select id="u_tower"></select></label>
-        <label class="f">Tầng<input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
-        <label class="f">Hướng ban công<select id="u_dir"></select></label>
-        <label class="f">View<select id="u_view"></select></label>
+        <label class="f">Phân khu<b class="rq">*</b><select id="u_zone"></select></label>
+        <label class="f">Toà<b class="rq">*</b><select id="u_tower"></select></label>
+        <label class="f">Tầng<b class="rq">*</b><input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
+        <label class="f">Hướng ban công<b class="rq">*</b><select id="u_dir"></select></label>
+        <label class="f">View<b class="rq">*</b><select id="u_view"></select></label>
       </div></fieldset>
       <fieldset><legend>Bán hàng</legend><div class="g2">
         <label class="f">Trạng thái<select id="u_status"><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select></label>
@@ -457,7 +457,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204p";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204q";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -867,7 +867,9 @@ function openForm(u){
   editing = u || null; $("#formTitle").textContent = u ? `Sửa căn ${shownCode(u)}` : "Thêm căn";
   { const lab=$("#u_code").closest("label")||$("#u_code").parentElement; lab.hidden = !!(HIDE && u); $("#u_code").required = !(HIDE && u); }
   F.forEach(k => { if (k!=="tower") $("#u_"+k).value = u ? (u[k] ?? "") : (k==="status"?"ok":k==="zone"?ZONES[0].id:""); });
-  if (!u) { $("#u_type").value=TYPES[0].n; $("#u_dir").value=DIRS[0]; $("#u_view").value=VIEWS[0]; $("#u_furnish").value=""; }
+  // Thêm căn mới: Loại/Hướng/View để trống "— Chọn —", bắt người nhập chọn đúng (anh dặn 4/12: nhập đủ mới lưu)
+  ["type","dir","view"].forEach(k => { const el=$("#u_"+k); if (![...el.options].some(o=>o.value==="")) el.insertAdjacentHTML("afterbegin", '<option value="">— Chọn —</option>'); });
+  if (!u) { $("#u_type").value=""; $("#u_dir").value=""; $("#u_view").value=""; $("#u_furnish").value=""; }
   PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || "");
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; $("#u_quick").closest(".quick").open = !u;
   $("#u_pass").checked = !!u?.has_pass;
@@ -1039,6 +1041,11 @@ $("#unitForm").addEventListener("submit", async e => {
   { const a=num($("#u_area").value); if (!(a>=10 && a<1000)) return bad("#u_area","Diện tích chưa đúng (vd 47,5)"); $("#u_area").value=a; }
   { const p=num($("#u_price").value); if (!(p>0)) return bad("#u_price","Chưa nhập giá (vd 3,45 tỷ hoặc 6,5 triệu)"); $("#u_price").value=p; }
   { const fl=$("#u_floor").value.trim(); if (fl) { const n=parseInt(fl.replace(/\D/g,"")); $("#u_floor").value = n>0 ? n : ""; } }
+  // Bắt buộc nhập đủ (anh dặn 4/12 10h03)
+  for (const [id,name] of [["#u_type","Loại căn"],["#u_furnish","Nội thất"],["#u_zone","Phân khu"],["#u_tower","Toà"],["#u_floor","Tầng"],["#u_dir","Hướng ban công"],["#u_view","View"]])
+    if (!(HIDE && editing && id==="#u_floor") && !$(id).value.trim()) return bad(id, "Chưa nhập "+name+" (ô có dấu * phải nhập đủ)");
+  if (!editing && !$("#privGrid").hidden && !$("#p_poster_phone").value.trim() && !$("#p_owner_phone").value.trim())
+    return bad("#p_poster_phone","Ghi SĐT sales liên hệ hoặc SĐT chủ nhà để Admin kiểm tra căn");
   const row = {}; F.forEach(k => row[k] = $("#u_"+k).value.trim());
   if ($("#phBusy").hidden === false) return toast("Đợi ảnh tải lên xong rồi bấm Lưu");
   row.photos = PHOTOS; row.hot = $("#u_hot").checked; row.furnish = row.furnish || "Bàn giao cơ bản";
