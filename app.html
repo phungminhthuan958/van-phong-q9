@@ -262,6 +262,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <select id="fType" aria-label="Loại căn"><option value="">Mọi loại căn</option><option>Studio</option><option>1PN</option><option>1PN+</option><option>2PN</option><option>2PN+</option><option>3PN</option><option>3PN+</option><option>Duplex</option><option>Shophouse</option></select>
       <select id="fStatus" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option><option value="stale">⚠ Tới hạn hỏi lại</option><option value="due1">⏳ Tới hạn trong 24 giờ</option></select>
       <select id="fPass" aria-label="Pass nhà"><option value="">🔑 Pass: tất cả</option><option value="1">🔑 Có pass</option><option value="0">Chưa có pass</option></select>
+      <select id="fBy" aria-label="Người nhập căn" hidden><option value="">👤 Người nhập: tất cả</option></select>
       <select id="fSort" aria-label="Sắp xếp"><option value="">★ Giá tốt lên đầu</option><option value="price">Giá tăng dần</option><option value="-price">Giá giảm dần</option><option value="area">Diện tích</option></select>
       <select id="fHot" aria-label="Giá tốt" hidden><option value="">Tất cả căn</option><option value="1">Chỉ căn giá tốt</option><option value="0">Căn chưa đánh dấu</option></select>
       </div>
@@ -467,7 +468,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204w";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204x";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -545,6 +546,7 @@ var MINE = false, GO_SET = false;
 const MENU = menuFor(me), menuHas = k => MENU.some(x => x.key === k);
 const go = k => {
   if (!menuHas(k)) k = "cart";
+  if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); const s = $("#fBy"); s.scrollIntoView({ block: "center" }); s.focus(); try { s.showPicker?.(); } catch {} return; }
   const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"today", ref:"ref", deals:"deals" }[k];
   if (["cart","mine","clients"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
@@ -565,7 +567,7 @@ const DR = mountDrawer({ host: document.querySelector("header.top"), me, items: 
   who: isAdmin ? "Quản trị" : me.kind === "nhanvien" ? (deptOf(me.dept)?.name || "Nhân viên") : (KINDS[me.kind] || "") });
 { const sync = (id, k) => { const e = $(id); if (!e) return; const f = () => DR.badge(k, e.hidden ? 0 : +e.textContent || 0); new MutationObserver(f).observe(e, { attributes: true, childList: true, characterData: true, subtree: true }); f(); };
   sync("#todoCount", "today"); sync("#pendingCount", "people"); sync("#followCount", "follow"); }
-$("#mineBar").addEventListener("click", e => { if (e.target.closest("[data-mx]")) go("cart"); });
+$("#mineBar").addEventListener("click", e => { if (e.target.closest("[data-mx]")) { if (isAdmin) $("#fBy").value = ""; go("cart"); } });
 let DEAL_U = null;
 function openDeal(u){
   DEAL_U = u; $("#dealTitle").textContent = "Báo chốt " + shownCode(u);
@@ -759,7 +761,7 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + missText();
 }, 250); });
 $("#u_zone").addEventListener("change", ()=>fillTowers()); fillTowers();
-["#q","#fZone","#fType","#fStatus","#fHot","#fDeal","#fPass","#fSort"].forEach(s=>$(s).addEventListener("input",renderUnits));
+["#q","#fZone","#fType","#fStatus","#fHot","#fDeal","#fPass","#fSort","#fBy"].forEach(s=>$(s).addEventListener("input",renderUnits));
 $("#qHint").addEventListener("click",e=>{if(e.target.closest("[data-qx]")){$("#q").value="";$("#sugBox").hidden=true;renderUnits();$("#q").focus()}});
 /* ✨ Trợ lý gợi ý: đọc nhu cầu trong ô tìm, đề xuất 3–5 căn còn hàng hợp nhất kèm lý do (chạy ngay trên web, không tốn phí) */
 const SUG_EX=["gia đình có 2 con, tầm 3 tỷ","đầu tư cho thuê lại dưới 2 tỷ","thuê 1pn+ khoảng 8tr có pass","2pn view công viên hướng đông nam","studio full nội thất tầng cao"];
@@ -807,9 +809,11 @@ function khaiCell(u){
 }
 function renderUnits(){
   const qv=$("#q").value, qf=makeSearch(qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value, ty=$("#fType").value, so=$("#fSort").value;
-  const rows = UNITS.filter(u=>(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl)&&(!ty||u.type===ty))
+  const by = isAdmin ? $("#fBy").value : "", admIds = new Set((typeof PEOPLE!=="undefined"?PEOPLE:[]).filter(p=>p.role==="admin").map(p=>p.id));
+  const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl)&&(!ty||u.type===ty))
     .sort((a,b)=>(isDone(a.status)-isDone(b.status))||(so==="price"?a.price-b.price:so==="-price"?b.price-a.price:so==="area"?a.area-b.area:0)||(!!b.hot-!!a.hot)||((b.tier==="tot")-(a.tier==="tot"))||(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);   // mặc định căn giá tốt lên đầu
-  const mb=$("#mineBar"); mb.hidden=!MINE; if(MINE) mb.innerHTML=`🏠 Đang xem: <b>Căn của tôi</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
+  const mb=$("#mineBar"); mb.hidden=!MINE&&!by; if(MINE) mb.innerHTML=`🏠 Đang xem: <b>Căn của tôi</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
+  else if(by) mb.innerHTML=`👤 Đang xem giỏ hàng của: <b>${esc($("#fBy").selectedOptions[0]?.text.replace(/ · \d+ căn$/,"")||"")}</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
   const hint=$("#qHint"); hint.hidden=!qv.trim();
   if(qv.trim()) hint.innerHTML=`🔎 Đang tìm: <b>${esc(qf.text||qv.trim())}</b> · ${rows.length} căn <button class="btn sm" type="button" data-qx>✕ Xoá tìm</button>`;
   if (!UNITS.length) {
@@ -1177,7 +1181,7 @@ $("#units").addEventListener("click", e => {
 
 /* Đồng bộ: người khác thêm/sửa/xoá căn thì bảng tự cập nhật */
 if (sb && !me.demo) {
-  let t; const reload = async () => { const d = await loadUnits(HIDE); if (!d) return; UNITS = d; await loadOwn(); await loadPriv(); await loadPass(); renderUnits(); };
+  let t; const reload = async () => { const d = await loadUnits(HIDE); if (!d) return; UNITS = d; await loadOwn(); await loadPriv(); await loadPass(); try { fillBy(); } catch {} renderUnits(); };
   sb.channel("units-admin").on("postgres_changes", { event: "*", schema: "public", table: "units" }, () => { clearTimeout(t); t = setTimeout(reload, 400); }).subscribe();
   document.addEventListener("visibilitychange", () => { if (!document.hidden) reload(); });
   if (HIDE) setInterval(() => { if (!document.hidden && $("#unitForm").hidden) reload(); }, 60000); // CTV không nhận realtime từ bảng căn
@@ -1260,15 +1264,21 @@ window.addEventListener("message", async ev => {
 window.opener?.postMessage({ type:"q9-ready", canEdit }, "https://chat.zalo.me");
 
 /* ---------- Tài khoản (quản trị) ---------- */
-let PEOPLE = [];
+var PEOPLE = [];
 async function loadPeople(){
   if (me.demo) PEOPLE = [
     {id:"a",full_name:"Nguyễn Văn A",phone:"0901 234 567",email:"a@example.com",kind:"nhanvien",dept:"zalo",role:"member",status:"pending",created_at:new Date().toISOString()},
     {id:"b",full_name:"Trần Thị B",phone:"0912 345 678",email:"b@example.com",kind:"khach",dept:null,role:"member",status:"approved",created_at:new Date().toISOString()},
     {id:"c",full_name:"Lê Văn C",phone:"0987 654 321",email:"c@example.com",kind:"ctv",dept:null,role:"member",status:"approved",created_at:new Date().toISOString()}];
   else { const { data, error } = await sb.from("profiles").select("*").order("created_at",{ascending:false}); if (error) return toast(error.message); PEOPLE = data; }
-  renderPeople();
+  renderPeople(); fillBy();
 }
+// Admin xem giỏ hàng TỪNG tài khoản (anh hỏi 4/12 11h03): bộ lọc "👤 Người nhập" + nút "🏠 Xem N căn" ở tab Tài khoản
+function fillBy(){ if (!isAdmin) return; const sel = $("#fBy"), cur = sel.value, cnt = {}; let adm = 0; const admIds = new Set(PEOPLE.filter(p=>p.role==="admin").map(p=>p.id));
+  UNITS.forEach(u => { if (!u.holder_id || admIds.has(u.holder_id)) adm++; else cnt[u.holder_id] = (cnt[u.holder_id]||0) + 1; });
+  const ppl = PEOPLE.filter(p => cnt[p.id]).sort((a,b) => cnt[b.id]-cnt[a.id]);
+  sel.innerHTML = `<option value="">👤 Người nhập: tất cả</option><option value="_adm">Admin / lịch tự động · ${adm} căn</option>` + ppl.map(p => `<option value="${esc(p.id)}">${esc(p.full_name||p.email||"?")} (${esc(KINDS[p.kind]||"")}) · ${cnt[p.id]} căn</option>`).join("");
+  sel.value = [...sel.options].some(o=>o.value===cur) ? cur : ""; sel.hidden = false; }
 var REFN = {};   // số khách mỗi Sales/CTV đã giới thiệu (theo sales_id)
 function renderPeople(){
   const s=$("#pStatus").value, k=$("#pKind").value;
@@ -1276,7 +1286,7 @@ function renderPeople(){
   REFN = {}; PEOPLE.forEach(p => { if (p.sales_id) REFN[p.sales_id] = (REFN[p.sales_id] || 0) + 1; });
   $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend; try { renderMyTodo(); } catch {}
   $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)).map(p=>`<tr data-id="${esc(p.id)}">
-    <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${p.kind==="ctv"&&(typeof CTVS!=="undefined")&&CTVS.find(c=>c.id===p.id)?`<div style="font-size:12px" class="muted">📊 ${ctvScore(CTVS.find(c=>c.id===p.id))}${CTVS.find(c=>c.id===p.id).eligible?' · <b style="color:var(--ok)">đủ điều kiện lên Sales</b>':""}</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
+    <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${(()=>{const n=UNITS.filter(u=>u.holder_id===p.id).length;return n?`<button class="btn sm" type="button" data-by="${esc(p.id)}" style="margin-top:4px">🏠 Xem ${n} căn đã nhập</button>`:""})()}${p.kind==="ctv"&&(typeof CTVS!=="undefined")&&CTVS.find(c=>c.id===p.id)?`<div style="font-size:12px" class="muted">📊 ${ctvScore(CTVS.find(c=>c.id===p.id))}${CTVS.find(c=>c.id===p.id).eligible?' · <b style="color:var(--ok)">đủ điều kiện lên Sales</b>':""}</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
     <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select>${p.kind==="nhanvien"||p.dept?`<select data-f="dept" style="margin-top:4px" aria-label="Phòng ban"><option value="">Phòng ban: —</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select>`:""}</td>
     <td><button class="btn sm" type="button" data-pw>🔑 Đặt mật khẩu mới</button></td>
     <td><select data-f="role">${Object.entries(ROLES).map(([v,l])=>opt(v,l,p.role)).join("")}</select></td>
@@ -1284,6 +1294,7 @@ function renderPeople(){
     <td class="muted">${new Date(p.created_at).toLocaleDateString("vi-VN")}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">Chưa có ai.</td></tr>`;
 }
 ["#pStatus","#pKind"].forEach(s=>$(s).addEventListener("change",renderPeople));
+$("#people").addEventListener("click", e => { const b = e.target.closest("[data-by]"); if (!b) return; fillBy(); $("#fBy").value = b.dataset.by; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); go("cart"); });
 $("#people").addEventListener("change", async e => {
   const f = e.target.dataset.f; if (!f) return;
   const id = e.target.closest("tr").dataset.id, p = PEOPLE.find(x=>String(x.id)===id), val = e.target.value || null;

@@ -433,7 +433,7 @@ export const isStaffUser = me => me?.role === "admin" || STAFF_KINDS.includes(me
 export function menuFor(me) {
   const adm = me?.role === "admin", k = me?.kind, I = (key, icon, label, sub) => ({ key, icon, label, sub });
   if (adm) return [
-    I("cart", "🛒", "Giỏ hàng"), I("today", "✅", "Việc anh cần làm · Hôm nay"), I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"),
+    I("cart", "🛒", "Giỏ hàng"), I("byacc", "👥", "Giỏ hàng từng tài khoản", "Xem căn mỗi Sales/CTV đã nhập"), I("today", "✅", "Việc anh cần làm · Hôm nay"), I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"),
     I("leads", "📇", "Khách & chủ nhà"), I("follow", "🔁", "Hỏi lại còn/hết"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận"), I("trash", "🗑", "Thùng rác"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), I("notice", "🔔", "Báo hàng mới cho mọi người"), "-",
     I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"), "-", I("logout", "⎋", "Đăng xuất")];
@@ -663,7 +663,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261204w";
+export const APP_VER = "20261204x";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
