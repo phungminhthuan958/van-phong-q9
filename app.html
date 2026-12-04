@@ -454,7 +454,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204l";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204m";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -1693,5 +1693,7 @@ const d = deptOf(me.dept);
 if (d) $("#paneMine").innerHTML = `<div class="panel"><div class="dept-head"><i style="background:${hex(d.color)}"></i><h2>Phòng ${esc(d.name)}</h2></div>
   <p class="muted" style="margin:0">${esc(d.desc)}</p><ul class="roles">${d.roles.map(r=>`<li><b>${esc(r.t)}</b><span class="muted">${esc(r.d)}</span></li>`).join("")}</ul></div>`;
 </script>
+<style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
+<script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
 </body>
 </html>
