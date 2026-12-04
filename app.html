@@ -316,7 +316,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <label class="f"><span>Toà<b class="rq">*</b></span><select id="u_tower"></select></label>
         <label class="f"><span>Tầng<b class="rq">*</b></span><input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
         <label class="f"><span>Hướng ban công<b class="rq">*</b></span><select id="u_dir"></select></label>
-        <label class="f"><span>View<b class="rq">*</b></span><select id="u_view"></select></label>
+        <label class="f">View (tự ghi, không bắt buộc)<input id="u_view" list="viewList" autocomplete="off" placeholder="VD: Nội khu, công viên, sông…"><datalist id="viewList"></datalist></label>
       </div></fieldset>
       <fieldset><legend>Bán hàng</legend><div class="g2">
         <label class="f">Trạng thái<select id="u_status"><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select></label>
@@ -457,7 +457,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204r";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261204s";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -691,7 +691,7 @@ await loadPriv(); await loadPass();
 ZONES.forEach(z => { $("#fZone").insertAdjacentHTML("beforeend", opt(z.id,z.name)); $("#u_zone").insertAdjacentHTML("beforeend", opt(z.id,z.name)); });
 TYPES.forEach(t => $("#u_type").insertAdjacentHTML("beforeend", opt(t.n,t.n)));
 DIRS.forEach(d => $("#u_dir").insertAdjacentHTML("beforeend", opt(d,d)));
-VIEWS.forEach(v => $("#u_view").insertAdjacentHTML("beforeend", opt(v,v)));
+VIEWS.forEach(v => $("#viewList").insertAdjacentHTML("beforeend", `<option value="${esc(v)}">`));
 const fillTowers = sel => { const z = ZONES.find(z=>z.id===$("#u_zone").value); const ts = sel && !z.towers.includes(sel) ? [...z.towers, sel] : z.towers; $("#u_tower").innerHTML = ts.map(t=>opt(t,t,sel)).join(""); };
 // Gõ mã căn xong: tự chuẩn hoá theo mẫu TOÀ.TẦNG.CĂN, tự chọn phân khu, toà, tầng
 function applyCode(v, hint){
@@ -717,11 +717,11 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   if (r.floor) $("#u_floor").value = r.floor;
   if (setSel("#u_type", r.type)) got.push(r.type);
   if (setSel("#u_dir", r.dir)) got.push("hướng " + r.dir);
-  if (setSel("#u_view", r.view)) got.push("view " + r.view);
+  if (r.view) { $("#u_view").value = r.view; got.push("view " + r.view); }
   if (r.furnish && (r.furnishFound || !$("#u_furnish").value)) { if (r.furnishFound) { $("#u_furnish").value = r.furnish; got.push(r.furnish.toLowerCase()); } }
   if (r.statusKey && r.statusKey !== "ok") { $("#u_status").value = r.statusKey; got.push(ST[r.statusKey]); }
   if (r.holder && !$("#privGrid").hidden && !$("#p_poster_phone").value) { $("#p_poster_phone").value = r.holder; got.push("SĐT sales liên hệ"); }
-  const miss = [["#u_code","mã căn"],["#u_price","giá"],["#u_area","diện tích"],["#u_type","loại"],["#u_furnish","nội thất"],["#u_floor","tầng"],["#u_dir","hướng"],["#u_view","view"]].filter(([id])=>!$(id).value.trim() && !(HIDE && editing && (id==="#u_code"||id==="#u_floor"))).map(x=>x[1]);
+  const miss = [["#u_code","mã căn"],["#u_price","giá"],["#u_area","diện tích"],["#u_type","loại"],["#u_furnish","nội thất"],["#u_floor","tầng"],["#u_dir","hướng"]].filter(([id])=>!$(id).value.trim() && !(HIDE && editing && (id==="#u_code"||id==="#u_floor"))).map(x=>x[1]);
   $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + (miss.length ? " Còn thiếu: " + miss.join(", ") + "." : " Đủ rồi, kiểm tra lại rồi bấm Lưu.");
 }, 250); });
 $("#u_zone").addEventListener("change", ()=>fillTowers()); fillTowers();
@@ -869,7 +869,7 @@ function openForm(u){
   { const lab=$("#u_code").closest("label")||$("#u_code").parentElement; lab.hidden = !!(HIDE && u); $("#u_code").required = !(HIDE && u); }
   F.forEach(k => { if (k!=="tower") $("#u_"+k).value = u ? (u[k] ?? "") : (k==="status"?"ok":k==="zone"?ZONES[0].id:""); });
   // Thêm căn mới: Loại/Hướng/View để trống "— Chọn —", bắt người nhập chọn đúng (anh dặn 4/12: nhập đủ mới lưu)
-  ["type","dir","view"].forEach(k => { const el=$("#u_"+k); if (![...el.options].some(o=>o.value==="")) el.insertAdjacentHTML("afterbegin", '<option value="">— Chọn —</option>'); });
+  ["type","dir"].forEach(k => { const el=$("#u_"+k); if (![...el.options].some(o=>o.value==="")) el.insertAdjacentHTML("afterbegin", '<option value="">— Chọn —</option>'); });
   if (!u) { $("#u_type").value=""; $("#u_dir").value=""; $("#u_view").value=""; $("#u_furnish").value=""; }
   PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || "");
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; 
@@ -878,7 +878,7 @@ function openForm(u){
   $("#privNote").textContent = isAdmin ? "Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy \"Liên hệ Admin\"." : (u ? "Zalo sale, SĐT sales và SĐT chủ nhà của căn này chỉ quản trị xem và sửa được." : "Bạn có thể ghi Zalo sale, SĐT sales và SĐT chủ nhà bên dưới. Sau khi lưu, chỉ quản trị xem được, kể cả bạn cũng không xem lại được.");
   PHOTOS = [...(u?.photos || [])]; renderPhotos(); $("#vidPick").hidden = true;
   // Căn nhập từ nhóm Zalo có thể ghi loại căn, hướng, view, nội thất khác danh sách sẵn: thêm vào lựa chọn để không bị mất khi sửa
-  ["type","dir","view"].forEach(k => { const v = u?.[k], el = $("#u_"+k); if (v && ![...el.options].some(o=>o.value===v)) { el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; } });
+  ["type","dir"].forEach(k => { const v = u?.[k], el = $("#u_"+k); if (v && ![...el.options].some(o=>o.value===v)) { el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; } });
   $("#u_hot").checked = !!u?.hot; $("#u_hot").disabled = !canHot; $("#u_hot").closest("label").title = canHot ? "" : "Chỉ Admin bật Giá tốt"; $("#u_deal").value = u?.deal || "ban"; setPriceLbl();
   fillTowers(u?.tower); $("#unitForm").hidden=false; document.body.style.overflow="hidden"; $("#unitForm .sh-body").scrollTop=0; if (!u && matchMedia("(min-width:641px)").matches) $("#u_quick").focus();
 }
@@ -1043,7 +1043,7 @@ $("#unitForm").addEventListener("submit", async e => {
   { const p=num($("#u_price").value); if (!(p>0)) return bad("#u_price","Chưa nhập giá (vd 3,45 tỷ hoặc 6,5 triệu)"); $("#u_price").value=p; }
   { const fl=$("#u_floor").value.trim(); if (fl) { const n=parseInt(fl.replace(/\D/g,"")); $("#u_floor").value = n>0 ? n : ""; } }
   // Bắt buộc nhập đủ (anh dặn 4/12 10h03)
-  for (const [id,name] of [["#u_type","Loại căn"],["#u_furnish","Nội thất"],["#u_zone","Phân khu"],["#u_tower","Toà"],["#u_floor","Tầng"],["#u_dir","Hướng ban công"],["#u_view","View"]])
+  for (const [id,name] of [["#u_type","Loại căn"],["#u_furnish","Nội thất"],["#u_zone","Phân khu"],["#u_tower","Toà"],["#u_floor","Tầng"],["#u_dir","Hướng ban công"]])
     if (!(HIDE && editing && id==="#u_floor") && !$(id).value.trim()) return bad(id, "Chưa nhập "+name+" (ô có dấu * phải nhập đủ)");
   if (!editing && !$("#privGrid").hidden && !$("#p_poster_phone").value.trim() && !$("#p_owner_phone").value.trim())
     return bad("#p_poster_phone","Ghi SĐT sales liên hệ hoặc SĐT chủ nhà để Admin kiểm tra căn");
