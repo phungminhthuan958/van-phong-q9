@@ -466,7 +466,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261205d";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261205e";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -547,6 +547,7 @@ $("#myClients").open = true; $("#trashBox").open = true; $("#trashBox").hidden =
 const MENU = menuFor(me), menuHas = k => MENU.some(x => x.key === k);
 const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
+  if (!["add","bulk","zalo","notice","3d","logout"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
   const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", clients:"clients", ref:"ref", deals:"deals" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
@@ -1121,7 +1122,8 @@ initMenus();
     else if (canEdit && mine(u)) openForm(u);
     else toast("Căn này do người khác nhập, chỉ Admin sửa được. Dùng Thao tác → Báo Admin."); } }
 /* Từ Văn phòng 3D: app.html?go=<mục menu> hoặc ?q=<toà / mã căn> (bấm toà trên sa bàn) */
-{ const P = new URLSearchParams(location.search), g = P.get("go"), q = P.get("q");
+{ const P = new URLSearchParams(location.search); let g = P.get("go"); const q = P.get("q");
+  if (!g && !q) try { g = sessionStorage.getItem("q9Pane"); } catch {}   // 5/12: quay lại trang thì về đúng mục đang xem, không nhảy về Hôm nay
   if (g || q) { history.replaceState(null, "", location.pathname + location.hash); GO_SET = true; }
   if (q) { $("#q").value = q; renderUnits(); }
   if (g && g !== "cart") go(g); }
