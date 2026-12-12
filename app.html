@@ -466,7 +466,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213c";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213d";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -540,7 +540,7 @@ $("#zaloBtn").hidden = !canEdit;
 function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("main>section[id^=pane]").forEach(x => x.hidden = x.id.toLowerCase() !== "pane" + t); if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): mọi tác vụ chính, đúng theo loại tài khoản */
-var MINE = false, GO_SET = false;
+var MINE = false, GO_SET = false, PENDING_GO = null;
 /* 5/12: mỗi mục menu là 1 trang riêng, bấm mục nào ra đúng mục đó (không cuộn/nhảy) */
 $("#paneClients").append($("#myClients")); $("#paneTrash").append($("#trashBox")); $("#paneAct").append($("#actBox"));
 $("#myClients").open = true; $("#trashBox").open = true; $("#trashBox").hidden = false; $("#trashBox").style.marginTop = "0";
@@ -1129,7 +1129,7 @@ initMenus();
   if (!g && !q) try { g = sessionStorage.getItem("q9Pane"); } catch {}   // 5/12: quay lại trang thì về đúng mục đang xem, không nhảy về Hôm nay
   if (g || q) { history.replaceState(null, "", location.pathname + location.hash); GO_SET = true; }
   if (q) { $("#q").value = q; renderUnits(); }
-  if (g && g !== "cart") go(g); }
+  if (g && g !== "cart") PENDING_GO = g; }   // mở mục ở cuối trang, khi mọi phần đã sẵn sàng
 watchSendButtons(document.body, b => { const id = b.closest("[data-u]")?.dataset.u ?? b.closest("tr")?.dataset.id; return UNITS.find(x => String(x.id) === String(id)); });
 /* ====== Báo "đã có nguồn hàng mới" cho mọi tài khoản con (chỉ Admin) ====== */
 $("#noticeBtn").hidden = !isAdmin || !!me.demo;
@@ -1809,6 +1809,7 @@ if (IS_STAFF) {
 const d = deptOf(me.dept);
 if (d) $("#paneMine").innerHTML = `<div class="panel"><div class="dept-head"><i style="background:${hex(d.color)}"></i><h2>Phòng ${esc(d.name)}</h2></div>
   <p class="muted" style="margin:0">${esc(d.desc)}</p><ul class="roles">${d.roles.map(r=>`<li><b>${esc(r.t)}</b><span class="muted">${esc(r.d)}</span></li>`).join("")}</ul></div>`;
+if (PENDING_GO) { const g = PENDING_GO; PENDING_GO = null; try { go(g); } catch (e) { console.error(e); go("cart"); } }
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
