@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213m">
+<link rel="stylesheet" href="app.css?v=20261213n">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -469,9 +469,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213m";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213n";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213n";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -550,7 +550,7 @@ $("#myClients").open = true; $("#trashBox").open = true; $("#trashBox").hidden =
 const MENU = menuFor(me), menuHas = k => MENU.some(x => x.key === k);
 const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
-  if (!["add","bulk","zalo","notice","3d","logout"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
+  if (!["add","bulk","zalo","notice","3d","logout","viewas"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
   const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
@@ -569,6 +569,7 @@ const go = k => {
   if (k === "notice") { showTab("cart"); DR.setActive("cart"); return $("#noticeBtn").click(); }
   if (k === "3d") return location.href = "index.html";
   if (k === "logout") return signOut();
+  if (k === "viewas") { let d = document.getElementById("asDlg"); if (!d) { document.body.insertAdjacentHTML("beforeend", `<dialog class="view" id="asDlg" style="max-width:420px"><div class="vw-head"><h3>👁 Xem như tài khoản khác</h3><button class="btn sm" type="button" data-asx>Đóng ✕</button></div><div class="vw-body" style="display:grid;gap:10px"><p class="muted" style="margin:0">Xem web đúng như loại tài khoản đó thấy, bằng dữ liệu thật. Chỉ xem, không lưu thay đổi. Bấm Thoát ở thanh tím dưới màn hình để về Admin.</p>${Object.entries(AS_KINDS).map(([v, n]) => `<button class="btn" type="button" data-as="${v}">${n}</button>`).join("")}</div></dialog>`); d = document.getElementById("asDlg"); d.addEventListener("click", e => { const b = e.target.closest("[data-as]"); if (b) startViewAs(b.dataset.as); if (e.target.closest("[data-asx]")) d.close(); }); } d.showModal(); return; }
 };
 const DR = mountDrawer({ host: document.querySelector("header.top"), me, items: MENU, run: go,
   who: isAdmin ? "Quản trị" : me.kind === "nhanvien" ? (deptOf(me.dept)?.name || "Nhân viên") : (KINDS[me.kind] || "") });

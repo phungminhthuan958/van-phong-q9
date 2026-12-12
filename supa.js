@@ -40,7 +40,32 @@ export async function requireApproved() {
   if (!configured) return { demo: true, full_name: "Chế độ xem thử", kind: "nhanvien", role: "admin", status: "approved" };
   const p = await currentProfile();
   if (!p || p.status !== "approved") { try { if (location.hash) sessionStorage.setItem("afterLogin", (location.pathname.split("/").pop() || "index.html") + location.hash); } catch {} location.replace("login.html"); return new Promise(() => {}); }
+  const as = viewAs();
+  if (p.role === "admin" && AS_KINDS[as]) { guardViewAs(as); return { ...p, kind: as, role: "member", sales_ref: "", view_as: as }; }
   return p;
+}
+
+/* 13/12 (anh dặn): Admin "Xem như" Sales / CTV / Khách / Chủ nhà để kiểm giao diện từng loại tài khoản.
+   Dữ liệu thật nhưng CHỈ XEM: mọi thao tác ghi (lưu, sửa, xoá, tải ảnh) bị chặn trong tab đó. Thoát là về Admin. */
+export const AS_KINDS = { sales: "Sales", ctv: "CTV", khach: "Khách hàng", chunha: "Chủ nhà" };
+export function viewAs() { try { return sessionStorage.getItem("q9As") || ""; } catch { return ""; } }
+export function startViewAs(k) { try { sessionStorage.setItem("q9As", k); } catch {} location.href = (k === "khach" || k === "chunha") ? "index.html" : "app.html"; }
+export function stopViewAs() { try { sessionStorage.removeItem("q9As"); } catch {} location.href = "app.html"; }
+const READ_RPC = new Set(["units_for_ctv", "own_units", "my_referrals", "sales_last_work", "owner_units", "my_level", "follow_list", "deals_list", "ctv_scores", "status_feed", "ref_rewards", "idle_list", "stack_info", "public_unit"]);
+const SILENT_RPC = new Set(["log_visit", "demote_idle_sales", "release_holds", "client_need_seen"]);
+function guardViewAs(k) {
+  const msg = { message: "Đang xem như " + AS_KINDS[k] + ": chỉ xem, không lưu thay đổi" };
+  const flash = () => { const b = document.getElementById("q9AsBar"); if (b) { b.classList.remove("hit"); void b.offsetWidth; b.classList.add("hit"); } };
+  const blocked = (silent) => { if (!silent) flash(); const r = { data: null, error: silent ? null : msg }; const px = new Proxy(function () {}, { get: (_, key) => key === "then" ? (a, b) => Promise.resolve(r).then(a, b) : () => px, apply: () => px }); return px; };
+  const rpc = sb.rpc.bind(sb); sb.rpc = (n, a, o) => READ_RPC.has(n) ? rpc(n, a, o) : blocked(SILENT_RPC.has(n));
+  const from = sb.from.bind(sb); sb.from = t => { const q = from(t); for (const m of ["insert", "update", "upsert", "delete"]) q[m] = () => blocked(false); return q; };
+  const st = sb.storage.from.bind(sb.storage); sb.storage.from = b => { const q = st(b); for (const m of ["upload", "remove", "update", "move"]) q[m] = async () => (flash(), { data: null, error: msg }); return q; };
+  const bar = () => { if (document.getElementById("q9AsBar")) return;
+    document.head.insertAdjacentHTML("beforeend", `<style>#q9AsBar{position:fixed;left:50%;bottom:12px;transform:translateX(-50%);z-index:9500;display:flex;gap:10px;align-items:center;background:#7a3fd0;color:#fff;border-radius:22px;padding:7px 8px 7px 14px;font:600 13.5px/1.2 system-ui,sans-serif;box-shadow:0 6px 20px rgba(0,0,0,.4);max-width:calc(100vw - 24px)}#q9AsBar button{border:0;border-radius:16px;padding:6px 12px;font:600 13px system-ui;cursor:pointer;background:#fff;color:#4b1f8f}#q9AsBar select{border:0;border-radius:14px;padding:5px 6px;font:600 13px system-ui}#q9AsBar.hit{animation:q9hit .6s 2}@keyframes q9hit{50%{background:#d03f6e}}</style>`);
+    const d = document.createElement("div"); d.id = "q9AsBar"; d.setAttribute("role", "status");
+    d.innerHTML = `<span>👁 Xem như</span><select aria-label="Đổi loại tài khoản">${Object.entries(AS_KINDS).map(([v, n]) => `<option value="${v}"${v === k ? " selected" : ""}>${n}</option>`).join("")}</select><span style="font-weight:400;opacity:.85">chỉ xem</span><button type="button">Thoát</button>`;
+    d.querySelector("select").onchange = e => startViewAs(e.target.value); d.querySelector("button").onclick = stopViewAs; document.body.appendChild(d); };
+  if (document.body) bar(); else addEventListener("DOMContentLoaded", bar);
 }
 
 export async function loadUnits(hideCode = false) {
