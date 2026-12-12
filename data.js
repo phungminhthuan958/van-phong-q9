@@ -97,21 +97,27 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;",
 
 // Phòng ban & vị trí. Anh sửa tên vị trí / nhiệm vụ tại đây.
 export const DEPTS = [
-  {id:"zalo",name:"Zalo",sign:"ZALO",tag:"Nguồn hàng · Chăm sóc khách & chủ",color:0x2f8cff,pos:[-9.5,-1],size:[6,5.2],
-   desc:"Chia 2 khâu (anh chốt 4/12): TÌM = nhập hàng, khai thác chủ mới, đổ SĐT + nhu cầu về sổ Khách trên web. CHĂM = vị trí Chăm sóc khách & chủ, CHỈ làm từ sổ Khách trên web, mỗi lần nhắn ghi lịch sử trò chuyện, đặt việc tiếp theo + ngày hẹn. Chạy trên Chrome, tab Zalo + web hàng cố định.",
-   roles:[{g:"Khâu TÌM · Nguồn hàng",t:"Nhập hàng 3 nhóm An Tín Gia",at:["07:00"],dur:70,kind:"table",steps:["Đọc 3 nhóm An Tín Gia","Nhập căn mới kèm ảnh","Gỡ căn hết / bán / cho thuê","Xếp lại Giá tốt"],d:"Nhập căn mới (đủ mã, ảnh, người đăng), gỡ ngay căn hết / đã bán / đã cho thuê, xếp lại Giá tốt."},
-          {g:"Khâu TÌM · Nguồn hàng",t:"Khai thác chủ nhà mới",at:["11:00","18:00"],dur:60,kind:"chat",steps:["Tìm chủ nhà mới","Nhắn hỏi căn theo form","Đổ SĐT + nhu cầu về sổ Khách web"],d:"Tìm chủ mới, hỏi theo form thuê/bán, đổ SĐT và nhu cầu về sổ Khách trên web. Không tự chăm dài, phần chăm giao vị trí Chăm sóc."},
-          {g:"Khâu TÌM · Nguồn hàng",t:"Chỉnh ảnh căn (Gemini)",at:["07:00"],dur:70,kind:"editor",steps:["Lọc ảnh nhạy cảm","Gemini chỉnh sáng, thẳng, nét, gọn","Thay ảnh trên web"],d:"Làm ngay trong lượt nhập hàng 7:00: lọc ảnh sổ/bảng giá/giấy tờ, Gemini chỉnh sáng, thẳng, nét, phòng bừa thì dọn gọn; giữ kết cấu, không thêm đồ."},
+  {id:"nguon",name:"Nguồn hàng",sign:"NGUỒN HÀNG",tag:"Nhập hàng · Soát kho",color:0xe0a33a,pos:[-9.5,4.6],size:[6,5.2],
+   desc:"Phòng riêng (anh duyệt 13/12, chuyển từ Zalo sang): mỗi sáng nhập đủ căn mới từ 3 nhóm An Tín Gia kèm ảnh đã chỉnh Gemini, gỡ ngay căn hết; trưa soát kho để web luôn đủ thông tin, chỉ có hàng còn.",
+   roles:[{t:"Nhập hàng 3 nhóm An Tín Gia",at:["07:00"],dur:70,kind:"table",steps:["Đọc 3 nhóm An Tín Gia","Nhập căn mới kèm ảnh","Gỡ căn hết / bán / cho thuê","Xếp lại Giá tốt"],d:"Nhập căn mới (đủ mã, ảnh, người đăng), gỡ ngay căn hết / đã bán / đã cho thuê, xếp lại Giá tốt."},
+          {t:"Chỉnh ảnh căn (Gemini)",at:["07:00"],dur:70,kind:"editor",steps:["Lọc ảnh nhạy cảm","Gemini chỉnh sáng, thẳng, nét, gọn","Thay ảnh trên web"],d:"Làm trong lượt nhập hàng 7:00: lọc ảnh sổ/bảng giá/giấy tờ, Gemini chỉnh sáng, thẳng, nét, phòng bừa thì dọn gọn; giữ kết cấu, không thêm đồ."},
+          {t:"Soát kho hàng trên web",at:["12:00"],dur:60,kind:"table",steps:["Bổ sung ảnh, diện tích, giá còn thiếu","Gỡ căn đã hết","Đánh dấu căn tới hạn hỏi còn/hết","Báo Zalo hỏi lại chủ"],d:"Bổ sung ảnh / diện tích / giá cho căn còn thiếu, gỡ căn hết, đánh dấu căn tới hạn để Zalo hỏi còn/hết."}]},
+  {id:"zalo",name:"Zalo",sign:"ZALO",tag:"Khai thác chủ · Chăm sóc khách & chủ",color:0x2f8cff,pos:[-9.5,-1],size:[6,5.2],
+   desc:"Từ 13/12 nhập hàng chuyển sang phòng Nguồn hàng. Zalo còn 2 khâu: TÌM = khai thác chủ/khách mới 11:00, 18:00, đổ SĐT + nhu cầu về sổ Khách trên web. CHĂM = Chăm sóc khách & chủ, CHỈ làm từ sổ Khách web, mỗi lần nhắn ghi lịch sử, đặt việc tiếp theo + ngày hẹn. Chạy trên Chrome, tab Zalo + web hàng cố định.",
+   roles:[{g:"Khâu TÌM · Khách & chủ mới",t:"Khai thác chủ & khách mới",at:["11:00","18:00"],dur:60,kind:"chat",steps:["Tìm chủ nhà mới","Nhắn hỏi căn theo form","Đổ SĐT + nhu cầu về sổ Khách web"],d:"Tìm chủ mới, hỏi theo form thuê/bán, đổ SĐT và nhu cầu về sổ Khách trên web. Không tự chăm dài, phần chăm giao vị trí Chăm sóc."},
           {g:"Khâu CHĂM · từ sổ Khách web",t:"Chăm sóc khách",at:["08:15","15:15","19:15"],dur:60,kind:"chat",steps:["Lấy khách tới hẹn trên web","Gửi khách: ảnh trước, rồi dán bài","Hỏi nhu cầu, hẹn xem","Ghi lịch sử + việc tiếp theo"],d:"Lấy danh sách từ sổ Khách web: gửi căn hợp (bấm Gửi khách, gửi ảnh trước rồi dán bài đủ mã), hỏi nhu cầu, hẹn xem, nhắc lại 2–3 ngày/lần. Có SĐT thì nhắn + kết bạn Zalo; vui vẻ, tích cực."},
           {g:"Khâu CHĂM · từ sổ Khách web",t:"Chăm sóc chủ nhà",at:["08:15","15:15","19:15"],dur:60,kind:"chat",steps:["Lấy chủ tới hẹn trên web","Khai thác đủ form, hỏi còn/hết","Cập nhật giá, xin ảnh","Ghi lịch sử + việc tiếp theo"],d:"Khai thác đủ form, hỏi còn/hết, cập nhật giá, xin ảnh. Mỗi lần nhắn ghi lịch sử trò chuyện; cần anh gọi thì bật 📞 lên Việc anh cần làm, hẹn xem thì email anh. Mỗi lượt 1 tiếng."}]},
   {id:"facebook",name:"Facebook",sign:"FACEBOOK",tag:"Khâu TÌM · Đăng căn · Khách mới",color:0x8f7cf2,pos:[9.5,-1],size:[6,5.2],
    desc:"Khâu TÌM (anh chốt 4/12): chỉ tìm khách và chủ có nhu cầu, lấy SĐT/Zalo rồi đổ về sổ Khách trên web (nhu cầu, nguồn, tin nhắn đầu). Chưa có SĐT thì nhắn Messenger xin; họ muốn nhắn luôn bên Messenger thì cứ nhắn. Chạy trên Chrome, 5h–21h45. Mỗi lúc chỉ 1 lịch chạy (lịch mới 12/12).",
    roles:[{t:"Đăng căn Giá tốt vào nhóm & Marketplace",at:["09:30","16:30"],dur:75,kind:"feed",steps:["Lấy 5 căn thuê + 5 căn bán Giá tốt","Mỗi căn 4 nhóm, xoay vòng","Mỗi lượt đăng thêm Marketplace","Khách hỏi thì đổ về sổ Khách web"],d:"Mỗi lượt 5 căn thuê + 5 căn bán Giá tốt vào nhóm (không mã căn), mỗi căn 4 nhóm, xoay vòng phủ đủ nhóm; mỗi lượt đăng thêm Marketplace."},
           {t:"Dạo nhóm tìm khách mới (inbox)",at:["05:00","14:00","21:00"],dur:60,kind:"chat",steps:["Tìm bài \"cần thuê / cần mua\" 24h","Bình luận gửi căn hợp","Chưa có SĐT: nhắn Messenger xin","Đổ SĐT + nhu cầu về sổ Khách web"],d:"Đọc cuốn chiếu các nhóm, mỗi bài 1 bình luận gửi căn hợp; xin SĐT qua Messenger rồi đổ về sổ Khách web để vị trí Chăm sóc làm tiếp. Bỏ lượt 13:10 (anh chốt 4/12)."}]},
+  {id:"video",name:"TikTok",short:"TikTok",sign:"TIKTOK",tag:"Nuôi kênh · Khách từ TikTok",color:0xe0645c,pos:[9.5,4.6],size:[6,5.2],
+   desc:"Anh duyệt 13/12: chỉ nuôi kênh TikTok, KHÔNG đăng video. Lướt video ngách Vinhomes Grand Park, thả tim, bình luận; ai hỏi căn thì ghi sổ Khách trên web để Zalo chăm.",
+   roles:[{t:"Nuôi TikTok & tìm khách",at:["20:20"],dur:30,kind:"tiktok",steps:["Lướt video ngách Vinhomes Grand Park","Thả tim, bình luận tự nhiên","Ai hỏi căn: xin SĐT","Ghi sổ Khách trên web"],d:"20:20–20:50 mỗi ngày: lướt video ngách Vinhomes Grand Park, thả tim, bình luận; có người hỏi căn thì ghi sổ Khách. Không đăng video."}]},
 ];
 /* 6/12 anh bỏ hết phòng Video (máy nhẹ): không còn trong văn phòng 3D, chỉ giữ tên để khách/báo cáo cũ vẫn hiện đúng nguồn */
-export const OLD_DEPTS = [{id:"video",name:"Video – Kênh Minh Thuận (đã dừng)",color:0xe0645c,roles:[],old:1},{id:"tiktokda",name:"Video – MTG 3 đại đô thị (đã dừng)",color:0xd94f9c,roles:[],old:1},
-  {id:"nguon",name:"Nguồn hàng (nay là Zalo)",color:0x2f8cff,roles:[],old:1},{id:"cskh",name:"Chăm sóc khách (nay là Zalo)",color:0x2f8cff,roles:[],old:1}];
+export const OLD_DEPTS = [{id:"tiktokda",name:"Video – MTG 3 đại đô thị (đã dừng)",color:0xd94f9c,roles:[],old:1},
+  {id:"cskh",name:"Chăm sóc khách (nay là Zalo)",color:0x2f8cff,roles:[],old:1}];
 export const deptOf = id => DEPTS.find(d => d.id === id) || OLD_DEPTS.find(d => d.id === id);
 export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị trí đang có người làm (bàn off = bàn trống)
 
@@ -633,7 +639,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213e";
+export const APP_VER = "20261213f";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
