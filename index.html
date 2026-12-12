@@ -289,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261213h";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261213i";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -589,7 +589,7 @@ const camera=new THREE.PerspectiveCamera(50,1,.1,200);
 const controls=new THREE.OrbitControls(camera,canvas);
 controls.enableDamping=true; controls.maxPolarAngle=Math.PI*.48; controls.minDistance=1; controls.maxDistance=30;
 
-scene.add(new THREE.HemisphereLight(0xdfe8ff,0x2a2018,.55));
+scene.add(new THREE.HemisphereLight(0xfff4e6,0x3a3026,.85));   // 13/12 làm đẹp: ánh sáng ấm, sáng hơn
 const sun=new THREE.DirectionalLight(0xfff1dc,.9); sun.position.set(8,14,6); sun.castShadow=true;
 sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-14,right:14,top:14,bottom:-14}); scene.add(sun);
 
@@ -610,9 +610,14 @@ function label(text,color,depthTest=false){
   const t=new THREE.CanvasTexture(c);const s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,depthTest}));s.scale.set(w/256*1.3,.33,1);return s}
 
 /* Sàn, tường kính, trần */
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(26,20),M(0x2b2f31,{roughness:.35,metalness:.2}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
-const rug=new THREE.Mesh(new THREE.CircleGeometry(5.2,64),M(0x3a3226,{roughness:.95}));rug.rotation.x=-Math.PI/2;rug.position.y=.01;rug.receiveShadow=true;scene.add(rug);
-const wallM=M(0x1c2a30,{roughness:.9});
+/* 13/12 làm đẹp: sàn gạch đá màu kem ấm (1 ảnh nhỏ lặp lại, không tốn máy) */
+const floorTex=(()=>{const c=document.createElement("canvas");c.width=c.height=256;const g=c.getContext("2d");
+  g.fillStyle="#8d867b";g.fillRect(0,0,256,256);for(let i=0;i<900;i++){g.fillStyle=`rgba(${i%2?255:60},${i%2?250:50},${i%2?240:40},.05)`;g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*6,1+Math.random()*3)}
+  g.strokeStyle="rgba(40,34,28,.28)";g.lineWidth=2;g.strokeRect(1,1,254,254);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(13,10);t.encoding=THREE.sRGBEncoding;t.anisotropy=8;return t})();
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(26,20),M(0xffffff,{map:floorTex,roughness:.45,metalness:.05}));floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const rug=new THREE.Mesh(new THREE.CircleGeometry(5.2,64),M(0x4a3a28,{roughness:.95}));rug.rotation.x=-Math.PI/2;rug.position.y=.01;rug.receiveShadow=true;scene.add(rug);
+const wallM=M(0xcfc6b6,{roughness:.9});   // tường kem
 box(26,6,.2,wallM,0,3,-10);
 box(.2,6,20,wallM,-13,3,0);
 const glass=new THREE.MeshPhysicalMaterial({color:0x9fc7d6,transparent:true,opacity:.18,roughness:.05,metalness:.1});
@@ -1398,14 +1403,17 @@ const roleKind=(d,r)=>d.room==="video"&&/Phân phối/.test(r.g||"")?"tiktok":/�
 const deptMeshes=[];
 DEPTS.forEach(d=>{
   const [x,z]=d.pos,[w,dz]=d.size,face=x<0?1:-1;
-  const tile=new THREE.Mesh(new THREE.PlaneGeometry(w,dz),new THREE.MeshStandardMaterial({color:d.color,transparent:true,opacity:.16,roughness:.8}));
-  tile.rotation.x=-Math.PI/2;tile.position.set(x,.015,z);tile.receiveShadow=true;tile.userData={dept:d.id};scene.add(tile);deptMeshes.push(tile);
+  /* 13/12 làm đẹp: mỗi phòng trải thảm màu phòng (đậm, không trong suốt) + chậu cây 2 góc phía sảnh */
+  const carpet=new THREE.Color(d.color).lerp(new THREE.Color(0x15191b),.8);
+  const tile=new THREE.Mesh(new THREE.PlaneGeometry(w,dz),new THREE.MeshStandardMaterial({color:carpet,transparent:true,opacity:1,roughness:.95}));
+  tile.rotation.x=-Math.PI/2;tile.position.set(x,.015,z);
+  [-1,1].forEach(sz=>plant(x+face*(w/2-.45),z+sz*(dz/2-.45),.62));tile.receiveShadow=true;tile.userData={dept:d.id};scene.add(tile);deptMeshes.push(tile);
   const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(w,dz)),new THREE.LineBasicMaterial({color:d.color}));
   edge.rotation.x=-Math.PI/2;edge.position.set(x,.02,z);scene.add(edge);
   box(.05,1.1,dz-1.8,glass,x+face*w/2,.55,z).castShadow=false;
   const tex=textTex([{t:d.sign,s:84,x:512,y:120,a:"center",c:hex(d.color),w:700},{t:d.tag,s:40,x:512,y:195,a:"center",w:400}],{w:1024,h:240});
-  const sg=new THREE.Mesh(new THREE.PlaneGeometry(3,.7),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
-  sg.position.set(x+face*w/2,1.75,z);sg.rotation.y=face*Math.PI/2;scene.add(sg);
+  const sg=new THREE.Mesh(new THREE.PlaneGeometry(2.4,.56),new THREE.MeshBasicMaterial({map:tex,side:THREE.DoubleSide}));
+  sg.position.set(x+face*w/2,1.42,z);sg.rotation.y=face*Math.PI/2;scene.add(sg);
   const n=d.roles.length,cols=d.cols||(n>5?2:1),per=Math.ceil(n/cols),gap=(dz-1)/per;   // phòng đông người: 2 dãy bàn
   d.roles.forEach((r,ii)=>{
     const col=Math.floor(ii/per),i=ii%per,nn=col<cols-1?per:n-per*(cols-1);
@@ -1588,12 +1596,12 @@ function highlight(){
   tags.forEach(t=>t.visible=!state.active);
   if(!state.active){mark.visible=false;floorRing.visible=false}
 }
-function focusLed(){state.dept="led";showTab("dept");renderDepts();deptMeshes.forEach(m=>m.material.opacity=.16);
+function focusLed(){state.dept="led";showTab("dept");renderDepts();deptMeshes.forEach(m=>{m.material.emissive.setHex(0)});
   const k=Math.max(1,(SCR_W/2+.6)/Math.tan(THREE.MathUtils.degToRad(camera.fov/2))/camera.aspect);   // lùi đủ xa để thấy trọn màn hình
   const D=Math.min(k*1.12,19);goView(null,[0,SCR_Y+.35+.07*D,-9.6+D],[0,SCR_Y+.35,-9.6])}
 function focusDept(id){const d=DEPTS.find(x=>x.id===id),[x,z]=d.pos,face=x<0?1:-1;
   state.dept=id;showTab("dept");renderDepts();
-  deptMeshes.forEach(m=>m.material.opacity=m.userData.dept===id?.42:.16);
+  deptMeshes.forEach(m=>{m.material.emissive.setHex(m.userData.dept===id?DEPTS.find(x=>x.id===id).color:0);m.material.emissiveIntensity=.22});
   document.getElementById("d-"+id)?.scrollIntoView({block:"nearest",behavior:reduce?"auto":"smooth"});
   goView(null,[x+face*6.5,4.4,z+3],[x-face*.5,.9,z])}
 function focusTower(t){const g=towers.find(x=>x.userData.tower===t);state.tower=t;state.active="";state.focus="";showTab("cart");render();highlight();
@@ -1696,6 +1704,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213h"></script>
+<script type="module" src="lang.js?v=20261213i"></script>
 </body>
 </html>
