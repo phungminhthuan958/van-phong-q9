@@ -448,7 +448,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <label style="margin-left:auto;font-size:12px" class="muted"><input type="checkbox" id="actStaff"> Chỉ người cập nhật hàng</label></div>
       <div style="overflow-x:auto"><table class="act"><thead><tr><th>Tài khoản</th><th>Loại</th><th>Vào xem</th><th>Cập nhật hàng</th></tr></thead><tbody id="actBody"></tbody></table></div>
     </div>
-    <p class="muted" style="margin:0;font-size:12px">Số liệu phòng ban do các lịch Facebook, Zalo, Video tự ghi sau mỗi lượt. Giỏ hàng và khách được đếm thẳng từ web.</p>
+    <p class="muted" style="margin:0;font-size:12px">Số liệu phòng ban do các lịch Facebook, Zalo tự ghi sau mỗi lượt. Giỏ hàng và khách được đếm thẳng từ web.</p>
   </section>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -466,7 +466,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213b";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213c";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -1623,8 +1623,7 @@ async function loadReports(){
   const day = $("#tdDay").value;
   if (me.demo) REPORTS = day !== vnDay(Date.now()) ? [] : [
     { dept:"facebook", metrics:{ bai_dang:12, nhom:46, binh_luan:3, tin_nhan:4, sdt_khach:2, sdt_chu:1, hen_xem:1 }, todo:"Khách Gem Nguyen hẹn xem 2PN+ Lumière 10h mai, cần anh xác nhận chìa khoá", updated_at:new Date().toISOString() },
-    { dept:"zalo", metrics:{ can_moi:7, can_go:3, chu_nha_nhan:24, chu_con_can:5, khach_nhan:18, can_kiem_tra:12 }, todo:"", updated_at:new Date().toISOString() },
-    { dept:"video", metrics:{ kich_ban:1, video_dang:1, luot_xem:1830 }, todo:"Anh gửi cảnh quay trước 17h30", updated_at:new Date().toISOString() } ];
+    { dept:"zalo", metrics:{ can_moi:7, can_go:3, chu_nha_nhan:24, chu_con_can:5, khach_nhan:18, can_kiem_tra:12 }, todo:"", updated_at:new Date().toISOString() } ];
   else { const { data, error } = await sb.from("day_reports").select("*").eq("day", day); if (error) { REPORTS = []; $("#tdUpd").textContent = "Chưa tải được số liệu phòng ban: " + error.message; } else REPORTS = data || []; }
   renderToday();
 }

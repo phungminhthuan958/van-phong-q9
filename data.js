@@ -99,50 +99,20 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;",
 export const DEPTS = [
   {id:"zalo",name:"Zalo",sign:"ZALO",tag:"Nguồn hàng · Chăm sóc khách & chủ",color:0x2f8cff,pos:[-9.5,-1],size:[6,5.2],
    desc:"Chia 2 khâu (anh chốt 4/12): TÌM = nhập hàng, khai thác chủ mới, đổ SĐT + nhu cầu về sổ Khách trên web. CHĂM = vị trí Chăm sóc khách & chủ, CHỈ làm từ sổ Khách trên web, mỗi lần nhắn ghi lịch sử trò chuyện, đặt việc tiếp theo + ngày hẹn. Chạy trên Chrome, tab Zalo + web hàng cố định.",
-   roles:[{g:"Khâu TÌM · Nguồn hàng",t:"Nhập hàng 3 nhóm An Tín Gia",at:["07:00","10:00","16:00","19:00"],dur:40,kind:"table",steps:["Đọc 3 nhóm An Tín Gia","Nhập căn mới kèm ảnh","Gỡ căn hết / bán / cho thuê","Xếp lại Giá tốt"],d:"Nhập căn mới (đủ mã, ảnh, người đăng), gỡ ngay căn hết / đã bán / đã cho thuê, xếp lại Giá tốt."},
+   roles:[{g:"Khâu TÌM · Nguồn hàng",t:"Nhập hàng 3 nhóm An Tín Gia",at:["07:00"],dur:40,kind:"table",steps:["Đọc 3 nhóm An Tín Gia","Nhập căn mới kèm ảnh","Gỡ căn hết / bán / cho thuê","Xếp lại Giá tốt"],d:"Nhập căn mới (đủ mã, ảnh, người đăng), gỡ ngay căn hết / đã bán / đã cho thuê, xếp lại Giá tốt."},
           {g:"Khâu TÌM · Nguồn hàng",t:"Khai thác chủ nhà mới",at:["07:00","10:00","16:00","19:00"],dur:30,kind:"chat",steps:["Tìm chủ nhà mới","Nhắn hỏi căn theo form","Đổ SĐT + nhu cầu về sổ Khách web"],d:"Tìm chủ mới, hỏi theo form thuê/bán, đổ SĐT và nhu cầu về sổ Khách trên web. Không tự chăm dài, phần chăm giao vị trí Chăm sóc."},
           {g:"Khâu TÌM · Nguồn hàng",t:"Chỉnh ảnh căn (Gemini)",at:["12:00"],dur:30,kind:"editor",steps:["Lọc ảnh nhạy cảm","Gemini chỉnh sáng, thẳng, nét, gọn","Thay ảnh trên web"],d:"Ảnh căn mới nhập: lọc ảnh sổ/bảng giá/giấy tờ, Gemini chỉnh sáng, thẳng, nét, phòng bừa thì dọn gọn; giữ kết cấu, không thêm đồ."},
           {g:"Khâu CHĂM · từ sổ Khách web",t:"Chăm sóc khách",at:["08:00","12:00","17:00","20:00"],dur:40,kind:"chat",steps:["Lấy khách tới hẹn trên web","Gửi khách: ảnh trước, rồi dán bài","Hỏi nhu cầu, hẹn xem","Ghi lịch sử + việc tiếp theo"],d:"Lấy danh sách từ sổ Khách web: gửi căn hợp (bấm Gửi khách, gửi ảnh trước rồi dán bài đủ mã), hỏi nhu cầu, hẹn xem, nhắc lại 2–3 ngày/lần. Có SĐT thì nhắn + kết bạn Zalo; vui vẻ, tích cực."},
           {g:"Khâu CHĂM · từ sổ Khách web",t:"Chăm sóc chủ nhà",at:["08:00","12:00","17:00","20:00"],dur:30,kind:"chat",steps:["Lấy chủ tới hẹn trên web","Khai thác đủ form, hỏi còn/hết","Cập nhật giá, xin ảnh","Ghi lịch sử + việc tiếp theo"],d:"Khai thác đủ form, hỏi còn/hết, cập nhật giá, xin ảnh. Mỗi lần nhắn ghi lịch sử trò chuyện; cần anh gọi thì bật 📞 lên Việc anh cần làm, hẹn xem thì email anh. Lượt 20:00 xong trước 20:40."}]},
-  {id:"facebook",name:"Facebook",sign:"FACEBOOK",tag:"Khâu TÌM · Đăng căn · Khách mới",color:0x8f7cf2,pos:[-9.5,4.6],size:[6,5.2],
+  {id:"facebook",name:"Facebook",sign:"FACEBOOK",tag:"Khâu TÌM · Đăng căn · Khách mới",color:0x8f7cf2,pos:[9.5,-1],size:[6,5.2],
    desc:"Khâu TÌM (anh chốt 4/12): chỉ tìm khách và chủ có nhu cầu, lấy SĐT/Zalo rồi đổ về sổ Khách trên web (nhu cầu, nguồn, tin nhắn đầu). Chưa có SĐT thì nhắn Messenger xin; họ muốn nhắn luôn bên Messenger thì cứ nhắn. Chạy trên Chrome, 6h–21h.",
    roles:[{t:"Đăng căn Giá tốt vào nhóm & Marketplace",at:["08:30","11:30","15:30","19:30"],dur:50,kind:"feed",steps:["Lấy 5 căn thuê + 5 căn bán Giá tốt","Mỗi bài 5–9 nhóm, xoay vòng","11:30, 15:30 đăng thêm Marketplace","Khách hỏi thì đổ về sổ Khách web"],d:"Mỗi lượt 5 căn thuê + 5 căn bán Giá tốt vào nhóm (không mã căn), mỗi bài 5–9 nhóm xoay vòng; Marketplace lượt 11:30 và 15:30."},
           {t:"Dạo nhóm tìm khách mới (inbox)",at:["06:10","10:10","17:10"],dur:60,kind:"chat",steps:["Tìm bài \"cần thuê / cần mua\" 24h","Bình luận gửi căn hợp","Chưa có SĐT: nhắn Messenger xin","Đổ SĐT + nhu cầu về sổ Khách web"],d:"Đọc cuốn chiếu các nhóm, mỗi bài 1 bình luận gửi căn hợp; xin SĐT qua Messenger rồi đổ về sổ Khách web để vị trí Chăm sóc làm tiếp. Bỏ lượt 13:10 (anh chốt 4/12)."}]},
-  {id:"video",name:"Video – Kênh Minh Thuận",short:"Video · Kênh MT",sign:"PHÒNG VIDEO",tag:"Khu 1 · Kênh cá nhân Minh Thuận",color:0xe0645c,pos:[9.5,-1.4],size:[6,5],cols:4,room:"video",
-   desc:"Kênh video cá nhân của anh Thuận (TikTok, Reels, Shorts, Threads): 4 series, anh là gương mặt kênh. Khai thác khách từ bình luận và tin nhắn, chuyển về Zalo.",
-   roles:[{g:"Lên ý tưởng",t:"Nghiên cứu",d:"Theo dõi trend, kênh đối thủ, câu hỏi khách hay hỏi."},
-          {g:"Lên ý tưởng",t:"Lên kế hoạch",d:"Chọn đề tài, xếp lịch tuần theo 4 series. Anh duyệt 1 lần/tuần."},
-          {g:"Sản xuất",t:"Biên kịch",d:"Viết kịch bản, câu mở đầu 3 giây, lời kêu gọi khi anh cần (không còn lịch 20h)."},
-          {g:"Sản xuất",t:"Kiểm duyệt nội dung",d:"Soát giá, số liệu, chấm điểm kịch bản trước khi quay."},
-          {g:"Sản xuất",t:"Người quay (anh Thuận)",d:"Gương mặt kênh, chỉ việc làm theo kịch bản."},
-          {g:"Sản xuất",t:"Dựng video",d:"Anh gửi video thì dựng: cắt nhịp nhanh, phụ đề, nhạc, logo, đưa vào hàng chờ."},
-          {g:"Sản xuất",t:"Thiết kế ảnh bìa",d:"Ảnh bìa và tiêu đề trên ảnh cho từng nền tảng."},
-          {g:"Phân phối",t:"Đăng bài & nhân bản",at:["18:00"],dur:30,kind:"tiktok",steps:["Lấy video đầu hàng chờ","Đăng TikTok 18–20h","Sau 24h: FB Reels + Tin","Rồi Threads, YouTube (cách 24h)"],d:"Hàng chờ video anh duyệt: mỗi ngày 1 video TikTok khung 18–20h (anh nói đăng liền thì đăng ngay); sau 24h cuốn chiếu FB Reels + Tin → Threads → YouTube, mỗi nền tảng cách 24h. Không SĐT trên video/caption."},
-          {g:"Phân phối",t:"Nuôi TikTok & khai thác khách",at:["12:30","21:30"],dur:30,kind:"tiktok",steps:["Lướt video xu hướng ngách","Trả lời bình luận, tin nhắn","Ai hỏi căn: xin SĐT","Đổ khách về sổ Khách web"],d:"Nuôi kênh, trả lời bình luận và tin nhắn; ai hỏi căn thì xin SĐT, đổ về sổ Khách trên web (khâu TÌM), vị trí Chăm sóc làm tiếp."},
-          {g:"Đo và cải thiện",t:"Phân tích",d:"Số liệu cuối tuần, rút ra kiểu nội dung nào ra khách để tuần sau làm tốt hơn."}]},
-  {id:"tiktokda",name:"Video – MTG 3 đại đô thị",short:"Video · MTG 3 ĐĐT",sign:"PHÒNG VIDEO",tag:"Khu 2 · TikTok 3 dự án Cần Giờ · Long An · Hóc Môn",color:0xd94f9c,pos:[9.5,5.3],size:[6,8.4],cols:4,room:"video",
-   desc:"Kênh TikTok MTG - 3 đại đô thị (Vinhomes Cần Giờ, Long An, Hóc Môn), đăng ở trình duyệt riêng của phòng Video: 19 vị trí. Khai thác khách từ bình luận và tin nhắn: ai hỏi thì ghi bảng Khách để nhân viên Zalo nhắn ngay.",
-   roles:[{g:"Điều hành",t:"Trưởng phòng",d:"Chịu trách nhiệm kênh, duyệt kế hoạch tuần, báo cáo Admin."},
-          {g:"Điều hành",t:"Trợ lý điều phối",d:"Giao việc, theo dõi tiến độ từng video, nhắc hạn các vị trí."},
-          {g:"Điều hành",t:"Chuyên gia 3 dự án",d:"Nắm chắc Cần Giờ, Long An, Hóc Môn: vị trí, quy hoạch, sản phẩm, chính sách bán hàng."},
-          {g:"Tư liệu",t:"Thu thập tin",d:"Gom tin mới về 3 dự án từ nguồn chính thức, báo chí, CĐT."},
-          {g:"Tư liệu",t:"Nguồn hình ảnh/video",d:"Tìm ảnh, video dự án được phép dùng, ghi rõ nguồn."},
-          {g:"Lên ý tưởng",t:"Nghiên cứu",d:"Kênh đối thủ, câu khách hay hỏi, nội dung nào ra khách."},
-          {g:"Lên ý tưởng",t:"Trend & Hook",d:"Bắt trend, âm thanh thịnh hành, câu mở đầu 3 giây."},
-          {g:"Lên ý tưởng",t:"Kế hoạch",d:"Lịch đăng theo tuần, chia đều 3 dự án."},
-          {g:"Sản xuất",t:"Biên kịch",d:"Kịch bản bảng 4 cột, lời kêu gọi bình luận."},
-          {g:"Kiểm soát",t:"Pháp lý & Tuân thủ",d:"Đúng thông tin pháp lý, không hứa lợi nhuận, đúng quy định TikTok và quảng cáo BĐS."},
-          {g:"Kiểm soát",t:"Kiểm duyệt",d:"Soát giá, số liệu, chính tả, chấm điểm kịch bản trước khi làm."},
-          {g:"Sản xuất",t:"Giọng đọc AI (thay KOC)",d:"Lồng tiếng AI cho video, giọng tự nhiên, đúng nhịp."},
-          {g:"Sản xuất",t:"Tư liệu động & Bản đồ (thay Quay phim)",d:"Bản đồ vị trí, hiệu ứng động, cảnh dự án thay cho quay thực tế."},
-          {g:"Sản xuất",t:"Dựng video",d:"Giữ đủ ý, nhịp vừa phải, phụ đề, nhạc thịnh hành."},
-          {g:"Sản xuất",t:"Thiết kế bìa",d:"Ảnh bìa chữ đặt giữa khung, tên dự án rõ ràng."},
-          {g:"Phân phối",t:"Đăng TikTok",d:"Đăng đúng giờ vàng, hashtag dự án, mô tả chuẩn."},
-          {g:"Phân phối",t:"Khai thác khách từ bình luận & tin nhắn",d:"Trả lời bình luận, tin nhắn. Ai hỏi giá, xin thông tin thì ghi bảng Khách để nhân viên Zalo gọi lại, tư vấn, hẹn xem dự án."},
-          {g:"Phân phối",t:"Livestream & Ads",d:"Livestream giới thiệu dự án, chạy quảng cáo cho video tốt khi Admin duyệt ngân sách."},
-          {g:"Đo và cải thiện",t:"Phân tích",d:"Số liệu tuần: view, follow, người hỏi, khách chuyển Zalo, chi phí ads."}]},
 ];
-export const deptOf = id => DEPTS.find(d => d.id === id);
+/* 6/12 anh bỏ hết phòng Video (máy nhẹ): không còn trong văn phòng 3D, chỉ giữ tên để khách/báo cáo cũ vẫn hiện đúng nguồn */
+export const OLD_DEPTS = [{id:"video",name:"Video – Kênh Minh Thuận (đã dừng)",color:0xe0645c,roles:[],old:1},{id:"tiktokda",name:"Video – MTG 3 đại đô thị (đã dừng)",color:0xd94f9c,roles:[],old:1},
+  {id:"nguon",name:"Nguồn hàng (nay là Zalo)",color:0x2f8cff,roles:[],old:1},{id:"cskh",name:"Chăm sóc khách (nay là Zalo)",color:0x2f8cff,roles:[],old:1}];
+export const deptOf = id => DEPTS.find(d => d.id === id) || OLD_DEPTS.find(d => d.id === id);
 export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị trí đang có người làm (bàn off = bàn trống)
 
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
@@ -663,7 +633,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213b";
+export const APP_VER = "20261213c";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
