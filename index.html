@@ -289,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213l";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213m";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -393,11 +393,12 @@ function ownerForm(){
     const go=d.querySelector("#ownGo");go.disabled=true;go.textContent="Đang gửi…";
     try{
       if(me.demo){toast("Bản xem thử: căn chưa được gửi thật");d.close();return}
-      const {data:id,error}=await sb.rpc("owner_submit_unit",{p});
-      if(error){go.disabled=false;go.textContent="Gửi căn";return bad(/CAN_DA_CO/.test(error.message)?"Căn này đã có trên Giỏ hàng với giá bằng hoặc thấp hơn. Muốn đổi giá, bạn gọi Admin "+CONTACT.phone+".":"Chưa gửi được: "+error.message)}
+      const {data:res,error}=await sb.rpc("owner_submit_unit",{p});
+      if(error){go.disabled=false;go.textContent="Gửi căn";return bad("Chưa gửi được: "+error.message)}
+      const id=res?.id||res,dup=!!res?.dup;
       const urls=[];let n=0;for(const x of files){go.textContent=`Đang tải ảnh ${++n}/${files.length}…`;try{const b=await ownShrink(x),path=`u/${id}/${Date.now()}-${n}.jpg`;const {error:e2}=await sb.storage.from("unit-photos").upload(path,b,{contentType:"image/jpeg",cacheControl:"31536000"});if(!e2)urls.push(sb.storage.from("unit-photos").getPublicUrl(path).data.publicUrl)}catch(x){console.error(x)}}
       if(urls.length)await sb.rpc("owner_set_photos",{p_id:id,p_photos:urls});
-      d.close();toast(`Đã gửi căn ${where.code} lên Giỏ hàng${files.length&&urls.length<files.length?` (${files.length-urls.length} ảnh chưa tải được)`:""}`);ownerList();
+      d.close();if(dup){dlg("ownDup",`<div class="bd"><h3>✅ Đã nhận căn ${escH(where.code)} <button type="button" class="btn sm" data-x>Đóng ✕</button></h3><p style="margin:0">Căn đã gửi cho sales, giá đang cập nhật căn hàng. Admin sẽ liên hệ bạn sớm.</p></div>`);return}toast(`Đã gửi căn ${where.code} lên Giỏ hàng${files.length&&urls.length<files.length?` (${files.length-urls.length} ảnh chưa tải được)`:""}`);ownerList();
     }catch(x){go.disabled=false;go.textContent="Gửi căn";bad("Chưa gửi được, bạn thử lại giúp nhé")}};
 }
 async function ownerList(){
@@ -529,7 +530,7 @@ function cardHtml(u,sg){return `
         <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor}</b></div>
         ${u.dir||u.view?`<div class="u-line">${u.dir?`BC <b>${u.dir}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${escA(u.view)}</b>`:""}</div>`:""}
         ${u.furnish?`<div class="u-line">🛋 ${escA(u.furnish)}</div>`:""}
-        <div class="u-line"><span class="fee${OWN.has(u.id)?" hi":""}" title="${OWN.has(u.id)?`Hàng trực tiếp của Admin: ${FEE_WHO} nhận ${feeOf(u)}% phí`:`${FEE_WHO} chốt khách hoặc chốt hàng nhận ${feeOf(u)}% phí`}">Phí ${FEE_WHO} ${feeOf(u)}% (nhận đủ)</span></div>
+        
       </div></div>
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
       <div class="u-act">
@@ -1791,6 +1792,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213l"></script>
+<script type="module" src="lang.js?v=20261213m"></script>
 </body>
 </html>

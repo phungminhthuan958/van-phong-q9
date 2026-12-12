@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213l">
+<link rel="stylesheet" href="app.css?v=20261213m">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -469,7 +469,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213l";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213m";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -711,7 +711,8 @@ async function loadDeals(){
   try { DR.badge("deals", isAdmin ? DLS.filter(d => d.status === "cho").length : 0); } catch {}
 }
 await loadDeals();
-const feeTag = u => `<span class="fee${OWN.has(u.id) ? " hi" : ""}" title="${OWN.has(u.id) ? `Hàng trực tiếp của Admin: ${FEE_WHO} nhận ${feeOf(u)}% phí` : `${FEE_WHO} nhận ${feeOf(u)}% phí`}">Phí ${FEE_WHO} ${feeOf(u)}% (nhận đủ)</span>`;
+const feeTag = u => "";   // 13/12 anh bỏ phí trên từng căn (xem ☰ Hoa hồng của tôi)
+const feeTagOld = u => `<span class="fee${OWN.has(u.id) ? " hi" : ""}" title="${OWN.has(u.id) ? `Hàng trực tiếp của Admin: ${FEE_WHO} nhận ${feeOf(u)}% phí` : `${FEE_WHO} nhận ${feeOf(u)}% phí`}">Phí ${FEE_WHO} ${feeOf(u)}% (nhận đủ)</span>`;
 { const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen3") === "1"; } catch {}
   if (!isAdmin && !seen) { box.innerHTML = `<div style="flex:1">💰 ${FEE_RULE}</div><button class="btn sm" type="button" id="feeOk">Đã hiểu</button>`; box.hidden = false;
     $("#feeOk").onclick = () => { box.hidden = true; try { localStorage.setItem("q9FeeSeen3", "1"); } catch {} }; } }
@@ -1178,7 +1179,7 @@ function openView(u){
   $("#vwBody").innerHTML=`
     ${ph.length?`<img class="vw-main" id="vwMain" src="${esc(ph[0])}" alt="Ảnh căn ${esc(shownCode(u))}">${ph.length>1?`<div class="vw-thumbs">${ph.map((x,i)=>`<img src="${esc(x)}" data-i="${i}" class="${i?"":"on"}" alt="">`).join("")}</div>`:""}`:`<div class="muted">Căn này chưa có ảnh.${canEdit?" Bấm Sửa để thêm ảnh.":""}</div>`}
     <dl class="vw-grid">
-      ${row("Giá",fmtPrice(u.price,u.deal))}${row("Phí "+FEE_WHO+" nhận",feeOf(u)+"% (nhận đủ)"+(OWN.has(u.id)?" (hàng trực tiếp của Admin)":""))}${row("Mức giá",TIERS[u.tier])}${row("Trạng thái",stOf(u.status,u.deal))}
+      ${row("Giá",fmtPrice(u.price,u.deal))}${row("Mức giá",TIERS[u.tier])}${row("Trạng thái",stOf(u.status,u.deal))}
       ${row("Phân khu",zoneOf(u.zone).name)}${row("Toà",u.tower)}${row("Loại căn",u.type)}
       ${row("Diện tích",u.area?u.area+" m²":"")}${row("Tầng",u.floor)}${row("Hướng",u.dir)}
       ${row("View",u.view)}${row("Nội thất",u.furnish)}${row("Văn phòng 3D",u.hot?"★ Đang hiện (Giá tốt)":"Không hiện")}${row("🔑 Pass nhà",u.has_pass?"Có pass, xem nhà dễ":"Không pass")}
