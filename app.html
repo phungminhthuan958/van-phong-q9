@@ -466,7 +466,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261205e";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213a";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -675,8 +675,11 @@ let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await lo
 let OWN = new Set();
 async function loadOwn(){ if (me.demo) { OWN = new Set(UNITS.filter((u,i) => i % 2 === 0).map(u => u.id)); return; } const { data } = await sb.rpc("own_units"); if (Array.isArray(data)) OWN = new Set(data.map(x => typeof x === "string" ? x : x.own_units)); }
 await loadOwn();
-const FEE_RULE = "Phí cho sales: chốt khách hoặc chốt hàng nhận đủ <b>45%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>50%</b>.";
-const feeOf = u => OWN.has(u.id) ? 50 : 45;
+/* 13/12 anh chốt: tài khoản CTV nhận ít hơn Sales 5% (40%; hàng trực tiếp của Admin 45%) */
+const IS_CTV = me.kind === "ctv";
+const FEE_RULE = IS_CTV ? "Phí cho CTV: chốt khách hoặc chốt hàng nhận đủ <b>40%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>45%</b>. Lên Sales thì nhận 45% / 50%."
+  : "Phí cho Sales: chốt khách hoặc chốt hàng nhận đủ <b>45%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>50%</b>. Tài khoản CTV nhận <b>40%</b> (hàng Admin 45%).";
+const feeOf = u => (OWN.has(u.id) ? 50 : 45) - (IS_CTV ? 5 : 0), FEE_WHO = IS_CTV ? "CTV" : "sales";
 /* Chốt hàng (SQL mục 45, anh dặn 4/12 1h): báo chốt thẳng trên căn → Admin xác nhận → căn về Đã bán/Đã thuê, web báo mọi người.
    Thưởng giới thiệu chỉ tính deal Admin đã xác nhận. */
 var DLS = [], DEALP = new Set();
@@ -687,10 +690,10 @@ async function loadDeals(){
   try { DR.badge("deals", isAdmin ? DLS.filter(d => d.status === "cho").length : 0); } catch {}
 }
 await loadDeals();
-const feeTag = u => `<span class="fee${feeOf(u) === 50 ? " hi" : ""}" title="${feeOf(u) === 50 ? "Hàng trực tiếp của Admin: sales nhận 50% phí" : "Sales nhận 45% phí"}">Phí sales ${feeOf(u)}% (nhận đủ)</span>`;
-{ const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen") === "1"; } catch {}
+const feeTag = u => `<span class="fee${OWN.has(u.id) ? " hi" : ""}" title="${OWN.has(u.id) ? `Hàng trực tiếp của Admin: ${FEE_WHO} nhận ${feeOf(u)}% phí` : `${FEE_WHO} nhận ${feeOf(u)}% phí`}">Phí ${FEE_WHO} ${feeOf(u)}% (nhận đủ)</span>`;
+{ const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen2") === "1"; } catch {}
   if (!isAdmin && !seen) { box.innerHTML = `<div style="flex:1">💰 ${FEE_RULE}</div><button class="btn sm" type="button" id="feeOk">Đã hiểu</button>`; box.hidden = false;
-    $("#feeOk").onclick = () => { box.hidden = true; try { localStorage.setItem("q9FeeSeen", "1"); } catch {} }; } }
+    $("#feeOk").onclick = () => { box.hidden = true; try { localStorage.setItem("q9FeeSeen2", "1"); } catch {} }; } }
 setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ, hết giờ thì trả căn về Còn hàng
   if (!UNITS.some(u => u.status === "hold")) return;
   if (sb && !me.demo && UNITS.some(u => holdLeft(u) === 0)) { const { data } = await sb.rpc("release_holds"); if (data) { UNITS = (await loadUnits(HIDE)) || UNITS; await loadOwn(); } }
@@ -1154,7 +1157,7 @@ function openView(u){
   $("#vwBody").innerHTML=`
     ${ph.length?`<img class="vw-main" id="vwMain" src="${esc(ph[0])}" alt="Ảnh căn ${esc(shownCode(u))}">${ph.length>1?`<div class="vw-thumbs">${ph.map((x,i)=>`<img src="${esc(x)}" data-i="${i}" class="${i?"":"on"}" alt="">`).join("")}</div>`:""}`:`<div class="muted">Căn này chưa có ảnh.${canEdit?" Bấm Sửa để thêm ảnh.":""}</div>`}
     <dl class="vw-grid">
-      ${row("Giá",fmtPrice(u.price,u.deal))}${row("Phí sales nhận",feeOf(u)+"% (nhận đủ)"+(feeOf(u)===50?" (hàng trực tiếp của Admin)":""))}${row("Mức giá",TIERS[u.tier])}${row("Trạng thái",stOf(u.status,u.deal))}
+      ${row("Giá",fmtPrice(u.price,u.deal))}${row("Phí "+FEE_WHO+" nhận",feeOf(u)+"% (nhận đủ)"+(OWN.has(u.id)?" (hàng trực tiếp của Admin)":""))}${row("Mức giá",TIERS[u.tier])}${row("Trạng thái",stOf(u.status,u.deal))}
       ${row("Phân khu",zoneOf(u.zone).name)}${row("Toà",u.tower)}${row("Loại căn",u.type)}
       ${row("Diện tích",u.area?u.area+" m²":"")}${row("Tầng",u.floor)}${row("Hướng",u.dir)}
       ${row("View",u.view)}${row("Nội thất",u.furnish)}${row("Văn phòng 3D",u.hot?"★ Đang hiện (Giá tốt)":"Không hiện")}${row("🔑 Pass nhà",u.has_pass?"Có pass, xem nhà dễ":"Không pass")}

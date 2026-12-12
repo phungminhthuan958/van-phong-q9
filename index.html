@@ -289,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261205e";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261213a";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -347,7 +347,8 @@ let UNITS = RAW0.filter(SHOW);
 let OWN = new Set();
 async function loadOwn(){ if (IS_SAMPLE) { OWN = new Set(RAW0.filter((u,i) => i % 2 === 0).map(u => u.id)); return; } if (!sb) return; const { data } = await sb.rpc("own_units"); if (Array.isArray(data)) OWN = new Set(data.map(x => typeof x === "string" ? x : x.own_units)); }
 await loadOwn();
-const feeOf = u => OWN.has(u.id) ? 50 : 45;
+const IS_CTV = me?.kind === "ctv", FEE_WHO = IS_CTV ? "CTV" : "sales";   // 13/12: CTV nhận 40% (hàng Admin 45%)
+const feeOf = u => (OWN.has(u.id) ? 50 : 45) - (IS_CTV ? 5 : 0);
 let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng điện tử đếm tổng căn còn hàng
 
 /* ====== Giỏ hàng UI ====== */
@@ -444,7 +445,7 @@ function cardHtml(u,sg){return `
         <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor}</b></div>
         ${u.dir||u.view?`<div class="u-line">${u.dir?`BC <b>${u.dir}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${escA(u.view)}</b>`:""}</div>`:""}
         ${u.furnish?`<div class="u-line">🛋 ${escA(u.furnish)}</div>`:""}
-        <div class="u-line"><span class="fee${feeOf(u)===50?" hi":""}" title="${feeOf(u)===50?"Hàng trực tiếp của Admin: sales nhận 50% phí":"Sales chốt khách hoặc chốt hàng nhận 45% phí"}">Phí sales ${feeOf(u)}% (nhận đủ)</span></div>
+        <div class="u-line"><span class="fee${OWN.has(u.id)?" hi":""}" title="${OWN.has(u.id)?`Hàng trực tiếp của Admin: ${FEE_WHO} nhận ${feeOf(u)}% phí`:`${FEE_WHO} chốt khách hoặc chốt hàng nhận ${feeOf(u)}% phí`}">Phí ${FEE_WHO} ${feeOf(u)}% (nhận đủ)</span></div>
       </div></div>
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
       <div class="u-act">
