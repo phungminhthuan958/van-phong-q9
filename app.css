@@ -1,6 +1,6 @@
 /* Giao diện chung cho trang đăng nhập và trang làm việc. Tông đêm showroom, ánh đèn đồng. */
 :root{
-  --ink:#0f1a1f; --panel:#16242b; --line:#284049; --text:#e8efe9; --muted:#93a9a6; --brass:#d6a75c;
+  --ink:#0f1a1f; --panel:#16242b; --line:#284049; --text:#e8efe9; --muted:#a6bab7; --brass:#d6a75c;
   --ok:#5fc29a; --hold:#e2b24a; --sold:#d36a5c;
   --display:"Lexend",system-ui,sans-serif; --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:dark;
@@ -8,7 +8,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 html,body{margin:0}
-body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.5;min-height:100vh}
+body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;line-height:1.5;min-height:100vh;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 a{color:var(--brass)}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
