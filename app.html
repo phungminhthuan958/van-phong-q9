@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213j">
+<link rel="stylesheet" href="app.css?v=20261213k">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -433,6 +433,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <section id="paneRef" hidden></section>
   <section id="paneDeals" hidden></section>
   <section id="paneClients" hidden></section>
+  <section id="paneComm" hidden></section>
   <section id="paneTrash" hidden></section>
   <section id="paneAct" hidden></section>
   <section id="paneToday" hidden>
@@ -468,7 +469,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213j";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213k";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -551,7 +552,7 @@ const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
   if (!["add","bulk","zalo","notice","3d","logout"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", clients:"clients", ref:"ref", deals:"deals" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; }
@@ -560,6 +561,7 @@ const go = k => {
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
     if (k === "deals") loadDeals().then(renderDeals);
+    if (k === "comm") loadDeals().then(renderComm);
     return; }
   if (k === "add") { showTab("cart"); DR.setActive("cart"); return $("#addBtn").click(); }
   if (k === "bulk") { showTab("cart"); DR.setActive("cart"); return $("#bulkBtn").click(); }
@@ -610,6 +612,23 @@ function renderDeals(){
       ${d.note ? `<div class="muted" style="font-size:13px;margin-top:2px">${esc(d.note)}</div>` : ""}
       ${isAdmin && d.status === "cho" ? `<div class="fw-btns" style="margin-top:8px"><button class="btn sm ok" type="button" data-dok="1">✓ Xác nhận chốt</button><button class="btn sm no" type="button" data-dok="0">✕ Huỷ</button></div>` : ""}</div>`).join("")
       : `<div class="panel muted">Chưa có báo chốt nào.</div>`}`;
+}
+/* Hoa hồng của tôi (anh duyệt 13/12): căn mình chốt khách hoặc mình nắm hàng, Admin đã xác nhận → phí dự kiến theo mức của mình.
+   Phí môi giới ước tính: thuê = 1 tháng tiền thuê, bán = 2% giá bán. Số thật Admin chốt khi thanh toán. */
+function renderComm(){
+  const box = $("#paneComm"), mine = DLS.filter(d => d.closer_me || d.holder_me);
+  const est = d => d.deal === "thue" ? (+d.price || 0) * 1e6 : (+d.price || 0) * 1e9 * 0.02;
+  const row = d => { const r = feeOf({ id: d.unit_id }), roles = [d.closer_me && "có khách", d.holder_me && "nắm hàng"].filter(Boolean), part = est(d) * r / 100 * roles.length;
+    return { d, r, roles, part }; };
+  const rows = mine.map(row), ok = rows.filter(x => x.d.status === "ok"), wait = rows.filter(x => x.d.status === "cho");
+  const sum = a => a.reduce((t, x) => t + x.part, 0);
+  const card = x => `<div class="panel" style="padding:12px 14px"><div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;align-items:center"><b>${esc(x.d.code || "")}</b><span class="st ${DEAL_ST[x.d.status][1]}">${DEAL_ST[x.d.status][0]}</span></div>
+    <div class="muted" style="font-size:13px;margin-top:4px">${x.d.deal === "thue" ? "Cho thuê" : "Bán"} · ${esc(x.d.unit_type || "")} · ${fmtPrice(x.d.price, x.d.deal)} · ${new Date(x.d.confirmed_at || x.d.created_at).toLocaleDateString("vi-VN")}</div>
+    <div style="font-size:14px;margin-top:6px">Bạn ${x.roles.join(" + ")} · mức <b>${x.r}%</b> → dự kiến <b style="color:var(--brass)">${vnd(Math.round(x.part / 1000) * 1000)}</b></div></div>`;
+  box.innerHTML = `<h2 style="margin:4px 0 12px">💰 Hoa hồng của tôi</h2>
+    <div class="kpis" style="margin-bottom:12px"><div class="kpi"><b>${ok.length}</b><span>Căn đã chốt (Admin xác nhận)</span></div><div class="kpi"><b style="color:var(--brass)">${vnd(Math.round(sum(ok) / 1000) * 1000)}</b><span>Phí dự kiến đã chốt</span></div><div class="kpi"><b>${wait.length}</b><span>Đang chờ Admin xác nhận</span></div></div>
+    <div class="panel muted" style="padding:10px 14px;font-size:13px">💡 ${FEE_RULE.replace(/<\/?b>/g, "")} Phí môi giới ước tính: thuê = 1 tháng tiền thuê, bán = 2% giá bán. Số tiền thật Admin chốt khi thanh toán.</div>
+    ${rows.length ? [...wait, ...ok].map(card).join("") : `<div class="panel muted">Chưa có căn chốt nào. Chốt được căn thì vào Giỏ hàng → căn đó → Thao tác → Báo chốt căn này.</div>`}`;
 }
 $("#paneDeals").addEventListener("click", async e => {
   const b = e.target.closest("[data-dok]"); if (!b) return; const id = b.closest("[data-did]").dataset.did, ok = b.dataset.dok === "1";

@@ -415,7 +415,7 @@ export function menuFor(me) {
     I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
-    I("follow", "🔁", "Hỏi lại còn/hết", "Căn bạn nắm tới hạn hỏi lại"), I("deals", "🤝", "Chốt hàng", "Báo chốt căn, xem căn mình đã chốt"), I("level", "📊", k === "ctv" ? "Phòng của tôi · lên Sales" : "Phòng của tôi"), "-",
+    I("follow", "🔁", "Hỏi lại còn/hết", "Căn bạn nắm tới hạn hỏi lại"), I("deals", "🤝", "Chốt hàng", "Báo chốt căn, xem căn mình đã chốt"), I("comm", "💰", "Hoa hồng của tôi", "Căn đã chốt, phí dự kiến"), I("level", "📊", k === "ctv" ? "Phòng của tôi · lên Sales" : "Phòng của tôi"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), "-",
     I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Link giới thiệu & thưởng", "100.000đ mỗi deal chốt, tối đa 300.000đ"), "-", I("logout", "⎋", "Đăng xuất")];
   if (k === "chunha") return [I("cart", "★", "Căn giá tốt"), I("sendUnit", "📤", "Gửi căn cho Admin"), I("contact", "📞", "Liên hệ Admin"), "-", I("logout", "⎋", "Đăng xuất")];
@@ -639,7 +639,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213j";
+export const APP_VER = "20261213k";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
