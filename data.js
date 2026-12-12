@@ -418,8 +418,8 @@ export function menuFor(me) {
     I("follow", "🔁", "Hỏi lại còn/hết", "Căn bạn nắm tới hạn hỏi lại"), I("deals", "🤝", "Chốt hàng", "Báo chốt căn, xem căn mình đã chốt"), I("comm", "💰", "Hoa hồng của tôi", "Căn đã chốt, phí dự kiến"), I("level", "📊", k === "ctv" ? "Phòng của tôi · lên Sales" : "Phòng của tôi"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), "-",
     I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Link giới thiệu & thưởng", "100.000đ mỗi deal chốt, tối đa 300.000đ"), "-", I("logout", "⎋", "Đăng xuất")];
-  if (k === "chunha") return [I("cart", "★", "Căn giá tốt"), I("sendUnit", "📤", "Gửi căn cho Admin"), I("contact", "📞", "Liên hệ Admin"), "-", I("logout", "⎋", "Đăng xuất")];
-  return [I("cart", "🛒", "Giỏ hàng"), I("saved", "♡", "Căn đã lưu"), I("contact", "📞", "Liên hệ"), "-", I("logout", "⎋", "Đăng xuất")];
+  if (k === "chunha") return [I("cart", "★", "Căn giá tốt"), I("sendUnit", "📤", "Gửi căn lên Giỏ hàng", "Có ảnh, lên giỏ ngay"), I("myUnits", "🏠", "Căn tôi đã gửi"), I("contact", "📞", "Liên hệ Admin"), "-", I("logout", "⎋", "Đăng xuất")];
+  return [I("cart", "🛒", "Giỏ hàng"), I("saved", "♡", "Căn đã lưu"), I("need", "🔔", "Báo tôi khi có căn hợp", "Để lại nhu cầu, có căn mới web báo"), I("contact", "📞", "Liên hệ"), "-", I("logout", "⎋", "Đăng xuất")];
 }
 let DRAWER = null;
 export function mountDrawer({ host, me, items, run, active = "cart", who = "" }) {
@@ -639,7 +639,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213k";
+export const APP_VER = "20261213l";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

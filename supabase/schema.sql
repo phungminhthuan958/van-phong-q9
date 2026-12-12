@@ -2092,3 +2092,132 @@ begin
 end $$;
 grant execute on function public.lead_log(jsonb) to authenticated;
 select 'ok 52';
+
+-- =====================================================================
+-- 53. (13/12/2026, anh duyệt) Chủ nhà gửi căn ngay trên web → lên Giỏ hàng LUÔN (không chờ duyệt), web tự xếp Giá tốt;
+--     chủ nhà xem lại căn mình gửi. Căn chủ nhà gửi = hàng trực tiếp của Admin (Sales/CTV nhận 50%).
+--     Khách để lại nhu cầu → vào sổ Khách cho Zalo chăm, web báo căn mới hợp.
+-- =====================================================================
+-- a) Lượt hệ thống (chỉ gọi được từ trong hàm của web, không gọi thẳng được) được xếp lại Giá tốt
+create or replace function public.can_edit_units() returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce(current_setting('q9.sys', true), '') = '1'
+      or exists(select 1 from profiles where id = auth.uid() and status = 'approved'
+                and (role = 'admin' or kind in ('sales','ctv','nhanvien')))
+$$;
+create or replace function public.is_owner_acc() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved' and kind = 'chunha')
+$$;
+grant execute on function public.is_owner_acc() to authenticated;
+-- b) Hàng chủ nhà gửi = hàng của anh
+create or replace function public.own_units() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select u.id from units u
+  where public.is_approved()
+    and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind in ('nhanvien','chunha'))))
+    and not exists (select 1 from unit_private pv where pv.unit_id = u.id
+                    and coalesce(nullif(trim(pv.poster_name),''), nullif(trim(pv.poster_phone),''), nullif(trim(pv.holder),'')) is not null)
+$$;
+grant execute on function public.own_units() to authenticated;
+-- c) Ghi chủ/khách vào sổ Khách (dùng chung)
+create or replace function public.lead_touch(p_who text, p_need text, p_source text, p_note text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me profiles%rowtype; lid uuid;
+begin
+  select * into me from profiles where id = auth.uid();
+  if me.phone is null or length(public.norm_phone(me.phone)) < 9 then return null; end if;
+  select id into lid from leads where public.norm_phone(phone) = public.norm_phone(me.phone) limit 1;
+  if lid is null then
+    insert into leads(phone, name, who, dept, source, need, status) values (me.phone, me.full_name, p_who, 'zalo', p_source, p_need, 'moi') returning id into lid;
+  else
+    update leads set need = coalesce(nullif(p_need,''), need), name = coalesce(name, me.full_name), status = case when status in ('khong_nhu_cau','da_chot') then 'moi' else status end where id = lid;
+  end if;
+  insert into lead_msgs(lead_id, dir, channel, body) values (lid, 'in', 'web', left(p_note, 2000));
+  return lid;
+end $$;
+revoke execute on function public.lead_touch(text, text, text, text) from public, anon, authenticated;
+-- d) Chủ nhà gửi căn
+create or replace function public.owner_submit_unit(p jsonb) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare rid uuid; ex units%rowtype; me profiles%rowtype; q jsonb; cols text;
+begin
+  if not public.is_owner_acc() then raise exception 'Chỉ tài khoản Chủ nhà dùng được'; end if;
+  select * into me from profiles where id = auth.uid();
+  perform set_config('q9.auto', '1', true);   -- căn chủ nhà tự gửi: không bị chặn bởi luật người nắm
+  q := jsonb_strip_nulls(jsonb_build_object('code', upper(trim(p->>'code')), 'zone', p->>'zone', 'tower', p->>'tower', 'floor', nullif(p->>'floor','')::int,
+        'type', p->>'type', 'area', nullif(p->>'area','')::numeric, 'dir', nullif(p->>'dir',''), 'view', nullif(p->>'view',''), 'furnish', nullif(p->>'furnish',''),
+        'deal', case when p->>'deal' = 'thue' then 'thue' else 'ban' end, 'price', nullif(p->>'price','')::numeric, 'note', nullif(left(p->>'note', 500),''),
+        'status', 'ok', 'source', 'Chủ nhà gửi trên web', 'posted_at', now(), 'checked_at', now()));
+  if coalesce(q->>'code','') = '' or q->>'zone' is null or q->>'tower' is null or q->>'type' is null or (q->>'area') is null or (q->>'price') is null then
+    raise exception 'Thiếu thông tin căn (mã căn, phân khu, toà, loại, diện tích, giá)'; end if;
+  select * into ex from units where code = q->>'code' and deal = q->>'deal' limit 1;
+  if ex.id is not null and ex.status in ('ok','hold') then
+    if (q->>'price')::numeric >= ex.price then raise exception 'CAN_DA_CO' using hint = 'Căn đã có trên Giỏ hàng (giá bằng hoặc thấp hơn)'; end if;
+    update units set price = (q->>'price')::numeric, posted_at = now(), checked_at = now() where id = ex.id;
+    rid := ex.id;
+  else
+    perform set_config('q9.force_price', '1', true);
+    select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+      where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+    if ex.id is not null then
+      execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)), holder_id = $3 where id = $2', cols, cols) using q, ex.id, auth.uid();
+      rid := ex.id;
+    else
+      execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+      update units set holder_id = auth.uid(), created_at = coalesce(created_at, now()) where id = rid;
+    end if;
+    perform set_config('q9.force_price', '', true);
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (rid, me.full_name, me.phone, 'Chủ nhà tự gửi trên web')
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone;
+  end if;
+  perform public.lead_touch('chu', format('Gửi căn %s %s %s', q->>'code', case when q->>'deal'='thue' then 'cho thuê' else 'bán' end, q->>'price'), 'Chủ nhà gửi trên web',
+    format('Chủ nhà gửi căn %s · %s · %s m² · giá %s%s', q->>'code', q->>'type', q->>'area', q->>'price', coalesce(' · ' || (q->>'note'), '')));
+  perform set_config('q9.sys', '1', true); perform public.recompute_tiers(); perform set_config('q9.sys', '', true);
+  return rid;
+end $$;
+grant execute on function public.owner_submit_unit(jsonb) to authenticated;
+create or replace function public.owner_set_photos(p_id uuid, p_photos text[]) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.is_owner_acc() then raise exception 'Không có quyền'; end if;
+  update units set photos = coalesce(p_photos, '{}') where id = p_id and holder_id = auth.uid();
+end $$;
+grant execute on function public.owner_set_photos(uuid, text[]) to authenticated;
+create or replace function public.owner_units() returns table(id uuid, code text, zone text, tower text, type text, area numeric, deal text, price numeric,
+  status text, hot boolean, tier text, photos text[], created_at timestamptz)
+language sql stable security definer set search_path = public as $$
+  select u.id, u.code, u.zone, u.tower, u.type, u.area, u.deal, u.price, u.status, u.hot, u.tier, u.photos, coalesce(u.created_at, u.posted_at)
+  from units u where u.holder_id = auth.uid() and public.is_owner_acc() order by coalesce(u.created_at, u.posted_at) desc
+$$;
+grant execute on function public.owner_units() to authenticated;
+-- Chủ nhà tải ảnh căn mình vào unit-photos/u/<id căn>/
+drop policy if exists "unit_photos_owner_insert" on storage.objects;
+create policy "unit_photos_owner_insert" on storage.objects for insert to authenticated
+  with check (bucket_id = 'unit-photos' and public.is_owner_acc() and (storage.foldername(name))[1] = 'u'
+              and exists (select 1 from public.units u where u.id::text = (storage.foldername(name))[2] and u.holder_id = auth.uid()));
+-- e) Khách để lại nhu cầu
+create table if not exists public.client_needs (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  deal text, type text, zone text, max_price numeric, note text,
+  seen_at timestamptz not null default now(), updated_at timestamptz not null default now());
+alter table public.client_needs enable row level security;
+drop policy if exists "client_needs_me" on public.client_needs;
+create policy "client_needs_me" on public.client_needs for select to authenticated using (user_id = auth.uid() or public.is_admin());
+create or replace function public.client_need_set(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare t text;
+begin
+  if not public.is_approved() then raise exception 'Không có quyền'; end if;
+  insert into client_needs(user_id, deal, type, zone, max_price, note, seen_at, updated_at)
+  values (auth.uid(), nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'max_price','')::numeric, nullif(left(p->>'note',300),''), now(), now())
+  on conflict (user_id) do update set deal = excluded.deal, type = excluded.type, zone = excluded.zone, max_price = excluded.max_price, note = excluded.note, updated_at = now();
+  t := concat_ws(' ', case p->>'deal' when 'thue' then 'Thuê' when 'ban' then 'Mua' end, nullif(p->>'type',''), nullif(p->>'zone_name',''),
+        case when nullif(p->>'max_price','') is not null then 'dưới ' || (p->>'max_price') || case when p->>'deal' = 'thue' then ' tr' else ' tỷ' end end, nullif(p->>'note',''));
+  perform public.lead_touch('khach', t, 'Web – khách để lại nhu cầu', 'Khách để lại nhu cầu trên web: ' || t);
+end $$;
+grant execute on function public.client_need_set(jsonb) to authenticated;
+create or replace function public.client_need_seen() returns void
+language sql security definer set search_path = public as $$ update client_needs set seen_at = now() where user_id = auth.uid() $$;
+grant execute on function public.client_need_seen() to authenticated;
+select 'ok 53' as ket_qua;

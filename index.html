@@ -289,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261213k";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213l";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -354,11 +354,93 @@ let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng đi�
 /* ====== Giỏ hàng UI ====== */
 const $=s=>document.querySelector(s);
 $("#sampleNote").hidden=!IS_SAMPLE;
+/* 13/12 (anh duyệt): CHỦ NHÀ gửi căn ngay trên web → lên Giỏ hàng luôn (không chờ duyệt), web tự xếp Giá tốt; chủ nhà xem lại căn mình gửi.
+   KHÁCH để lại nhu cầu → vào sổ Khách cho Zalo chăm, web báo căn mới hợp nhu cầu. */
+const escH=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+document.head.insertAdjacentHTML("beforeend",`<style>.q9dlg{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:0;width:min(560px,94vw);max-height:92vh}.q9dlg::backdrop{background:rgba(0,0,0,.6)}.q9dlg form,.q9dlg .bd{display:grid;gap:10px;padding:16px;overflow:auto;max-height:calc(92vh - 4px)}.q9dlg h3{margin:0;font-size:17px;display:flex;align-items:center;gap:8px}.q9dlg h3 button{margin-left:auto}.q9dlg label{display:grid;gap:4px;font-size:13px;color:var(--muted)}.q9dlg input,.q9dlg select,.q9dlg textarea{font:inherit;font-size:15px;padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--ink);color:var(--text);min-width:0}.q9dlg .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.q9dlg .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}.q9dlg .phs{display:flex;gap:6px;flex-wrap:wrap}.q9dlg .phs img{width:64px;height:64px;object-fit:cover;border-radius:8px}.q9dlg .hint{position:static;font-size:12.5px;color:var(--muted);margin:0;opacity:1;pointer-events:auto;background:none;padding:0;transform:none}.q9dlg .err{color:#f0a35e;font-size:13.5px;margin:0}.q9dlg .ou{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;gap:10px;align-items:center}.q9dlg .ou img{width:54px;height:54px;object-fit:cover;border-radius:8px}.q9dlg .ou small{display:block;color:var(--muted)}.q9dlg .tag{font-size:12px;padding:2px 8px;border-radius:10px;background:rgba(214,167,92,.18);color:var(--brass)}</style>`);
+const KIND_LABEL={full:"Full nội thất",coban:"Nội thất cơ bản",trong:"Nhà trống"};
+function dlg(id,html){let d=document.getElementById(id);if(!d){d=document.createElement("dialog");d.id=id;d.className="q9dlg";document.body.appendChild(d)}d.innerHTML=html;d.querySelector("[data-x]")?.addEventListener("click",()=>d.close());d.showModal();return d}
+const ownShrink=file=>new Promise((ok,bad)=>{const img=new Image(),url=URL.createObjectURL(file);img.onload=()=>{const k=Math.min(1,1920/Math.max(img.width,img.height)),c=document.createElement("canvas");c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);c.getContext("2d").drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url);c.toBlob(b=>b?ok(b):bad(new Error("Không đọc được ảnh")),"image/jpeg",.88)};img.onerror=()=>{URL.revokeObjectURL(url);bad(new Error("File không phải ảnh"))};img.src=url});
+function ownerForm(){
+  const opt=(a,f=x=>x)=>a.map(x=>`<option value="${escH(f(x))}">${escH(f(x))}</option>`).join("");
+  const d=dlg("ownDlg",`<form novalidate><h3>📤 Gửi căn lên Giỏ hàng <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
+  <p class="hint">Căn bạn gửi lên Giỏ hàng ngay. Web tự so giá với căn cùng loại để xếp Giá tốt, bạn không cần làm gì thêm.</p>
+  <label>Mã căn *<input name="code" placeholder="VD: S1.02.18.05" autocomplete="off" required></label><p class="hint" id="ownWhere"></p>
+  <div class="g2"><label>Bán hay cho thuê *<select name="deal"><option value="thue">Cho thuê</option><option value="ban">Bán</option></select></label>
+  <label><span id="ownPriceL">Giá (triệu/tháng) *</span><input name="price" inputmode="decimal" placeholder="VD: 7.5"></label></div>
+  <div class="g2"><label>Loại căn *<select name="type"><option value="">Chọn</option>${opt(TYPES,t=>t.n)}</select></label>
+  <label>Diện tích (m²) *<input name="area" inputmode="decimal" placeholder="VD: 59"></label></div>
+  <div class="g2"><label>Nội thất *<select name="furnish">${Object.values(KIND_LABEL).map(v=>`<option>${v}</option>`).join("")}</select></label>
+  <label>Hướng ban công<select name="dir"><option value="">Chưa rõ</option>${opt(DIRS)}</select></label></div>
+  <label>Ghi chú (hiện trạng, ngày dọn vào…)<textarea name="note" rows="2" maxlength="500"></textarea></label>
+  <label>Ảnh căn (nên 5–15 ảnh: phòng khách, bếp, phòng ngủ, WC, view)<input type="file" name="ph" accept="image/*" multiple></label>
+  <p class="hint">Không gửi ảnh sổ, giấy tờ, ảnh chụp màn hình hay ảnh có số điện thoại.</p>
+  <div class="phs" id="ownPh"></div><p class="err" id="ownErr" hidden></p>
+  <div class="row"><button type="submit" class="btn primary" id="ownGo">Gửi căn</button></div></form>`);
+  const f=d.querySelector("form"),files=[];let where=null;
+  const setDeal=()=>{d.querySelector("#ownPriceL").textContent=f.deal.value==="thue"?"Giá (triệu/tháng) *":"Giá bán (tỷ) *";f.price.placeholder=f.deal.value==="thue"?"VD: 7.5":"VD: 3.2"};
+  f.deal.onchange=setDeal;setDeal();
+  f.code.oninput=()=>{where=parseCode(f.code.value);const w=d.querySelector("#ownWhere");w.textContent=where?`${zoneOf(where.zone).name} · Toà ${where.tower} · Tầng ${where.floor}`:(f.code.value.trim()?"Chưa hiểu mã căn. Ghi theo dạng Toà.Tầng.Căn, VD S1.02.18.05":"")};
+  f.type.onchange=()=>{const t=TYPES.find(x=>x.n===f.type.value);if(t&&!f.area.value)f.area.placeholder=`VD: ${t.a[0]}`};
+  f.ph.onchange=()=>{for(const x of f.ph.files)if(files.length<20)files.push(x);f.ph.value="";d.querySelector("#ownPh").innerHTML=files.map(x=>`<img src="${URL.createObjectURL(x)}" alt="">`).join("")};
+  f.onsubmit=async e=>{e.preventDefault();const err=d.querySelector("#ownErr"),bad=m=>{err.textContent=m;err.hidden=false};err.hidden=true;
+    const num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,"");
+    if(!where)return bad("Mã căn chưa đúng. Ghi theo dạng Toà.Tầng.Căn, VD S1.02.18.05");
+    const price=num(f.price.value),area=num(f.area.value);
+    if(!(price>0))return bad("Bạn ghi giá giúp nhé");if(!f.type.value)return bad("Bạn chọn loại căn giúp nhé");if(!(area>10))return bad("Bạn ghi diện tích giúp nhé");
+    if(f.deal.value==="ban"&&price>100)return bad("Giá bán ghi theo tỷ, VD 3.2");if(f.deal.value==="thue"&&price>200)return bad("Giá thuê ghi theo triệu/tháng, VD 7.5");
+    const p={code:where.code,zone:where.zone,tower:where.tower,floor:where.floor,deal:f.deal.value,price,area,type:f.type.value,furnish:f.furnish.value,dir:f.dir.value,note:f.note.value.trim()};
+    const go=d.querySelector("#ownGo");go.disabled=true;go.textContent="Đang gửi…";
+    try{
+      if(me.demo){toast("Bản xem thử: căn chưa được gửi thật");d.close();return}
+      const {data:id,error}=await sb.rpc("owner_submit_unit",{p});
+      if(error){go.disabled=false;go.textContent="Gửi căn";return bad(/CAN_DA_CO/.test(error.message)?"Căn này đã có trên Giỏ hàng với giá bằng hoặc thấp hơn. Muốn đổi giá, bạn gọi Admin "+CONTACT.phone+".":"Chưa gửi được: "+error.message)}
+      const urls=[];let n=0;for(const x of files){go.textContent=`Đang tải ảnh ${++n}/${files.length}…`;try{const b=await ownShrink(x),path=`u/${id}/${Date.now()}-${n}.jpg`;const {error:e2}=await sb.storage.from("unit-photos").upload(path,b,{contentType:"image/jpeg",cacheControl:"31536000"});if(!e2)urls.push(sb.storage.from("unit-photos").getPublicUrl(path).data.publicUrl)}catch(x){console.error(x)}}
+      if(urls.length)await sb.rpc("owner_set_photos",{p_id:id,p_photos:urls});
+      d.close();toast(`Đã gửi căn ${where.code} lên Giỏ hàng${files.length&&urls.length<files.length?` (${files.length-urls.length} ảnh chưa tải được)`:""}`);ownerList();
+    }catch(x){go.disabled=false;go.textContent="Gửi căn";bad("Chưa gửi được, bạn thử lại giúp nhé")}};
+}
+async function ownerList(){
+  let rows=[];if(me.demo)rows=[{code:"S1.02.18.05",type:"2PN",area:59,deal:"thue",price:7.5,status:"ok",hot:true,photos:[],created_at:new Date().toISOString()}];
+  else{const {data,error}=await sb.rpc("owner_units");if(error)return toast("Chưa tải được danh sách: "+error.message);rows=data||[]}
+  const st=u=>isDone(u.status)?ST[u.status]:u.hot?"★ Giá tốt · đang hiện cho khách":"Còn hàng · chưa vào nhóm Giá tốt";
+  const d=dlg("ownList",`<div class="bd"><h3>🏠 Căn tôi đã gửi <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
+  ${rows.length?rows.map(u=>`<div class="ou">${u.photos?.[0]?`<img src="${escH(u.photos[0])}" alt="">`:""}<div style="flex:1;min-width:0"><b>${escH(u.code)}</b> · ${escH(u.type)} · ${+u.area} m²<small>${u.deal==="thue"?"Cho thuê":"Bán"} ${escH(fmtPrice(+u.price,u.deal))} · gửi ${new Date(u.created_at).toLocaleDateString("vi-VN")}</small></div><span class="tag">${escH(st(u))}</span></div>`).join(""):`<p class="hint">Bạn chưa gửi căn nào.</p>`}
+  <p class="hint">Giá tốt do web tự so với căn cùng phân khu, cùng loại, cùng nội thất. Căn chưa vào nhóm Giá tốt vẫn có trên Giỏ hàng cho Sales tìm khách. Muốn đổi giá hoặc báo đã bán/thuê, bạn gọi Admin ${escH(CONTACT.phone)}.</p>
+  <div class="row"><button type="button" class="btn primary" id="ownMore">📤 Gửi thêm căn</button></div></div>`);
+  d.querySelector("#ownMore").onclick=()=>{d.close();ownerForm()};
+}
+/* Khách: nhu cầu + căn mới hợp */
+let NEED=null;
+const needMatch=u=>NEED&&(!NEED.deal||(u.deal||"ban")===NEED.deal)&&(!NEED.type||u.type===NEED.type)&&(!NEED.zone||u.zone===NEED.zone)&&(!NEED.max_price||+u.price<=+NEED.max_price);
+function needForm(){
+  const n=NEED||{};
+  const d=dlg("needDlg",`<form novalidate><h3>🔔 Báo tôi khi có căn hợp <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
+  <p class="hint">Bạn để lại nhu cầu, có căn mới hợp là web báo ngay khi bạn vào, và tư vấn viên sẽ nhắn Zalo gửi căn cho bạn.</p>
+  <div class="g2"><label>Bạn cần<select name="deal"><option value="thue">Thuê</option><option value="ban">Mua</option></select></label>
+  <label>Loại căn<select name="type"><option value="">Loại nào cũng được</option>${TYPES.map(t=>`<option>${t.n}</option>`).join("")}</select></label></div>
+  <div class="g2"><label>Phân khu<select name="zone"><option value="">Khu nào cũng được</option>${ZONES.map(z=>`<option value="${z.id}">${escH(z.name)}</option>`).join("")}</select></label>
+  <label><span id="needPL">Tối đa (triệu/tháng)</span><input name="max" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
+  <label>Ghi thêm (nội thất, tầng, ngày dọn vào…)<textarea name="note" rows="2" maxlength="300"></textarea></label>
+  <p class="err" id="needErr" hidden></p><div class="row"><button type="submit" class="btn primary" id="needGo">Lưu nhu cầu</button></div></form>`);
+  const f=d.querySelector("form");f.deal.value=n.deal||"thue";f.type.value=n.type||"";f.zone.value=n.zone||"";f.max.value=n.max_price||"";f.note.value=n.note||"";
+  const setL=()=>d.querySelector("#needPL").textContent=f.deal.value==="thue"?"Tối đa (triệu/tháng)":"Tối đa (tỷ)";f.deal.onchange=setL;setL();
+  f.onsubmit=async e=>{e.preventDefault();const mx=+String(f.max.value).replace(",",".").replace(/[^\d.]/g,"")||null;
+    const p={deal:f.deal.value,type:f.type.value,zone:f.zone.value,zone_name:f.zone.value?zoneOf(f.zone.value).name:"",max_price:mx,note:f.note.value.trim()};
+    if(!me.demo){const {error}=await sb.rpc("client_need_set",{p});if(error){const er=d.querySelector("#needErr");er.textContent="Chưa lưu được: "+error.message;er.hidden=false;return}}
+    NEED={...p,seen_at:new Date().toISOString()};d.close();toast("Đã lưu nhu cầu. Có căn hợp web sẽ báo bạn.");state.need=true;showTab("cart");render()};
+}
+async function loadNeed(){
+  if(me.demo){NEED=null;return}
+  const {data}=await sb.from("client_needs").select("*").eq("user_id",me.id).maybeSingle();NEED=data||null;if(!NEED)return;
+  const fresh=UNITS.filter(u=>needMatch(u)&&new Date(u.created_at||u.posted_at||0)>new Date(NEED.seen_at));
+  if(fresh.length){const rn=$("#roleNote");rn.innerHTML=`🔔 Có <b>${fresh.length}</b> căn mới hợp nhu cầu của bạn. <button type="button" class="btn sm primary" id="needSee">Xem ngay</button>`;rn.hidden=false;
+    $("#needSee").onclick=()=>{state.need=true;showTab("cart");render();$("#list").scrollTop=0};sb.rpc("client_need_seen").then(()=>{},()=>{})}
+}
 { const rn=$("#roleNote");
-  if(me.kind==="chunha"){rn.innerHTML=`Bạn cần gửi căn để bán hoặc cho thuê? <button type="button" class="btn sm primary" id="sendUnitBtn">📤 Gửi căn cho Admin</button> hoặc <a href="tel:${CONTACT.phone}" style="color:var(--brass)">gọi ${CONTACT.phone}</a>.`;rn.hidden=false;
-    $("#sendUnitBtn").addEventListener("click",async()=>{const t=`Chào Admin, mình là chủ nhà ${me.full_name||""}, cần gửi căn:\n- Mã căn:\n- Bán hay cho thuê:\n- Giá mong muốn:\n- Nội thất:\n- Hiện trạng (trống / đang ở / đang thuê):\n(Mình gửi kèm ảnh căn bên dưới)`;
-      await copyText(t);window.open(`https://zalo.me/${CONTACT.phone}`,"_blank","noopener");toast("Đã chép mẫu tin. Mở Zalo Admin, dán vào rồi gửi kèm ảnh căn.")})}
-  else if(me.kind==="khach"&&me.sales_ref){rn.textContent=`Sales đang làm việc với bạn: ${me.sales_ref}`;rn.hidden=false}
+  if(me.kind==="chunha"){rn.innerHTML=`Bạn có căn bán hoặc cho thuê? <button type="button" class="btn sm primary" id="sendUnitBtn">📤 Gửi căn lên Giỏ hàng</button> <button type="button" class="btn sm" id="myUnitsBtn">🏠 Căn tôi đã gửi</button>`;rn.hidden=false;
+    $("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
+  else if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`Sales đang làm việc với bạn: ${escH(me.sales_ref)}<br>`:"")+`Chưa thấy căn ưng ý? <button type="button" class="btn sm primary" id="needBtn">🔔 Báo tôi khi có căn hợp</button>`;rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm())}
   else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): 1 trang chính duy nhất.
    Admin/Sales/CTV/nhân viên: trang chính là Giỏ hàng (app.html), ở đây chỉ còn Văn phòng 3D + Phòng ban.
@@ -370,9 +452,11 @@ const goMenu = k => {
   if (STAFF) { if (k === "3d") return; if (k === "logout") return signOut();
     location.href = "app.html?go=" + k; return; }
   if (k === "logout") return signOut();
-  if (k === "cart" || k === "saved") { state.saved = k === "saved"; DRW.setActive(k); showTab("cart"); render(); $("#list").scrollTop = 0; scrollTo(0, 0);
+  if (k === "cart" || k === "saved") { state.saved = k === "saved"; state.need = false; DRW.setActive(k); showTab("cart"); render(); $("#list").scrollTop = 0; scrollTo(0, 0);
     if (state.saved && !SAVED.size) toast("Bạn chưa lưu căn nào. Bấm ♡ Lưu trên thẻ căn để lưu lại xem sau."); return; }
-  if (k === "sendUnit") return $("#sendUnitBtn")?.click();
+  if (k === "sendUnit") return ownerForm();
+  if (k === "myUnits") return ownerList();
+  if (k === "need") return needForm();
   if (k === "contact") { if (matchMedia("(pointer:coarse)").matches) location.href = "tel:" + VIEW_CONTACT.phone; else window.open("https://zalo.me/" + VIEW_CONTACT.phone, "_blank", "noopener"); }
 };
 const DRW = mountDrawer({ host: document.querySelector("header"), me, items: menuFor(me), run: goMenu, active: STAFF ? "3d" : "cart",
@@ -466,7 +550,7 @@ function cardHtml(u,sg){return `
     </article>`}
 function render(){
   const qf=makeSearch(state.q||"",shownCode);
-  let rows=UNITS.filter(u=>qf(u)&&(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1"))&&(!state.deal||(u.deal||"ban")===state.deal)&&(!state.saved||SAVED.has(u.id)));
+  let rows=UNITS.filter(u=>qf(u)&&(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1"))&&(!state.deal||(u.deal||"ban")===state.deal)&&(!state.saved||SAVED.has(u.id))&&(!state.need||needMatch(u)));
   const k=state.sort.replace("-",""), d=state.sort.startsWith("-")?-1:1;
   rows.sort((a,b)=>(a[k]-b[k])*d);
   const avail=rows.filter(u=>u.status==="ok").length;
@@ -475,7 +559,7 @@ function render(){
   if(qq)hint.innerHTML=`🔎 Đang tìm: <b>${escA(qf.text||qq)}</b> · ${rows.length} căn <button type="button" data-qx>✕ Xoá tìm</button>`;
   if(!UNITS.length){$("#listIn").innerHTML=`<div class="empty">Hiện chưa có căn giá tốt.<br>Nhắn Zalo <a href="https://zalo.me/${VIEW_CONTACT.phone}" target="_blank" rel="noopener" style="color:var(--brass)">${VIEW_CONTACT.phone}</a> để nhận giỏ hàng đầy đủ.</div>`;return}
   $("#towerPill").hidden=!state.tower; $("#towerName").textContent=state.tower;
-  $("#listIn").innerHTML=(state.saved?`<div class="qhint">♥ Đang xem: <b>Căn đã lưu</b> · ${rows.length} căn <button type="button" data-unsave-view>✕ Xem cả giỏ</button></div>`:"")+(rows.length?rows.map(u=>cardHtml(u)).join(""):`<div class="empty">${state.saved?"Chưa có căn đã lưu. Bấm ♡ Lưu trên thẻ căn để lưu lại xem sau.":"Không có căn phù hợp bộ lọc."}</div>`);
+  $("#listIn").innerHTML=(state.need?`<div class="qhint">🔔 Đang xem: <b>Căn hợp nhu cầu của bạn</b> · ${rows.length} căn <button type="button" data-need-edit>✎ Sửa nhu cầu</button> <button type="button" data-need-off>✕ Xem cả giỏ</button></div>`:"")+(state.saved?`<div class="qhint">♥ Đang xem: <b>Căn đã lưu</b> · ${rows.length} căn <button type="button" data-unsave-view>✕ Xem cả giỏ</button></div>`:"")+(rows.length?rows.map(u=>cardHtml(u)).join(""):`<div class="empty">${state.saved?"Chưa có căn đã lưu. Bấm ♡ Lưu trên thẻ căn để lưu lại xem sau.":"Không có căn phù hợp bộ lọc."}</div>`);
 }
 async function toggleSave(id){
   const on=!SAVED.has(id);
@@ -490,6 +574,8 @@ $("#list").addEventListener("click",e=>{
   if(e.target.closest(".sug-h .x")){closeSug();return}
   const ex=e.target.closest("[data-ex]");if(ex){$("#fQ").value=ex.dataset.ex;runSug();return}
   if(e.target.closest("[data-unsave-view]")){goMenu("cart");return}
+  if(e.target.closest("[data-need-off]")){state.need=false;render();return}
+  if(e.target.closest("[data-need-edit]")){needForm();return}
   const sv=e.target.closest("[data-save]");if(sv){toggleSave(sv.dataset.save);return}
   const sd=e.target.closest("[data-send]");if(sd){sendToClient(UNITS.find(x=>x.code===sd.dataset.send),SHARE_CONTACT,toast,UNITS);return}
   const sh=e.target.closest("[data-share]");
@@ -1698,12 +1784,13 @@ if(MOBILE){$("#liteBtn").hidden=false;let on=true;try{on=localStorage.getItem("q
   $("#liteBtn").addEventListener("click",()=>{setLite(!document.body.classList.contains("lite"));scrollTo({top:0})})}
 if(STAFF){$("#liteBtn").hidden=true;if(document.body.classList.contains("lite")){document.body.classList.remove("lite");requestAnimationFrame(resize)}showTab("dept")}
 else showTab("cart");   // khách, chủ nhà: vào thẳng giỏ căn
+if(me.kind==="khach"&&me.role!=="admin"&&sb)loadNeed().catch(()=>{});
 /* Mọi tài khoản (khách, chủ nhà, sales, CTV) đều xem được tab Phòng ban */
 openFromHash();
 if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213k"></script>
+<script type="module" src="lang.js?v=20261213l"></script>
 </body>
 </html>
