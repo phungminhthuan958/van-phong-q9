@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213i">
+<link rel="stylesheet" href="app.css?v=20261213j">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -378,11 +378,13 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"><button class="btn sm" type="button" id="idleCopy">📋 Chép tin mời (kèm 3 căn Giá tốt mới)</button></div>
       <div class="tablewrap"><table><thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Lần cuối vào</th><th>Còn bao lâu bị khoá</th><th>Nhắn tuần này</th></tr></thead><tbody id="idleRows"></tbody></table></div>
     </details>
-    <div class="bar">
-      <label class="f">Lọc<select id="pStatus"><option value="">Tất cả</option><option value="pending">Chờ duyệt</option><option value="approved">Đã duyệt</option><option value="blocked">Đã chặn</option></select></label>
-      <form class="f" id="ctvLv" style="display:flex;gap:6px;align-items:end;flex-wrap:wrap;font-size:12px"><span>Mức CTV lên Sales: vào web ≥<input id="lvDays" type="number" min="1" max="14" style="width:52px"> ngày/14 và (≥<input id="lvUnits" type="number" min="0" style="width:52px"> căn được duyệt hoặc ≥<input id="lvClosed" type="number" min="0" style="width:52px"> căn chốt)</span><button class="btn sm" type="submit">Lưu mức</button></form>
-      <label class="f">Loại tài khoản<select id="pKind"><option value="">Tất cả</option><option value="khach">Khách hàng</option><option value="ctv">Cộng tác viên</option><option value="nhanvien">Nhân viên</option></select></label>
-    </div>
+    <!-- 13/12 anh: gọn lại, đếm tổng tài khoản và từng loại -->
+    <div class="lkpi" id="pSum"></div>
+    <div class="lbar"><input id="pq" type="search" placeholder="🔎 Tìm tên, SĐT, email" autocomplete="off"></div>
+    <select id="pStatus" hidden><option value="">Tất cả</option><option value="pending">Chờ duyệt</option><option value="approved">Đã duyệt</option><option value="blocked">Đã chặn</option></select>
+    <select id="pKind" hidden><option value="">Tất cả</option><option value="khach">Khách hàng</option><option value="chunha">Chủ nhà</option><option value="ctv">Cộng tác viên</option><option value="sales">Sales</option><option value="nhanvien">Nhân viên</option></select>
+    <details class="howto" style="margin-bottom:10px"><summary>⚙ Mức CTV lên Sales</summary>
+      <form id="ctvLv" style="display:flex;margin-top:8px;gap:6px;align-items:end;flex-wrap:wrap;font-size:12px"><span>Mức CTV lên Sales: vào web ≥<input id="lvDays" type="number" min="1" max="14" style="width:52px"> ngày/14 và (≥<input id="lvUnits" type="number" min="0" style="width:52px"> căn được duyệt hoặc ≥<input id="lvClosed" type="number" min="0" style="width:52px"> căn chốt)</span><button class="btn sm" type="submit">Lưu mức</button></form></details>
     <div class="tablewrap"><table>
       <thead><tr><th>Họ tên</th><th>Điện thoại</th><th>Email</th><th>Loại · Phòng ban</th><th>Mật khẩu</th><th>Vai trò</th><th>Trạng thái</th><th>Ngày đăng ký</th></tr></thead>
       <tbody id="people"></tbody>
@@ -466,7 +468,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213i";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213j";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -1288,11 +1290,17 @@ function fillBy(){ if (!isAdmin) return; const sel = $("#fBy"), cur = sel.value,
   sel.value = [...sel.options].some(o=>o.value===cur) ? cur : ""; sel.hidden = false; }
 var REFN = {};   // số khách mỗi Sales/CTV đã giới thiệu (theo sales_id)
 function renderPeople(){
-  const s=$("#pStatus").value, k=$("#pKind").value;
+  const s=$("#pStatus").value, k=$("#pKind").value, q=($("#pq").value||"").trim().toLowerCase();
+  { const act = PEOPLE.filter(p => p.status === "approved"), cnt = x => act.filter(p => p.kind === x && p.role !== "admin").length;
+    const chip = (lbl, n, kk, ss, cls = "") => `<button type="button" class="lk ${cls}" data-pk="${kk}" data-ps="${ss}" aria-pressed="${k === kk && s === ss}"><b>${n}</b> ${lbl}</button>`;
+    const pend = PEOPLE.filter(p => p.status === "pending").length, blk = PEOPLE.filter(p => p.status === "blocked").length;
+    $("#pSum").innerHTML = chip("Tất cả tài khoản", PEOPLE.length, "", "") + chip("Sales", cnt("sales"), "sales", "approved") + chip("CTV", cnt("ctv"), "ctv", "approved") +
+      chip("Khách hàng", cnt("khach"), "khach", "approved") + chip("Chủ nhà", cnt("chunha"), "chunha", "approved") + chip("Nhân viên (lịch)", cnt("nhanvien"), "nhanvien", "approved") +
+      (pend ? chip("⏳ Chờ duyệt", pend, "", "pending", "warn") : "") + (blk ? chip("⛔ Đã chặn / khoá", blk, "", "blocked") : ""); }
   const pend = PEOPLE.filter(p=>p.status==="pending").length;
   REFN = {}; PEOPLE.forEach(p => { if (p.sales_id) REFN[p.sales_id] = (REFN[p.sales_id] || 0) + 1; });
   $("#pendingCount").hidden=!pend; $("#pendingCount").textContent=pend; try { renderMyTodo(); } catch {}
-  $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)).map(p=>`<tr data-id="${esc(p.id)}">
+  $("#people").innerHTML = PEOPLE.filter(p=>(!s||p.status===s)&&(!k||p.kind===k)&&(!q||[p.full_name,p.phone,p.email].join(" ").toLowerCase().includes(q))).map(p=>`<tr data-id="${esc(p.id)}">
     <td><b>${esc(p.full_name||"-")}</b>${p.sales_ref?`<div class="muted" style="font-size:12px">Sales: ${esc(p.sales_ref)}</div>`:""}${REFN[p.id]?`<div style="font-size:12px;color:var(--brass)">🔗 Đã giới thiệu ${REFN[p.id]} khách</div>`:""}${(()=>{const n=UNITS.filter(u=>u.holder_id===p.id).length;return n?`<button class="btn sm" type="button" data-by="${esc(p.id)}" style="margin-top:4px">🏠 Xem ${n} căn đã nhập</button>`:""})()}${p.kind==="ctv"&&(typeof CTVS!=="undefined")&&CTVS.find(c=>c.id===p.id)?`<div style="font-size:12px" class="muted">📊 ${ctvScore(CTVS.find(c=>c.id===p.id))}${CTVS.find(c=>c.id===p.id).eligible?' · <b style="color:var(--ok)">đủ điều kiện lên Sales</b>':""}</div>`:""}${p.kind==="ctv"&&p.demoted_at?`<div style="font-size:12px;color:#f0a35e">⬇ Hạ từ Sales ngày ${new Date(p.demoted_at).toLocaleDateString("vi-VN")}</div>`:""}</td><td>${esc(p.phone||"-")}</td><td class="muted">${esc(p.email||"")}</td>
     <td><select data-f="kind">${Object.entries(KINDS).map(([v,l])=>opt(v,l,p.kind)).join("")}</select>${p.kind==="nhanvien"||p.dept?`<select data-f="dept" style="margin-top:4px" aria-label="Phòng ban"><option value="">Phòng ban: —</option>${DEPTS.map(d=>opt(d.id,d.name,p.dept)).join("")}</select>`:""}</td>
     <td><button class="btn sm" type="button" data-pw>🔑 Đặt mật khẩu mới</button></td>
@@ -1301,6 +1309,10 @@ function renderPeople(){
     <td class="muted">${new Date(p.created_at).toLocaleDateString("vi-VN")}</td></tr>`).join("") || `<tr><td colspan="8" class="empty">Chưa có ai.</td></tr>`;
 }
 ["#pStatus","#pKind"].forEach(s=>$(s).addEventListener("change",renderPeople));
+$("#pq").addEventListener("input", renderPeople);
+$("#pSum").addEventListener("click", e => { const b = e.target.closest("[data-pk]"); if (!b) return;
+  const same = $("#pKind").value === b.dataset.pk && $("#pStatus").value === b.dataset.ps;
+  $("#pKind").value = same ? "" : b.dataset.pk; $("#pStatus").value = same ? "" : b.dataset.ps; renderPeople(); });
 $("#people").addEventListener("click", e => { const b = e.target.closest("[data-by]"); if (!b) return; fillBy(); $("#fBy").value = b.dataset.by; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); go("cart"); });
 $("#people").addEventListener("change", async e => {
   const f = e.target.dataset.f; if (!f) return;
