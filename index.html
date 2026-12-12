@@ -289,7 +289,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261213g";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf } from "./data.js?v=20261213h";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261128a";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -347,8 +347,8 @@ let UNITS = RAW0.filter(SHOW);
 let OWN = new Set();
 async function loadOwn(){ if (IS_SAMPLE) { OWN = new Set(RAW0.filter((u,i) => i % 2 === 0).map(u => u.id)); return; } if (!sb) return; const { data } = await sb.rpc("own_units"); if (Array.isArray(data)) OWN = new Set(data.map(x => typeof x === "string" ? x : x.own_units)); }
 await loadOwn();
-const IS_CTV = me?.kind === "ctv", FEE_WHO = IS_CTV ? "CTV" : "sales";   // 13/12: CTV nhận 40% (hàng Admin 45%)
-const feeOf = u => (OWN.has(u.id) ? 50 : 45) - (IS_CTV ? 5 : 0);
+const IS_CTV = me?.kind === "ctv", FEE_WHO = IS_CTV ? "CTV" : "sales";   // 13/12: hàng thường Sales 45%, CTV 40%; hàng Admin ai cũng 50%
+const feeOf = u => OWN.has(u.id) ? 50 : IS_CTV ? 40 : 45;
 let ALLU = RAW0;   // toàn bộ căn người xem được đọc: bảng điện tử đếm tổng căn còn hàng
 
 /* ====== Giỏ hàng UI ====== */
@@ -1696,6 +1696,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213g"></script>
+<script type="module" src="lang.js?v=20261213h"></script>
 </body>
 </html>

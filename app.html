@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213g">
+<link rel="stylesheet" href="app.css?v=20261213h">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -466,7 +466,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213g";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213h";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice } from "./supa.js?v=20261128a";
 const $ = s => document.querySelector(s);
@@ -675,11 +675,11 @@ let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await lo
 let OWN = new Set();
 async function loadOwn(){ if (me.demo) { OWN = new Set(UNITS.filter((u,i) => i % 2 === 0).map(u => u.id)); return; } const { data } = await sb.rpc("own_units"); if (Array.isArray(data)) OWN = new Set(data.map(x => typeof x === "string" ? x : x.own_units)); }
 await loadOwn();
-/* 13/12 anh chốt: tài khoản CTV nhận ít hơn Sales 5% (40%; hàng trực tiếp của Admin 45%) */
+/* 13/12 anh chốt: hàng thường Sales 45%, CTV 40%; hàng trực tiếp của Admin thì Sales và CTV đều 50% */
 const IS_CTV = me.kind === "ctv";
-const FEE_RULE = IS_CTV ? "Phí cho CTV: chốt khách hoặc chốt hàng nhận đủ <b>40%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>45%</b>. Lên Sales thì nhận 45% / 50%."
-  : "Phí cho Sales: chốt khách hoặc chốt hàng nhận đủ <b>45%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>50%</b>. Tài khoản CTV nhận <b>40%</b> (hàng Admin 45%).";
-const feeOf = u => (OWN.has(u.id) ? 50 : 45) - (IS_CTV ? 5 : 0), FEE_WHO = IS_CTV ? "CTV" : "sales";
+const FEE_RULE = IS_CTV ? "Phí cho CTV: chốt khách hoặc chốt hàng nhận đủ <b>40%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>50%</b>. Lên Sales thì hàng thường nhận 45%."
+  : "Phí cho Sales: chốt khách hoặc chốt hàng nhận đủ <b>45%</b>/căn. Hàng trực tiếp của Admin (chủ nhà gửi thẳng, hàng Zalo Admin nhập) nhận đủ <b>50%</b>. Tài khoản CTV nhận <b>40%</b> (hàng Admin vẫn 50%).";
+const feeOf = u => OWN.has(u.id) ? 50 : IS_CTV ? 40 : 45, FEE_WHO = IS_CTV ? "CTV" : "sales";
 /* Chốt hàng (SQL mục 45, anh dặn 4/12 1h): báo chốt thẳng trên căn → Admin xác nhận → căn về Đã bán/Đã thuê, web báo mọi người.
    Thưởng giới thiệu chỉ tính deal Admin đã xác nhận. */
 var DLS = [], DEALP = new Set();
@@ -691,9 +691,9 @@ async function loadDeals(){
 }
 await loadDeals();
 const feeTag = u => `<span class="fee${OWN.has(u.id) ? " hi" : ""}" title="${OWN.has(u.id) ? `Hàng trực tiếp của Admin: ${FEE_WHO} nhận ${feeOf(u)}% phí` : `${FEE_WHO} nhận ${feeOf(u)}% phí`}">Phí ${FEE_WHO} ${feeOf(u)}% (nhận đủ)</span>`;
-{ const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen2") === "1"; } catch {}
+{ const box = $("#feeNote"); let seen = false; try { seen = localStorage.getItem("q9FeeSeen3") === "1"; } catch {}
   if (!isAdmin && !seen) { box.innerHTML = `<div style="flex:1">💰 ${FEE_RULE}</div><button class="btn sm" type="button" id="feeOk">Đã hiểu</button>`; box.hidden = false;
-    $("#feeOk").onclick = () => { box.hidden = true; try { localStorage.setItem("q9FeeSeen2", "1"); } catch {} }; } }
+    $("#feeOk").onclick = () => { box.hidden = true; try { localStorage.setItem("q9FeeSeen3", "1"); } catch {} }; } }
 setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ, hết giờ thì trả căn về Còn hàng
   if (!UNITS.some(u => u.status === "hold")) return;
   if (sb && !me.demo && UNITS.some(u => holdLeft(u) === 0)) { const { data } = await sb.rpc("release_holds"); if (data) { UNITS = (await loadUnits(HIDE)) || UNITS; await loadOwn(); } }
