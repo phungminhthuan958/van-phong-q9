@@ -2361,3 +2361,47 @@ begin
   update units set hot = false where status in ('sold','rented') and hot;
 end $$;
 select 'ok 56' as ket_qua;
+
+-- =====================================================================
+-- 57. (13/12/2026 11h, anh chốt) Giá tốt = 3–5 căn rẻ nhất (giá/m²) trong giỏ, theo TỪNG PHÂN KHU + TỪNG LOẠI CĂN, bán và thuê riêng.
+--     Căn hướng mát Đông Nam / Đông Bắc / Đông được cao hơn 2% vẫn tính Giá tốt. Bỏ cộng điểm view.
+--     Số căn mỗi nhóm: ≥12 căn → 5, ≥6 → 4, ≥3 → 3, ít hơn → 1. Vẫn không cao hơn mốc căn đã chốt 60 ngày.
+-- =====================================================================
+create or replace function public.view_dir_bonus(p_view text, p_dir text) returns numeric
+language sql immutable as $$
+  select case when p_dir in ('Đông Nam','Đông Bắc','Đông') then 0.02 else 0 end::numeric
+$$;
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  perform set_config('q9.auto', '1', true);
+  with b as (
+    select u.*, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot,
+           (u.price / u.area) / (1 + public.view_dir_bonus(u.view, u.dir)) as score
+    from units u where u.status not in ('sold','rented') and u.area > 0
+  ), g as (
+    select zone, type, deal, count(*) as n, percentile_cont(0.5) within group (order by price / area) as med from b group by zone, type, deal
+  ), mk as (
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as mark
+    from units u where status in ('sold','rented') and area > 0
+      and coalesce((select max(a.at) from activity_log a where a.unit_code = u.code and a.action in ('ban','thue')), u.updated_at) > now() - interval '60 days'
+    group by 1, 2, 3
+  ), c as (
+    select b.*, b.price / b.area as ppm, g.med, g.n,
+           (mk.mark is not null and b.score > mk.mark) as notgood,
+           case when g.n >= 12 then 5 when g.n >= 6 then 4 when g.n >= 3 then 3 else 1 end as lim
+    from b join g using (zone, type, deal) left join mk using (zone, type, deal)
+  ), r as (
+    select c.id, c.ppm, c.med, c.notgood, c.lim,
+           row_number() over (partition by c.zone, c.type, c.deal order by c.score, c.posted_at) as rn,
+           case when c.stale_tot or c.notgood then null else row_number() over (partition by c.zone, c.type, c.deal, (c.stale_tot or c.notgood) order by c.score, c.posted_at) end as rn_fresh
+    from c
+  )
+  update units u set
+    tier = case when r.rn <= r.lim and not r.notgood then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= r.lim, false)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+select 'ok 57' as ket_qua;
