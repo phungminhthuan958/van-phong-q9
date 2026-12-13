@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213p">
+<link rel="stylesheet" href="app.css?v=20261213q">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -382,7 +382,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
     <div class="lkpi" id="pSum"></div>
     <div class="lbar"><input id="pq" type="search" placeholder="🔎 Tìm tên, SĐT, email" autocomplete="off"></div>
     <select id="pStatus" hidden><option value="">Tất cả</option><option value="pending">Chờ duyệt</option><option value="approved">Đã duyệt</option><option value="blocked">Đã chặn</option></select>
-    <select id="pKind" hidden><option value="">Tất cả</option><option value="khach">Khách hàng</option><option value="chunha">Chủ nhà</option><option value="ctv">Cộng tác viên</option><option value="sales">Sales</option><option value="nhanvien">Nhân viên</option></select>
+    <select id="pKind" hidden><option value="">Tất cả</option><option value="khach">Khách / Chủ nhà</option><option value="ctv">Cộng tác viên</option><option value="sales">Sales</option><option value="nhanvien">Nhân viên</option></select>
     <details class="howto" style="margin-bottom:10px"><summary>⚙ Mức CTV lên Sales</summary>
       <form id="ctvLv" style="display:flex;margin-top:8px;gap:6px;align-items:end;flex-wrap:wrap;font-size:12px"><span>Mức CTV lên Sales: vào web ≥<input id="lvDays" type="number" min="1" max="14" style="width:52px"> ngày/14 và (≥<input id="lvUnits" type="number" min="0" style="width:52px"> căn được duyệt hoặc ≥<input id="lvClosed" type="number" min="0" style="width:52px"> căn chốt)</span><button class="btn sm" type="submit">Lưu mức</button></form></details>
     <div class="tablewrap"><table>
@@ -469,9 +469,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213p";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213q";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213p";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213q";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -1316,7 +1316,7 @@ function renderPeople(){
     const chip = (lbl, n, kk, ss, cls = "") => `<button type="button" class="lk ${cls}" data-pk="${kk}" data-ps="${ss}" aria-pressed="${k === kk && s === ss}"><b>${n}</b> ${lbl}</button>`;
     const pend = PEOPLE.filter(p => p.status === "pending").length, blk = PEOPLE.filter(p => p.status === "blocked").length;
     $("#pSum").innerHTML = chip("Tất cả tài khoản", PEOPLE.length, "", "") + chip("Sales", cnt("sales"), "sales", "approved") + chip("CTV", cnt("ctv"), "ctv", "approved") +
-      chip("Khách hàng", cnt("khach"), "khach", "approved") + chip("Chủ nhà", cnt("chunha"), "chunha", "approved") + chip("Nhân viên (lịch)", cnt("nhanvien"), "nhanvien", "approved") +
+      chip("Khách / Chủ nhà", cnt("khach") + cnt("chunha"), "khach", "approved") + chip("Nhân viên (lịch)", cnt("nhanvien"), "nhanvien", "approved") +
       (pend ? chip("⏳ Chờ duyệt", pend, "", "pending", "warn") : "") + (blk ? chip("⛔ Đã chặn / khoá", blk, "", "blocked") : ""); }
   const pend = PEOPLE.filter(p=>p.status==="pending").length;
   REFN = {}; PEOPLE.forEach(p => { if (p.sales_id) REFN[p.sales_id] = (REFN[p.sales_id] || 0) + 1; });

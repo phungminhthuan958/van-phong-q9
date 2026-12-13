@@ -2297,3 +2297,22 @@ create policy "unit_photos_owner_insert" on storage.objects for insert to authen
   with check (bucket_id = 'unit-photos' and (storage.foldername(name))[1] = 'u'
               and public.is_unit_owner((storage.foldername(name))[2]));
 select 'ok 54' as ket_qua;
+
+-- =====================================================================
+-- 55. (13/12/2026, anh dặn) Gộp Chủ nhà + Khách hàng thành 1 loại tài khoản "Khách / Chủ nhà" (kind 'khach'):
+--     vừa xem căn Giá tốt / lưu căn / để nhu cầu, vừa gửi căn lên Giỏ hàng.
+-- =====================================================================
+update public.profiles set kind = 'khach' where kind = 'chunha';
+create or replace function public.is_owner_acc() returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists(select 1 from profiles where id = auth.uid() and status = 'approved' and kind in ('khach','chunha'))
+$$;
+create or replace function public.own_units() returns setof uuid
+language sql stable security definer set search_path = public as $$
+  select u.id from units u
+  where public.is_approved()
+    and (u.holder_id is null or exists (select 1 from profiles h where h.id = u.holder_id and (h.role = 'admin' or h.kind in ('nhanvien','chunha','khach'))))
+    and not exists (select 1 from unit_private pv where pv.unit_id = u.id
+                    and coalesce(nullif(trim(pv.poster_name),''), nullif(trim(pv.poster_phone),''), nullif(trim(pv.holder),'')) is not null)
+$$;
+select 'ok 55' as ket_qua;

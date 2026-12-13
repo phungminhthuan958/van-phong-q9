@@ -40,6 +40,7 @@ export async function requireApproved() {
   if (!configured) return { demo: true, full_name: "Chế độ xem thử", kind: "nhanvien", role: "admin", status: "approved" };
   const p = await currentProfile();
   if (!p || p.status !== "approved") { try { if (location.hash) sessionStorage.setItem("afterLogin", (location.pathname.split("/").pop() || "index.html") + location.hash); } catch {} location.replace("login.html"); return new Promise(() => {}); }
+  if (p.kind === "chunha") p.kind = "khach";   // 13/12 anh gộp Chủ nhà vào Khách hàng: 1 loại tài khoản "Khách / Chủ nhà"
   const as = viewAs();
   if (p.role === "admin" && AS_KINDS[as]) { guardViewAs(as); return { ...p, kind: as, role: "member", sales_ref: "", view_as: as }; }
   return p;
@@ -47,7 +48,7 @@ export async function requireApproved() {
 
 /* 13/12 (anh dặn): Admin "Xem như" Sales / CTV / Khách / Chủ nhà để kiểm giao diện từng loại tài khoản.
    Dữ liệu thật nhưng CHỈ XEM: mọi thao tác ghi (lưu, sửa, xoá, tải ảnh) bị chặn trong tab đó. Thoát là về Admin. */
-export const AS_KINDS = { sales: "Sales", ctv: "CTV", khach: "Khách hàng", chunha: "Chủ nhà" };
+export const AS_KINDS = { sales: "Sales", ctv: "CTV", khach: "Khách / Chủ nhà" };
 export function viewAs() { try { return sessionStorage.getItem("q9As") || ""; } catch { return ""; } }
 export function startViewAs(k) { try { sessionStorage.setItem("q9As", k); } catch {} location.href = (k === "khach" || k === "chunha") ? "index.html" : "app.html"; }
 export function stopViewAs() { try { sessionStorage.removeItem("q9As"); } catch {} location.href = "app.html"; }

@@ -289,8 +289,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213p";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213p";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213q";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213q";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -439,9 +439,7 @@ async function loadNeed(){
     $("#needSee").onclick=()=>{state.need=true;showTab("cart");render();$("#list").scrollTop=0};sb.rpc("client_need_seen").then(()=>{},()=>{})}
 }
 { const rn=$("#roleNote");
-  if(me.kind==="chunha"){rn.innerHTML=`Bạn có căn bán hoặc cho thuê? <button type="button" class="btn sm primary" id="sendUnitBtn">📤 Gửi căn lên Giỏ hàng</button> <button type="button" class="btn sm" id="myUnitsBtn">🏠 Căn tôi đã gửi</button>`;rn.hidden=false;
-    $("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
-  else if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`Sales đang làm việc với bạn: ${escH(me.sales_ref)}<br>`:"")+`Chưa thấy căn ưng ý? <button type="button" class="btn sm primary" id="needBtn">🔔 Báo tôi khi có căn hợp</button>`;rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm())}
+  if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`Sales đang làm việc với bạn: ${escH(me.sales_ref)}<br>`:"")+`Chưa thấy căn ưng ý? <button type="button" class="btn sm primary" id="needBtn">🔔 Báo tôi khi có căn hợp</button><br>Có căn bán / cho thuê? <button type="button" class="btn sm primary" id="sendUnitBtn">📤 Gửi căn lên Giỏ hàng</button> <button type="button" class="btn sm" id="myUnitsBtn">🏠 Căn tôi đã gửi</button>`;rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm());$("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
   else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): 1 trang chính duy nhất.
    Admin/Sales/CTV/nhân viên: trang chính là Giỏ hàng (app.html), ở đây chỉ còn Văn phòng 3D + Phòng ban.
@@ -461,7 +459,7 @@ const goMenu = k => {
   if (k === "contact") { if (matchMedia("(pointer:coarse)").matches) location.href = "tel:" + VIEW_CONTACT.phone; else window.open("https://zalo.me/" + VIEW_CONTACT.phone, "_blank", "noopener"); }
 };
 const DRW = mountDrawer({ host: document.querySelector("header"), me, items: menuFor(me), run: goMenu, active: STAFF ? "3d" : "cart",
-  who: me.role === "admin" ? "Quản trị" : ({ sales:"Sales", ctv:"Cộng tác viên", nhanvien:"Nhân viên", chunha:"Chủ nhà", khach:"Khách hàng" }[me.kind] || "") });
+  who: me.role === "admin" ? "Quản trị" : ({ sales:"Sales", ctv:"Cộng tác viên", nhanvien:"Nhân viên", chunha:"Khách / Chủ nhà", khach:"Khách / Chủ nhà" }[me.kind] || "") });
 if (STAFF) { const t = document.querySelector('.tab[data-tab="cart"]'); if (t) t.hidden = true;
   const br = document.querySelector("header .brand"); br?.querySelector(".b-long")?.remove(); if (br?.firstChild?.nodeType === 3) br.firstChild.textContent = "Văn phòng 3D · Grand Park Q9 "; }
 /* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
@@ -1291,7 +1289,7 @@ function updateAgents(dt,t){
    Dùng Realtime Presence (không lưu gì vào cơ sở dữ liệu). Gói tin chỉ có id + loại tài khoản, KHÔNG có tên/SĐT/email.
    Quản trị thấy tên (tự tra trong profiles), người khác chỉ thấy tên của chính mình. */
 const guestG=new THREE.Group();scene.add(guestG);
-const KIND={khach:{t:"Khách",c:0x4aa3df,css:"#8fd0ff"},chunha:{t:"Chủ nhà",c:0xc77dd8,css:"#e6b8f0"},sales:{t:"Sales",c:0x4cbf86,css:"#9be8bf"},ctv:{t:"CTV",c:0x2fb3a8,css:"#8fe3dc"},nhanvien:{t:"Nhân viên",c:0xd6a75c,css:"#f0cf98"}};
+const KIND={khach:{t:"Khách / Chủ nhà",c:0x4aa3df,css:"#8fd0ff"},chunha:{t:"Khách / Chủ nhà",c:0x4aa3df,css:"#e6b8f0"},sales:{t:"Sales",c:0x4cbf86,css:"#9be8bf"},ctv:{t:"CTV",c:0x2fb3a8,css:"#8fe3dc"},nhanvien:{t:"Nhân viên",c:0xd6a75c,css:"#f0cf98"}};
 const givenName=p=>((p?.full_name||"").trim().split(/\s+/).pop()||"");
 const isWalker=p=>p.role==="admin"||["sales","ctv","nhanvien"].includes(p.kind);
 let NAMES={};const guestMap=new Map();let moreLbl=null;
@@ -1792,6 +1790,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213p"></script>
+<script type="module" src="lang.js?v=20261213q"></script>
 </body>
 </html>
