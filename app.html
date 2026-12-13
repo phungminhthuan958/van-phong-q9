@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213zh">
+<link rel="stylesheet" href="app.css?v=20261213zi">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -246,6 +246,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sheet .priv{border-style:dashed}
 .dealbar{display:flex;gap:8px;flex-wrap:wrap}.dealbar .pvopt{font-size:15px;padding:8px 18px}#dealName{color:var(--muted);font-weight:400}
 .udet{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--muted);margin-top:3px}.udet b{color:var(--text);font-weight:500}
+.fwg{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:6px;margin:8px 0}.fwg-r{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
+.fitdlg{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:0;width:min(560px,94vw)}.fitdlg::backdrop{background:rgba(0,0,0,.55)}.fit-b{display:grid;gap:8px;padding:14px 16px}.fit-b h3{margin:0;display:flex;gap:8px;align-items:center;font-size:16px}.fit-b h3 button{margin-left:auto}.fit-r{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
+.st.miss{background:rgba(240,163,94,.15);color:#f0a35e;border:1px dashed #f0a35e;cursor:pointer;font:inherit;font-size:11px}
 .khc{display:contents}#khWrap[hidden],#unitForm.nopriv .privf{display:none!important}.nh legend{font-size:14px}.pvsrc.f{display:grid;gap:4px;align-content:start}.pvsrc.f>span{font-size:13px;color:var(--muted)}.pvsrc.f .pvopt{padding:7px 10px;font-size:13px;white-space:nowrap}.pvsrc.f>div{flex-wrap:nowrap!important}
 .khbox{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:8px}.khh{font-size:13px;font-weight:600}.khh .muted{font-weight:400;font-size:12px}
 .sheet .photos-box{border:none;padding:0}
@@ -260,6 +263,11 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 @media (max-width:640px){.f.wide{grid-column:auto}.g2 .f.wide{grid-column:1/-1}}
 .vw-acts{display:flex;flex-wrap:wrap;gap:8px}
 .fee{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:10px;background:#d9a85b;color:#1a1305;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 0 0 1px rgba(217,168,91,.5),0 2px 8px rgba(217,168,91,.25)}.fee::before{content:"💰 "}.fee.hi{background:#3fbf7f;color:#04140b;box-shadow:0 0 0 1px rgba(63,191,127,.5),0 2px 8px rgba(63,191,127,.25)}
+.wkh{margin:14px 0 6px;font-size:14px}.wkh small{font-weight:400;font-size:11.5px}
+.wkbars{display:flex;gap:6px;align-items:flex-end;overflow-x:auto;padding-bottom:4px}.wkd{flex:1;min-width:28px;text-align:center;font-size:11px;color:var(--muted,#888)}
+.wkb{height:90px;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line,#ddd)}.wkb i,i.lg{display:inline-block;width:9px;background:#2f8f5b;border-radius:3px 3px 0 0;min-height:2px}.wkb i.l,i.lg.l{background:#c9932b}i.lg{height:9px;border-radius:2px;margin:0 2px 0 6px}
+.kpi small{display:block;font-size:11px}
+.wktop{list-style:none;margin:0;padding:0;display:grid;gap:6px}.wktop li{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}.wktop small{color:var(--muted,#999)}
 </style>
 </head>
 <body>
@@ -303,6 +311,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <select id="fZone" aria-label="Phân khu"><option value="">Mọi phân khu</option></select>
       <select id="fType" aria-label="Loại căn"><option value="">Mọi loại căn</option><option>Studio</option><option>1PN</option><option>1PN+</option><option>2PN</option><option>2PN+</option><option>3PN</option><option>3PN+</option><option>Duplex</option><option>Shophouse</option></select>
       <select id="fStatus" aria-label="Trạng thái"><option value="">Mọi trạng thái</option><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option><option value="stale">⚠ Tới hạn hỏi lại</option><option value="due1">⏳ Tới hạn trong 24 giờ</option></select>
+      <select id="fMiss" aria-label="Căn thiếu thông tin" hidden><option value="">⚠ Thiếu thông tin: tất cả</option><option value="any">⚠ Căn thiếu thông tin</option><option value="photo">Chưa có ảnh</option><option value="src">Chưa có SĐT nguồn</option><option value="khai">Chưa có khai thác</option></select>
       <select id="fPass" aria-label="Pass nhà"><option value="">🔑 Pass: tất cả</option><option value="1">🔑 Có pass</option><option value="0">Chưa có pass</option></select>
       <select id="fBy" aria-label="Người nhập căn" hidden><option value="">👤 Người nhập: tất cả</option></select>
       <select id="fSort" aria-label="Sắp xếp"><option value="">★ Giá tốt lên đầu</option><option value="price">Giá tăng dần</option><option value="-price">Giá giảm dần</option><option value="area">Diện tích</option></select>
@@ -454,8 +463,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   </section>
 
   <section id="paneFollow" hidden>
-    <p class="muted" style="margin:0;font-size:12.5px" id="fwHelp">Mỗi căn tới hạn là phải hỏi lại người nắm căn còn hay hết, để giỏ hàng luôn đúng. Hạn hỏi theo khung: Giá tốt thuê 2 ngày, bán 7 ngày · Giá thị trường thuê 7, bán 15 · Giá cao thuê 15, bán 90. Hỏi xong bấm kết quả, căn hết thì tự gỡ khỏi giỏ.</p>
+    <p class="muted" style="margin:0;font-size:12.5px" id="fwHelp">Mỗi căn tới hạn là phải hỏi lại người nắm căn còn hay hết, để giỏ hàng luôn đúng. Hạn hỏi theo khung: Giá tốt thuê 5 ngày, bán 10 ngày · Giá thị trường thuê 10, bán 20 · Giá cao thuê 15, bán 30. Hỏi xong bấm kết quả, căn hết thì tự gỡ khỏi giỏ.</p>
     <div class="kpis" id="fwKpi"></div>
+    <div id="fwGroups" class="fwg" hidden></div>
     <div class="bar">
       <label class="f">Tìm mã căn / tên / SĐT<input id="fq"></label>
       <label class="f">Hạn<select id="fDue"><option value="late">Tới hạn + quá hạn</option><option value="3">Trong 3 ngày tới</option><option value="">Tất cả</option></select></label>
@@ -474,6 +484,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <section id="paneComm" hidden></section>
   <section id="paneTrash" hidden></section>
   <section id="paneAct" hidden></section>
+  <section id="paneWeek" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📊 Báo cáo tuần</h3><select id="wkDays" style="margin-left:auto"><option value="7">7 ngày qua</option><option value="14">14 ngày qua</option><option value="30">30 ngày qua</option></select></div><div id="wkBody" class="muted" style="margin-top:10px">Đang tải…</div></div></section>
   <section id="paneToday" hidden>
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
       <label class="f" style="min-width:0">Ngày<input type="date" id="tdDay"></label>
@@ -507,9 +518,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { refOf, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zh";
+import { refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zi";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213zh";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213zi";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -572,8 +583,9 @@ $("#tabMine").hidden = true;
 $("#mainTabs").hidden = true;   // 3/12 tối: các tab chuyển vào menu ☰ bên trái
 $("#fToggle").addEventListener("click", e => { const b = $("#fBox"), open = b.hidden; b.hidden = !open; e.currentTarget.setAttribute("aria-expanded", open); });
 if (matchMedia("(min-width:901px)").matches) { $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", "true"); }
-const fCount = () => { const n = ["#fDeal","#fZone","#fType","#fHot","#fStatus","#fPass","#fSort"].filter(x => $(x).value).length; $("#fHot").hidden = !$("#fHot").value; $("#fCount").innerHTML = n ? `<b>${n}</b>` : ""; };
-["#fDeal","#fZone","#fType","#fHot","#fStatus","#fPass","#fSort"].forEach(x => $(x).addEventListener("change", fCount));
+const fCount = () => { const n = ["#fDeal","#fZone","#fType","#fHot","#fStatus","#fPass","#fMiss","#fSort"].filter(x => $(x).value).length; $("#fHot").hidden = !$("#fHot").value; $("#fCount").innerHTML = n ? `<b>${n}</b>` : ""; };
+["#fDeal","#fZone","#fType","#fHot","#fStatus","#fPass","#fMiss","#fSort"].forEach(x => $(x).addEventListener("change", fCount));
+$("#fMiss").addEventListener("change", renderUnits); $("#fMiss").hidden = !(canEdit || me.demo);
 $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
@@ -581,6 +593,28 @@ $("#zaloBtn").hidden = !canEdit;
 function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("main>section[id^=pane]").forEach(x => x.hidden = x.id.toLowerCase() !== "pane" + t); if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): mọi tác vụ chính, đúng theo loại tài khoản */
+/* 📊 Báo cáo tuần (anh duyệt 13/12, rpc week_report SQL 66) */
+async function loadWeek(){
+  const box = $("#wkBody"), days = +($("#wkDays").value || 7); let r;
+  if (me.demo) r = { days, units_new:{all:23,thue:15,ban:8,owner:2,pending:1}, units_gone:{sold:3,rented:6}, stock:{ok:248,hold:2,hot:90,due:4,checked:61},
+    leads:{all:9,khach:7,chu:2,hen:1,chot:0}, msgs:19, deals:{all:1,ok:0,cho:1}, accounts:{new:3,active:12,idle:5},
+    by_day:[...Array(days)].map((_, i) => ({ d: new Date(Date.now() - (days - 1 - i) * 864e5).toLocaleDateString("vi-VN", { day:"2-digit", month:"2-digit" }), units: (i * 7) % 6, leads: i % 3 })),
+    top:[{name:"Từ Phước Thiện",kind:"sales",n:135,days:7,them:1},{name:"Võ Thị Phi",kind:"sales",n:50,days:7,them:0},{name:"Tấn Lợi Nguyễn",kind:"ctv",n:11,days:2,them:0}] };
+  else { box.textContent = "Đang tải…"; const res = await sb.rpc("week_report", { p_days: days }); if (res.error) { box.textContent = "Lỗi tải báo cáo: " + res.error.message; return; } r = res.data; }
+  const K = (n, t, sub="") => `<div class="kpi"><b>${n ?? 0}</b><span>${t}</span>${sub ? `<small class="muted">${sub}</small>` : ""}</div>`;
+  const u = r.units_new, g = r.units_gone, st = r.stock, l = r.leads, a = r.accounts, dl = r.deals;
+  const mx = Math.max(1, ...r.by_day.map(x => Math.max(x.units, x.leads)));
+  const bars = r.by_day.map(x => `<div class="wkd"><div class="wkb"><i style="height:${x.units / mx * 100}%" title="${x.units} căn mới"></i><i class="l" style="height:${x.leads / mx * 100}%" title="${x.leads} khách/chủ mới"></i></div><span>${esc(x.d)}</span></div>`).join("");
+  const KN = { sales:"Sales", ctv:"CTV", khach:"Khách/Chủ", nhanvien:"Nhân viên" };
+  const top = (r.top || []).map((x, i) => `<li><b>${i + 1}. ${esc(x.name)}</b> <span class="muted">${KN[x.kind] || esc(x.kind || "")}</span><br><small>Vào web ${x.days} ngày · ${x.n} thao tác · ${x.them} căn nhập</small></li>`).join("") || `<li class="muted">Chưa có ai hoạt động</li>`;
+  box.classList.remove("muted");
+  box.innerHTML = `<h4 class="wkh">🏠 Nguồn hàng</h4><div class="kpis">${K(u.all, "Căn mới", `${u.thue} thuê · ${u.ban} bán`)}${K(u.owner, "Chủ tự gửi")}${K((g.sold||0) + (g.rented||0), "Căn hết", `${g.rented} thuê · ${g.sold} bán`)}${K(st.checked, "Căn đã hỏi lại")}${K(st.due, "Tới hạn hỏi lại", "đang chờ hỏi")}${K(st.ok, "Còn hàng", `${st.hot} Giá tốt · ${st.hold} giữ chỗ`)}</div>
+  <h4 class="wkh">👥 Khách & chủ nhà</h4><div class="kpis">${K(l.all, "Khách/chủ mới", `${l.khach} khách · ${l.chu} chủ`)}${K(r.msgs, "Tin trò chuyện")}${K(l.hen, "Đang hẹn xem")}${K(dl.all, "Báo chốt", `${dl.ok} đã xác nhận · ${dl.cho} chờ`)}</div>
+  <h4 class="wkh">🔑 Tài khoản</h4><div class="kpis">${K(a.new, "Đăng ký mới")}${K(a.active, "Có vào web")}${K(a.idle, "Không vào web", `${r.days} ngày qua`)}</div>
+  <h4 class="wkh">📅 Từng ngày <small class="muted"><i class="lg"></i> căn mới <i class="lg l"></i> khách/chủ mới</small></h4><div class="wkbars">${bars}</div>
+  <h4 class="wkh">🏅 Ai làm nhiều</h4><ol class="wktop">${top}</ol>`;
+}
+$("#wkDays")?.addEventListener("change", loadWeek);
 var MINE = false, GO_SET = false, PENDING_GO = null;
 /* 5/12: mỗi mục menu là 1 trang riêng, bấm mục nào ra đúng mục đó (không cuộn/nhảy) */
 $("#paneClients").append($("#myClients")); $("#paneTrash").append($("#trashBox")); $("#paneAct").append($("#actBox"));
@@ -590,12 +624,13 @@ const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
   if (!["add","bulk","zalo","notice","3d","logout","viewas"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; }
     if (k === "trash") loadTrash();
     if (k === "act") loadActivity();
+    if (k === "week") loadWeek();
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
     if (k === "deals") loadDeals().then(renderDeals);
@@ -846,6 +881,10 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   if (r.furnish && (r.furnishFound || !$("#u_furnish").value)) { if (r.furnishFound) { $("#u_furnish").value = r.furnish; got.push(r.furnish.toLowerCase()); } }
   if (r.statusKey && r.statusKey !== "ok") { $("#u_status").value = r.statusKey; got.push(ST[r.statusKey]); }
   if (r.holder && !$("#privGrid").hidden && pvType()==="sale" && !$("#pv_phone").value) { $("#pv_phone").value = r.holder; pvSync(); got.push("SĐT sales liên hệ"); }
+  if (r.pass && !$("#u_pass").checked) { $("#u_pass").checked = true; got.push("PASS thẻ"); }
+  if (r.khai && Object.keys(r.khai).length && !$("#khWrap").hidden) { const v = khaiVals(), lb = { coc:"cọc", phaply:"pháp lý", vay:"vay", hientrang:"hiện trạng", phi:"phí" };
+    for (const [k, x] of Object.entries(r.khai)) if (!v[k] || (k === "phi" && Object.values(FEE_DEFAULT).includes(v[k]))) { v[k] = x; got.push(lb[k] + " " + x.toLowerCase()); }
+    khaiRender(v); }
   fillStack();
   $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + missText();
 }, 250); });
@@ -892,7 +931,7 @@ const setPriceLbl = () => { const t=$("#u_deal").value==="thue"; $("#priceLbl").
 document.querySelectorAll("input[name=dealPick]").forEach(r => r.addEventListener("change", () => { $("#u_deal").value = r.value; $("#u_deal").dispatchEvent(new Event("change")); }));
 $("#u_deal").addEventListener("change", setPriceLbl);
 
-/* Còn lại khai thác: còn bao lâu tới hạn hỏi lại còn/hết (khung: Giá tốt thuê 2 / bán 7 ngày, thị trường 7 / 15, cao 15 / 90) */
+/* Còn lại khai thác: còn bao lâu tới hạn hỏi lại còn/hết (khung anh chốt 13/12: Giá tốt thuê 5 / bán 10 ngày, thị trường 10 / 20, cao 15 / 30; cũ: tốt 2/7, thị trường 7/15, cao 15 / 90) */
 const leftDays = u => (STALE_DAYS[u.tier] || STALE_DAYS.tot)[u.deal === "thue" ? "thue" : "ban"] - ageDays(u);
 var FMAP = {};
 function khaiCell(u){
@@ -906,6 +945,13 @@ function khaiCell(u){
   const btn = can && L <= 1 ? `<div class="fw-btns" style="margin-top:4px"><button class="btn sm ok" data-fr="con">✓ Còn</button><button class="btn sm no" data-fr="het">✕ Hết</button></div>` : "";
   return `<span class="fw-due ${cls}">${txt}</span>${who}${st}${btn}`;
 }
+/* 13/12 anh duyệt đề xuất 2: căn thiếu thông tin (ảnh, SĐT nguồn, khai thác) — chỉ hiện cho Admin/nhân viên và người nhập căn */
+const missOf = u => { if (isDone(u.status) || !(isAdmin || me.kind === "nhanvien" || ownU(u) || me.demo)) return [];
+  const m = []; if (!u.photos?.length) m.push("photo");
+  if (isAdmin || me.demo) { const pv = PRIV[u.id] || {}; if (!(pv.poster_phone || pv.holder || pv.owner_phone)) m.push("src"); }
+  if (!u.details) m.push("khai"); return m; };
+const MISS_L = { photo:"ảnh", src:"SĐT nguồn", khai:"khai thác" };
+const missChip = u => { const m = missOf(u); return m.length ? `<button type="button" class="st miss" data-edit title="Bấm để bổ sung">⚠ Thiếu ${m.map(k => MISS_L[k]).join(", ")}</button>` : ""; };
 /* Admin: nguồn hàng của căn (13/12 anh dặn): ai đăng / sales nào / nhóm nào / chủ nhà, có Zalo + Gọi */
 function srcCell(u){
   const pv = PRIV[u.id] || {}, dig = x => String(x || "").replace(/[^\d]/g, "").replace(/^84/, "0");
@@ -926,7 +972,7 @@ function renderUnits(){
   if (isAdmin) $("#thSrc").hidden = false;
   const qv=$("#q").value, qf=makeSearch(qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value, ty=$("#fType").value, so=$("#fSort").value;
   const by = isAdmin ? $("#fBy").value : "", admIds = new Set((typeof PEOPLE!=="undefined"?PEOPLE:[]).filter(p=>p.role==="admin").map(p=>p.id));
-  const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&selOk("#fZone",u.zone)&&(!s||selVals("#fStatus").some(s=>s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl)&&selOk("#fType",u.type))
+  const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&selOk("#fZone",u.zone)&&(!s||selVals("#fStatus").some(s=>s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!$("#fMiss").value||(mf=>$("#fMiss").value==="any"?mf.length:mf.includes($("#fMiss").value))(missOf(u)))&&(!dl||(u.deal||"ban")===dl)&&selOk("#fType",u.type))
     .sort((a,b)=>(isDone(a.status)-isDone(b.status))||(so==="price"?a.price-b.price:so==="-price"?b.price-a.price:so==="area"?a.area-b.area:0)||(!!b.hot-!!a.hot)||((b.tier==="tot")-(a.tier==="tot"))||(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);   // mặc định căn giá tốt lên đầu
   const mb=$("#mineBar"); mb.hidden=!MINE&&!by; if(MINE) mb.innerHTML=`🏠 Đang xem: <b>Căn của tôi</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
   else if(by) mb.innerHTML=`👤 Đang xem giỏ hàng của: <b>${esc($("#fBy").selectedOptions[0]?.text.replace(/ · \d+ căn$/,"")||"")}</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
@@ -938,14 +984,14 @@ function renderUnits(){
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
     <td class="mpic">${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
-    <td class="ucode">${refOf(u)?`<span class="refc" title="Mã tin của căn">${refOf(u)}</span>`:""}${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:`<span class="thumb nophoto">🏠</span>`}<div class="uc"><b>${esc(shownCode(u))}</b><div class="dloc muted">${esc(zoneOf(u.zone).name)} · ${esc(u.tower)} · Tầng ${u.floor ?? "-"}</div><div class="tags">${u.deal==="thue"?`<span class="st hold">Cho thuê</span>`:""}${u.has_pass?`<span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${u.pending?`<span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${DEALP.has(u.id)?`<span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Báo chốt</span>`:""}</div></div></td>
+    <td class="ucode">${refOf(u)?`<span class="refc" title="Mã tin của căn">${refOf(u)}</span>`:""}${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy" decoding="async" width="56" height="56">`:`<span class="thumb nophoto">🏠</span>`}<div class="uc"><b>${esc(shownCode(u))}</b><div class="dloc muted">${esc(zoneOf(u.zone).name)} · ${esc(u.tower)} · Tầng ${u.floor ?? "-"}</div><div class="tags">${u.deal==="thue"?`<span class="st hold">Cho thuê</span>`:""}${u.has_pass?`<span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${u.pending?`<span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${DEALP.has(u.id)?`<span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Báo chốt</span>`:""}${missChip(u)}</div></div></td>
     <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor ?? "-"}</b></div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div></td>
     <td class="dk"><b>${esc(u.type)}</b> · ${u.area} m²<div class="muted" style="font-size:12px">${esc(u.dir||"-")} · ${esc(u.view||"-")}</div></td>
     <td class="price dk">${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small class="muted" style="font-weight:400">≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     ${isAdmin?`<td class="src">${srcCell(u)}</td>`:""}
     <td class="stc">${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}<div class="khai">${khaiCell(u)}</div></td>
     <td class="actc"><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="${u.hot?"Đang là Giá tốt, bấm để tắt":"Bật Giá tốt"}">★<span class="lbl"> Giá tốt</span></button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài đủ thông tin + ảnh để gửi Zalo khách">📤<span class="lbl"> Gửi khách</span></button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit title="Sửa căn">✏️<span class="lbl"> Sửa</span></button>`:""}<details class="dd"><summary class="btn sm" title="Thao tác khác">⋯</summary><div class="dd-menu">
-      <button data-view><i>🔍</i>Xem chi tiết</button>
+      <button data-view><i>🔍</i>Xem chi tiết</button><button data-fits><i>🎯</i>Khách hợp căn này</button>
       ${canEdit && !isDone(u.status) && !DEALP.has(u.id)?`<button data-deal><i>🤝</i>Báo chốt căn này</button>`:""}
       ${canEdit && !isDone(u.status)?`<div class="sep"></div><button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
       ${isAdmin && !isDone(u.status)?`<button data-fr="da_hoi"><i>💬</i>Đã nhắn hỏi, chờ trả lời</button><button data-fr="khong_tra_loi"><i>…</i>Nhắn không trả lời</button><button data-fcopy><i>📋</i>Chép câu hỏi còn/hết</button>`:""}
@@ -979,6 +1025,7 @@ $("#units").addEventListener("click", async e => {
     u.hot = hot; renderUnits(); toast(hot ? `${shownCode(u)}: đã đưa lên văn phòng 3D` : `${shownCode(u)}: đã gỡ khỏi văn phòng 3D`);
   }
   else if (b.hasAttribute("data-view")) openView(u);
+  else if (b.hasAttribute("data-fits")) { if (!fitsOf(u).length) toast("Chưa có khách nào trong sổ hợp căn này"); else showFits(u); }
   else if (b.hasAttribute("data-deal")) openDeal(u);
   else if (b.hasAttribute("data-send")) sendToClient(u, SHARE_CONTACT, toast, UNITS);
   else if (b.hasAttribute("data-checked") || b.dataset.fr) {
@@ -1233,7 +1280,8 @@ $("#unitForm").addEventListener("submit", async e => {
     if (passChanged) { const { error: e3 } = await sb.rpc("set_unit_pass", { p_unit: data.id, p_pass: pass }); if (e3) toast("Đã lưu căn, nhưng chưa lưu được pass: "+e3.message); }
     UNITS = await loadUnits(HIDE); await loadOwn(); await loadPriv(); await loadPass();
   }
-  closeForm(); renderUnits(); toast("Đã lưu "+(row.code&&!HIDE ? row.code : editing ? shownCode(editing) : "căn mới"));
+  const wasNew = !editing; closeForm(); renderUnits(); toast("Đã lưu "+(row.code&&!HIDE ? row.code : editing ? shownCode(editing) : "căn mới"));
+  if (wasNew) { const nu = me.demo ? UNITS[UNITS.length - 1] : UNITS.find(x => x.code === row.code && x.deal === row.deal); if (nu) showFits(nu); }
 });
 renderUnits();
 initMenus(); ["#fZone","#fType","#fStatus"].forEach(multiSelect);
@@ -1570,6 +1618,23 @@ DEPTS.forEach(d => { $("#lDept").insertAdjacentHTML("beforeend", opt(d.id, d.nam
 $("#tabLeads").hidden = !isAdmin;
 Object.entries(LST).forEach(([k,l]) => $("#lStatus").insertAdjacentHTML("beforeend", opt(k,l)));
 let LEADS = [];
+/* 13/12 anh duyệt đề xuất 1: căn mới về → báo ngay khách hợp (sổ Khách & chủ + Khách của tôi), gửi khách 1 chạm */
+function fitsOf(u){
+  const L = (typeof LEADS !== "undefined" ? LEADS : []).filter(l => l.who !== "chu" && l.who !== "sales" && !["da_chot","khong_nhu_cau"].includes(l.status) && needFits(u, l.need || ""))
+    .map(l => ({ name: l.name || l.phone, phone: l.phone, need: l.need, src: "Sổ khách" }));
+  const M = (MYCL || []).filter(c => needFits(u, c.need || "")).map(c => ({ name: c.name, phone: c.phone, need: c.need, src: "Khách của tôi" }));
+  return [...M, ...L].slice(0, 12);
+}
+function showFits(u){
+  const F = fitsOf(u); if (!F.length) return;
+  let d = document.getElementById("fitDlg"); if (!d) { d = document.createElement("dialog"); d.id = "fitDlg"; d.className = "fitdlg"; document.body.appendChild(d); d.addEventListener("click", e => { if (e.target === d || e.target.closest("[data-fx]")) d.close(); }); }
+  d.innerHTML = `<div class="fit-b"><h3>🎯 ${F.length} khách hợp căn ${esc(shownCode(u))} <button class="btn sm" type="button" data-fx>✕</button></h3>
+    <p class="muted" style="margin:0;font-size:12.5px">${esc(u.type)} · ${u.area} m² · ${fmtPrice(u.price, u.deal)} · ${esc(zoneOf(u.zone).name)}. Bấm 📤 Gửi khách rồi dán vào Zalo khách.</p>
+    ${F.map(c => { const ph = String(c.phone || "").replace(/[^\d]/g, ""); return `<div class="fit-r"><div><b>${esc(c.name || "")}</b> <span class="muted">· ${esc(c.src)}</span><div class="muted" style="font-size:12px">${esc(c.need || "")}</div></div>
+      <div class="fw-btns"><button class="btn sm primary" type="button" data-fsend>📤 Gửi khách</button>${ph ? `<a class="btn sm" href="https://zalo.me/${ph}" target="_blank" rel="noopener">Zalo</a>` : ""}</div></div>`; }).join("")}</div>`;
+  d.querySelectorAll("[data-fsend]").forEach(b => b.onclick = () => sendToClient(u, SHARE_CONTACT, toast, UNITS));
+  d.showModal();
+}
 async function loadLeads(){
   if (me.demo) { const now = new Date().toISOString(); LEADS = [{id:"l1",phone:"0901 111 222",name:"Chị Hoa",who:"chu",dept:"zalo",source:"Nhóm MTGroup TTM",need:"Cho thuê 2PN Origami",note:null,status:"co_nhu_cau",assignee:"Zalo",contacted_at:now,created_at:now},
     {id:"l2",phone:"0981 222 333",name:"Gem Nguyen",who:"khach",dept:"facebook",source:"Group Grand Park",need:"Thuê 2PN+ Lumière nhà trống",status:"hen_xem",assignee:"Anh Thuận",created_at:now},
@@ -1678,14 +1743,17 @@ $("#lhForm").addEventListener("submit", async e => {
 const FW_SRC = { sales:"Sales nhập web", nhom:"Người đăng nhóm Zalo", chu:"Chủ nhà", khac:"Người nắm hàng", khong_ro:"Chưa rõ người nắm" };
 const FW_RES = { con:"✓ Còn", het:"✕ Hết", ban:"Đã bán", thue:"Đã cho thuê", doi_gia:"Còn, đổi giá", da_hoi:"Đã nhắn, chờ trả lời", khong_tra_loi:"Không trả lời" };
 $("#tabFollow").hidden = true;   // anh muốn gộp vào Giỏ hàng: cột "Còn lại khai thác"
-if (!isAdmin) $("#fwHelp").textContent = "Căn do bạn nhập lên web: tới hạn thì xác nhận lại còn hay hết để căn tiếp tục hiện trong giỏ hàng. Hạn theo khung: Giá tốt thuê 2 ngày, bán 7 ngày · Giá thị trường thuê 7, bán 15 · Giá cao thuê 15, bán 90.";
-let FOLLOW = [];
+if (!isAdmin) $("#fwHelp").textContent = "Căn do bạn nhập lên web: tới hạn thì xác nhận lại còn hay hết để căn tiếp tục hiện trong giỏ hàng. Hạn theo khung: Giá tốt thuê 5 ngày, bán 10 ngày · Giá thị trường thuê 10, bán 20 · Giá cao thuê 15, bán 30.";
+let FOLLOW = [], FW_GROUPS = [];
+const fwMsg = g => { const nm = (g.name || "").trim();
+  return `${nm ? nm + " ơi, em" : "Em"} hỏi lại mấy căn này còn không ạ:\n` + g.list.map(f => `• ${f.code || "Toà " + f.tower} · ${f.type} ${f.area}m² · ${f.deal === "thue" ? "thuê" : "bán"} ${fmtPrice(f.price, f.deal)}`).join("\n") + "\nCăn nào còn thì em chào khách luôn nha, hết thì báo em gỡ giúp ạ"; };
+$("#fwGroups").addEventListener("click", e => { const b = e.target.closest("[data-gcopy]"); if (!b) return; const g = FW_GROUPS[+b.dataset.gcopy]; copyText(fwMsg(g)).then(() => toast(`Đã chép tin hỏi ${g.list.length} căn cho ${g.name || g.ph}`)); });
 const dayMs = 864e5, fwLeft = f => (new Date(f.due_at) - Date.now()) / dayMs;
 async function loadFollow(){
   if (!canEdit) return;
   if (me.demo) {
     const ago = d => new Date(Date.now() - d*dayMs).toISOString();
-    FOLLOW = UNITS.filter(u => !isDone(u.status)).slice(0, 14).map((u, i) => { const tier = u.tier || "tot", days = tier==="tot" ? (u.deal==="thue"?2:7) : tier==="thitruong" ? (u.deal==="thue"?7:15) : (u.deal==="thue"?15:90), last = ago([9,3,1,0,8,2,12,5,1,0,4,20,6,2][i]);
+    FOLLOW = UNITS.filter(u => !isDone(u.status)).slice(0, 14).map((u, i) => { const tier = u.tier || "tot", days = tier==="tot" ? (u.deal==="thue"?5:10) : tier==="thitruong" ? (u.deal==="thue"?10:20) : (u.deal==="thue"?15:30), last = ago([9,3,1,0,8,2,12,5,1,0,4,20,6,2][i]);
       const k = ["nhom","sales","nhom","chu","sales","nhom","khong_ro","nhom","sales","nhom","chu","nhom","sales","nhom"][i];
       return { ...u, tier, last_at:last, due_at:new Date(new Date(last).getTime()+days*dayMs).toISOString(), ask_kind:k, ask_name:{nhom:"Yến Kha Realtor",sales:"Sales Minh Anh",chu:"Chị Hoa",khong_ro:null}[k], ask_phone:k==="khong_ro"?null:"0909 123 45"+i, mine:false,
         last_result:i%4===1?"da_hoi":i%5===2?"khong_tra_loi":null, last_result_at:ago(.5), tries:i%5===2?2:0 }; });
@@ -1700,6 +1768,14 @@ async function loadFollow(){
 }
 function renderFollow(){
   const late = FOLLOW.filter(f => fwLeft(f) <= 0), today = FOLLOW.filter(f => fwLeft(f) > 0 && fwLeft(f) <= 1);
+  /* 13/12 anh duyệt đề xuất 4: gom căn tới hạn theo từng người đăng, mỗi người 1 tin hỏi sẵn (Chép tin + mở Zalo) */
+  if (isAdmin) { const G = new Map();
+    late.forEach(f => { const ph = (f.ask_phone || "").replace(/[^\d]/g, ""); if (!ph && !f.ask_name) return; const k = ph || f.ask_name; if (!G.has(k)) G.set(k, { name:f.ask_name, ph, list:[] }); G.get(k).list.push(f); });
+    FW_GROUPS = [...G.values()].sort((a, b) => b.list.length - a.list.length);
+    $("#fwGroups").hidden = !FW_GROUPS.length;
+    $("#fwGroups").innerHTML = FW_GROUPS.length ? `<div class="fwg-h"><b>💬 Tin hỏi sẵn theo người đăng</b> <span class="muted">· ${FW_GROUPS.length} người, ${late.length} căn tới hạn · bấm Chép tin rồi dán vào Zalo</span></div>` +
+      FW_GROUPS.slice(0, 30).map((g, i) => `<div class="fwg-r"><div><b>${esc(g.name || g.ph)}</b> <span class="muted">· ${g.list.length} căn: ${g.list.slice(0, 4).map(f => esc(f.code || "Toà " + f.tower)).join(", ")}${g.list.length > 4 ? "…" : ""}</span></div>
+        <div class="fw-btns"><button class="btn sm" type="button" data-gcopy="${i}">📋 Chép tin</button>${g.ph ? `<a class="btn sm" href="https://zalo.me/${g.ph}" target="_blank" rel="noopener">Zalo</a>` : ""}</div></div>`).join("") : ""; }
   $("#followCount").hidden = !late.length; $("#followCount").textContent = late.length;
   $("#fwKpi").innerHTML = [["late","Tới hạn hỏi lại",late.length,late.length?"warn":""],["1","Tới hạn trong 24 giờ",today.length,""],["wait","Đã nhắn, chờ trả lời",FOLLOW.filter(f=>f.last_result==="da_hoi"&&new Date(f.last_result_at)>new Date(f.last_at)).length,""],["noowner","Chưa rõ người nắm",FOLLOW.filter(f=>f.ask_kind==="khong_ro").length,""],["","Đang theo dõi",FOLLOW.length,"good"]]
     .map(([k,l,n,c])=>`<button class="kpi ${c}" type="button" data-fk="${k}"><b>${n}</b><span>${l}</span></button>`).join("");

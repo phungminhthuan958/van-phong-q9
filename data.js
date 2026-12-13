@@ -74,7 +74,7 @@ export const furnLevel = f => { const t = String(f || "").trim(); if (!t) return
   if (/(full|đầy đủ|day du|xịn|luxury)/i.test(t)) return "full";
   if (/(bếp|bep|rèm|rem|cơ bản|co ban|ntcb|đồ điện)/i.test(t)) return "coban";
   if (/(trống|trong|cđt|chủ đầu tư|chu dau tu|mới)/i.test(t)) return "trong"; return "coban"; };
-export const STALE_DAYS = { tot:{thue:2,ban:7}, thitruong:{thue:7,ban:15}, cao:{thue:15,ban:90} };
+export const STALE_DAYS = { tot:{thue:5,ban:10}, thitruong:{thue:10,ban:20}, cao:{thue:15,ban:30} };   // anh chốt 13/12 22h25 (hỏi lại còn/hết)
 export const ageDays = u => { const t = u.checked_at || u.posted_at || u.created_at; return t ? (Date.now() - new Date(t)) / 864e5 : 0; };
 const lim = (tier, deal) => (STALE_DAYS[tier] || STALE_DAYS.tot)[deal === "thue" ? "thue" : "ban"];
 export const isStale = u => !isDone(u.status) && ageDays(u) > lim(u.tier, u.deal);
@@ -243,8 +243,17 @@ function parseRest(raw, b, rent, tower, zone, num){
     const status = /da cho thue|da thue/.test(a) ? "rented" : /da ban|da coc|da chot|\bout\b|\bhet\b/.test(a) ? (/coc/.test(a) ? "hold" : "sold") : "ok";
     const phone = (raw.match(/(?:\+?84|0)[\s.]?\d{2,3}[\s.]?\d{3}[\s.]?\d{3,4}/) || [""])[0].replace(/[\s.]/g,"");
     const code = !tower ? "" : num ? `${tower}.${String(num).padStart(4,"0").slice(0,2)}.${String(num).padStart(4,"0").slice(2)}` : `${tower}.??.??`;
+    // 13/12 anh duyệt đề xuất 3: tin dán có cọc / pháp lý / vay / hiện trạng / phí / pass thì tự điền phần khai thác
+    const khai = {}, nf = x => String(x).replace(",", ".");
+    const cm = a.match(/\bcoc\s*:?\s*(\d+(?:[.,]\d+)?)\s*(?:thang|th\b|t\b)?/); if (cm) khai.coc = nf(cm[1]) + " tháng";
+    const pl = []; if (/so hong|\bshr?\b|co so|da co so|\bso\s*:?\s*(?:hong|rieng|san)/.test(a)) pl.push("Đã có sổ hồng"); else if (/\bhdmb\b|chua (?:co )?so|cho (?:ra )?so|hop dong mua ban/.test(a)) pl.push("HĐMB, chờ ra sổ");
+    if (/bao thue phi|bao phi|bao thue/.test(a)) pl.push("Giá bao thuế phí"); if (/bao (?:ra )?so/.test(a)) pl.push("Bao ra sổ"); if (pl.length) khai.phaply = pl.join(", ");
+    if (/khong vay|\bko vay|\bk vay|khong no\b|het no/.test(a)) khai.vay = "Không vay"; else if (/dang vay|con vay|con no|du no|dang no|vay ngan hang|vay nh\b/.test(a)) khai.vay = "Đang vay ngân hàng";
+    if (!rent) { if (/dang cho thue|dang thue|hd thue|hop dong thue/.test(a)) khai.hientrang = "Đang cho thuê"; else if (/chu dang o|chu o\b/.test(a)) khai.hientrang = "Chủ đang ở"; else if (/nha trong|\bntrong\b/.test(a)) khai.hientrang = "Nhà trống"; }
+    const fm = a.match(/(?:\bphi|\bhh|hoa hong)\s*:?\s*(\d+(?:[.,]\d+)?)\s*(%|thang|th\b)/); if (fm) khai.phi = fm[2] === "%" ? nf(fm[1]) + "%" : "Phí " + nf(fm[1]) + " tháng";
+    const pass = /\bpass\b|co pass|pass the|the tu/.test(a);
     return { code, zone, tower, type, area: area ? area.replace(".",",") : "", floor: floor ?? "", dir, view, deal: rent ? "thue" : "ban", statusKey: status,
-      price: price ? String(Math.round(price*100)/100).replace(".",",") : "", status: ST[status], furnish, furnishFound, holder: phone, raw };
+      price: price ? String(Math.round(price*100)/100).replace(".",",") : "", status: ST[status], furnish, furnishFound, holder: phone, khai, pass, raw };
 }
 
 /* ---------- Chia sẻ căn qua Zalo / Messenger ---------- */
@@ -297,11 +306,17 @@ export async function shareUnit(u, contact, via, toast) {
    Điện thoại: mở bảng chia sẻ kèm ảnh + chữ → chọn Zalo → chọn khách → gửi.
    Máy tính: chép bài và tải ảnh về máy (dán bài + kéo ảnh vào Zalo). */
 // Thu nhỏ ảnh (cạnh dài ≤1600px, JPEG) để Zalo trên điện thoại nhận được
-async function shrinkImage(b, name, max = 1600) {
+// 13/12 anh duyệt đề xuất 5: ảnh gửi khách có mã tin MT nhỏ ở góc dưới phải, khách hỏi lại là tra ra căn
+function markRef(c, mark){
+  if (!mark) return; const g = c.getContext("2d"), fs = Math.max(14, Math.round(Math.min(c.width, c.height) * .032));
+  g.font = `600 ${fs}px system-ui, sans-serif`; const w = g.measureText(mark).width, pad = Math.round(fs * .45), x = c.width - w - pad * 3, y = c.height - fs - pad * 3;
+  g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(x - pad, y - pad, w + pad * 2, fs + pad * 2); g.fillStyle = "rgba(255,255,255,.92)"; g.textBaseline = "top"; g.fillText(mark, x, y);
+}
+async function shrinkImage(b, name, max = 1600, mark = "") {
   try {
     const bmp = await createImageBitmap(b), k = Math.min(1, max / Math.max(bmp.width, bmp.height));
     const c = document.createElement("canvas"); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
-    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height);
+    c.getContext("2d").drawImage(bmp, 0, 0, c.width, c.height); markRef(c, mark);
     const out = await new Promise(r => c.toBlob(r, "image/jpeg", max < 1600 ? 0.8 : 0.85));
     if (out) return new File([out], name + ".jpg", { type: "image/jpeg" });
   } catch {}
@@ -343,7 +358,7 @@ export function prepareSend(u) {
   if (!PREP.has(key)) PREP.set(key, (async () => {
     // Anh dặn 4/12 11h14: căn có bao nhiêu ảnh thì gửi TẤT CẢ (tối đa 20). Ảnh thu nhỏ để Zalo iPhone nhận ổn định; tải song song cho nhanh.
     const urls = [...new Set((u.photos || []).filter(Boolean))].slice(0, 20), side = urls.length > 6 ? 960 : 1080;
-    const got = await Promise.all(urls.map(async (url, i) => { try { const b = await (await fetch(url)).blob(); return await shrinkImage(b, `anh-${i + 1}`, side); } catch { return null; } }));
+    const got = await Promise.all(urls.map(async (url, i) => { try { const b = await (await fetch(url)).blob(); return await shrinkImage(b, `anh-${i + 1}`, side, refOf(u)); } catch { return null; } }));
     return got.filter(Boolean);
   })());
   return PREP.get(key);
@@ -399,7 +414,7 @@ function sendPanel(u, text, ok, toast) {
     if (ci) {
       try {
         const b = await (await fetch(urls[+ci.dataset.ci])).blob(), bmp = await createImageBitmap(b), c = document.createElement("canvas");
-        c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
+        c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0); markRef(c, refOf(u));
         const png = await new Promise(r => c.toBlob(r, "image/png"));
         await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
         ci.textContent = "✓ Đã chép"; toast("Đã chép ảnh, Ctrl + V vào Zalo");
@@ -478,7 +493,7 @@ export function menuFor(me) {
   if (adm) return [   // 5/12: xếp theo nhóm việc: việc hằng ngày → nhập hàng → quản lý
     I("today", "✅", "Việc anh cần làm · Hôm nay"), I("cart", "🛒", "Giỏ hàng"), I("leads", "📇", "Khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận"), I("follow", "🔁", "Hỏi lại còn/hết"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), I("notice", "🔔", "Báo hàng mới cho mọi người"), "-",
-    I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"), I("byacc", "👥", "Giỏ hàng từng tài khoản", "Xem căn mỗi Sales/CTV đã nhập"), I("act", "📈", "Ai vào web, ai cập nhật hàng"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"), I("trash", "🗑", "Thùng rác", "Khôi phục trong 30 ngày"), I("3d", "🏢", "Văn phòng 3D"), I("viewas", "👁", "Xem như tài khoản khác", "Sales, CTV, khách, chủ nhà thấy gì"), "-",
+    I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"), I("byacc", "👥", "Giỏ hàng từng tài khoản", "Xem căn mỗi Sales/CTV đã nhập"), I("act", "📈", "Ai vào web, ai cập nhật hàng"), I("week", "📊", "Báo cáo tuần", "Căn mới, căn hết, khách, ai làm nhiều"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"), I("trash", "🗑", "Thùng rác", "Khôi phục trong 30 ngày"), I("3d", "🏢", "Văn phòng 3D"), I("viewas", "👁", "Xem như tài khoản khác", "Sales, CTV, khách, chủ nhà thấy gì"), "-",
     I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
@@ -628,6 +643,17 @@ export function parseNeed(q){
   return f;
 }
 const floorNum = u => { const n = parseInt(u.floor, 10); if (!isNaN(n)) return n; const d = deaccent(u.floor); return d.includes("cao") ? 25 : d.includes("thap") ? 5 : d.includes("trung") ? 15 : null; };
+/* 13/12 anh duyệt đề xuất 1: căn mới về có khớp nhu cầu khách không (khớp chặt: thuê/bán, loại, phân khu, giá, diện tích; cần ≥2 điều kiện) */
+export function needFits(u, q){
+  if (!u || !q || (u.status || "ok") !== "ok") return false; const f = parseNeed(q); if (!f) return false; let n = 0;
+  if (f.deal && (u.deal || "ban") !== f.deal) return false;
+  if (f.type) { n++; if (!(u.type === f.type || (f.typeLoose && u.type === f.type + "+"))) return false; } else if (f.types) { n++; if (!f.types.includes(u.type)) return false; }
+  if (f.zone) { n++; if (u.zone !== f.zone) return false; }
+  const hi = f.pmax ?? (f.ptarget != null ? f.ptarget * 1.08 : null); if (hi != null) { n++; if (u.price > hi * 1.05) return false; }
+  if (f.pmin != null && u.price < f.pmin * .9) return false;
+  if (f.area && Math.abs(u.area - f.area) > Math.max(f.area * .1, 3)) return false;
+  return n >= 2;
+}
 export function suggestUnits(q, units, { codeOf = u => u.code, max = 5 } = {}){
   const f = parseNeed(q);
   const pool = units.filter(u => (u.status || "ok") === "ok" && (!f.deal || (u.deal || "ban") === f.deal));
@@ -758,7 +784,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261213zh";
+export const APP_VER = "20261213zi";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zh";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zh";
+import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zi";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zi";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -551,7 +551,7 @@ const escA=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;
 function photoSide(u){
   const p=(u.photos||[]).filter(Boolean);
   if(!p.length) return `<div class="u-pic none">Chưa có ảnh</div>`;
-  return `<div class="u-pic" data-photos="${escA(u.code)}"><img src="${escA(p[0])}" alt="Ảnh căn ${escA(shownCode(u))}" loading="lazy">${p.length>1?`<span class="more">📷 ${p.length}</span>`:""}</div>`;
+  return `<div class="u-pic" data-photos="${escA(u.code)}"><img src="${escA(p[0])}" alt="Ảnh căn ${escA(shownCode(u))}" loading="lazy" decoding="async">${p.length>1?`<span class="more">📷 ${p.length}</span>`:""}</div>`;
 }
 function photosHtml(u){
   const p=u.photos||[]; if(!p.length) return "";
@@ -1823,9 +1823,11 @@ function schedTick(dt){schedAcc+=dt;if(schedAcc<1)return;schedAcc=0;const n=nowV
 const reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
 let lastT=performance.now(),lastAct=performance.now(),fpsN=0,fpsT=performance.now(),slowN=0;
 ["pointerdown","pointermove","wheel","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>lastAct=performance.now(),{passive:true}));
+// 13/12 anh duyệt đề xuất 6: 3D chỉ vẽ khi đang nhìn thấy; để yên lâu thì vẽ chậm lại cho nhẹ máy
+let STAGE_VIS=true;try{new IntersectionObserver(es=>{STAGE_VIS=es[0].isIntersecting}).observe(document.getElementById("scene"))}catch{}
 (function loop(){requestAnimationFrame(loop);
-  if(document.body.classList.contains("lite")||document.hidden)return;   // bản nhẹ / tab ẩn: không vẽ 3D cho đỡ nóng máy, đỡ pin
-  const now0=performance.now(),gap=(tween||now0-lastAct<60000)?1000/30:1000/15;
+  if(document.body.classList.contains("lite")||document.hidden||!STAGE_VIS)return;   // bản nhẹ / tab ẩn / cuộn khuất: không vẽ 3D cho đỡ nóng máy, đỡ pin
+  const now0=performance.now(),idle=now0-lastAct,gap=(tween||idle<60000)?1000/30:idle<180000?1000/15:1000/6;
   if(now0-lastT<gap-2)return;
   const now=now0,dt=Math.min(.1,(now-lastT)/1000);lastT=now;
   // đo tốc độ: 2 lần liền dưới 20 hình/giây thì tự giảm độ nét và tắt bóng đổ
@@ -1856,6 +1858,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213zh"></script>
+<script type="module" src="lang.js?v=20261213zi"></script>
 </body>
 </html>

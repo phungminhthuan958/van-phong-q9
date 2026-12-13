@@ -95,7 +95,7 @@ form{display:grid;gap:12px}
 
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261213zh";
+import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261213zi";
 import { CONTACT } from "./config.js";
 const $ = s => document.querySelector(s);
 const appUrl = new URL("app.html", location.href).href;
@@ -172,6 +172,6 @@ $("#fUp").addEventListener("submit", async e=>{
   else { markLoginToday(); goIfApproved(); }
 });
 </script>
-<script type="module" src="lang.js?v=20261213zh"></script>
+<script type="module" src="lang.js?v=20261213zi"></script>
 </body>
 </html>

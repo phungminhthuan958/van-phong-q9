@@ -2746,3 +2746,62 @@ do $$ declare src text; begin
   end if;
 end $$;
 select 'ok 65' || case when position('regexp_replace(coalesce(u.details' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then ' pu' else ' NO-pu' end;
+
+-- ============ 66. Hỏi lại còn/hết theo ngày mới + báo cáo tuần (anh chốt 13/12/2026 22h25) ============
+-- Giá tốt: thuê 5 ngày, bán 10 · Giá thị trường: thuê 10, bán 20 · Giá cao: thuê 15, bán 30
+create or replace function public.unit_due_days(p_deal text, p_tier text) returns int language sql immutable as $$
+  select case coalesce(p_tier,'tot') when 'tot' then case when p_deal='thue' then 5 else 10 end
+                                     when 'thitruong' then case when p_deal='thue' then 10 else 20 end
+                                     else case when p_deal='thue' then 15 else 30 end end
+$$;
+create or replace function public.unit_stale(p_deal text, p_tier text, p_checked timestamptz, p_posted timestamptz)
+returns boolean language sql stable as $$
+  select coalesce(p_checked, p_posted) < now() - make_interval(days => public.unit_due_days(p_deal, p_tier))
+$$;
+-- Báo cáo tuần cho Admin (mục ☰ Báo cáo tuần)
+create or replace function public.week_report(p_days int default 7) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare since timestamptz := now() - make_interval(days => greatest(1, least(coalesce(p_days,7), 60))); r jsonb;
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin xem báo cáo'; end if;
+  select jsonb_build_object(
+    'days', greatest(1, least(coalesce(p_days,7), 60)),
+    'units_new', (select jsonb_build_object('all', count(*), 'thue', count(*) filter (where deal='thue'), 'ban', count(*) filter (where deal='ban'),
+                    'owner', count(*) filter (where exists (select 1 from profiles p where p.id = u.holder_id and p.kind in ('khach','chunha'))),
+                    'pending', count(*) filter (where pending))
+                  from units u where coalesce(created_at, posted_at) >= since),
+    'units_gone', (select jsonb_build_object('sold', count(*) filter (where status='sold'), 'rented', count(*) filter (where status='rented'))
+                  from units where status in ('sold','rented') and updated_at >= since),
+    'stock', (select jsonb_build_object('ok', count(*) filter (where status='ok' and not pending), 'hold', count(*) filter (where status='hold'),
+                    'hot', count(*) filter (where status='ok' and hot and not pending),
+                    'due', count(*) filter (where status in ('ok','hold') and not pending and public.unit_stale(deal, tier, checked_at, posted_at)),
+                    'checked', count(*) filter (where checked_at >= since))
+                  from units),
+    'leads', (select jsonb_build_object('all', count(*), 'khach', count(*) filter (where who='khach'), 'chu', count(*) filter (where who='chu'),
+                    'hen', (select count(*) from leads where status='hen_xem'),
+                    'chot', (select count(*) from leads where status='da_chot' and coalesce(contacted_at, created_at) >= since))
+                  from leads where created_at >= since),
+    'msgs', (select count(*) from lead_msgs where at >= since),
+    'deals', (select jsonb_build_object('all', count(*), 'ok', count(*) filter (where status='ok'), 'cho', count(*) filter (where status='cho'))
+                  from deals where created_at >= since),
+    'accounts', (select jsonb_build_object('new', count(*) filter (where created_at >= since),
+                    'active', count(*) filter (where last_seen >= since and role <> 'admin'),
+                    'idle', count(*) filter (where status = 'approved' and coalesce(last_seen,'epoch'::timestamptz) < since and role <> 'admin' and kind <> 'nhanvien'))
+                  from profiles),
+    'by_day', (select coalesce(jsonb_agg(jsonb_build_object('d', to_char(dl, 'DD/MM'),
+                    'units', (select count(*) from units where coalesce(created_at, posted_at) >= d and coalesce(created_at, posted_at) < d + interval '1 day'),
+                    'leads', (select count(*) from leads where created_at >= d and created_at < d + interval '1 day')) order by d), '[]'::jsonb)
+                  from generate_series(date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh') - make_interval(days => least(coalesce(p_days,7), 60) - 1),
+                                       date_trunc('day', now() at time zone 'Asia/Ho_Chi_Minh'), interval '1 day') g(dl),
+                       lateral (select (dl at time zone 'Asia/Ho_Chi_Minh') as d) x),
+    'top', (select coalesce(jsonb_agg(t order by (t->>'n')::int desc), '[]'::jsonb) from (
+              select jsonb_build_object('name', coalesce(nullif(p.full_name,''), split_part(p.email,'@',1)), 'kind', p.kind,
+                       'them', (select count(*) from units u where u.holder_id = p.id and coalesce(u.created_at, u.posted_at) >= since),
+                       'n', count(a.*), 'days', count(distinct (a.at at time zone 'Asia/Ho_Chi_Minh')::date)) t
+              from profiles p join activity_log a on a.user_id = p.id and a.at >= since
+              where p.role <> 'admin' group by p.id order by count(a.*) desc limit 10) z)
+  ) into r;
+  return r;
+end $$;
+grant execute on function public.week_report(int) to authenticated;
+select 'ok 66 ' || public.unit_due_days('thue','tot') || '/' || public.unit_due_days('ban','cao') as ket_qua;
