@@ -132,6 +132,7 @@ export function postText(u, contact, hide = false) {
     u.deal === "thue" ? `💰 Giá thuê: ${fmtPrice(u.price, u.deal)}` : `💰 Giá: ${fmtPrice(u.price)} (~${Math.round(u.price * 1000 / u.area)} tr/m²)`,
     `📌 Tình trạng: ${stOf(u.status,u.deal)}`,
     u.has_pass ? "🔑 Có pass, xem nhà dễ dàng bất cứ lúc nào" : "",
+    detailsText(u),
     contact.phone ? `📞 Liên hệ${contact.label ? " " + contact.label : ""}: ${contact.phone} (Zalo)` : "",
   ].filter(Boolean).join("\n") + "\n\n" + hashTags(u);
 }
@@ -735,6 +736,12 @@ export function khaiText(deal, vals) {
   if (fee && deaccent(fee).replace(/\s/g, "") !== deaccent(FEE_DEFAULT[deal] || "").replace(/\s/g, "")) out.unshift("⚠ Phí khác mặc định, Admin quyết");
   return out.join("\n");
 }
+// Phần khai thác công khai (mọi người xem, anh dặn 13/12 16h): không có Phí. Phí riêng ở ghi chú nội bộ.
+export const khaiPub = (deal, vals) => khaiText(deal, { ...vals, phi: "" });
+export const khaiFee = (deal, phi) => khaiText(deal, { phi });
+export const detailsText = u => String(u?.details || "").split("\n").map(x => x.trim()).filter(x => x && !/^(phí|phi)\s*:/i.test(x) && !/^SĐT/i.test(x)).map(x => "📋 " + x).join("\n");
+export const detailsHtml = (u, e = esc) => { const L = String(u?.details || "").split("\n").map(x => x.trim()).filter(x => x && !/^(phí|phi)\s*:/i.test(x) && !/^SĐT/i.test(x));
+  return L.length ? `<div class="udet">${L.map(x => { const i = x.indexOf(":"); return i > 0 ? `<span><b>${e(x.slice(0, i))}:</b> ${e(x.slice(i + 1).trim())}</span>` : `<span>${e(x)}</span>`; }).join("")}</div>` : ""; };
 export function khaiParse(note, deal, skip = []) {
   const vals = {}, rest = [], ok = (KHAI[deal] || []).map(x => x[0]).filter(k => !skip.includes(k));
   for (const line of String(note || "").split("\n")) {
@@ -753,7 +760,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261213ze";
+export const APP_VER = "20261213zf";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213ze">
+<link rel="stylesheet" href="app.css?v=20261213zf">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -245,6 +245,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .tg span{display:grid;line-height:1.2;font-size:13px}.tg small{color:var(--muted);font-size:11px}
 .sheet .priv{border-style:dashed}
 .dealbar{display:flex;gap:8px;flex-wrap:wrap}.dealbar .pvopt{font-size:15px;padding:8px 18px}#dealName{color:var(--muted);font-weight:400}
+.udet{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--muted);margin-top:3px}.udet b{color:var(--text);font-weight:500}
 .khbox{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:8px}.khh{font-size:13px;font-weight:600}.khh .muted{font-weight:400;font-size:12px}
 .sheet .photos-box{border:none;padding:0}
 @media (max-width:640px){
@@ -371,7 +372,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <label class="f"><span><span id="priceLbl">Giá (tỷ)</span><b class="rq">*</b></span><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
         <label class="tg"><input type="checkbox" id="u_pass"> <span><b>🔑 Có PASS thẻ</b><small>dẫn khách xem dễ</small></span></label>
         <label class="f">Ghi chú (khách cũng thấy)<input id="u_note" placeholder="VD: dọn vào ngay"></label>
-        <div class="wide khbox" id="khWrap"><div class="khh">📋 Khai thác theo mẫu anh <span class="muted">· 🔒 chỉ bạn và Admin thấy · tự ghi hoặc chọn gợi ý</span></div><div class="g2" id="khaiBox"></div></div>
+        <div class="wide khbox" id="khWrap"><div class="khh">📋 Khai thác theo mẫu anh <span class="muted">· mọi tài khoản và khách đều xem được (riêng Phí chỉ bạn và Admin) · không ghi SĐT, tên chủ ở đây</span></div><div class="g2" id="khaiBox"></div></div>
       </div></fieldset>
       <fieldset class="priv"><legend>3. 🔒 Nguồn căn</legend>
         <div class="muted" id="privNote" style="font-size:12px"></div>
@@ -514,9 +515,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { refOf, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213ze";
+import { refOf, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zf";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213ze";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213zf";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -1029,7 +1030,8 @@ function openForm(u){
   ["type","dir"].forEach(k => { const el=$("#u_"+k); if (![...el.options].some(o=>o.value==="")) el.insertAdjacentHTML("afterbegin", '<option value="">— Chọn —</option>'); });
   if (!u) { $("#u_type").value=""; $("#u_dir").value=""; $("#u_view").value=""; $("#u_furnish").value=""; }
   PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || ""); pvLoad();
-  { const dl = u?.deal || "ban", kp = khaiParse($("#p_note").value, dl, KH_SKIP); $("#p_note").value = kp.rest; KH_DEAL = dl; khaiRender(u ? kp.vals : { phi: FEE_DEFAULT[dl] }); }
+  { const dl = u?.deal || "ban", kp = khaiParse($("#p_note").value, dl, KH_SKIP), kd = khaiParse(u?.details || "", dl, KH_SKIP); $("#p_note").value = kp.rest; KH_DEAL = dl;
+    khaiRender(u ? { ...kp.vals, ...kd.vals, phi: kp.vals.phi || "" } : { phi: FEE_DEFAULT[dl] }); }
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; 
   $("#u_pass").checked = !!u?.has_pass;
   const privOk = isAdmin || !u || ownU(u); $("#privGrid").hidden = !privOk; $("#khWrap").hidden = !privOk;
@@ -1211,7 +1213,8 @@ $("#unitForm").addEventListener("submit", async e => {
   row.photos = PHOTOS; row.hot = $("#u_hot").checked; row.furnish = row.furnish || "Bàn giao cơ bản";
   row.area=+row.area; row.price=+row.price; row.floor=row.floor?+row.floor:null; row.note=row.note||null; row.tier=row.tier||null;
   const priv = {}; PF.forEach(k => priv[k] = $("#p_"+k).value.trim() || null);
-  if (!$("#privGrid").hidden) priv.note = [khaiText($("#u_deal").value, khaiVals()), $("#p_note").value.trim()].filter(Boolean).join("\n") || null;
+  if (!$("#khWrap").hidden) row.details = khaiPub($("#u_deal").value, khaiVals()) || null;   // 13/12 16h: khai thác ai cũng xem
+  if (!$("#privGrid").hidden) priv.note = [khaiFee($("#u_deal").value, khaiVals().phi), $("#p_note").value.trim()].filter(Boolean).join("\n") || null;
   if (!(HIDE && editing)) { row.code = parseCode(row.code)?.code || normCode(row.code); if (!codeOK(row.code)) return toast("Mã căn chưa đúng mẫu TOÀ.TẦNG.CĂN, ví dụ S1.02.03.04, BS10.12.32.09, GH1.21.32, E1.22.11"); }
   if (row.status === "hold" && (!editing || editing.status !== "hold")) { const n = askHold(editing); if (!n) return toast("Giữ chỗ phải ghi giữ cho khách nào"); row.hold_note = n; }
   const hasPass = $("#u_pass").checked, pass = hasPass ? "Có pass" : "";
@@ -1278,6 +1281,7 @@ function openView(u){
       ${row("Diện tích",u.area?u.area+" m²":"")}${row("Tầng",u.floor)}${row("Hướng",u.dir)}
       ${row("View",u.view)}${row("Nội thất",u.furnish)}${row("Văn phòng 3D",u.hot?"★ Đang hiện (Giá tốt)":"Không hiện")}${row("🔑 Pass nhà",u.has_pass?"Có pass, xem nhà dễ":"Không pass")}
     </dl>
+    ${u.details?`<div><div class="muted" style="font-size:12px">📋 Khai thác</div>${detailsHtml(u)}</div>`:""}
     ${u.note?`<div><div class="muted" style="font-size:12px">Ghi chú</div><div style="white-space:pre-wrap">${esc(u.note)}</div></div>`:""}
     ${(isAdmin||ownU(u))&&Object.values(pv).some(Boolean)?`<div class="vw-priv"><b>${isAdmin?"Nội bộ (chỉ quản trị thấy)":"Nội bộ (chỉ bạn và Admin thấy)"}</b><dl class="vw-grid" style="margin-top:6px">
       ${row("Zalo sale",pv.poster_name)}${row("SĐT sales liên hệ",pv.poster_phone||pv.holder)}${row("SĐT chủ nhà",pv.owner_phone)}${row("Chủ nhà",pv.owner_name)}${row("Ghi chú nội bộ",pv.note)}</dl></div>`:""}

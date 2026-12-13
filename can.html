@@ -68,7 +68,7 @@ h2{font-size:16px;margin:22px 0 10px}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261213ze";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261213zf";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -112,6 +112,7 @@ function render(d){
       ${cell("Ban công", u.dir)}${cell("View", u.view)}${cell("Nội thất", u.furnish || FURN[furnLevel(u.furnish)])}
       <div><span>Tình trạng</span><b><span class="st ${esc(u.status)}">${esc(stOf(u.status))}</span></b></div>
       ${u.has_pass ? cell("Xem nhà", "🔑 Có pass, xem nhà dễ") : ""}
+      ${String(u.details || "").split("\n").map(x => x.trim()).filter(x => x.includes(":") && !/^(phí|phi|SĐT)/i.test(x)).map(x => cell(esc(x.slice(0, x.indexOf(":")).trim()), x.slice(x.indexOf(":") + 1).trim())).join("")}
     </div>
     <div class="contact"><div class="who"><span>Liên hệ tư vấn căn này</span><b>${esc(c.admin ? "Admin" : c.name)}</b> · ${esc(c.phone)}</div>
       <div class="acts"><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a></div></div>
@@ -159,6 +160,6 @@ addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "E
 
 load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
 </script>
-<script type="module" src="lang.js?v=20261213ze"></script>
+<script type="module" src="lang.js?v=20261213zf"></script>
 </body>
 </html>
