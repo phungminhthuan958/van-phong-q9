@@ -2405,3 +2405,29 @@ begin
   update units set hot = false where status in ('sold','rented') and hot;
 end $$;
 select 'ok 57' as ket_qua;
+
+-- =====================================================================
+-- 58. (13/12/2026, anh dặn) Mỗi căn có MÃ TIN riêng (MT + số, VD MT245) để CTV / khách / chủ hỏi
+--     mà không cần mã căn thật. Số không đổi, không lộ mã căn. Tìm "MT245" ra đúng căn.
+-- =====================================================================
+alter table public.units add column if not exists ref bigserial;
+create unique index if not exists units_ref_key on public.units(ref);
+create or replace function public.units_for_ctv() returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select to_jsonb(u) - 'updated_by' || jsonb_build_object('code', 'Toà ' || u.tower || ' · MT' || u.ref)
+  from units u where public.is_approved() and (not u.pending or u.holder_id = auth.uid()) order by u.price
+$$;
+do $$ declare src text; begin
+  src := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  if position('''ref''' in src) = 0 then
+    src := replace(src, '''code'', case when showc then u.code end,', '''ref'', ''MT'' || u.ref, ''code'', case when showc then u.code end,');
+    src := replace(src, 'jsonb_build_object(''id'', s.id,', 'jsonb_build_object(''id'', s.id, ''ref'', ''MT'' || s.ref,');
+    execute src;
+  end if;
+  src := pg_get_functiondef('public.public_hot_units(int)'::regprocedure);
+  if position('''ref''' in src) = 0 then
+    src := replace(src, 'jsonb_build_object(''id'', u.id,', 'jsonb_build_object(''id'', u.id, ''ref'', ''MT'' || u.ref,');
+    execute src;
+  end if;
+end $$;
+select 'ok 58' as ket_qua;

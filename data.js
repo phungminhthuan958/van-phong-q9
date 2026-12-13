@@ -125,6 +125,7 @@ export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị t
 export function postText(u, contact, hide = false) {
   return [
     HIDE_UNIT_CODE || hide ? `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower} · Căn ${u.code}`,
+    refOf(u) ? `🔖 Mã tin: ${refOf(u)}` : "",
     hide ? `📐 ${u.type} · ${u.area} m²` : `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,   // chia sẻ ra ngoài: không ghi tầng
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
     `🛋️ ${u.furnish || "Bàn giao cơ bản"}`,
@@ -254,7 +255,8 @@ export function setShareRef(id) { SHARE_REF = id || ""; }
 export const refLink = id => new URL("login.html", location.href.startsWith("http") ? location.href : "https://mtgroupq9.com/").href + "?s=" + encodeURIComponent(id) + "&dk=1";
 // Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
-export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
+export const refOf = u => u?.ref ? (String(u.ref).startsWith("MT") ? String(u.ref) : "MT" + u.ref) : "";   // 13/12: mã tin riêng mỗi căn (SQL 58)
+export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower + (refOf(u) ? " · " + refOf(u) : "") : u.code;
 export function unitLink(u, hide = false) {
   const base = location.href.startsWith("http") ? location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "") : "https://mtgroupq9.com/";
   // Trang xem căn KHÔNG cần đăng nhập (anh duyệt 2/12): hiện liên hệ của người gửi (s), h=1 thì ẩn mã căn + tầng
@@ -477,6 +479,8 @@ const SEARCH_FILLER = new Set(("tim can mua ban thue cho can ho chung cu nha min
 export function makeSearch(q, codeOf = u => u.code){
   const raw = deaccent(q).replace(/\s+/g, " ").trim();
   if (!raw) { const all = () => true; all.text = ""; return all; }
+  const mref = raw.match(/^#?\s*mt\s*(\d+)$/);   // tìm theo mã tin: MT245
+  if (mref) { const byRef = u => String(u.ref ?? "").replace(/^MT/i, "") === mref[1]; byRef.text = "Mã tin MT" + mref[1]; return byRef; }
   const f = parseNeed(q);
   // mã căn / toà: bỏ giá, diện tích, loại căn trước rồi mới nhặt mã
   const rest = raw.replace(/\d+(?:[.,]\d+)?\s*(?:ty|tr|trieu|cu|m2|m²|met|m)\b/g, " ").replace(/\b[123]\s*(?:pn|phong ngu)\+?/g, " ");
@@ -638,7 +642,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213s";
+export const APP_VER = "20261213t";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
