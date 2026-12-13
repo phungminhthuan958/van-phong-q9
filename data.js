@@ -706,7 +706,54 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213y";
+/* 13/12 (anh dặn): form khai thác căn theo mẫu của anh, dùng chung cho Khách/Chủ gửi căn và tài khoản nhập hàng.
+   Phần này lưu vào ghi chú nội bộ (chỉ Admin + người nhập thấy), mỗi dòng "Nhãn: giá trị". */
+export const FEE_DEFAULT = { ban: "2%", thue: "HĐ 1 năm phí 1 tháng, trên 1 năm phí 1.5 tháng" };
+export const KHAI = {
+  ban: [
+    ["xem", "Xem nhà", ["Báo trước 1 ngày", "Liên hệ chủ hẹn giờ", "Có pass, xem tự do"]],
+    ["phaply", "Pháp lý", ["Đã có sổ hồng", "HĐMB, chờ ra sổ"]],
+    ["vay", "Vay", ["Không vay", "Đang vay ngân hàng", "Còn dư nợ"]],
+    ["hientrang", "Hiện trạng", ["Nhà trống", "Đang cho thuê", "Chủ đang ở"]],
+    ["baothue", "Giá có bao thuế phí", ["Bao thuế phí", "Chưa bao thuế phí", "Mỗi bên chịu phần mình"]],
+    ["baoso", "Bao sổ luôn không", ["Bao ra sổ", "Không bao sổ"]],
+    ["phi", "Phí", ["2%"]],
+  ],
+  thue: [
+    ["nguon", "Nguồn hàng", ["Chủ nhà", "Sales", "Nhóm hàng"]],
+    ["pass", "PASS thẻ", ["Có pass thẻ", "Không có pass"]],
+    ["coc", "Cọc", ["1 tháng", "2 tháng"]],
+    ["ghichu", "Ghi chú", ["Dọn vào ngay", "Nuôi thú cưng được", "Ở tối đa 2 người"]],
+    ["phi", "Phí", [FEE_DEFAULT.thue, "HĐ 6 tháng phí 50%"]],
+  ],
+};
+const KHAI_LBL = Object.fromEntries([...KHAI.ban, ...KHAI.thue].map(([k, l]) => [deaccent(l), k]));
+export function khaiText(deal, vals) {
+  const out = [];
+  for (const [k, l] of KHAI[deal] || []) { const v = String(vals[k] ?? "").trim(); if (v) out.push(`${l}: ${v}`); }
+  const fee = String(vals.phi ?? "").trim();
+  if (fee && deaccent(fee).replace(/\s/g, "") !== deaccent(FEE_DEFAULT[deal] || "").replace(/\s/g, "")) out.unshift("⚠ Phí khác mặc định, Admin quyết");
+  return out.join("\n");
+}
+export function khaiParse(note, deal, skip = []) {
+  const vals = {}, rest = [], ok = (KHAI[deal] || []).map(x => x[0]).filter(k => !skip.includes(k));
+  for (const line of String(note || "").split("\n")) {
+    const m = line.match(/^([^:]{2,30}):\s*(.*)$/); const k = m && KHAI_LBL[deaccent(m[1].trim())] && ok.includes(KHAI_LBL[deaccent(m[1].trim())]) ? KHAI_LBL[deaccent(m[1].trim())] : null;
+    if (k) vals[k] = m[2].trim(); else if (!/^⚠ Phí khác mặc định/.test(line) && line.trim()) rest.push(line);
+  }
+  return { vals, rest: rest.join("\n") };
+}
+export function khaiFields(deal, vals = {}, skip = [], e = esc) {
+  return (KHAI[deal] || []).filter(([k]) => !skip.includes(k)).map(([k, l, sug]) =>
+    `<label class="f khf${k === "phi" ? " wide" : ""}">${e(l)}<input name="kh_${k}" data-kh="${k}" list="khl_${deal}_${k}" autocomplete="off" value="${e(vals[k] ?? (k === "phi" ? "" : ""))}" placeholder="${e(k === "phi" ? FEE_DEFAULT[deal] : "Tự ghi")}"><datalist id="khl_${deal}_${k}">${sug.map(x => `<option value="${e(x)}">`).join("")}</datalist></label>`).join("");
+}
+export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a) return "";
+  if (/studio|^st$/.test(a)) return "Studio"; const m = a.match(/^(\d)(pn|phongngu|n)?(\+|plus|\+1)?$/); if (m) { const n = m[1] + "PN" + (m[3] ? "+" : ""); return TYPES.some(x => x.n === n) ? n : n; }
+  const hit = TYPES.find(x => deaccent(x.n) === a); return hit ? hit.n : String(t).trim(); };
+export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
+  const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
+  return M[a] || String(d).trim(); };
+export const APP_VER = "20261213z";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

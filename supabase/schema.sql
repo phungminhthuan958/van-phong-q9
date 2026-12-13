@@ -2550,3 +2550,51 @@ begin
 end $$;
 grant execute on function public.client_need_set(jsonb) to authenticated;
 select 'ok 61' as ket_qua;
+-- =====================================================================
+-- 62. (13/12/2026, anh dặn) Khách/Chủ gửi căn theo form khai thác của anh:
+--     Bán: mã, loại, DT, phân khu, hướng, view, nội thất, xem nhà, pháp lý, vay, hiện trạng, giá (bao thuế phí? bao sổ?), phí (mặc định 2%).
+--     Thuê: mã, loại, DT, nguồn hàng, phân khu, hướng, view, nội thất, PASS thẻ, cọc, ghi chú, giá, phí (HĐ 1 năm 1 tháng, >1 năm 1.5 tháng).
+--     Phần khai thác (p.extra) chỉ Admin thấy (unit_private.note) + vào sổ Khách & chủ. PASS thẻ có → units.has_pass.
+-- =====================================================================
+create or replace function public.owner_submit_unit(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare rid uuid; dup boolean := false; ex units%rowtype; me profiles%rowtype; q jsonb; cols text;
+begin
+  if not public.is_owner_acc() then raise exception 'Chỉ tài khoản Chủ nhà dùng được'; end if;
+  select * into me from profiles where id = auth.uid();
+  perform set_config('q9.auto', '1', true);   -- căn chủ nhà tự gửi: không bị chặn bởi luật người nắm
+  q := jsonb_strip_nulls(jsonb_build_object('code', upper(trim(p->>'code')), 'zone', p->>'zone', 'tower', p->>'tower', 'floor', nullif(p->>'floor','')::int,
+        'type', p->>'type', 'area', nullif(p->>'area','')::numeric, 'dir', nullif(p->>'dir',''), 'view', nullif(p->>'view',''), 'furnish', nullif(p->>'furnish',''),
+        'deal', case when p->>'deal' = 'thue' then 'thue' else 'ban' end, 'price', nullif(p->>'price','')::numeric, 'has_pass', case when (p->>'has_pass')::boolean then true end,
+        'status', 'ok', 'source', 'Chủ nhà gửi trên web', 'posted_at', now(), 'checked_at', now()));
+  if coalesce(q->>'code','') = '' or q->>'zone' is null or q->>'tower' is null or q->>'type' is null or (q->>'area') is null or (q->>'price') is null then
+    raise exception 'Thiếu thông tin căn (mã căn, phân khu, toà, loại, diện tích, giá)'; end if;
+  select * into ex from units where code = q->>'code' and deal = q->>'deal' limit 1;
+  if ex.id is not null and ex.status in ('ok','hold') then
+    -- 13/12 anh dặn: căn đã có trên giỏ vẫn ưu tiên nhận chủ. Giá chủ thấp hơn thì cập nhật; giữ giá tốt nhất trên giỏ.
+    if (q->>'price')::numeric < ex.price then update units set price = (q->>'price')::numeric, posted_at = now(), checked_at = now() where id = ex.id; end if;
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (ex.id, me.full_name, me.phone, left(p->>'extra', 1500))
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone,
+        note = left(concat_ws(E'\n', nullif(unit_private.note,''), 'Chủ gửi trên web: ' || nullif(p->>'extra','')), 3000);
+    rid := ex.id; dup := true;
+  else
+    perform set_config('q9.force_price', '1', true);
+    select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+      where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+    if ex.id is not null then
+      execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)), holder_id = $3 where id = $2', cols, cols) using q, ex.id, auth.uid();
+      rid := ex.id;
+    else
+      execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+      update units set holder_id = auth.uid(), created_at = coalesce(created_at, now()) where id = rid;
+    end if;
+    perform set_config('q9.force_price', '', true);
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (rid, me.full_name, me.phone, left('Chủ nhà tự gửi trên web' || coalesce(E'\n' || nullif(p->>'extra',''), ''), 3000))
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone, note = excluded.note;
+  end if;
+  perform public.lead_touch('chu', format('Gửi căn %s %s %s%s', q->>'code', case when q->>'deal'='thue' then 'cho thuê' else 'bán' end, q->>'price', case when dup then ' (căn đã có trên giỏ, chủ tự gửi lại)' else '' end), 'Chủ nhà gửi trên web',
+    format('Chủ nhà gửi căn %s · %s · %s m² · giá %s%s', q->>'code', q->>'type', q->>'area', q->>'price', coalesce(E'\n' || nullif(p->>'extra',''), '')));
+  perform set_config('q9.sys', '1', true); perform public.recompute_tiers(); perform set_config('q9.sys', '', true);
+  return jsonb_build_object('id', rid, 'dup', dup);
+end $$;
+grant execute on function public.owner_submit_unit(jsonb) to authenticated;
