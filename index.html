@@ -295,8 +295,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213v";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213v";
+import { refOf, furnLevel, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213w";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213w";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -419,21 +419,31 @@ async function ownerList(){
 }
 /* Khách: nhu cầu + căn mới hợp */
 let NEED=null;
-const needMatch=u=>NEED&&(!NEED.deal||(u.deal||"ban")===NEED.deal)&&(!NEED.type||u.type===NEED.type)&&(!NEED.zone||u.zone===NEED.zone)&&(!NEED.max_price||+u.price<=+NEED.max_price);
+const needMatch=u=>NEED&&(!NEED.deal||(u.deal||"ban")===NEED.deal)&&(!NEED.type||u.type===NEED.type)&&(!NEED.zone||u.zone===NEED.zone)&&(!NEED.max_price||+u.price<=+NEED.max_price)&&(!NEED.furnish||furnLevel(u.furnish)===NEED.furnish)&&(!NEED.dir||u.dir===NEED.dir);
 function needForm(){
   const n=NEED||{};
+  const o=(v,t)=>`<option value="${v}">${t}</option>`;
   const d=dlg("needDlg",`<form novalidate><h3>🔔 Báo tôi khi có căn hợp <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
   <p class="hint">Bạn để lại nhu cầu, có căn mới hợp là web báo ngay khi bạn vào, và tư vấn viên sẽ nhắn Zalo gửi căn cho bạn.</p>
   <div class="g2"><label>Bạn cần<select name="deal"><option value="thue">Thuê</option><option value="ban">Mua</option></select></label>
   <label>Loại căn<select name="type"><option value="">Loại nào cũng được</option>${TYPES.map(t=>`<option>${t.n}</option>`).join("")}</select></label></div>
   <div class="g2"><label>Phân khu<select name="zone"><option value="">Khu nào cũng được</option>${ZONES.map(z=>`<option value="${z.id}">${escH(z.name)}</option>`).join("")}</select></label>
-  <label><span id="needPL">Tối đa (triệu/tháng)</span><input name="max" inputmode="decimal" placeholder="Không bắt buộc"></label></div>
-  <label>Ghi thêm (nội thất, tầng, ngày dọn vào…)<textarea name="note" rows="2" maxlength="300"></textarea></label>
+  <label><span id="needPL">Tài chính tối đa (triệu/tháng)</span><input name="max" inputmode="decimal" placeholder="VD: 8"></label></div>
+  <div class="g2" data-for="thue"><label>Nội thất<select name="furnish">${o("","Sao cũng được")}${o("full","Full nội thất")}${o("coban","Nội thất cơ bản")}${o("trong","Nhà trống")}</select></label>
+  <label>Thời gian ở<select name="stay">${o("","Chưa rõ")}${["Dưới 6 tháng","6 tháng","1 năm","Trên 1 năm"].map(x=>o(x,x)).join("")}</select></label></div>
+  <div class="g2" data-for="ban"><label>Hướng<select name="dir">${o("","Hướng nào cũng được")}${DIRS.map(x=>o(x,x)).join("")}</select></label>
+  <label>Tầng<select name="floor_pref">${o("","Tầng nào cũng được")}${o("thap","Tầng thấp")}${o("trung","Tầng trung")}${o("cao","Tầng cao")}</select></label></div>
+  <div class="g2" data-for="ban"><label>View<input name="view" maxlength="60" placeholder="VD: công viên, hồ bơi, sông"></label>
+  <label>Có vay ngân hàng không?<select name="loan">${o("","Chưa rõ")}${o("co","Có vay")}${o("khong","Không vay")}</select></label></div>
+  <label>Ghi chú<textarea name="note" rows="2" maxlength="300" placeholder="Ngày dọn vào, số người ở, yêu cầu khác…"></textarea></label>
   <p class="err" id="needErr" hidden></p><div class="row"><button type="submit" class="btn primary" id="needGo">Lưu nhu cầu</button></div></form>`);
   const f=d.querySelector("form");f.deal.value=n.deal||"thue";f.type.value=n.type||"";f.zone.value=n.zone||"";f.max.value=n.max_price||"";f.note.value=n.note||"";
-  const setL=()=>d.querySelector("#needPL").textContent=f.deal.value==="thue"?"Tối đa (triệu/tháng)":"Tối đa (tỷ)";f.deal.onchange=setL;setL();
-  f.onsubmit=async e=>{e.preventDefault();const mx=+String(f.max.value).replace(",",".").replace(/[^\d.]/g,"")||null;
-    const p={deal:f.deal.value,type:f.type.value,zone:f.zone.value,zone_name:f.zone.value?zoneOf(f.zone.value).name:"",max_price:mx,note:f.note.value.trim()};
+  f.furnish.value=n.furnish||"";f.stay.value=n.stay||"";f.dir.value=n.dir||"";f.floor_pref.value=n.floor_pref||"";f.view.value=n.view||"";f.loan.value=n.loan||"";
+  const setL=()=>{const th=f.deal.value==="thue";d.querySelector("#needPL").textContent=th?"Tài chính tối đa (triệu/tháng)":"Tài chính tối đa (tỷ)";f.max.placeholder=th?"VD: 8":"VD: 3,2";
+    d.querySelectorAll("[data-for]").forEach(x=>x.hidden=x.dataset.for!==f.deal.value)};f.deal.onchange=setL;setL();
+  f.onsubmit=async e=>{e.preventDefault();const mx=+String(f.max.value).replace(",",".").replace(/[^\d.]/g,"")||null,th=f.deal.value==="thue";
+    const p={deal:f.deal.value,type:f.type.value,zone:f.zone.value,zone_name:f.zone.value?zoneOf(f.zone.value).name:"",max_price:mx,note:f.note.value.trim(),
+      furnish:th?f.furnish.value:"",stay:th?f.stay.value:"",dir:th?"":f.dir.value,floor_pref:th?"":f.floor_pref.value,view:th?"":f.view.value.trim(),loan:th?"":f.loan.value};
     if(!me.demo){const {error}=await sb.rpc("client_need_set",{p});if(error){const er=d.querySelector("#needErr");er.textContent="Chưa lưu được: "+error.message;er.hidden=false;return}}
     NEED={...p,seen_at:new Date().toISOString()};d.close();toast("Đã lưu nhu cầu. Có căn hợp web sẽ báo bạn.");state.need=true;showTab("cart");render()};
 }
@@ -1796,6 +1806,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213v"></script>
+<script type="module" src="lang.js?v=20261213w"></script>
 </body>
 </html>

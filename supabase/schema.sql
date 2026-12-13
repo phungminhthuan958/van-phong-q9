@@ -2431,3 +2431,39 @@ do $$ declare src text; begin
   end if;
 end $$;
 select 'ok 58' as ket_qua;
+
+-- =====================================================================
+-- 59. (13/12/2026, anh dặn) Khách để lại nhu cầu: khai thác thêm.
+--     Thuê: loại căn, nội thất, phân khu, thời gian ở, tài chính, ghi chú.
+--     Mua:  loại căn, phân khu, tài chính, view / hướng / tầng, có vay không, ghi chú.
+-- =====================================================================
+alter table public.client_needs add column if not exists furnish text;   -- trong / coban / full
+alter table public.client_needs add column if not exists stay text;      -- thời gian ở (thuê)
+alter table public.client_needs add column if not exists dir text;       -- hướng (mua)
+alter table public.client_needs add column if not exists view text;      -- view (mua)
+alter table public.client_needs add column if not exists floor_pref text; -- tầng thấp / trung / cao (mua)
+alter table public.client_needs add column if not exists loan text;      -- có vay / không vay (mua)
+create or replace function public.client_need_set(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare t text; th boolean := p->>'deal' = 'thue';
+begin
+  if not public.is_approved() then raise exception 'Không có quyền'; end if;
+  insert into client_needs(user_id, deal, type, zone, max_price, note, furnish, stay, dir, view, floor_pref, loan, seen_at, updated_at)
+  values (auth.uid(), nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'max_price','')::numeric, nullif(left(p->>'note',300),''),
+          nullif(p->>'furnish',''), nullif(left(p->>'stay',60),''), nullif(p->>'dir',''), nullif(left(p->>'view',60),''), nullif(p->>'floor_pref',''), nullif(p->>'loan',''), now(), now())
+  on conflict (user_id) do update set deal = excluded.deal, type = excluded.type, zone = excluded.zone, max_price = excluded.max_price, note = excluded.note,
+    furnish = excluded.furnish, stay = excluded.stay, dir = excluded.dir, view = excluded.view, floor_pref = excluded.floor_pref, loan = excluded.loan, updated_at = now();
+  t := concat_ws(' · ',
+        concat_ws(' ', case p->>'deal' when 'thue' then 'Thuê' when 'ban' then 'Mua' end, nullif(p->>'type',''), nullif(p->>'zone_name','')),
+        case when th then case p->>'furnish' when 'full' then 'Full nội thất' when 'coban' then 'Nội thất cơ bản' when 'trong' then 'Nhà trống' end end,
+        case when th and nullif(p->>'stay','') is not null then 'ở ' || (p->>'stay') end,
+        case when nullif(p->>'max_price','') is not null then 'tài chính ' || (p->>'max_price') || case when th then ' tr/tháng' else ' tỷ' end end,
+        case when not th and nullif(p->>'dir','') is not null then 'hướng ' || (p->>'dir') end,
+        case when not th and nullif(p->>'view','') is not null then 'view ' || (p->>'view') end,
+        case when not th then case p->>'floor_pref' when 'thap' then 'tầng thấp' when 'trung' then 'tầng trung' when 'cao' then 'tầng cao' end end,
+        case when not th then case p->>'loan' when 'co' then 'CÓ vay' when 'khong' then 'không vay' end end,
+        nullif(p->>'note',''));
+  perform public.lead_touch('khach', t, 'Web – khách để lại nhu cầu', 'Khách để lại nhu cầu trên web: ' || t);
+end $$;
+grant execute on function public.client_need_set(jsonb) to authenticated;
+select 'ok 59' as ket_qua;
