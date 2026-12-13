@@ -2316,3 +2316,48 @@ language sql stable security definer set search_path = public as $$
                     and coalesce(nullif(trim(pv.poster_name),''), nullif(trim(pv.poster_phone),''), nullif(trim(pv.holder),'')) is not null)
 $$;
 select 'ok 55' as ket_qua;
+
+-- =====================================================================
+-- 56. (13/12/2026, anh duyệt) Giá tốt: từng phân khu + loại căn + bán/thuê + mức nội thất,
+--     so giá/m² CÓ TÍNH view + hướng (view đẹp/hướng mát được cộng điểm), mỗi nhóm lấy đủ 3 căn (bỏ giới hạn 30%).
+-- =====================================================================
+create or replace function public.view_dir_bonus(p_view text, p_dir text) returns numeric
+language sql immutable as $$
+  select (case when lower(coalesce(p_view,'')) ~ '(công viên|cv|hồ bơi|bể bơi|sông|nội khu|hồ |hồ$|biệt thự|landmark|thoáng)' then 0.04 else 0 end)
+       + (case when p_dir in ('Đông Nam','Nam','Đông') then 0.03 when p_dir in ('Đông Bắc','Bắc') then 0.015 else 0 end)
+$$;
+create or replace function public.recompute_tiers() returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.can_edit_units() then raise exception 'Không có quyền cập nhật giỏ hàng'; end if;
+  perform set_config('q9.auto', '1', true);
+  with b as (
+    select u.*, public.furnish_level(u.furnish) as fl, public.unit_stale(u.deal, 'tot', u.checked_at, u.posted_at) as stale_tot,
+           (u.price / u.area) * (1 - public.view_dir_bonus(u.view, u.dir)) as score
+    from units u where u.status not in ('sold','rented') and u.area > 0
+  ), g as (
+    select zone, type, deal, fl, count(*) as n, percentile_cont(0.5) within group (order by price / area) as med from b group by zone, type, deal, fl
+  ), gb as (
+    select zone, type, deal, percentile_cont(0.5) within group (order by price / area) as bmed from b group by zone, type, deal
+  ), mk as (
+    select zone, type, deal, public.furnish_level(furnish) as fl, percentile_cont(0.5) within group (order by price / area) as mark
+    from units u where status in ('sold','rented') and area > 0
+      and coalesce((select max(a.at) from activity_log a where a.unit_code = u.code and a.action in ('ban','thue')), u.updated_at) > now() - interval '60 days'
+    group by 1, 2, 3, 4
+  ), c as (
+    select b.*, b.price / b.area as ppm, g.med, g.n, gb.bmed, mk.mark,
+           (mk.mark is not null and b.score > mk.mark) or (g.n < 4 and b.score > gb.bmed) as notgood
+    from b join g using (zone, type, deal, fl) join gb using (zone, type, deal) left join mk using (zone, type, deal, fl)
+  ), r as (
+    select c.id, c.ppm, c.med, c.notgood, 3 as lim,
+           row_number() over (partition by c.zone, c.type, c.deal, c.fl order by c.score, c.posted_at) as rn,
+           case when c.stale_tot or c.notgood then null else row_number() over (partition by c.zone, c.type, c.deal, c.fl, (c.stale_tot or c.notgood) order by c.score, c.posted_at) end as rn_fresh
+    from c
+  )
+  update units u set
+    tier = case when r.rn <= r.lim and not r.notgood then 'tot' when r.ppm <= r.med * 1.1 then 'thitruong' else 'cao' end,
+    hot  = coalesce(r.rn_fresh <= r.lim, false)
+  from r where u.id = r.id;
+  update units set hot = false where status in ('sold','rented') and hot;
+end $$;
+select 'ok 56' as ket_qua;
