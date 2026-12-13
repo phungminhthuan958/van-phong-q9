@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213x">
+<link rel="stylesheet" href="app.css?v=20261213y">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -510,9 +510,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { refOf, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213x";
+import { refOf, multiSelect, selOk, selVals, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213y";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213x";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213y";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -919,7 +919,7 @@ function renderUnits(){
   if (isAdmin) $("#thSrc").hidden = false;
   const qv=$("#q").value, qf=makeSearch(qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value, ty=$("#fType").value, so=$("#fSort").value;
   const by = isAdmin ? $("#fBy").value : "", admIds = new Set((typeof PEOPLE!=="undefined"?PEOPLE:[]).filter(p=>p.role==="admin").map(p=>p.id));
-  const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl)&&(!ty||u.type===ty))
+  const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&selOk("#fZone",u.zone)&&(!s||selVals("#fStatus").some(s=>s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl)&&selOk("#fType",u.type))
     .sort((a,b)=>(isDone(a.status)-isDone(b.status))||(so==="price"?a.price-b.price:so==="-price"?b.price-a.price:so==="area"?a.area-b.area:0)||(!!b.hot-!!a.hot)||((b.tier==="tot")-(a.tier==="tot"))||(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);   // mặc định căn giá tốt lên đầu
   const mb=$("#mineBar"); mb.hidden=!MINE&&!by; if(MINE) mb.innerHTML=`🏠 Đang xem: <b>Căn của tôi</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
   else if(by) mb.innerHTML=`👤 Đang xem giỏ hàng của: <b>${esc($("#fBy").selectedOptions[0]?.text.replace(/ · \d+ căn$/,"")||"")}</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
@@ -1219,7 +1219,7 @@ $("#unitForm").addEventListener("submit", async e => {
   closeForm(); renderUnits(); toast("Đã lưu "+(row.code&&!HIDE ? row.code : editing ? shownCode(editing) : "căn mới"));
 });
 renderUnits();
-initMenus();
+initMenus(); ["#fZone","#fType","#fStatus"].forEach(multiSelect);
 // Từ giỏ 3D bấm "✏️ Sửa căn này" → app.html?sua=<id>: mở ngay khung sửa căn đó (anh dặn 3/12 13h53)
 { const sid = new URLSearchParams(location.search).get("sua");
   if (sid) { history.replaceState(null, "", location.pathname); const u = UNITS.find(x => String(x.id) === sid);
@@ -1908,7 +1908,7 @@ $("#tdKpi").addEventListener("click", e => {
   const [tab, v] = go.split(":");
   if (tab === "leads") { showTab("leads"); $("#lWho").value = ""; LQF = v === "hen_xem" ? "hen" : v === "moi" ? "moi" : ""; $("#lStatus").value = ""; return renderLeads(); }
   showTab("cart"); $("#fStatus").value = v === "stale" ? "stale" : v === "done" ? "" : ""; $("#fHot").value = v === "hot" ? "1" : "";
-  if (v === "done") { $("#fStatus").value = "sold"; } renderUnits();
+  if (v === "done") { $("#fStatus").value = "sold"; } $("#fStatus").setMulti?.($("#fStatus").value ? [$("#fStatus").value] : []); renderUnits();
 });
 if (IS_STAFF) {
   await loadReports();

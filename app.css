@@ -49,3 +49,14 @@ details.dd[open]>summary{border-color:var(--brass)}
 .dd-menu .sep{height:1px;background:var(--line);margin:4px 6px}
 .dd-menu .danger{color:var(--sold)}
 .dd-menu i{font-style:normal;width:20px;text-align:center;flex:none}
+
+/* 13/12 ô chọn nhiều */
+.msel{position:relative;min-width:0}
+.msel>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:8px 26px 8px 10px;background:var(--ink,#0f1a1f);color:var(--text);font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.msel>summary::-webkit-details-marker{display:none}
+.msel>summary::after{content:"▾";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11px}
+.msel.on>summary{border-color:var(--brass);color:var(--brass)}
+.msel .dd-menu{max-height:60vh;overflow:auto}
+.mopt{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.mopt:hover{background:rgba(214,167,92,.15)}
+.mopt input{width:16px;height:16px;margin:0;accent-color:var(--brass);flex:none}

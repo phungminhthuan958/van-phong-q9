@@ -2510,3 +2510,43 @@ begin
 end $$;
 grant execute on function public.client_need_set(jsonb) to authenticated;
 select 'ok 60' as ket_qua;
+
+-- =====================================================================
+-- 61. (13/12/2026, anh dặn) Nhu cầu khách: chỉ HỎI, khách TỰ GHI (chữ tự do); thời gian = thời gian bắt đầu ở. Ghi nguyên văn vào sổ Khách.
+-- =====================================================================
+alter table public.client_needs add column if not exists max_text text;
+create or replace function public.client_need_set(p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare t text; th boolean := p->>'deal' = 'thue'; me profiles%rowtype; ph text; lid uuid;
+begin
+  if not public.is_approved() then raise exception 'Không có quyền'; end if;
+  insert into client_needs(user_id, deal, type, zone, max_price, note, furnish, stay, dir, view, floor_pref, loan, phone, zalo, max_text, seen_at, updated_at)
+  values (auth.uid(), nullif(p->>'deal',''), nullif(left(p->>'type',60),''), nullif(left(p->>'zone',60),''), nullif(p->>'max_price','')::numeric, nullif(left(p->>'note',300),''),
+          nullif(left(p->>'furnish',60),''), nullif(left(p->>'stay',60),''), nullif(left(p->>'dir',40),''), nullif(left(p->>'view',60),''), nullif(left(p->>'floor_pref',40),''), nullif(left(p->>'loan',60),''), nullif(left(p->>'phone',20),''), nullif(left(p->>'zalo',40),''), nullif(left(p->>'max_text',40),''), now(), now())
+  on conflict (user_id) do update set deal = excluded.deal, type = excluded.type, zone = excluded.zone, max_price = excluded.max_price, note = excluded.note,
+    furnish = excluded.furnish, stay = excluded.stay, dir = excluded.dir, view = excluded.view, floor_pref = excluded.floor_pref, loan = excluded.loan, phone = excluded.phone, zalo = excluded.zalo, max_text = excluded.max_text, updated_at = now();
+  t := concat_ws(' · ',
+        concat_ws(' ', case p->>'deal' when 'thue' then 'Thuê' when 'ban' then 'Mua' end, nullif(p->>'type',''), nullif(p->>'zone_name','')),
+        case when coalesce(nullif(p->>'max_text',''), nullif(p->>'max_price','')) is not null then 'tài chính ' || coalesce(nullif(p->>'max_text',''), (p->>'max_price') || case when th then ' tr/tháng' else ' tỷ' end) end,
+        case when th and nullif(p->>'furnish','') is not null then 'nội thất ' || (p->>'furnish') end,
+        case when th and nullif(p->>'stay','') is not null then 'bắt đầu ở ' || (p->>'stay') end,
+        case when not th and nullif(p->>'dir','') is not null then 'hướng ' || (p->>'dir') end,
+        case when not th and nullif(p->>'floor_pref','') is not null then 'tầng ' || regexp_replace(p->>'floor_pref', '^[Tt]ầng\s*', '') end,
+        case when not th and nullif(p->>'view','') is not null then 'view ' || (p->>'view') end,
+        case when not th and nullif(p->>'loan','') is not null then 'vay: ' || (p->>'loan') end,
+        nullif(p->>'note',''),
+        case when nullif(p->>'phone','') is not null then 'SĐT ' || (p->>'phone') || case when nullif(p->>'zalo','') is not null then ' (Zalo: ' || (p->>'zalo') || ')' else '' end end);
+  select * into me from profiles where id = auth.uid();
+  ph := coalesce(nullif(trim(p->>'phone'),''), me.phone);
+  if ph is null or length(public.norm_phone(ph)) < 9 then return; end if;
+  select id into lid from leads where public.norm_phone(phone) = public.norm_phone(ph) limit 1;
+  if lid is null and me.phone is not null then select id into lid from leads where public.norm_phone(phone) = public.norm_phone(me.phone) limit 1; end if;
+  if lid is null then
+    insert into leads(phone, name, who, dept, source, need, status) values (ph, me.full_name, 'khach', 'zalo', 'Web – khách để lại nhu cầu', t, 'moi') returning id into lid;
+  else
+    update leads set phone = ph, need = t, name = coalesce(name, me.full_name), status = case when status in ('khong_nhu_cau','da_chot') then 'moi' else status end where id = lid;
+  end if;
+  insert into lead_msgs(lead_id, dir, channel, body) values (lid, 'in', 'web', left('Khách để lại nhu cầu trên web: ' || t, 2000));
+end $$;
+grant execute on function public.client_need_set(jsonb) to authenticated;
+select 'ok 61' as ket_qua;

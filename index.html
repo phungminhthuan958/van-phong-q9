@@ -62,6 +62,16 @@ aside{background:var(--panel);border-left:1px solid var(--line);display:flex;fle
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}
 .filters[hidden]{display:none}
 .filters select{padding:6px 8px;font-size:13px}
+.msel{position:relative;min-width:0}
+.msel>summary{list-style:none;cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:6px 24px 6px 8px;background:var(--ink,#0f1a1f);color:var(--text);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;position:relative}
+.msel>summary::-webkit-details-marker{display:none}
+.msel>summary::after{content:"▾";position:absolute;right:9px;top:50%;transform:translateY(-50%);color:var(--muted);font-size:11px}
+.msel.on>summary{border-color:var(--brass);color:var(--brass)}
+.msel .dd-menu{max-height:60vh;overflow:auto}
+.mopt{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:7px;font-size:13.5px;cursor:pointer;white-space:nowrap}
+.mopt:hover{background:rgba(214,167,92,.15)}
+.mopt input{width:16px;height:16px;margin:0;accent-color:var(--brass);flex:none}
+
 .qrow{display:flex;gap:6px}
 .qhint{font-size:12.5px;opacity:.85;margin-top:6px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}.qhint b{color:var(--brass)}.qhint button{font:inherit;font-size:12px;padding:2px 8px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
 .qrow input{flex:1;min-width:0;padding:7px 10px;font:inherit;font-size:13.5px;color:var(--text);background:var(--ink);border:1px solid var(--line);border-radius:8px;outline:none}
@@ -295,8 +305,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, furnLevel, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213x";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213x";
+import { refOf, furnLevel, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213y";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213y";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -419,40 +429,46 @@ async function ownerList(){
 }
 /* Khách: nhu cầu + căn mới hợp */
 let NEED=null;
-const needMatch=u=>NEED&&(!NEED.deal||(u.deal||"ban")===NEED.deal)&&(!NEED.type||u.type===NEED.type)&&(!NEED.zone||u.zone===NEED.zone)&&(!NEED.max_price||+u.price<=+NEED.max_price)&&(!NEED.furnish||furnLevel(u.furnish)===NEED.furnish)&&(!NEED.dir||u.dir===NEED.dir);
+let NEEDQ=null;   // nhu cầu khách tự ghi → đọc bằng bộ tìm chung (makeSearch)
+const needMatch=u=>{if(!NEED)return false;if(!NEEDQ){const th=NEED.deal==="thue",zn=ZONES.find(z=>z.id===NEED.zone)?.name||NEED.zone||"";
+  NEEDQ=makeSearch([th?"thuê":"mua",NEED.type,zn,NEED.max_price?`dưới ${NEED.max_price} ${th?"tr":"tỷ"}`:"",th?NEED.furnish:NEED.dir].filter(Boolean).join(" "))}
+  return (!NEED.deal||(u.deal||"ban")===NEED.deal)&&NEEDQ(u)};
 function needForm(){
+  // 13/12 anh dặn: chỉ HỎI, còn lại khách TỰ GHI (có gợi ý bấm chọn), cả thuê và mua
   const n=NEED||{};
-  const o=(v,t)=>`<option value="${v}">${t}</option>`;
+  const dl=(id,arr)=>`<datalist id="${id}">${arr.map(x=>`<option value="${escH(x)}">`).join("")}</datalist>`;
+  const T=(name,label,ph,list)=>`<label>${label}<input name="${name}" maxlength="80" placeholder="${ph}"${list?` list="${list}"`:""}></label>`;
   const d=dlg("needDlg",`<form novalidate><h3>🔔 Báo tôi khi có căn hợp <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
-  <p class="hint">Bạn để lại nhu cầu, có căn mới hợp là web báo ngay khi bạn vào, và tư vấn viên sẽ nhắn Zalo gửi căn cho bạn.</p>
+  <p class="hint">Bạn ghi nhu cầu theo ý mình (bấm vào ô để chọn gợi ý). Có căn hợp web báo ngay, tư vấn viên nhắn Zalo gửi căn cho bạn.</p>
+  ${dl("nlType",TYPES.map(t=>t.n))}${dl("nlZone",ZONES.map(z=>z.name))}${dl("nlFurn",["Full nội thất","Nội thất cơ bản","Nhà trống"])}${dl("nlStart",["Ngay","Trong tuần này","Trong tháng này","Tháng sau","Chưa rõ"])}${dl("nlDir",DIRS)}${dl("nlFloor",["Tầng thấp","Tầng trung","Tầng cao"])}${dl("nlLoan",["Có vay","Không vay"])}${dl("nlZalo",["Có dùng Zalo","Không dùng Zalo"])}
   <div class="g2"><label>Bạn cần<select name="deal"><option value="thue">Thuê</option><option value="ban">Mua</option></select></label>
-  <label>Loại căn<select name="type"><option value="">Loại nào cũng được</option>${TYPES.map(t=>`<option>${t.n}</option>`).join("")}</select></label></div>
-  <div class="g2"><label>Phân khu<select name="zone"><option value="">Khu nào cũng được</option>${ZONES.map(z=>`<option value="${z.id}">${escH(z.name)}</option>`).join("")}</select></label>
-  <label><span id="needPL">Tài chính tối đa (triệu/tháng)</span><input name="max" inputmode="decimal" placeholder="VD: 8"></label></div>
-  <div class="g2" data-for="thue"><label>Nội thất<select name="furnish">${o("","Sao cũng được")}${o("full","Full nội thất")}${o("coban","Nội thất cơ bản")}${o("trong","Nhà trống")}</select></label>
-  <label>Thời gian ở<select name="stay">${o("","Chưa rõ")}${["Dưới 6 tháng","6 tháng","1 năm","Trên 1 năm"].map(x=>o(x,x)).join("")}</select></label></div>
-  <div class="g2" data-for="ban"><label>Hướng<select name="dir">${o("","Hướng nào cũng được")}${DIRS.map(x=>o(x,x)).join("")}</select></label>
-  <label>Tầng<select name="floor_pref">${o("","Tầng nào cũng được")}${o("thap","Tầng thấp")}${o("trung","Tầng trung")}${o("cao","Tầng cao")}</select></label></div>
-  <div class="g2" data-for="ban"><label>View<input name="view" maxlength="60" placeholder="VD: công viên, hồ bơi, sông"></label>
-  <label>Có vay ngân hàng không?<select name="loan">${o("","Chưa rõ")}${o("co","Có vay")}${o("khong","Không vay")}</select></label></div>
+  ${T("type","Loại căn","VD: 1PN+, 2PN","nlType")}</div>
+  <div class="g2">${T("zone","Phân khu","VD: Origami, Rainbow","nlZone")}
+  <label><span id="needPL">Tài chính</span><input name="max" maxlength="40" placeholder="VD: 8 triệu"></label></div>
+  <div class="g2" data-for="thue">${T("furnish","Nội thất","VD: full, cơ bản","nlFurn")}${T("stay","Thời gian bắt đầu ở","VD: đầu tháng 1","nlStart")}</div>
+  <div class="g2" data-for="ban">${T("dir","Hướng","VD: Đông Nam","nlDir")}${T("floor_pref","Tầng","VD: tầng cao","nlFloor")}</div>
+  <div class="g2" data-for="ban">${T("view","View","VD: công viên, hồ bơi","")}${T("loan","Có vay ngân hàng không?","VD: vay 50%","nlLoan")}</div>
   <div class="g2"><label>Số điện thoại *<input name="phone" type="tel" inputmode="tel" maxlength="15" placeholder="09..."></label>
-  <label>SĐT có dùng Zalo không?<select name="zalo">${o("co","Có dùng Zalo")}${o("khong","Không dùng Zalo")}</select></label></div>
-  <label>Ghi chú<textarea name="note" rows="2" maxlength="300" placeholder="Ngày dọn vào, số người ở, yêu cầu khác…"></textarea></label>
+  ${T("zalo","SĐT có dùng Zalo không?","VD: có Zalo","nlZalo")}</div>
+  <label>Ghi chú<textarea name="note" rows="2" maxlength="300" placeholder="Số người ở, yêu cầu khác…"></textarea></label>
   <p class="err" id="needErr" hidden></p><div class="row"><button type="submit" class="btn primary" id="needGo">Lưu nhu cầu</button></div></form>`);
-  const f=d.querySelector("form");f.deal.value=n.deal||"thue";f.type.value=n.type||"";f.zone.value=n.zone||"";f.max.value=n.max_price||"";f.note.value=n.note||"";
-  f.phone.value=n.phone||me.phone||"";f.zalo.value=n.zalo||"co";f.furnish.value=n.furnish||"";f.stay.value=n.stay||"";f.dir.value=n.dir||"";f.floor_pref.value=n.floor_pref||"";f.view.value=n.view||"";f.loan.value=n.loan||"";
-  const setL=()=>{const th=f.deal.value==="thue";d.querySelector("#needPL").textContent=th?"Tài chính tối đa (triệu/tháng)":"Tài chính tối đa (tỷ)";f.max.placeholder=th?"VD: 8":"VD: 3,2";
+  const f=d.querySelector("form"),zn=v=>ZONES.find(z=>z.id===v)?.name||v||"";
+  const old={coban:"Nội thất cơ bản",full:"Full nội thất",trong:"Nhà trống",thap:"Tầng thấp",trung:"Tầng trung",cao:"Tầng cao",co:"Có",khong:"Không"},ov=v=>old[v]||v||"";
+  f.deal.value=n.deal||"thue";f.type.value=n.type||"";f.zone.value=zn(n.zone);f.max.value=n.max_text||n.max_price||"";f.note.value=n.note||"";
+  f.phone.value=n.phone||me.phone||"";f.zalo.value=ov(n.zalo);f.furnish.value=ov(n.furnish);f.stay.value=n.stay||"";f.dir.value=n.dir||"";f.floor_pref.value=ov(n.floor_pref);f.view.value=n.view||"";f.loan.value=ov(n.loan);
+  const setL=()=>{const th=f.deal.value==="thue";d.querySelector("#needPL").textContent=th?"Tài chính (triệu/tháng)":"Tài chính (tỷ)";f.max.placeholder=th?"VD: 7 – 9 triệu":"VD: khoảng 3 tỷ 2";
     d.querySelectorAll("[data-for]").forEach(x=>x.hidden=x.dataset.for!==f.deal.value)};f.deal.onchange=setL;setL();
-  f.onsubmit=async e=>{e.preventDefault();const mx=+String(f.max.value).replace(",",".").replace(/[^\d.]/g,"")||null,th=f.deal.value==="thue";
+  f.onsubmit=async e=>{e.preventDefault();const th=f.deal.value==="thue",v=k=>f[k].value.trim();
     const ph=f.phone.value.replace(/[^\d+]/g,"");if(ph.replace(/\D/g,"").length<9){const er=d.querySelector("#needErr");er.textContent="Bạn ghi số điện thoại giúp để tư vấn viên gửi căn nhé";er.hidden=false;f.phone.focus();return}
-    const p={deal:f.deal.value,type:f.type.value,zone:f.zone.value,zone_name:f.zone.value?zoneOf(f.zone.value).name:"",max_price:mx,note:f.note.value.trim(),
-      furnish:th?f.furnish.value:"",stay:th?f.stay.value:"",dir:th?"":f.dir.value,floor_pref:th?"":f.floor_pref.value,view:th?"":f.view.value.trim(),loan:th?"":f.loan.value,phone:ph,zalo:f.zalo.value};
+    const mt=v("max").toLowerCase().replace(/,/g,".").replace(/(\d+)\s*(?:tỷ|ty|t)\s*(\d+)/,"$1.$2").replace(/(\d+)\s*(?:tr|triệu|trieu)\s*(\d+)/,"$1.$2"),nums=(mt.match(/\d+(?:\.\d+)?/g)||[]).map(Number),mx=nums.length?Math.max(...nums):null;
+    const p={deal:f.deal.value,type:v("type"),zone:v("zone"),zone_name:v("zone"),max_price:mx,max_text:v("max"),note:v("note"),
+      furnish:th?v("furnish"):"",stay:th?v("stay"):"",dir:th?"":v("dir"),floor_pref:th?"":v("floor_pref"),view:th?"":v("view"),loan:th?"":v("loan"),phone:ph,zalo:v("zalo")};
     if(!me.demo){const {error}=await sb.rpc("client_need_set",{p});if(error){const er=d.querySelector("#needErr");er.textContent="Chưa lưu được: "+error.message;er.hidden=false;return}}
-    NEED={...p,seen_at:new Date().toISOString()};d.close();toast("Đã lưu nhu cầu. Có căn hợp web sẽ báo bạn.");state.need=true;showTab("cart");render()};
+    NEED={...p,seen_at:new Date().toISOString()};NEEDQ=null;d.close();toast("Đã lưu nhu cầu. Có căn hợp web sẽ báo bạn.");state.need=true;showTab("cart");render()};
 }
 async function loadNeed(){
   if(me.demo){NEED=null;return}
-  const {data}=await sb.from("client_needs").select("*").eq("user_id",me.id).maybeSingle();NEED=data||null;if(!NEED)return;
+  const {data}=await sb.from("client_needs").select("*").eq("user_id",me.id).maybeSingle();NEED=data||null;NEEDQ=null;if(!NEED)return;
   const fresh=UNITS.filter(u=>needMatch(u)&&new Date(u.created_at||u.posted_at||0)>new Date(NEED.seen_at));
   if(fresh.length){const rn=$("#roleNote");rn.innerHTML=`🔔 Có <b>${fresh.length}</b> căn mới hợp nhu cầu của bạn. <button type="button" class="btn sm primary" id="needSee">Xem ngay</button>`;rn.hidden=false;
     $("#needSee").onclick=()=>{state.need=true;showTab("cart");render();$("#list").scrollTop=0};sb.rpc("client_need_seen").then(()=>{},()=>{})}
@@ -568,7 +584,7 @@ function cardHtml(u,sg){return `
     </article>`}
 function render(){
   const qf=makeSearch(state.q||"",shownCode);
-  let rows=UNITS.filter(u=>qf(u)&&(!state.zone||u.zone===state.zone)&&(!state.type||u.type===state.type)&&(!state.status||u.status===state.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1"))&&(!state.deal||(u.deal||"ban")===state.deal)&&(!state.saved||SAVED.has(u.id))&&(!state.need||needMatch(u)));
+  let rows=UNITS.filter(u=>qf(u)&&selOk("#fZone",u.zone)&&selOk("#fType",u.type)&&selOk("#fStatus",u.status)&&(!state.tower||u.tower===state.tower)&&(!state.pass||!!u.has_pass===(state.pass==="1"))&&(!state.deal||(u.deal||"ban")===state.deal)&&(!state.saved||SAVED.has(u.id))&&(!state.need||needMatch(u)));
   const k=state.sort.replace("-",""), d=state.sort.startsWith("-")?-1:1;
   rows.sort((a,b)=>(a[k]-b[k])*d);
   const avail=rows.filter(u=>u.status==="ok").length;
@@ -586,7 +602,7 @@ async function toggleSave(id){
 }
 let toastT; function toast(t){const e=$("#toast");e.textContent=t;e.hidden=false;clearTimeout(toastT);toastT=setTimeout(()=>e.hidden=true,2200)}
 function copy(text){ copyText(text).then(ok=>toast(ok?"Đã chép tin nhắn, dán vào Zalo/Messenger":"Không chép được, anh chép tay giúp em")) }
-initMenus();
+initMenus(); ["#fZone","#fType","#fStatus"].forEach(multiSelect);
 watchSendButtons(document.body,b=>UNITS.find(x=>x.code===b.dataset.send));
 $("#list").addEventListener("click",e=>{
   if(e.target.closest(".sug-h .x")){closeSug();return}
@@ -1672,7 +1688,7 @@ function openFromHash(){
   if(STAFF&&m[1]==="can"){location.replace("app.html?q="+m[2]);return}
   const v=decodeURIComponent(m[2]),u=UNITS.find(x=>m[1]==="u"?String(x.id)===v:(x.code===v||x.code===normCode(v)));
   if(!u){toast("Căn này không còn trong giỏ hàng");return}
-  showTab("cart");state.zone="";state.type="";state.status="";state.pass="";state.q="";state.tower="";["#fZone","#fType","#fStatus","#fPass","#fQ"].forEach(s=>$(s).value="");fCount();
+  showTab("cart");state.zone="";state.type="";state.status="";state.pass="";state.q="";state.tower="";["#fZone","#fType","#fStatus","#fPass","#fQ"].forEach(s=>{$(s).value="";$(s).setMulti?.([])});fCount();
   state.active=u.code;render();
   document.querySelector(`.unit[data-code="${CSS.escape(u.code)}"]`)?.scrollIntoView({block:"center"});
   showUnit(u);
@@ -1809,6 +1825,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213x"></script>
+<script type="module" src="lang.js?v=20261213y"></script>
 </body>
 </html>

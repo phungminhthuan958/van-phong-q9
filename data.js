@@ -424,6 +424,33 @@ function placeMenu(d) {
   let top = r.bottom + 4; if (top + h > innerHeight - 8) top = Math.max(8, r.top - h - 4);
   m.style.left = left + "px"; m.style.top = top + "px";
 }
+/* 13/12 anh dặn: mục lọc cho CHỌN NHIỀU. Biến <select> thành ô chọn nhiều (giữ select ẩn: .value = giá trị đầu, .multi = mảng). */
+export function multiSelect(sel) {
+  if (typeof sel === "string") sel = document.querySelector(sel);
+  if (!sel || sel._ms) return sel;
+  const all = [...sel.options].find(o => o.value === "")?.text || "Tất cả";
+  const d = document.createElement("details"); d.className = "dd msel";
+  d.innerHTML = `<summary aria-label="${sel.getAttribute("aria-label") || ""}"></summary><div class="dd-menu"></div>`;
+  sel.after(d); sel.hidden = true; sel._ms = d; sel.multi = sel.value ? [sel.value] : [];
+  const sum = d.querySelector("summary"), menu = d.querySelector(".dd-menu");
+  const paint = () => {
+    const opts = [...sel.options].filter(o => o.value !== "");
+    menu.innerHTML = opts.map(o => `<label class="mopt"><input type="checkbox" value="${o.value.replace(/"/g, "&quot;")}"${sel.multi.includes(o.value) ? " checked" : ""}> ${o.text}</label>`).join("")
+      + `<div class="sep"></div><button type="button" data-mclear>✕ Bỏ chọn (${all.toLowerCase()})</button>`;
+    const names = opts.filter(o => sel.multi.includes(o.value)).map(o => o.text);
+    sum.textContent = !names.length ? all : names.length <= 2 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+    d.classList.toggle("on", names.length > 0);
+  };
+  const fire = () => { sel.value = sel.multi[0] || ""; paint(); sel.dispatchEvent(new Event("change", { bubbles: true })); sel.dispatchEvent(new Event("input", { bubbles: true })); };
+  menu.addEventListener("change", e => { const v = e.target.value; sel.multi = e.target.checked ? [...new Set([...sel.multi, v])] : sel.multi.filter(x => x !== v); fire(); });
+  menu.addEventListener("click", e => { if (e.target.closest("[data-mclear]")) { sel.multi = []; fire(); d.open = false; } });
+  sel.setMulti = arr => { sel.multi = [...(arr || [])].filter(Boolean); sel.value = sel.multi[0] || ""; paint(); };
+  new MutationObserver(paint).observe(sel, { childList: true });   // danh sách lựa chọn đổi (VD toà theo phân khu)
+  paint(); return sel;
+}
+/* true nếu giá trị v khớp ô chọn nhiều (không chọn gì = khớp tất cả) */
+export function selOk(sel, v) { if (typeof sel === "string") sel = document.querySelector(sel); const m = sel?.multi || (sel?.value ? [sel.value] : []); return !m.length || m.includes(v); }
+export function selVals(sel) { if (typeof sel === "string") sel = document.querySelector(sel); return sel?.multi || (sel?.value ? [sel.value] : []); }
 export function initMenus() {
   const closeAll = except => document.querySelectorAll("details.dd[open]").forEach(d => d !== except && (d.open = false));
   document.addEventListener("toggle", e => { const d = e.target; if (d.matches?.("details.dd") && d.open) { closeAll(d); placeMenu(d); } }, true);
@@ -679,7 +706,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213x";
+export const APP_VER = "20261213y";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
