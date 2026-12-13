@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213q">
+<link rel="stylesheet" href="app.css?v=20261213r">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -114,6 +114,11 @@ main>section{min-width:0;display:grid;gap:14px}
   #units tr[data-id]>td.dk{display:none}
   #units tr[data-id]>td:last-child{grid-column:1/-1}
   #units tr[data-id] .thumb{display:none}
+  #units .dloc{display:none}
+  #units td.ucode{min-width:0}
+  #units td.src{max-width:none;min-width:0}
+  #units td.actc .acts{justify-content:flex-start;flex-wrap:wrap}
+  #units td.actc .lbl{display:inline}
 
   td.num::after{content:" " attr(data-u)}
   td select{width:100%}
@@ -146,6 +151,36 @@ td.mpic,td.minfo{display:none}
 .btn.star.on{color:var(--ink);background:var(--brass);border-color:var(--brass);font-weight:600}
 .hotchk{display:flex;gap:10px;align-items:center;font-size:13.5px;padding:10px 12px;border:1px solid rgba(214,167,92,.45);border-radius:10px;background:rgba(214,167,92,.08);cursor:pointer}
 .hotchk input{width:20px;height:20px;flex:none;accent-color:var(--brass)}
+.pvsrc{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pvopt{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border:1px solid var(--line);border-radius:999px;cursor:pointer;font-size:13.5px}
+.pvopt:has(input:checked){border-color:var(--brass);background:rgba(214,167,92,.12);color:var(--brass);font-weight:600}
+.pvopt input{accent-color:var(--brass);margin:0;width:16px;height:16px;padding:0;flex:none}
+.pvopt{white-space:nowrap;flex-direction:row}
+/* Bảng giỏ hàng gọn (13/12) */
+#units td{vertical-align:top;padding:10px 10px}
+#units td.ucode{min-width:215px}
+#units td.ucode .thumb{float:left;width:52px;height:52px;margin:0 10px 0 0;border-radius:8px}
+#units .thumb.nophoto{display:grid;place-items:center;background:var(--panel);font-size:20px}
+#units .uc b{font-size:14px}
+#units .dloc{font-size:12px;margin-top:1px}
+#units .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.tags:empty{display:none}
+#units td.price small{font-size:11px}
+#units td.src{font-size:12.5px;min-width:170px;max-width:230px}
+#units td.src .sk{font-size:10.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+#units td.src .sp{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin:2px 0 4px}
+#units td.src .phn{font-variant-numeric:tabular-nums}
+#units a.mini{font-size:11px;padding:1px 7px;border:1px solid var(--line);border-radius:999px;color:var(--text);text-decoration:none}
+#units a.mini:hover{border-color:var(--brass);color:var(--brass)}
+#units td.src .sm2{font-size:11.5px;line-height:1.35;margin-top:2px}
+#units td.stc select{min-width:118px}
+#units td.stc .khai{margin-top:6px;font-size:12px}
+#units td.actc .acts{flex-wrap:nowrap;justify-content:flex-end}
+#units td.actc .btn.sm{padding:4px 8px}
+#units td.actc .lbl{display:none}
+
+#units td.actc .star .lbl{display:inline}
+@media (min-width:1500px){#units td.actc .lbl{display:inline}}
+@media (max-width:760px){#units td.actc .lbl{display:inline}#units td.actc .acts{justify-content:flex-start;flex-wrap:wrap}#units td.src{font-size:12px}}
 /* Xem chi tiết căn */
 #units tr[data-id]{cursor:pointer}
 #units tr[data-id]:hover td{background:rgba(214,167,92,.05)}
@@ -309,7 +344,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
         <li><b>Mã căn</b> ghi TOÀ.TẦNG.CĂN: S1.02.15.09, GH1.21.32, BS10.12.09, LBV E2 1805, MCP A 1207. Gõ xong web tự điền phân khu, toà, tầng và đề xuất loại căn, diện tích, hướng, view theo sổ tra căn. Kiểm tra lại cho đúng.</li>
         <li><b>Giá</b>: căn bán ghi <b>tỷ</b> (3,45), căn thuê ghi <b>triệu/tháng</b> (7,5). Dùng dấu phẩy hay dấu chấm đều được.</li>
         <li>Ô có dấu <b class="rq">*</b> phải nhập đủ mới lưu được; thiếu ô nào web báo ô đó. View tự ghi, không bắt buộc.</li>
-        <li><b>🔒 Nội bộ</b>: ghi SĐT sales liên hệ hoặc SĐT chủ nhà (ít nhất 1 số). Chỉ bạn và Admin xem lại được.</li>
+        <li><b>🔒 Nội bộ</b>: chọn căn của Sales hay Chủ nhà, rồi ghi tên Zalo và SĐT. Chỉ bạn và Admin xem lại được.</li>
         <li><b>Ảnh</b>: Tải ảnh lên, Lấy ảnh từ video hoặc dán ảnh. Ảnh đầu tiên là ảnh bìa. KHÔNG đưa ảnh sổ, bảng giá, giấy tờ, ảnh chụp màn hình, ảnh có SĐT.</li>
         <li>Căn <b>đã có trên Giỏ hàng</b> (còn hàng): chỉ nhận khi giá bạn nhập <b>thấp hơn</b>, bằng hoặc cao hơn web sẽ báo căn đã có.</li>
         <li>Xem lại căn mình đã nhập: <b>☰ → Căn của tôi</b>. Bạn sửa được căn mình nhập; căn đổi trạng thái thì Admin được báo.</li>
@@ -354,12 +389,15 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <fieldset class="priv"><legend>🔒 Nội bộ</legend>
         <div class="muted" id="privNote" style="font-size:12px"></div>
         <div class="g2" id="privGrid">
-          <label class="f">1. Zalo sale<input id="p_poster_name" placeholder="Tên Zalo của sale đăng căn"></label>
-          <label class="f">2. SĐT sales liên hệ<input id="p_poster_phone" type="tel" inputmode="tel" placeholder="09..."></label>
-          <label class="f">3. Tên chủ nhà<input id="p_owner_name" placeholder="Tên chủ nhà (nếu có)"></label>
-          <label class="f">4. SĐT chủ nhà<input id="p_owner_phone" type="tel" inputmode="tel" placeholder="09..."></label>
-          <label class="f wide">5. Ghi chú nội bộ<input id="p_note" placeholder="Giá chốt, hoa hồng... (chỉ Admin thấy)"></label>
-          <div class="muted wide" style="font-size:12px">Căn trực tiếp chủ (hàng của anh): xoá trống ô 1 và 2 rồi Lưu → căn tính phí sales 50%.</div>
+          <div class="wide pvsrc" role="radiogroup" aria-label="Nguồn căn"><span class="muted">Nguồn căn:</span>
+            <label class="pvopt"><input type="radio" name="pvType" value="sale" checked> 👤 Sales đăng</label>
+            <label class="pvopt"><input type="radio" name="pvType" value="chu"> 🏠 Chủ nhà</label></div>
+          <label class="f"><span id="pvL1">1. Tên Zalo sales</span><input id="pv_name" placeholder="Tên Zalo"></label>
+          <label class="f"><span id="pvL2">2. SĐT sales</span><input id="pv_phone" type="tel" inputmode="tel" placeholder="09..."></label>
+          <div class="muted wide" id="pvOther" style="font-size:12px" hidden></div>
+          <div hidden><input id="p_poster_name"><input id="p_poster_phone"><input id="p_owner_name"><input id="p_owner_phone"></div>
+          <label class="f wide">3. Ghi chú nội bộ<input id="p_note" placeholder="Giá chốt, hoa hồng... (chỉ Admin thấy)"></label>
+          <div class="muted wide" style="font-size:12px">Chọn 🏠 Chủ nhà = căn trực tiếp chủ (hàng của anh, phí sales 50%).</div>
         </div>
       </fieldset>
       </div>
@@ -367,7 +405,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
      </div>
     </form>
     <div class="tablewrap"><table>
-      <thead><tr><th>Mã căn</th><th>Phân khu · Toà</th><th>Loại</th><th>DT m²</th><th>Tầng</th><th>Hướng · View</th><th>Giá</th><th>Còn lại khai thác</th><th>Trạng thái</th><th></th></tr></thead>
+      <thead><tr><th>Căn</th><th>Căn hộ</th><th>Giá</th><th id="thSrc" hidden>Nguồn hàng</th><th>Tình trạng</th><th></th></tr></thead>
       <tbody id="units"></tbody>
     </table></div>
   </section>
@@ -469,9 +507,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213q";
+import { ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213r";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213q";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213r";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -724,7 +762,29 @@ setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ,
   if (!$("#paneCart").hidden && !document.querySelector("#units select:focus")) renderUnits();
 }, 60000);
 // Thông tin nội bộ (người nắm hàng, chủ nhà): chỉ tải khi có quyền.
-const PRIV = {}; const PF = ["poster_name","poster_phone","owner_name","owner_phone","note"];   // form chỉ còn 3 ô nội bộ: Zalo sale, SĐT sales, SĐT chủ nhà
+const PRIV = {}; const PF = ["poster_name","poster_phone","owner_name","owner_phone","note"];
+/* 13/12: Nội bộ gọn: chọn Sales hoặc Chủ nhà, rồi 1 Zalo + 2 SĐT (ghi vào các ô cũ ẩn) */
+const pvType = () => document.querySelector('input[name=pvType]:checked')?.value || "sale";
+function pvLabels(){ const c = pvType() === "chu"; $("#pvL1").textContent = c ? "1. Tên Zalo chủ nhà" : "1. Tên Zalo sales"; $("#pvL2").textContent = c ? "2. SĐT chủ nhà" : "2. SĐT sales"; }
+function pvLoad(){
+  const pn=$("#p_poster_name").value, pp=$("#p_poster_phone").value, on=$("#p_owner_name").value, op=$("#p_owner_phone").value;
+  const t = (pn||pp) ? "sale" : (on||op) ? "chu" : "sale";
+  document.querySelector(`input[name=pvType][value=${t}]`).checked = true;
+  $("#pv_name").value = t==="sale" ? pn : on; $("#pv_phone").value = t==="sale" ? pp : op;
+  const o = t==="sale" && (on||op) ? `Chủ nhà đã gửi: ${[on,op].filter(Boolean).join(" · ")}` : "";
+  $("#pvOther").hidden = !o; $("#pvOther").textContent = o; pvLabels();
+}
+function pvSync(){
+  const n=$("#pv_name").value.trim(), ph=$("#pv_phone").value.trim();
+  if (pvType()==="chu") { $("#p_owner_name").value=n; $("#p_owner_phone").value=ph; $("#p_poster_name").value=""; $("#p_poster_phone").value=""; }
+  else { $("#p_poster_name").value=n; $("#p_poster_phone").value=ph; }
+}
+document.querySelectorAll('input[name=pvType]').forEach(r => r.addEventListener("change", () => {
+  // đổi loại: giữ số vừa gõ, chuyển sang loại mới
+  if (pvType()==="sale") { $("#p_owner_name").value=""; $("#p_owner_phone").value=""; }
+  pvLabels(); pvSync(); }));
+["#pv_name","#pv_phone"].forEach(id => $(id).addEventListener("input", pvSync));
+   // form chỉ còn 3 ô nội bộ: Zalo sale, SĐT sales, SĐT chủ nhà
 const ownU = u => !!u?.holder_id && u.holder_id === me.id;   // căn do chính tài khoản này nhập (anh dặn 4/12: ai cũng xem lại được căn mình, Admin xem tổng)
 async function loadPriv(){ if (me.demo) return; const { data } = await sb.from("unit_private").select("*"); for (const k in PRIV) delete PRIV[k]; (data||[]).forEach(r=>PRIV[r.unit_id]=r); }
 const SEE_PASS = isAdmin || ["sales","nhanvien"].includes(me.kind) || me.demo; const PASS = {};
@@ -785,7 +845,7 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   if (r.view) { $("#u_view").value = r.view; got.push("view " + r.view); }
   if (r.furnish && (r.furnishFound || !$("#u_furnish").value)) { if (r.furnishFound) { $("#u_furnish").value = r.furnish; got.push(r.furnish.toLowerCase()); } }
   if (r.statusKey && r.statusKey !== "ok") { $("#u_status").value = r.statusKey; got.push(ST[r.statusKey]); }
-  if (r.holder && !$("#privGrid").hidden && !$("#p_poster_phone").value) { $("#p_poster_phone").value = r.holder; got.push("SĐT sales liên hệ"); }
+  if (r.holder && !$("#privGrid").hidden && pvType()==="sale" && !$("#pv_phone").value) { $("#pv_phone").value = r.holder; pvSync(); got.push("SĐT sales liên hệ"); }
   fillStack();
   $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + missText();
 }, 250); });
@@ -830,13 +890,30 @@ function khaiCell(u){
   const L = leftDays(u), f = FMAP[u.id], cls = L <= 0 ? "late" : L <= 1 ? "today" : "soon";
   const txt = L <= -1 ? `Quá hạn ${Math.floor(-L)} ngày` : L <= 0 ? "Tới hạn hỏi lại" : L <= 1 ? `Còn ${Math.max(1, Math.round(L*24))} giờ` : `Còn ${Math.floor(L)} ngày`;
   const ph = (f?.ask_phone || "").replace(/[^\d]/g, ""), wait = f?.last_result && new Date(f.last_result_at) > new Date(f.last_at);
-  const who = isAdmin && f ? `<div class="muted" style="font-size:12px">Hỏi: ${f.ask_name ? esc(f.ask_name) : "chưa rõ người nắm"}${ph ? ` · <a href="https://zalo.me/${ph}" target="_blank" rel="noopener">Zalo</a>` : ""}</div>` : "";
+  const who = isAdmin && f && false ? `<div class="muted" style="font-size:12px">Hỏi: ${f.ask_name ? esc(f.ask_name) : "chưa rõ người nắm"}${ph ? ` · <a href="https://zalo.me/${ph}" target="_blank" rel="noopener">Zalo</a>` : ""}</div>` : "";
   const st = wait ? `<div style="font-size:12px;color:#f0a35e">${f.last_result === "da_hoi" ? "Đã nhắn, chờ trả lời" : "Không trả lời"}${f.tries > 1 ? ` (${f.tries} lần)` : ""}</div>` : "";
   const can = canEdit && (isAdmin || me.demo || f);
   const btn = can && L <= 1 ? `<div class="fw-btns" style="margin-top:4px"><button class="btn sm ok" data-fr="con">✓ Còn</button><button class="btn sm no" data-fr="het">✕ Hết</button></div>` : "";
   return `<span class="fw-due ${cls}">${txt}</span>${who}${st}${btn}`;
 }
+/* Admin: nguồn hàng của căn (13/12 anh dặn): ai đăng / sales nào / nhóm nào / chủ nhà, có Zalo + Gọi */
+function srcCell(u){
+  const pv = PRIV[u.id] || {}, dig = x => String(x || "").replace(/[^\d]/g, "").replace(/^84/, "0");
+  const acc = u.holder_id ? (typeof PEOPLE !== "undefined" ? PEOPLE : []).find(p => p.id === u.holder_id) : null;
+  const call = ph => { const d = dig(ph); return d.length >= 9 ? `<span class="phn">${esc(d)}</span><a class="mini" href="https://zalo.me/${d}" target="_blank" rel="noopener">Zalo</a><a class="mini" href="tel:${d}">Gọi</a>` : ""; };
+  const line = (lbl, name, ph) => `<div class="sl"><span class="sk">${lbl}</span> <b>${esc(name || "chưa rõ tên")}</b></div>${call(ph) ? `<div class="sp">${call(ph)}</div>` : ""}`;
+  const sp = pv.poster_phone || (dig(pv.holder).length >= 9 ? pv.holder : ""), sn = pv.poster_name || (sp ? "" : pv.holder);
+  let h = "";
+  if (sn || sp) h += line("Sale", sn, sp);
+  if (pv.owner_name || pv.owner_phone) h += line("Chủ", pv.owner_name, pv.owner_phone);
+  if (acc && acc.role !== "admin" && ["sales","ctv"].includes(acc.kind) && !h) h += line(KINDS[acc.kind] || "TK", acc.full_name, acc.phone);
+  if (!h) h = `<div class="sl"><b>Hàng anh</b></div>`;
+  const by = !acc ? "" : acc.role === "admin" ? "Admin" : acc.kind === "nhanvien" ? "Lịch tự động" : acc.kind === "khach" || acc.kind === "chunha" ? "Chủ gửi qua web" : `${esc(acc.full_name || "")} (${esc(KINDS[acc.kind] || acc.kind)})`;
+  const meta = [u.source ? `Nhóm: ${esc(u.source)}` : "", by ? `Nhập: ${by}` : ""].filter(Boolean).join(" · ");
+  return h + (meta ? `<div class="sm2 muted">${meta}</div>` : "");
+}
 function renderUnits(){
+  if (isAdmin) $("#thSrc").hidden = false;
   const qv=$("#q").value, qf=makeSearch(qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value, ty=$("#fType").value, so=$("#fSort").value;
   const by = isAdmin ? $("#fBy").value : "", admIds = new Set((typeof PEOPLE!=="undefined"?PEOPLE:[]).filter(p=>p.role==="admin").map(p=>p.id));
   const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&(!z||u.zone===z)&&(!s||(s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!dl||(u.deal||"ban")===dl)&&(!ty||u.type===ty))
@@ -846,20 +923,18 @@ function renderUnits(){
   const hint=$("#qHint"); hint.hidden=!qv.trim();
   if(qv.trim()) hint.innerHTML=`🔎 Đang tìm: <b>${esc(qf.text||qv.trim())}</b> · ${rows.length} căn <button class="btn sm" type="button" data-qx>✕ Xoá tìm</button>`;
   if (!UNITS.length) {
-    $("#units").innerHTML = `<tr><td colspan="10" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
+    $("#units").innerHTML = `<tr><td colspan="7" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
     <td class="mpic">${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
-    <td>${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:""}<b>${esc(shownCode(u))}</b>${DEALP.has(u.id)?` <span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Đang báo chốt</span>`:""}${u.pending?` <span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${u.deal==="thue"?` <span class="st hold">Cho thuê</span>`:""}${u.has_pass?` <span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${isAdmin && (PRIV[u.id]?.poster_name || PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) ? `<div class="muted" style="font-size:12px">Sale: ${esc([PRIV[u.id].poster_name, PRIV[u.id].poster_phone || PRIV[u.id].holder].filter(Boolean).join(" · "))}</div>` : ""}</td>
-    <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor ?? "-"}</b></div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div><div>${feeTag(u)}</div></td>
-    <td class="dk">${esc(zoneOf(u.zone).name)} <span class="muted">· ${esc(u.tower)}</span></td>
-    <td class="dk">${esc(u.type)}</td><td class="num dk" data-u="m²">${u.area}</td><td class="num dk" data-u="">Tầng ${u.floor ?? "-"}</td>
-    <td class="dk">${esc(u.dir||"-")} <span class="muted">· ${esc(u.view||"-")}</span></td>
-    <td class="price dk">${fmtPrice(u.price,u.deal)}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div><div>${feeTag(u)}</div></td>
-    <td class="khai">${khaiCell(u)}</td>
-    <td>${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}</td>
-    <td><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="Bật để hiện căn này ở giỏ hàng văn phòng 3D">★ Giá tốt</button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài đủ thông tin + ảnh để gửi Zalo khách">📤 Gửi khách</button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit>Sửa</button>`:""}<details class="dd"><summary class="btn sm">Thao tác</summary><div class="dd-menu">
+    <td class="ucode">${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy">`:`<span class="thumb nophoto">🏠</span>`}<div class="uc"><b>${esc(shownCode(u))}</b><div class="dloc muted">${esc(zoneOf(u.zone).name)} · ${esc(u.tower)} · Tầng ${u.floor ?? "-"}</div><div class="tags">${u.deal==="thue"?`<span class="st hold">Cho thuê</span>`:""}${u.has_pass?`<span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${u.pending?`<span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${DEALP.has(u.id)?`<span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Báo chốt</span>`:""}</div></div></td>
+    <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor ?? "-"}</b></div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div></td>
+    <td class="dk"><b>${esc(u.type)}</b> · ${u.area} m²<div class="muted" style="font-size:12px">${esc(u.dir||"-")} · ${esc(u.view||"-")}</div></td>
+    <td class="price dk">${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small class="muted" style="font-weight:400">≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
+    ${isAdmin?`<td class="src">${srcCell(u)}</td>`:""}
+    <td class="stc">${canEdit && mine(u) ? `<select data-status>${stList(u.deal).map(([k,l])=>opt(k,l,u.status)).join("")}</select>` : `<span class="st ${u.status}">${stOf(u.status,u.deal)}</span>`}${u.status === "hold" && (u.hold_note || holdLeft(u) != null) ? `<div style="font-size:12px;color:var(--hold)">${u.hold_note && canEdit ? "Giữ cho " + esc(u.hold_note) : ""}${holdLeft(u) != null ? ` · còn ${holdLeft(u)} phút` : ""}</div>` : ""}<div class="khai">${khaiCell(u)}</div></td>
+    <td class="actc"><div class="acts">${canHot?`<button class="btn sm star${u.hot?" on":""}" data-hot aria-pressed="${!!u.hot}" title="${u.hot?"Đang là Giá tốt, bấm để tắt":"Bật Giá tốt"}">★<span class="lbl"> Giá tốt</span></button>`:(u.hot?`<span class="st ok">★ Giá tốt</span>`:"")}${canEdit && !isDone(u.status)?`<button class="btn sm" data-send title="Chép bài đủ thông tin + ảnh để gửi Zalo khách">📤<span class="lbl"> Gửi khách</span></button>`:""}${canEdit && mine(u)?`<button class="btn sm" data-edit title="Sửa căn">✏️<span class="lbl"> Sửa</span></button>`:""}<details class="dd"><summary class="btn sm" title="Thao tác khác">⋯</summary><div class="dd-menu">
       <button data-view><i>🔍</i>Xem chi tiết</button>
       ${canEdit && !isDone(u.status) && !DEALP.has(u.id)?`<button data-deal><i>🤝</i>Báo chốt căn này</button>`:""}
       ${canEdit && !isDone(u.status)?`<div class="sep"></div><button data-checked><i>✓</i>Đã hỏi lại, căn còn</button>`:""}
@@ -867,7 +942,7 @@ function renderUnits(){
       ${canEdit && !mine(u) && !isDone(u.status)?`<div class="sep"></div><button data-rep="het"><i>📣</i>Báo Admin: căn đã hết</button><button data-rep="hold"><i>📣</i>Báo Admin: đang giữ chỗ</button><div class="sep"></div>`:""}
       <div class="sep"></div><button data-post><i>📋</i>Chép bài đăng (đăng nhóm/FB)</button>
       ${isAdmin?`<div class="sep"></div><button class="danger" data-del>Xoá căn này</button>`:""}</div></details></div></td>
-  </tr>`).join("") || `<tr><td colspan="10" class="empty">Không có căn phù hợp bộ lọc.</td></tr>`;
+  </tr>`).join("") || `<tr><td colspan="7" class="empty">Không có căn phù hợp bộ lọc.</td></tr>`;
 }
 async function seed(){
   const rows = sampleUnits();
@@ -938,11 +1013,11 @@ function openForm(u){
   // Thêm căn mới: Loại/Hướng/View để trống "— Chọn —", bắt người nhập chọn đúng (anh dặn 4/12: nhập đủ mới lưu)
   ["type","dir"].forEach(k => { const el=$("#u_"+k); if (![...el.options].some(o=>o.value==="")) el.insertAdjacentHTML("afterbegin", '<option value="">— Chọn —</option>'); });
   if (!u) { $("#u_type").value=""; $("#u_dir").value=""; $("#u_view").value=""; $("#u_furnish").value=""; }
-  PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || "");
+  PF.forEach(k => $("#p_"+k).value = (u && (k==="poster_phone" ? (PRIV[u.id]?.poster_phone || PRIV[u.id]?.holder) : PRIV[u.id]?.[k])) || ""); pvLoad();
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; 
   $("#u_pass").checked = !!u?.has_pass;
   const privOk = isAdmin || !u || ownU(u); $("#privGrid").hidden = !privOk;
-  $("#privNote").textContent = isAdmin ? "Zalo sale, SĐT sales và SĐT chủ nhà bên dưới CHỈ QUẢN TRỊ xem được. Nhân viên, cộng tác viên và khách chỉ thấy \"Liên hệ Admin\"." : (u && !ownU(u) ? "Zalo sale, SĐT sales và SĐT chủ nhà của căn này chỉ quản trị và người nhập căn xem được." : "Ghi Zalo sale, SĐT sales, SĐT chủ nhà bên dưới. Chỉ BẠN (người nhập căn) và Admin xem lại được, người khác không thấy.");
+  $("#privNote").textContent = isAdmin ? "Chỉ Admin xem được. Người khác chỉ thấy \"Liên hệ Admin\"." : (u && !ownU(u) ? "Nguồn căn này chỉ Admin và người nhập căn xem được." : "Chỉ bạn và Admin xem lại được.");
   PHOTOS = [...(u?.photos || [])]; renderPhotos(); $("#vidPick").hidden = true;
   // Căn nhập từ nhóm Zalo có thể ghi loại căn, hướng, view, nội thất khác danh sách sẵn: thêm vào lựa chọn để không bị mất khi sửa
   ["type","dir"].forEach(k => { const v = u?.[k], el = $("#u_"+k); if (v && ![...el.options].some(o=>o.value===v)) { el.insertAdjacentHTML("beforeend", opt(v,v)); el.value = v; } });
@@ -1112,8 +1187,9 @@ $("#unitForm").addEventListener("submit", async e => {
   // Bắt buộc nhập đủ (anh dặn 4/12 10h03)
   for (const [id,name] of [["#u_type","Loại căn"],["#u_furnish","Nội thất"],["#u_zone","Phân khu"],["#u_tower","Toà"],["#u_floor","Tầng"],["#u_dir","Hướng ban công"]])
     if (!(HIDE && editing && id==="#u_floor") && !$(id).value.trim()) return bad(id, "Chưa nhập "+name+" (ô có dấu * phải nhập đủ)");
+  if (!$("#privGrid").hidden) pvSync();
   if (!editing && !$("#privGrid").hidden && !$("#p_poster_phone").value.trim() && !$("#p_owner_phone").value.trim())
-    return bad("#p_poster_phone","Ghi SĐT sales liên hệ hoặc SĐT chủ nhà để Admin kiểm tra căn");
+    return bad("#pv_phone", pvType()==="chu" ? "Ghi SĐT chủ nhà để Admin kiểm tra căn" : "Ghi SĐT sales để Admin kiểm tra căn");
   const row = {}; F.forEach(k => row[k] = $("#u_"+k).value.trim());
   if ($("#phBusy").hidden === false) return toast("Đợi ảnh tải lên xong rồi bấm Lưu");
   row.photos = PHOTOS; row.hot = $("#u_hot").checked; row.furnish = row.furnish || "Bàn giao cơ bản";
