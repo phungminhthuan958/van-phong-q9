@@ -305,8 +305,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, furnLevel, VIEWS, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213z";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213z";
+import { refOf, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213za";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213za";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -398,6 +398,8 @@ function ownerForm(){
   const d=dlg("ownDlg",`<form novalidate><h3>📤 Gửi căn lên Giỏ hàng <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
   <p class="hint">Căn bạn gửi lên Giỏ hàng ngay. Web tự so giá với căn cùng loại để xếp Giá tốt. Ô có dấu * cần ghi, còn lại bạn tự ghi hoặc chọn gợi ý.</p>
   <div class="ownDeal" role="radiogroup"><label><input type="radio" name="deal" value="ban" checked> Bán</label><label><input type="radio" name="deal" value="thue"> Cho thuê</label></div>
+  <div class="g2"><label>SĐT liên hệ *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09..."></label>
+  <label>SĐT có dùng Zalo không?<input name="zalo" list="olZalo" autocomplete="off" placeholder="VD: có Zalo">${dl("olZalo",["Có dùng Zalo","Không dùng Zalo"])}</label></div>
   <div id="ownBody" style="display:grid;gap:10px"></div>
   <label>Ảnh căn (nên 5–15 ảnh: phòng khách, bếp, phòng ngủ, WC, view)<input type="file" name="ph" accept="image/*" multiple></label>
   <p class="hint">Không gửi ảnh sổ, giấy tờ, ảnh chụp màn hình hay ảnh có số điện thoại.</p>
@@ -410,17 +412,19 @@ function ownerForm(){
     ob.querySelectorAll("input[name]").forEach(i=>{if(keep[i.name]!=null&&i.name!=="kh_phi")i.value=keep[i.name]});
     f.kh_phi.value=old&&!Object.values(FEE_DEFAULT).includes(old.trim())?old:FEE_DEFAULT[deal()];
     f.code.oninput=setWhere;setWhere();f.type.onchange=()=>{f.type.value=normType(f.type.value);const t=TYPES.find(x=>x.n===f.type.value);if(t&&!f.area.value)f.area.placeholder=`VD: ${t.a[0]}`};f.dir.onchange=()=>{f.dir.value=normDir(f.dir.value)}};
-  f.querySelectorAll("input[name=deal]").forEach(r=>r.onchange=draw);draw();
+  f.querySelectorAll("input[name=deal]").forEach(r=>r.onchange=draw);draw();f.phone.value=me.phone||"";
   f.ph.onchange=()=>{for(const x of f.ph.files)if(files.length<20)files.push(x);f.ph.value="";d.querySelector("#ownPh").innerHTML=files.map(x=>`<img src="${URL.createObjectURL(x)}" alt="">`).join("")};
   f.onsubmit=async e=>{e.preventDefault();const err=d.querySelector("#ownErr"),bad=m=>{err.textContent=m;err.hidden=false};err.hidden=true;
     const num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""),dv=deal();
+    const phone=f.phone.value.replace(/[^\d+]/g,"");if(phone.replace(/\D/g,"").length<9){f.phone.focus();return bad("Bạn ghi số điện thoại giúp để Admin liên hệ nhé")}
+    const zv=deaccent(f.zalo.value),zalo=/khong/.test(zv)?"khong":/co|zalo/.test(zv)?"co":"";
     if(!where)return bad("Mã căn chưa đúng. Ghi theo dạng Toà.Tầng.Căn, VD S1.02.18.05");
     const price=num(f.price.value),area=num(f.area.value),type=normType(f.type.value);
     if(!type)return bad("Bạn ghi loại căn giúp nhé (VD 2PN)");if(!(area>10))return bad("Bạn ghi diện tích giúp nhé");if(!(price>0))return bad("Bạn ghi giá giúp nhé");
     if(dv==="ban"&&price>100)return bad("Giá bán ghi theo tỷ, VD 3.2");if(dv==="thue"&&price>200)return bad("Giá thuê ghi theo triệu/tháng, VD 7.5");
     const kv=Object.fromEntries([...ob.querySelectorAll("[data-kh]")].map(i=>[i.dataset.kh,i.value]));
     const pass=dv==="thue"&&/^(co|có)(\s|$)/i.test((kv.pass||"").trim())&&!/không|khong/i.test(kv.pass||"");
-    const p={code:where.code,zone:where.zone,tower:where.tower,floor:where.floor,deal:dv,price,area,type,furnish:f.furnish.value.trim(),dir:normDir(f.dir.value),view:f.view.value.trim(),has_pass:pass,extra:khaiText(dv,kv)};
+    const p={code:where.code,zone:where.zone,tower:where.tower,floor:where.floor,deal:dv,price,area,type,furnish:f.furnish.value.trim(),dir:normDir(f.dir.value),view:f.view.value.trim(),has_pass:pass,phone,zalo,extra:khaiText(dv,kv)};
     const go=d.querySelector("#ownGo");go.disabled=true;go.textContent="Đang gửi…";
     try{
       if(me.demo){window.__ownP=p;toast("Bản xem thử: căn chưa được gửi thật");d.close();return}
@@ -1840,6 +1844,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213z"></script>
+<script type="module" src="lang.js?v=20261213za"></script>
 </body>
 </html>

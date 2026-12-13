@@ -2598,3 +2598,71 @@ begin
   return jsonb_build_object('id', rid, 'dup', dup);
 end $$;
 grant execute on function public.owner_submit_unit(jsonb) to authenticated;
+-- =====================================================================
+-- 63. (13/12/2026 12h41, anh dặn) Khách/Chủ gửi căn có ô SĐT (bắt buộc, sẵn SĐT tài khoản) + có dùng Zalo không.
+--     SĐT này ghi vào chủ nhà của căn (unit_private.owner_phone) và sổ Khách & chủ theo SĐT đó.
+-- =====================================================================
+create or replace function public.lead_touch(p_who text, p_need text, p_source text, p_note text, p_phone text) returns uuid
+language plpgsql security definer set search_path = public as $$
+declare me profiles%rowtype; lid uuid; ph text;
+begin
+  select * into me from profiles where id = auth.uid();
+  ph := coalesce(nullif(trim(p_phone),''), me.phone);
+  if ph is null or length(public.norm_phone(ph)) < 9 then return null; end if;
+  select id into lid from leads where public.norm_phone(phone) = public.norm_phone(ph) limit 1;
+  if lid is null and me.phone is not null then select id into lid from leads where public.norm_phone(phone) = public.norm_phone(me.phone) limit 1; end if;
+  if lid is null then
+    insert into leads(phone, name, who, dept, source, need, status) values (ph, me.full_name, p_who, 'zalo', p_source, p_need, 'moi') returning id into lid;
+  else
+    update leads set phone = ph, need = coalesce(nullif(p_need,''), need), name = coalesce(name, me.full_name), status = case when status in ('khong_nhu_cau','da_chot') then 'moi' else status end where id = lid;
+  end if;
+  insert into lead_msgs(lead_id, dir, channel, body) values (lid, 'in', 'web', left(p_note, 2000));
+  return lid;
+end $$;
+revoke execute on function public.lead_touch(text, text, text, text, text) from public, anon, authenticated;
+create or replace function public.owner_submit_unit(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ph text; zl text; rid uuid; dup boolean := false; ex units%rowtype; me profiles%rowtype; q jsonb; cols text;
+begin
+  if not public.is_owner_acc() then raise exception 'Chỉ tài khoản Chủ nhà dùng được'; end if;
+  select * into me from profiles where id = auth.uid();
+  ph := coalesce(nullif(trim(p->>'phone'),''), me.phone);
+  if ph is null or length(public.norm_phone(ph)) < 9 then raise exception 'Thiếu SĐT liên hệ'; end if;
+  zl := case p->>'zalo' when 'co' then ' (có Zalo)' when 'khong' then ' (KHÔNG dùng Zalo)' else '' end;
+  p := p || jsonb_build_object('extra', concat_ws(E'\n', 'SĐT liên hệ: ' || ph || zl, nullif(p->>'extra','')));
+  perform set_config('q9.auto', '1', true);   -- căn chủ nhà tự gửi: không bị chặn bởi luật người nắm
+  q := jsonb_strip_nulls(jsonb_build_object('code', upper(trim(p->>'code')), 'zone', p->>'zone', 'tower', p->>'tower', 'floor', nullif(p->>'floor','')::int,
+        'type', p->>'type', 'area', nullif(p->>'area','')::numeric, 'dir', nullif(p->>'dir',''), 'view', nullif(p->>'view',''), 'furnish', nullif(p->>'furnish',''),
+        'deal', case when p->>'deal' = 'thue' then 'thue' else 'ban' end, 'price', nullif(p->>'price','')::numeric, 'has_pass', case when (p->>'has_pass')::boolean then true end,
+        'status', 'ok', 'source', 'Chủ nhà gửi trên web', 'posted_at', now(), 'checked_at', now()));
+  if coalesce(q->>'code','') = '' or q->>'zone' is null or q->>'tower' is null or q->>'type' is null or (q->>'area') is null or (q->>'price') is null then
+    raise exception 'Thiếu thông tin căn (mã căn, phân khu, toà, loại, diện tích, giá)'; end if;
+  select * into ex from units where code = q->>'code' and deal = q->>'deal' limit 1;
+  if ex.id is not null and ex.status in ('ok','hold') then
+    -- 13/12 anh dặn: căn đã có trên giỏ vẫn ưu tiên nhận chủ. Giá chủ thấp hơn thì cập nhật; giữ giá tốt nhất trên giỏ.
+    if (q->>'price')::numeric < ex.price then update units set price = (q->>'price')::numeric, posted_at = now(), checked_at = now() where id = ex.id; end if;
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (ex.id, me.full_name, ph, left(p->>'extra', 1500))
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone,
+        note = left(concat_ws(E'\n', nullif(unit_private.note,''), 'Chủ gửi trên web: ' || nullif(p->>'extra','')), 3000);
+    rid := ex.id; dup := true;
+  else
+    perform set_config('q9.force_price', '1', true);
+    select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+      where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+    if ex.id is not null then
+      execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)), holder_id = $3 where id = $2', cols, cols) using q, ex.id, auth.uid();
+      rid := ex.id;
+    else
+      execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+      update units set holder_id = auth.uid(), created_at = coalesce(created_at, now()) where id = rid;
+    end if;
+    perform set_config('q9.force_price', '', true);
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (rid, me.full_name, ph, left('Chủ nhà tự gửi trên web' || coalesce(E'\n' || nullif(p->>'extra',''), ''), 3000))
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone, note = excluded.note;
+  end if;
+  perform public.lead_touch('chu', format('Gửi căn %s %s %s%s', q->>'code', case when q->>'deal'='thue' then 'cho thuê' else 'bán' end, q->>'price', case when dup then ' (căn đã có trên giỏ, chủ tự gửi lại)' else '' end), 'Chủ nhà gửi trên web',
+    format('Chủ nhà gửi căn %s · %s · %s m² · giá %s%s', q->>'code', q->>'type', q->>'area', q->>'price', coalesce(E'\n' || nullif(p->>'extra',''), '')), ph);
+  perform set_config('q9.sys', '1', true); perform public.recompute_tiers(); perform set_config('q9.sys', '', true);
+  return jsonb_build_object('id', rid, 'dup', dup);
+end $$;
+grant execute on function public.owner_submit_unit(jsonb) to authenticated;
