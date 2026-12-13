@@ -256,7 +256,7 @@ export const refLink = id => new URL("login.html", location.href.startsWith("htt
 // Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
 export const refOf = u => u?.ref ? (String(u.ref).startsWith("MT") ? String(u.ref) : "MT" + u.ref) : "";   // 13/12: mã tin riêng mỗi căn (SQL 58)
-export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower + (refOf(u) ? " · " + refOf(u) : "") : u.code;
+export const shownCode = u => HIDE_UNIT_CODE ? "Toà " + u.tower : u.code;
 export function unitLink(u, hide = false) {
   const base = location.href.startsWith("http") ? location.href.split("#")[0].split("?")[0].replace(/[^/]*$/, "") : "https://mtgroupq9.com/";
   // Trang xem căn KHÔNG cần đăng nhập (anh duyệt 2/12): hiện liên hệ của người gửi (s), h=1 thì ẩn mã căn + tầng
@@ -642,7 +642,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213t";
+export const APP_VER = "20261213u";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
