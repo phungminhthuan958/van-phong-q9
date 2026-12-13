@@ -372,9 +372,46 @@ export async function sendToClient(u, contact, toast, pool = []) {
     catch (e) { if (e.name !== "AbortError") nextStep(`📷 Bấm gửi ${files.length} ảnh (bài đã chép sẵn)`, () => navigator.share({ files }).then(() => toast(tip), () => {})); }
     return;
   }
-  const ok = await copyText(text), files = await prepareSend(u);
-  files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
-  toast((ok ? "Đã chép bài" : "Chưa chép được bài") + (files.length ? ` và tải ${files.length} ảnh về máy. Mở Zalo khách, dán bài rồi gửi kèm ảnh.` : ". Dán vào Zalo khách để gửi."));
+  // Máy tính (anh chê 13/12 "bấm gửi tắt rất khó"): không tự tải hàng loạt ảnh nữa, mở 1 khung gọn: bài đã chép + ảnh để kéo/chép vào Zalo, Esc / ✕ / bấm ra ngoài là tắt
+  const ok = await copyText(text);
+  sendPanel(u, text, ok, toast);
+}
+function sendPanel(u, text, ok, toast) {
+  document.getElementById("q9SendDlg")?.remove();
+  const urls = [...new Set((u.photos || []).filter(Boolean))].slice(0, 20);
+  const d = document.createElement("dialog"); d.id = "q9SendDlg";
+  d.style.cssText = "max-width:min(680px,94vw);width:100%;border:1px solid var(--line,#334);border-radius:14px;padding:0;background:var(--panel,#16222a);color:var(--text,#eee)";
+  const e = x => String(x).replace(/[&<>"]/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;" }[c]));
+  d.innerHTML = `<style>#q9SendDlg::backdrop{background:rgba(0,0,0,.55)}#q9SendDlg .sg{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px}#q9SendDlg figure{margin:0;position:relative}#q9SendDlg img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;display:block;cursor:grab}#q9SendDlg figure button{position:absolute;left:4px;bottom:4px;font-size:11px;padding:2px 7px;border-radius:999px;border:none;background:rgba(0,0,0,.7);color:#fff;cursor:pointer}#q9SendDlg .x{background:none;border:none;color:inherit;font-size:22px;cursor:pointer;line-height:1;padding:4px 8px}</style>
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;border-bottom:1px solid var(--line,#334)"><b>📤 Gửi khách · ${e(shownCode(u))}</b><button class="x" type="button" data-x aria-label="Đóng">✕</button></div>
+  <div style="padding:12px 14px;display:grid;gap:10px;max-height:70vh;overflow:auto">
+    <div style="font-size:13.5px">${ok ? "✅ <b>Đã chép bài.</b> Mở Zalo khách → bấm <b>Ctrl + V</b> để dán bài." : "⚠ Chưa chép được bài, bấm <b>📋 Chép bài</b> bên dưới."}</div>
+    ${urls.length ? `<div style="font-size:13px;color:var(--muted,#9aa)">Ảnh: <b>kéo thả</b> ảnh vào khung chat Zalo, hoặc bấm <b>Chép</b> trên ảnh rồi Ctrl + V.</div><div class="sg">${urls.map((x, i) => `<figure><img src="${e(x)}" alt="Ảnh ${i + 1}" draggable="true" loading="lazy"><button type="button" data-ci="${i}">Chép</button></figure>`).join("")}</div>` : `<div style="font-size:13px;color:var(--muted,#9aa)">Căn chưa có ảnh, chỉ cần dán bài.</div>`}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><button class="btn sm" type="button" data-copy>📋 Chép bài</button>${urls.length ? `<button class="btn sm" type="button" data-dl>⬇ Tải ${urls.length} ảnh</button>` : ""}<button class="btn sm primary" type="button" data-x>Xong</button></div>
+  </div>`;
+  document.body.appendChild(d);
+  const close = () => { d.close(); d.remove(); };
+  d.addEventListener("click", async ev => {
+    if (ev.target === d || ev.target.closest("[data-x]")) return close();
+    if (ev.target.closest("[data-copy]")) return toast(await copyText(text) ? "Đã chép bài, dán vào Zalo khách" : "Trình duyệt chặn chép, thử lại");
+    const ci = ev.target.closest("[data-ci]");
+    if (ci) {
+      try {
+        const b = await (await fetch(urls[+ci.dataset.ci])).blob(), bmp = await createImageBitmap(b), c = document.createElement("canvas");
+        c.width = bmp.width; c.height = bmp.height; c.getContext("2d").drawImage(bmp, 0, 0);
+        const png = await new Promise(r => c.toBlob(r, "image/png"));
+        await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
+        ci.textContent = "✓ Đã chép"; toast("Đã chép ảnh, Ctrl + V vào Zalo");
+      } catch { toast("Không chép được ảnh này, kéo thả ảnh vào Zalo nhé"); }
+      return;
+    }
+    if (ev.target.closest("[data-dl]")) {
+      const files = await prepareSend(u);
+      files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
+    }
+  });
+  d.addEventListener("cancel", ev => { ev.preventDefault(); close(); });   // phím Esc
+  d.showModal();
 }
 
 /* ---------- Thanh thả xuống (menu) dùng chung ---------- */
@@ -642,7 +679,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213u";
+export const APP_VER = "20261213v";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
