@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261213zg">
+<link rel="stylesheet" href="app.css?v=20261213zh">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -246,6 +246,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .sheet .priv{border-style:dashed}
 .dealbar{display:flex;gap:8px;flex-wrap:wrap}.dealbar .pvopt{font-size:15px;padding:8px 18px}#dealName{color:var(--muted);font-weight:400}
 .udet{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--muted);margin-top:3px}.udet b{color:var(--text);font-weight:500}
+.khc{display:contents}#khWrap[hidden],#unitForm.nopriv .privf{display:none!important}.nh legend{font-size:14px}.pvsrc.f{display:grid;gap:4px;align-content:start}.pvsrc.f>span{font-size:13px;color:var(--muted)}.pvsrc.f .pvopt{padding:7px 10px;font-size:13px;white-space:nowrap}.pvsrc.f>div{flex-wrap:nowrap!important}
 .khbox{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:8px}.khh{font-size:13px;font-weight:600}.khh .muted{font-weight:400;font-size:12px}
 .sheet .photos-box{border:none;padding:0}
 @media (max-width:640px){
@@ -357,38 +358,29 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       </ol></details>
       <div class="dealbar" role="radiogroup" aria-label="Bán hay cho thuê"><label class="pvopt"><input type="radio" name="dealPick" value="ban" checked> Bán</label><label class="pvopt"><input type="radio" name="dealPick" value="thue"> Cho thuê</label>
         <select id="u_deal" hidden><option value="ban">Bán</option><option value="thue">Cho thuê</option></select></div>
-      <fieldset><legend>1. Căn hộ</legend><div class="g2">
-        <label class="f"><span>Mã căn (TOÀ.TẦNG.CĂN)<b class="rq">*</b></span><input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
-        <label class="f"><span>Loại căn<b class="rq">*</b></span><select id="u_type"></select></label>
-        <label class="f"><span>Diện tích (m²)<b class="rq">*</b></span><input id="u_area" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 47,5"></label>
-        <label class="f"><span>Phân khu<b class="rq">*</b></span><select id="u_zone"></select></label>
-        <label class="f"><span>Toà<b class="rq">*</b></span><select id="u_tower"></select></label>
-        <label class="f"><span>Tầng<b class="rq">*</b></span><input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
-        <label class="f"><span>Hướng ban công<b class="rq">*</b></span><select id="u_dir"></select></label>
-        <label class="f">View<input id="u_view" list="viewList" autocomplete="off" placeholder="Tự ghi: nội khu, sông…"><datalist id="viewList"></datalist></label>
-        <label class="f"><span>Nội thất<b class="rq">*</b></span><input id="u_furnish" list="furnishList" autocomplete="off" placeholder="Full / NTCB / Nhà trống"><datalist id="furnishList"><option value="Bàn giao cơ bản"><option value="Nội thất cơ bản"><option value="Full nội thất"><option value="Nhà trống"></datalist></label>
-      </div></fieldset>
-      <fieldset><legend>2. Giá &amp; khai thác <span id="dealName">căn bán</span></legend><div class="g2">
-        <label class="f"><span><span id="priceLbl">Giá (tỷ)</span><b class="rq">*</b></span><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
-        <label class="tg"><input type="checkbox" id="u_pass"> <span><b>🔑 Có PASS thẻ</b><small>dẫn khách xem dễ</small></span></label>
-        <label class="f">Ghi chú (khách cũng thấy)<input id="u_note" placeholder="VD: dọn vào ngay"></label>
-        <div class="wide khbox" id="khWrap"><div class="khh">📋 Khai thác theo mẫu anh <span class="muted">· Sales, CTV đều xem được (khách không thấy Phí) · không ghi SĐT, tên chủ ở đây</span></div><div class="g2" id="khaiBox"></div></div>
-      </div></fieldset>
-      <fieldset class="priv"><legend>3. 🔒 Nguồn hàng &amp; liên hệ <span id="dealName2" class="muted" style="font-weight:400">· chỉ Admin xem</span></legend>
-        <div class="muted" id="privNote" style="font-size:12px"></div>
-        <div class="g2" id="privGrid">
-          <div class="wide pvsrc" role="radiogroup" aria-label="Nguồn căn">
-            <label class="pvopt"><input type="radio" name="pvType" value="sale" checked> 👤 Sales đăng</label>
-            <label class="pvopt"><input type="radio" name="pvType" value="chu"> 🏠 Chủ nhà</label>
-            <span class="muted" style="font-size:12px">Chủ nhà = hàng của anh, phí sales 50%</span></div>
-          <label class="f"><span id="pvL1">Tên Zalo sales</span><input id="pv_name" placeholder="Tên Zalo"></label>
-          <label class="f"><span id="pvL2">SĐT sales</span><input id="pv_phone" type="tel" inputmode="tel" placeholder="09..."></label>
-          <label class="f">Ghi chú nội bộ<input id="p_note" placeholder="Giá chốt, hoa hồng..."></label>
-          <div class="muted wide" id="pvOther" style="font-size:12px" hidden></div>
-          <div hidden><input id="p_poster_name"><input id="p_poster_phone"><input id="p_owner_name"><input id="p_owner_phone"></div>
-        </div>
-      </fieldset>
-      <fieldset><legend>4. Hình ảnh</legend>
+      <fieldset class="nh"><legend id="nhTitle">🏠 Nhập hàng bán</legend><div class="g2" id="nhGrid">
+        <label class="f" data-o="code"><span>Mã căn<b class="rq">*</b></span><input id="u_code" required autocomplete="off" placeholder="VD: S1.02.17.14"></label>
+        <label class="f" data-o="type"><span>Loại căn<b class="rq">*</b></span><select id="u_type"></select></label>
+        <label class="f" data-o="area"><span>Diện tích (m²)<b class="rq">*</b></span><input id="u_area" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 47,5"></label>
+        <div class="f pvsrc privf" data-o="nguon" role="radiogroup" aria-label="Nguồn hàng" title="Chủ nhà = hàng của anh, phí sales 50%"><span>Nguồn hàng 🔒</span><div style="display:flex;gap:6px;flex-wrap:wrap">
+            <label class="pvopt"><input type="radio" name="pvType" value="sale" checked> 👤 Sales</label>
+            <label class="pvopt"><input type="radio" name="pvType" value="chu"> 🏠 Chủ nhà</label></div></div>
+        <label class="f" data-o="zone"><span>Phân khu<b class="rq">*</b></span><select id="u_zone"></select></label>
+        <label class="f" data-o="tower"><span>Toà<b class="rq">*</b></span><select id="u_tower"></select></label>
+        <label class="f" data-o="floor"><span>Tầng<b class="rq">*</b></span><input id="u_floor" type="text" inputmode="numeric" autocomplete="off"></label>
+        <label class="f" data-o="dir"><span>Hướng<b class="rq">*</b></span><select id="u_dir"></select></label>
+        <label class="f" data-o="view">View<input id="u_view" list="viewList" autocomplete="off" placeholder="Tự ghi: nội khu, sông…"><datalist id="viewList"></datalist></label>
+        <label class="f" data-o="furnish"><span>Nội thất<b class="rq">*</b></span><input id="u_furnish" list="furnishList" autocomplete="off" placeholder="Full / NTCB / Nhà trống"><datalist id="furnishList"><option value="Bàn giao cơ bản"><option value="Nội thất cơ bản"><option value="Full nội thất"><option value="Nhà trống"></datalist></label>
+        <label class="tg" data-o="pass"><input type="checkbox" id="u_pass"> <span><b>🔑 PASS thẻ</b><small>có pass, dẫn khách xem dễ</small></span></label>
+        <div id="khWrap" class="khc"><div id="khaiBox" class="khc"></div></div>
+        <label class="f" data-o="note"><span id="noteLbl">Ghi chú</span><input id="u_note" placeholder="VD: dọn vào ngay"></label>
+        <label class="f" data-o="price"><span><span id="priceLbl">Giá bán (tỷ)</span><b class="rq">*</b></span><input id="u_price" type="text" required inputmode="decimal" autocomplete="off" placeholder="VD: 3,45 hoặc 6,5"></label>
+        <label class="f privf" data-o="phone"><span id="pvL2">SĐT (Zalo) 🔒</span><input id="pv_phone" type="tel" inputmode="tel" placeholder="09..."></label>
+        <label class="f privf" data-o="zname"><span id="pvL1">Tên Zalo 🔒</span><input id="pv_name" placeholder="Tên Zalo"></label>
+        <label class="f privf" data-o="pnote">Ghi chú nội bộ 🔒<input id="p_note" placeholder="Giá chốt, hoa hồng..."></label>
+        <div class="muted wide privf" data-o="pvother" id="pvOther" style="font-size:12px" hidden></div>
+        <div class="muted wide" data-o="privnote" id="privNote" style="font-size:12px"></div>
+        <div class="wide" data-o="photos">
       <div class="photos-box">
         <div class="ph-head"><span class="muted">Khách thấy ảnh này trong giỏ hàng. Ảnh đầu tiên là ảnh bìa.</span></div>
         <div class="ph-grid" id="phGrid"></div>
@@ -402,11 +394,11 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="vidOk">Thêm ảnh đã chọn</button><button class="btn" type="button" id="vidMore">Chụp lại khung khác</button><button class="btn" type="button" id="vidCancel">Bỏ</button></div>
         </div>
       </div>
-      </fieldset>
-      <fieldset><legend>5. Tình trạng</legend><div class="g2">
-        <label class="f">Trạng thái<select id="u_status"><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select></label>
-        <label class="f">Mức giá<select id="u_tier"><option value="">Tự xếp</option><option value="tot">Giá tốt</option><option value="thitruong">Giá thị trường</option><option value="cao">Giá cao</option></select></label>
-        <label class="tg"><input type="checkbox" id="u_hot"> <span><b>★ Giá tốt</b><small>hiện ở Văn phòng 3D</small></span></label>
+        </div>
+        <label class="f" data-o="status">Trạng thái<select id="u_status"><option value="ok">Còn hàng</option><option value="hold">Đang giữ chỗ</option><option value="sold">Đã bán</option><option value="rented">Đã cho thuê</option></select></label>
+        <label class="f" data-o="tier">Mức giá<select id="u_tier"><option value="">Tự xếp</option><option value="tot">Giá tốt</option><option value="thitruong">Giá thị trường</option><option value="cao">Giá cao</option></select></label>
+        <label class="tg" data-o="hot"><input type="checkbox" id="u_hot"> <span><b>★ Giá tốt</b><small>hiện ở Văn phòng 3D</small></span></label>
+        <div hidden id="privGrid" style="display:none!important"></div><div hidden><input id="p_poster_name"><input id="p_poster_phone"><input id="p_owner_name"><input id="p_owner_phone"></div>
       </div></fieldset>
       </div>
       <div class="sh-foot"><button class="btn" type="button" id="cancelForm">Huỷ</button><button class="btn primary" type="submit">Lưu căn</button></div>
@@ -515,9 +507,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { refOf, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zg";
+import { refOf, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zh";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213zg";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213zh";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -773,7 +765,7 @@ setInterval(async () => {   // mỗi phút: cập nhật số phút giữ chỗ,
 const PRIV = {}; const PF = ["poster_name","poster_phone","owner_name","owner_phone","note"];
 /* 13/12: Nội bộ gọn: chọn Sales hoặc Chủ nhà, rồi 1 Zalo + 2 SĐT (ghi vào các ô cũ ẩn) */
 const pvType = () => document.querySelector('input[name=pvType]:checked')?.value || "sale";
-function pvLabels(){ const c = pvType() === "chu"; $("#pvL1").textContent = c ? "Tên Zalo chủ nhà" : "Tên Zalo sales"; $("#pvL2").textContent = c ? "SĐT chủ nhà" : "SĐT sales"; }
+function pvLabels(){ const c = pvType() === "chu"; $("#pvL1").textContent = c ? "Tên Zalo chủ 🔒" : "Tên Zalo sales 🔒"; $("#pvL2").textContent = c ? "SĐT (Zalo) chủ 🔒" : "SĐT (Zalo) sales 🔒"; }
 function pvLoad(){
   const pn=$("#p_poster_name").value, pp=$("#p_poster_phone").value, on=$("#p_owner_name").value, op=$("#p_owner_phone").value;
   const t = (pn||pp) ? "sale" : (on||op) ? "chu" : "sale";
@@ -887,8 +879,16 @@ $("#sugBox").addEventListener("click",async e=>{
   if(b.dataset.sv!==undefined)openView(u);
   else toast(await copyText(postText(u, SHARE_CONTACT, !!HIDE)) ? "Đã chép bài đầy đủ thông tin, dán gửi khách" : "Trình duyệt chặn chép, bạn thử lại");
 });
-const setPriceLbl = () => { const t=$("#u_deal").value==="thue"; $("#priceLbl").textContent = t ? "Giá thuê (triệu/tháng)" : "Giá bán (tỷ)"; $("#dealName").textContent = t ? "căn cho thuê" : "căn bán";
-  const r = document.querySelector(`input[name=dealPick][value=${t?"thue":"ban"}]`); if (r) r.checked = true; };
+/* 13/12 22h anh chốt: 1 khung nhập hàng duy nhất, không chia mục; thứ tự ô theo mẫu anh (thuê / bán khác nhau) */
+const NH_ORDER = {
+  thue: ["code","type","area","nguon","zone","tower","floor","dir","view","furnish","pass","coc","note","price","phi","phone","zname","pnote","pvother","privnote","photos","status","tier","hot"],
+  ban:  ["code","type","area","zone","tower","floor","dir","view","furnish","pass","phaply","vay","hientrang","price","phi","nguon","phone","zname","note","pnote","pvother","privnote","photos","status","tier","hot"] };
+function nhOrder(){ const t = $("#u_deal").value === "thue" ? "thue" : "ban", L = NH_ORDER[t];
+  document.querySelectorAll("#nhGrid [data-o]").forEach(el => el.style.order = (L.indexOf(el.dataset.o) + 1) || 90);
+  document.querySelectorAll("#khaiBox [data-kh]").forEach(i => { const el = i.closest("label"); el.style.order = (L.indexOf(i.dataset.kh) + 1) || 90; }); }
+const setPriceLbl = () => { const t=$("#u_deal").value==="thue"; $("#priceLbl").textContent = t ? "Giá thuê (triệu/tháng)" : "Giá bán (tỷ)"; $("#nhTitle").textContent = t ? "🏠 Nhập hàng cho thuê" : "🏠 Nhập hàng bán";
+  $("#noteLbl").textContent = t ? "Ghi chú" : "Ghi chú (khách thấy)";
+  const r = document.querySelector(`input[name=dealPick][value=${t?"thue":"ban"}]`); if (r) r.checked = true; nhOrder(); };
 document.querySelectorAll("input[name=dealPick]").forEach(r => r.addEventListener("change", () => { $("#u_deal").value = r.value; $("#u_deal").dispatchEvent(new Event("change")); }));
 $("#u_deal").addEventListener("change", setPriceLbl);
 
@@ -1018,7 +1018,7 @@ let editing = null;
 /* 13/12: khai thác căn theo mẫu anh (Bán / Thuê), lưu vào ghi chú nội bộ. Nguồn hàng = ô Sales/Chủ, PASS thẻ = ô 🔑, Ghi chú = ô 3 */
 const KH_SKIP = ["nguon","pass","ghichu"]; let KH_DEAL = "ban";
 const khaiVals = () => Object.fromEntries([...document.querySelectorAll("#khaiBox [data-kh]")].map(i => [i.dataset.kh, i.value]));
-function khaiRender(vals){ $("#khaiBox").innerHTML = khaiFields(KH_DEAL, vals, KH_SKIP, esc); }
+function khaiRender(vals){ $("#khaiBox").innerHTML = khaiFields(KH_DEAL, vals, KH_SKIP, esc).replace(/ wide"/g, '"'); nhOrder(); }
 $("#u_deal").addEventListener("change", () => { const v = khaiVals(), old = KH_DEAL; KH_DEAL = $("#u_deal").value;
   if (!v.phi || v.phi.trim() === FEE_DEFAULT[old]) v.phi = FEE_DEFAULT[KH_DEAL]; khaiRender(v); });
 const F = ["code","deal","zone","tower","type","area","floor","dir","view","price","tier","status","furnish","note"];
@@ -1034,7 +1034,7 @@ function openForm(u){
     khaiRender(u ? { ...kp.vals, ...kd.vals, phi: kd.vals.phi || kp.vals.phi || "" } : { phi: FEE_DEFAULT[dl] }); }
   $("#u_quick").value = ""; $("#quickNote").textContent = ""; 
   $("#u_pass").checked = !!u?.has_pass;
-  const privOk = isAdmin || !u || ownU(u); $("#privGrid").hidden = !privOk; $("#khWrap").hidden = !privOk;
+  const privOk = isAdmin || !u || ownU(u); $("#privGrid").hidden = !privOk; $("#khWrap").hidden = !privOk; $("#unitForm").classList.toggle("nopriv", !privOk);
   $("#privNote").textContent = isAdmin ? "Chỉ Admin xem được. Người khác chỉ thấy \"Liên hệ Admin\"." : (u && !ownU(u) ? "Nguồn căn này chỉ Admin và người nhập căn xem được." : "Chỉ bạn và Admin xem lại được.");
   PHOTOS = [...(u?.photos || [])]; renderPhotos(); $("#vidPick").hidden = true;
   // Căn nhập từ nhóm Zalo có thể ghi loại căn, hướng, view, nội thất khác danh sách sẵn: thêm vào lựa chọn để không bị mất khi sửa

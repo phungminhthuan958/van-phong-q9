@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zg";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zg";
+import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zh";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zh";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -386,42 +386,41 @@ function ownerForm(){
      Thông tin chủ ghi (SĐT, khai thác) chỉ Admin xem được. */
   const dl=(id,a)=>`<datalist id="${id}">${a.map(x=>`<option value="${escH(x)}">`).join("")}</datalist>`;
   const SKIP=["nguon","pass"];
-  const d=dlg("ownDlg",`<form novalidate><h3>📤 Gửi căn lên Giỏ hàng <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
-  <p class="hint">Căn bạn gửi lên Giỏ hàng ngay. Ô có dấu * cần ghi, còn lại bạn tự ghi hoặc chọn gợi ý.</p>
+  /* 13/12 22h anh chốt: 1 khung nhập hàng duy nhất (không chia mục), thứ tự ô theo mẫu anh */
+  const ORD={thue:["code","type","area","zonev","dir","view","furnish","pass","coc","ghichu","price","phi","phone","zname"],
+             ban:["code","type","area","zonev","dir","view","furnish","pass","phaply","vay","hientrang","price","phi","phone","zname"]};
+  const F0={
+    code:()=>`<label>Mã căn *<input name="code" placeholder="VD: S1.02.18.05" autocomplete="off"></label>`,
+    type:()=>`<label>Loại căn *<input name="type" list="olType" autocomplete="off" placeholder="VD: 2PN">${dl("olType",TYPES.map(t=>t.n))}</label>`,
+    area:()=>`<label>Diện tích (m²) *<input name="area" inputmode="decimal" placeholder="VD: 59"></label>`,
+    zonev:()=>`<label>Phân khu<input name="zonev" readonly placeholder="Tự điền theo mã căn"></label>`,
+    dir:()=>`<label>Hướng<input name="dir" list="olDir" autocomplete="off" placeholder="VD: Đông Nam">${dl("olDir",DIRS)}</label>`,
+    view:()=>`<label>View<input name="view" list="olView" autocomplete="off" placeholder="VD: Nội khu">${dl("olView",VIEWS)}</label>`,
+    furnish:()=>`<label>Nội thất<input name="furnish" list="olFurn" autocomplete="off" placeholder="VD: Full nội thất">${dl("olFurn",Object.values(KIND_LABEL))}</label>`,
+    pass:()=>`<label class="tgl"><input type="checkbox" name="pass"> 🔑 PASS thẻ</label>`,
+    price:dv=>`<label>${dv==="thue"?"Giá thuê (triệu/tháng) *":"Giá bán (tỷ) *"}<input name="price" inputmode="decimal" placeholder="${dv==="thue"?"VD: 7.5":"VD: 3.2"}"></label>`,
+    phone:()=>`<label>SĐT (Zalo) * 🔒<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09..."></label>`,
+    zname:()=>`<label>Tên Zalo 🔒<input name="zname" autocomplete="off" placeholder="Tên hiện trên Zalo"></label>`};
+  const body=dv=>ORD[dv].map(k=>F0[k]?F0[k](dv):khaiFields(dv,{},KHAI[dv].map(x=>x[0]).filter(x=>x!==k),escH).replace(/class="f khf( wide)?"/,'class="khf"')).join("");
+  const d=dlg("ownDlg",`<form novalidate><h3 id="ownTitle">📤 Gửi căn bán <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
+  <p class="hint">Căn bạn gửi lên Giỏ hàng ngay. Ô có dấu * cần ghi, còn lại bạn tự ghi hoặc chọn gợi ý. Ô 🔒 chỉ Admin xem.</p>
   <div class="ownDeal" role="radiogroup"><label><input type="radio" name="deal" value="ban" checked> Bán</label><label><input type="radio" name="deal" value="thue"> Cho thuê</label></div>
-  <fieldset><legend>1. Căn hộ</legend><div class="g3">
-    <label>Mã căn *<input name="code" placeholder="VD: S1.02.18.05" autocomplete="off"></label>
-    <label>Loại căn *<input name="type" list="olType" autocomplete="off" placeholder="VD: 2PN">${dl("olType",TYPES.map(t=>t.n))}</label>
-    <label>Diện tích (m²) *<input name="area" inputmode="decimal" placeholder="VD: 59"></label>
-    <label class="wide">Phân khu · Toà · Tầng<input name="zonev" readonly placeholder="Tự điền theo mã căn"></label>
-    <label>Hướng ban công<input name="dir" list="olDir" autocomplete="off" placeholder="VD: Đông Nam">${dl("olDir",DIRS)}</label>
-    <label>View<input name="view" list="olView" autocomplete="off" placeholder="VD: Nội khu">${dl("olView",VIEWS)}</label>
-    <label>Nội thất<input name="furnish" list="olFurn" autocomplete="off" placeholder="VD: Full nội thất">${dl("olFurn",Object.values(KIND_LABEL))}</label>
-  </div></fieldset>
-  <fieldset><legend>2. Giá &amp; khai thác <span id="ownDealName">căn bán</span></legend><div class="g3">
-    <label><span id="ownPriceL">Giá bán (tỷ) *</span><input name="price" inputmode="decimal" placeholder="VD: 3.2"></label>
-    <label class="tgl"><input type="checkbox" name="pass"> 🔑 Có PASS thẻ</label>
-    <div class="g3 wide" id="ownKh"></div>
-  </div></fieldset>
-  <fieldset><legend>3. 🔒 Liên hệ <span class="lgm">· chỉ Admin xem được</span></legend><div class="g3">
-    <label>SĐT (Zalo) *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09..."></label>
-    <label>Tên Zalo<input name="zname" autocomplete="off" placeholder="Tên hiện trên Zalo"></label>
-  </div></fieldset>
-  <fieldset><legend>4. Hình ảnh</legend>
-    <label>Ảnh căn (nên 5–15 ảnh: phòng khách, bếp, phòng ngủ, WC, view)<input type="file" name="ph" accept="image/*" multiple></label>
-    <p class="hint">Không gửi ảnh sổ, giấy tờ, ảnh chụp màn hình hay ảnh có số điện thoại.</p>
-    <div class="phs" id="ownPh"></div></fieldset>
+  <div class="g3" id="ownBody"></div>
+  <label>Ảnh căn (nên 5–15 ảnh: phòng khách, bếp, phòng ngủ, WC, view)<input type="file" name="ph" accept="image/*" multiple></label>
+  <p class="hint">Không gửi ảnh sổ, giấy tờ, ảnh chụp màn hình hay ảnh có số điện thoại.</p>
+  <div class="phs" id="ownPh"></div>
   <p class="err" id="ownErr" hidden></p>
   <div class="row"><button type="submit" class="btn primary" id="ownGo">Gửi căn</button></div></form>`);
-  const f=d.querySelector("form"),files=[],ob=d.querySelector("#ownKh");let where=null,KD="ban";
+  const f=d.querySelector("form"),files=[],ob=d.querySelector("#ownBody");let where=null,KD="ban";
   const deal=()=>f.querySelector("input[name=deal]:checked").value;
   const kvals=()=>Object.fromEntries([...ob.querySelectorAll("[data-kh]")].map(i=>[i.dataset.kh,i.value]));
   const setWhere=()=>{where=parseCode(f.code.value);f.zonev.value=where?`${zoneOf(where.zone).name} · Toà ${where.tower} · Tầng ${where.floor}`:(f.code.value.trim()?"Chưa hiểu mã căn, ghi dạng Toà.Tầng.Căn":"")};
-  const draw=first=>{const v=first?{phi:FEE_DEFAULT.ban}:kvals(),old=KD;KD=deal();if(!v.phi||v.phi.trim()===FEE_DEFAULT[old])v.phi=FEE_DEFAULT[KD];
-    ob.innerHTML=khaiFields(KD,v,SKIP,escH).replace(/class="f khf/g,'class="khf');const t=KD==="thue";
-    d.querySelector("#ownPriceL").textContent=t?"Giá thuê (triệu/tháng) *":"Giá bán (tỷ) *";f.price.placeholder=t?"VD: 7.5":"VD: 3.2";d.querySelector("#ownDealName").textContent=t?"căn cho thuê":"căn bán"};
-  f.code.oninput=setWhere;f.type.onchange=()=>{f.type.value=normType(f.type.value);const t=TYPES.find(x=>x.n===f.type.value);if(t&&!f.area.value)f.area.placeholder=`VD: ${t.a[0]}`};f.dir.onchange=()=>{f.dir.value=normDir(f.dir.value)};
-  f.querySelectorAll("input[name=deal]").forEach(r=>r.onchange=()=>draw());draw(true);f.phone.value=me.phone||"";
+  const draw=first=>{const keep={},old=KD;ob.querySelectorAll("input[name]").forEach(i=>keep[i.name]=i.type==="checkbox"?i.checked:i.value);KD=deal();
+    ob.innerHTML=body(KD);ob.querySelectorAll("input[name]").forEach(i=>{const v=keep[i.name];if(v==null)return;if(i.type==="checkbox")i.checked=v;else i.value=v});
+    const ph=keep.kh_phi;f.kh_phi.value=!first&&ph&&ph.trim()!==FEE_DEFAULT[old]?ph:FEE_DEFAULT[KD];if(first)f.phone.value=me.phone||"";
+    d.querySelector("#ownTitle").firstChild.textContent=KD==="thue"?"📤 Gửi căn cho thuê ":"📤 Gửi căn bán ";
+    f.code.oninput=setWhere;setWhere();f.type.onchange=()=>{f.type.value=normType(f.type.value);const t=TYPES.find(x=>x.n===f.type.value);if(t&&!f.area.value)f.area.placeholder=`VD: ${t.a[0]}`};f.dir.onchange=()=>{f.dir.value=normDir(f.dir.value)}};
+  f.querySelectorAll("input[name=deal]").forEach(r=>r.onchange=()=>draw());draw(true);
   f.ph.onchange=()=>{for(const x of f.ph.files)if(files.length<20)files.push(x);f.ph.value="";d.querySelector("#ownPh").innerHTML=files.map(x=>`<img src="${URL.createObjectURL(x)}" alt="">`).join("")};
   f.onsubmit=async e=>{e.preventDefault();const err=d.querySelector("#ownErr"),bad=m=>{err.textContent=m;err.hidden=false};err.hidden=true;
     const num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""),dv=deal();
@@ -1857,6 +1856,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213zg"></script>
+<script type="module" src="lang.js?v=20261213zh"></script>
 </body>
 </html>
