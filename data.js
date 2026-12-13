@@ -98,7 +98,7 @@ export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;",
 // Phòng ban & vị trí. Anh sửa tên vị trí / nhiệm vụ tại đây.
 export const DEPTS = [
   {id:"nguon",name:"Nguồn hàng",sign:"NGUỒN HÀNG",tag:"Nhập hàng · Soát kho",color:0xe0a33a,pos:[-9.5,4.6],size:[6,5.2],
-   desc:"Phòng riêng (anh duyệt 13/12, chuyển từ Zalo sang): mỗi sáng nhập đủ căn mới từ 3 nhóm An Tín Gia kèm ảnh đã chỉnh Gemini, gỡ ngay căn hết; trưa soát kho để web luôn đủ thông tin, chỉ có hàng còn.",
+   desc:"Phòng riêng (anh duyệt 13/12, chuyển từ Zalo sang): 12:10 soát kho (nhập luôn tin đêm và sáng, bổ sung thông tin, gỡ căn hết); 21:10–22:10 lượt nhập hàng cuối ngày từ 3 nhóm An Tín Gia kèm ảnh Gemini. Web luôn đủ thông tin, chỉ có hàng còn.",
    roles:[{t:"Nhập hàng 3 nhóm An Tín Gia",at:["21:10"],dur:60,kind:"table",steps:["Đọc 3 nhóm An Tín Gia","Nhập căn mới kèm ảnh","Gỡ căn hết / bán / cho thuê","Xếp lại Giá tốt"],d:"21:10–22:10 lượt cuối ngày: nhập căn mới (đủ mã, ảnh, người đăng), gỡ ngay căn hết / đã bán / đã cho thuê, xếp lại Giá tốt."},
           {t:"Chỉnh ảnh căn (Gemini)",at:["21:10"],dur:60,kind:"editor",steps:["Lọc ảnh nhạy cảm","Gemini chỉnh sáng, thẳng, nét, gọn","Thay ảnh trên web"],d:"Làm trong lượt nhập hàng 21:10: lọc ảnh sổ/bảng giá/giấy tờ, Gemini chỉnh sáng, thẳng, nét, phòng bừa thì dọn gọn; giữ kết cấu, không thêm đồ."},
           {t:"Soát kho hàng trên web",at:["12:10"],dur:50,kind:"table",steps:["Bổ sung ảnh, diện tích, giá còn thiếu","Gỡ căn đã hết","Đánh dấu căn tới hạn hỏi còn/hết","Báo Zalo hỏi lại chủ"],d:"12:10: nhập luôn tin đêm và sáng; bổ sung ảnh / diện tích / giá cho căn còn thiếu, gỡ căn hết, đánh dấu căn tới hạn để Zalo hỏi còn/hết."}]},
@@ -639,7 +639,7 @@ function needText(f){
 }
 
 /* Tự tải lại khi web có bản mới (điện thoại hay giữ trang cũ vài chục phút) */
-export const APP_VER = "20261213o";
+export const APP_VER = "20261213p";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
