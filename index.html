@@ -227,6 +227,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 @media (max-width:860px){select,input{font-size:16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 .fee{display:inline-block;margin-top:4px;padding:3px 10px;border-radius:10px;background:#d9a85b;color:#1a1305;font-size:13px;font-weight:800;white-space:nowrap;box-shadow:0 0 0 1px rgba(217,168,91,.5),0 2px 8px rgba(217,168,91,.25)}.fee::before{content:"💰 "}.fee.hi{background:#3fbf7f;color:#04140b;box-shadow:0 0 0 1px rgba(63,191,127,.5),0 2px 8px rgba(63,191,127,.25)}
+#roleNote.kslim{padding:6px;background:none;border:none}
+#roleNote.kslim .kref{font-size:12px;color:var(--muted,#9aa);margin:0 2px 4px}
+#roleNote.kslim .kbar{display:flex;gap:6px}
+#roleNote.kslim .kbar .btn{flex:1 1 0;justify-content:center;white-space:nowrap;padding:5px 6px;font-size:12.5px;min-width:0}
 </style>
 </head>
 <body>
@@ -289,8 +293,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213r";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213r";
+import { ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213s";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213s";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -439,7 +443,7 @@ async function loadNeed(){
     $("#needSee").onclick=()=>{state.need=true;showTab("cart");render();$("#list").scrollTop=0};sb.rpc("client_need_seen").then(()=>{},()=>{})}
 }
 { const rn=$("#roleNote");
-  if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`Sales đang làm việc với bạn: ${escH(me.sales_ref)}<br>`:"")+`Chưa thấy căn ưng ý? <button type="button" class="btn sm primary" id="needBtn">🔔 Báo tôi khi có căn hợp</button><br>Có căn bán / cho thuê? <button type="button" class="btn sm primary" id="sendUnitBtn">📤 Gửi căn lên Giỏ hàng</button> <button type="button" class="btn sm" id="myUnitsBtn">🏠 Căn tôi đã gửi</button>`;rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm());$("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
+  if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`<div class="kref">Sales của bạn: ${escH(me.sales_ref)}</div>`:"")+`<div class="kbar"><button type="button" class="btn sm" id="needBtn" title="Báo tôi khi có căn hợp nhu cầu">🔔 Báo căn hợp</button><button type="button" class="btn sm" id="sendUnitBtn" title="Có căn bán / cho thuê? Gửi lên Giỏ hàng">📤 Gửi căn</button><button type="button" class="btn sm" id="myUnitsBtn" title="Căn tôi đã gửi">🏠 Căn đã gửi</button></div>`;rn.classList.add("kslim");rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm());$("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
   else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): 1 trang chính duy nhất.
    Admin/Sales/CTV/nhân viên: trang chính là Giỏ hàng (app.html), ở đây chỉ còn Văn phòng 3D + Phòng ban.
@@ -1790,6 +1794,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213r"></script>
+<script type="module" src="lang.js?v=20261213s"></script>
 </body>
 </html>
