@@ -712,12 +712,9 @@ function needText(f){
 export const FEE_DEFAULT = { ban: "2%", thue: "HĐ 1 năm phí 1 tháng, trên 1 năm phí 1.5 tháng" };
 export const KHAI = {
   ban: [
-    ["xem", "Xem nhà", ["Báo trước 1 ngày", "Liên hệ chủ hẹn giờ", "Có pass, xem tự do"]],
-    ["phaply", "Pháp lý", ["Đã có sổ hồng", "HĐMB, chờ ra sổ"]],
+    ["phaply", "Pháp lý", ["Đã có sổ hồng", "HĐMB, chờ ra sổ", "Giá bao thuế phí", "Bao ra sổ"]],
     ["vay", "Vay", ["Không vay", "Đang vay ngân hàng", "Còn dư nợ"]],
     ["hientrang", "Hiện trạng", ["Nhà trống", "Đang cho thuê", "Chủ đang ở"]],
-    ["baothue", "Giá có bao thuế phí", ["Bao thuế phí", "Chưa bao thuế phí", "Mỗi bên chịu phần mình"]],
-    ["baoso", "Bao sổ luôn không", ["Bao ra sổ", "Không bao sổ"]],
     ["phi", "Phí", ["2%"]],
   ],
   thue: [
@@ -728,7 +725,7 @@ export const KHAI = {
     ["phi", "Phí", [FEE_DEFAULT.thue, "HĐ 6 tháng phí 50%"]],
   ],
 };
-const KHAI_LBL = Object.fromEntries([...KHAI.ban, ...KHAI.thue].map(([k, l]) => [deaccent(l), k]));
+const KHAI_LBL = Object.fromEntries([...KHAI.ban, ...KHAI.thue].map(([k, l]) => [deaccent(l), k]));   // 13/12 16h40 anh bỏ Xem nhà / bao thuế phí / bao sổ ở mẫu bán (dòng cũ vẫn giữ ở ghi chú)
 export function khaiText(deal, vals) {
   const out = [];
   for (const [k, l] of KHAI[deal] || []) { const v = String(vals[k] ?? "").trim(); if (v) out.push(`${l}: ${v}`); }
@@ -737,10 +734,11 @@ export function khaiText(deal, vals) {
   return out.join("\n");
 }
 // Phần khai thác công khai (mọi người xem, anh dặn 13/12 16h): không có Phí. Phí riêng ở ghi chú nội bộ.
-export const khaiPub = (deal, vals) => khaiText(deal, { ...vals, phi: "" });
-export const khaiFee = (deal, phi) => khaiText(deal, { phi });
+// 13/12 16h40 anh chốt: Phí nằm chung phần khai thác (Admin/Sales/CTV/nhân viên xem), Khách/Chủ + trang công khai không thấy (SQL 65 lọc).
+export const khaiPub = (deal, vals) => khaiText(deal, vals).split("\n").filter(x => !/^⚠/.test(x)).join("\n");
+export const khaiFee = (deal, phi) => khaiText(deal, { phi }).split("\n").filter(x => /^⚠/.test(x)).join("\n");
 export const detailsText = u => String(u?.details || "").split("\n").map(x => x.trim()).filter(x => x && !/^(phí|phi)\s*:/i.test(x) && !/^SĐT/i.test(x)).map(x => "📋 " + x).join("\n");
-export const detailsHtml = (u, e = esc) => { const L = String(u?.details || "").split("\n").map(x => x.trim()).filter(x => x && !/^(phí|phi)\s*:/i.test(x) && !/^SĐT/i.test(x));
+export const detailsHtml = (u, e = esc, fee = false) => { const L = String(u?.details || "").split("\n").map(x => x.trim()).filter(x => x && (fee || !/^(phí|phi)\s*:/i.test(x)) && !/^SĐT/i.test(x));
   return L.length ? `<div class="udet">${L.map(x => { const i = x.indexOf(":"); return i > 0 ? `<span><b>${e(x.slice(0, i))}:</b> ${e(x.slice(i + 1).trim())}</span>` : `<span>${e(x)}</span>`; }).join("")}</div>` : ""; };
 export function khaiParse(note, deal, skip = []) {
   const vals = {}, rest = [], ok = (KHAI[deal] || []).map(x => x[0]).filter(k => !skip.includes(k));
@@ -760,7 +758,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261213zf";
+export const APP_VER = "20261213zg";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

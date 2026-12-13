@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zf";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zf";
+import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zg";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zg";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -404,8 +404,8 @@ function ownerForm(){
     <div class="g3 wide" id="ownKh"></div>
   </div></fieldset>
   <fieldset><legend>3. 🔒 Liên hệ <span class="lgm">· chỉ Admin xem được</span></legend><div class="g3">
-    <label>SĐT liên hệ *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09..."></label>
-    <label>SĐT có dùng Zalo không?<input name="zalo" list="olZalo" autocomplete="off" placeholder="VD: có Zalo">${dl("olZalo",["Có dùng Zalo","Không dùng Zalo"])}</label>
+    <label>SĐT (Zalo) *<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09..."></label>
+    <label>Tên Zalo<input name="zname" autocomplete="off" placeholder="Tên hiện trên Zalo"></label>
   </div></fieldset>
   <fieldset><legend>4. Hình ảnh</legend>
     <label>Ảnh căn (nên 5–15 ảnh: phòng khách, bếp, phòng ngủ, WC, view)<input type="file" name="ph" accept="image/*" multiple></label>
@@ -426,13 +426,13 @@ function ownerForm(){
   f.onsubmit=async e=>{e.preventDefault();const err=d.querySelector("#ownErr"),bad=m=>{err.textContent=m;err.hidden=false};err.hidden=true;
     const num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""),dv=deal();
     const phone=f.phone.value.replace(/[^\d+]/g,"");if(phone.replace(/\D/g,"").length<9){f.phone.focus();return bad("Bạn ghi số điện thoại giúp để Admin liên hệ nhé")}
-    const zv=deaccent(f.zalo.value),zalo=/khong/.test(zv)?"khong":/co|zalo/.test(zv)?"co":"";
+    const zalo="co",zname=f.zname.value.trim();
     if(!where)return bad("Mã căn chưa đúng. Ghi theo dạng Toà.Tầng.Căn, VD S1.02.18.05");
     const price=num(f.price.value),area=num(f.area.value),type=normType(f.type.value);
     if(!type)return bad("Bạn ghi loại căn giúp nhé (VD 2PN)");if(!(area>10))return bad("Bạn ghi diện tích giúp nhé");if(!(price>0))return bad("Bạn ghi giá giúp nhé");
     if(dv==="ban"&&price>100)return bad("Giá bán ghi theo tỷ, VD 3.2");if(dv==="thue"&&price>200)return bad("Giá thuê ghi theo triệu/tháng, VD 7.5");
     const kv=kvals();if(f.pass.checked&&dv==="thue")kv.pass="Có pass thẻ";const pass=f.pass.checked;
-    const p={code:where.code,zone:where.zone,tower:where.tower,floor:where.floor,deal:dv,price,area,type,furnish:f.furnish.value.trim(),dir:normDir(f.dir.value),view:f.view.value.trim(),has_pass:pass,phone,zalo,details:khaiPub(dv,kv),extra:khaiFee(dv,kv.phi)};
+    const p={code:where.code,zone:where.zone,tower:where.tower,floor:where.floor,deal:dv,price,area,type,furnish:f.furnish.value.trim(),dir:normDir(f.dir.value),view:f.view.value.trim(),has_pass:pass,phone,zalo,details:khaiPub(dv,kv),extra:[zname?"Tên Zalo: "+zname:"",khaiFee(dv,kv.phi)].filter(Boolean).join("\n")};
     const go=d.querySelector("#ownGo");go.disabled=true;go.textContent="Đang gửi…";
     try{
       if(me.demo){window.__ownP=p;toast("Bản xem thử: căn chưa được gửi thật");d.close();return}
@@ -595,7 +595,7 @@ function cardHtml(u,sg){return `
         <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor}</b></div>
         ${u.dir||u.view?`<div class="u-line">${u.dir?`BC <b>${u.dir}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${escA(u.view)}</b>`:""}</div>`:""}
         ${u.furnish?`<div class="u-line">🛋 ${escA(u.furnish)}</div>`:""}
-        ${detailsHtml(u,escA)}
+        ${detailsHtml(u,escA,STAFF)}
       </div></div>
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
       <div class="u-act">
@@ -1857,6 +1857,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261213zf"></script>
+<script type="module" src="lang.js?v=20261213zg"></script>
 </body>
 </html>

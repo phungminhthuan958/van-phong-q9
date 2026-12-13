@@ -2728,3 +2728,21 @@ do $$ declare src text; begin
   end if;
 end $$;
 select 'ok 64' || case when position('details' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then ' pu' else ' NO-pu' end;
+-- =====================================================================
+-- 65. (13/12/2026 16h40, anh chốt quyền xem) Phí nằm trong phần khai thác (units.details): Admin, Sales, CTV, nhân viên xem được;
+--     Khách/Chủ và trang công khai KHÔNG thấy dòng Phí. Thông tin liên hệ vẫn chỉ Admin; mã căn ẩn với CTV/khách như cũ.
+-- =====================================================================
+create or replace function public.units_for_ctv() returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select to_jsonb(u) - 'updated_by' || jsonb_build_object('code', 'Toà ' || u.tower || ' · MT' || u.ref,
+    'details', case when public.is_owner_acc() then nullif(trim(both E'\n' from regexp_replace(coalesce(u.details,''), '(^|\n)Phí:[^\n]*', '', 'g')), '') else u.details end)
+  from units u where public.is_approved() and (not u.pending or u.holder_id = auth.uid()) order by u.price
+$$;
+do $$ declare src text; begin
+  src := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  if position('regexp_replace(coalesce(u.details' in src) = 0 then
+    src := replace(src, '''details'', u.details,', '''details'', nullif(trim(both E''\n'' from regexp_replace(coalesce(u.details,''''), ''(^|\n)Phí:[^\n]*'', '''', ''g'')), ''''),');
+    execute src;
+  end if;
+end $$;
+select 'ok 65' || case when position('regexp_replace(coalesce(u.details' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then ' pu' else ' NO-pu' end;
