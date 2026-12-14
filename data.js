@@ -789,7 +789,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261214c";
+export const APP_VER = "20261214d";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
@@ -804,12 +804,12 @@ if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
    Chưa có khoá AI (NO_KEY) hoặc lỗi mạng thì trả null để web dùng ✨ Gợi ý chạy sẵn. */
 let AI_OFF = false; const AI_HIST = [];
 export const aiReady = () => !AI_OFF;
-export async function askAI(sb, q, units, { codeOf = u => u.code, who = "" } = {}) {
+export async function askAI(sb, q, units, { codeOf = u => u.code, who = "", extra = null } = {}) {
   if (AI_OFF || !sb?.functions) return null;
   const rows = units.filter(u => !u.pending).map(u => ({ id: u.id, ma: codeOf(u), mt: refOf(u), deal: u.deal === "thue" ? "thuê" : "bán",
     loai: u.type, dt: u.area, gia: u.price, khu: zoneOf(u.zone)?.name || u.zone || "", toa: u.tower || "", tang: u.floor ?? "", huong: u.dir || "", view: u.view || "",
     noithat: u.furnish || "", pass: u.has_pass ? "có pass" : "", tt: u.status || "ok", giatot: u.hot ? "★" : "",
-    khai: String(u.details || "").replace(/^(SĐT|Tên Zalo)[^\n]*$/gim, "").replace(/\n+/g, "; ").trim() }));
+    khai: String(u.details || "").replace(/^(SĐT|Tên Zalo)[^\n]*$/gim, "").replace(/\n+/g, "; ").trim(), ...(extra ? extra(u) : {}) }));
   try {
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { q, units: rows, who, history: AI_HIST.slice(-4) } });
     if (error || !data) { AI_OFF = true; return null; }

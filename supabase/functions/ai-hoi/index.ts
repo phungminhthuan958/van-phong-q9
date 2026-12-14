@@ -13,7 +13,9 @@ CHỈ dùng danh sách căn được gửi kèm, KHÔNG bịa căn, giá, thông
 Không tự nêu SĐT hay tên chủ nhà nếu danh sách không có. Không hứa giá, không nhận cọc, không hứa dẫn đi xem.
 KHÔNG mở đầu bằng "Dạ em chào", không chào hỏi, không giới thiệu bản thân: vào thẳng câu trả lời. Cấm dùng "bạn", "mình", "anh/chị".
 Người hỏi thường là Admin/Sales/CTV đang tìm căn cho khách: trả lời như đồng nghiệp, nêu mã căn (cột ma) hoặc mã tin (cột mt), giá, điểm hợp nhu cầu, mỗi căn 1 dòng.
-Trả về DUY NHẤT JSON: {"answer":"câu trả lời (tối đa 6 câu, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất, tối đa 8"]}`;
+Admin có thêm cột nguon (Sale tên Zalo / Chủ nhà / Hàng anh), nhom (nhóm Zalo lấy tin), sdt_nguon (có/THIẾU), zalo, thieu (ảnh, SĐT nguồn, khai thác). Hỏi kiểu "căn nào thiếu SĐT", "căn của Mai Bắc", "lọc căn thiếu ảnh" thì LỌC đúng theo các cột này, nêu tổng số và liệt kê.
+Hỏi để tìm căn cho khách: tối đa 8 id. Hỏi để LỌC / liệt kê / đếm: trả tối đa 40 id, answer ghi tổng số và nhóm gọn (vd theo người đăng).
+Trả về DUY NHẤT JSON: {"answer":"câu trả lời (gọn, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất"]}`;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
 const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"].filter(Boolean) as string[];
@@ -72,6 +74,6 @@ Deno.serve(async (req) => {
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
       out = { answer: m ? m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"') : raw.slice(0, 1500), ids }; }
     const ok = new Set(units.map((u: { id?: string }) => String(u.id)));
-    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 8), by: gk ? "gemini" : "claude" });
+    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude" });
   } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 300) }, 200); }
 });
