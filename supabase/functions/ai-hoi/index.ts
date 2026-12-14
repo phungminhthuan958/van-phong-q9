@@ -35,6 +35,12 @@ Deno.serve(async (req) => {
   try {
     const gk = Deno.env.get("GEMINI_API_KEY"), ck = Deno.env.get("ANTHROPIC_API_KEY");
     if (!gk && !ck) return J({ error: "NO_KEY" });
+    // Chỉ tài khoản đã đăng nhập + đã duyệt mới hỏi được (khoá anon công khai không đủ), giữ lượt miễn phí cho anh
+    const SU = Deno.env.get("SUPABASE_URL"), AK = Deno.env.get("SUPABASE_ANON_KEY") || "", auth = req.headers.get("Authorization") || "";
+    const ur = await fetch(`${SU}/auth/v1/user`, { headers: { Authorization: auth, apikey: AK } });
+    const usr = ur.ok ? await ur.json() : null; if (!usr?.id) return J({ error: "LOGIN" }, 401);
+    const pr = await fetch(`${SU}/rest/v1/profiles?id=eq.${usr.id}&select=status`, { headers: { Authorization: auth, apikey: AK } });
+    const prof = pr.ok ? (await pr.json())[0] : null; if (prof?.status !== "approved") return J({ error: "LOGIN" }, 403);
     const b = await req.json();
     const q = String(b?.q || "").slice(0, 600).trim(); if (!q) return J({ error: "EMPTY" });
     const units = Array.isArray(b?.units) ? b.units.slice(0, 600) : [];
