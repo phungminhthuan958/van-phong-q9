@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261214f";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261214f";
+import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261214g";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261214g";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -591,7 +591,7 @@ function cardHtml(u,sg){return `
       <div class="u-body">${photoSide(u)}<div class="u-info">
         <div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div>
         <div class="u-price">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div>
-        <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m² · Tầng <b>${u.floor}</b></div>
+        <div class="u-line"><b>${u.type}</b> · <b>${u.area}</b> m²${u.floor!=null?` · Tầng <b>${u.floor}</b>`:""}</div>
         ${u.dir||u.view?`<div class="u-line">${u.dir?`BC <b>${u.dir}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${escA(u.view)}</b>`:""}</div>`:""}
         ${u.furnish?`<div class="u-line">🛋 ${escA(u.furnish)}</div>`:""}
         ${detailsHtml(u,escA,STAFF)}
@@ -1066,7 +1066,7 @@ function showUnit(u){
   floorRing.position.set(g.position.x,y,g.position.z);floorRing.rotation.y=g.rotation.y;floorRing.visible=true;
   const top=g.userData.H+TOP+.25-y;beam.scale.y=top;beam.position.y=top/2;
   if(markLabel)mark.remove(markLabel);
-  markLabel=label(`${u.code} · Tầng ${u.floor} · Hướng ${u.dir}`,"#ffc861");markLabel.position.y=top+.05;markLabel.scale.multiplyScalar(.42);mark.add(markLabel);
+  markLabel=label(`${u.code}${u.floor!=null?" · Tầng "+u.floor:""}${u.dir?" · Hướng "+u.dir:""}`,"#ffc861");markLabel.position.y=top+.05;markLabel.scale.multiplyScalar(.42);mark.add(markLabel);
   const midY=TOP+g.userData.H*.55,Hh=g.userData.H,dist=Hh*1.2+(camera.aspect<1.1?1.3:.9),cam=p.clone().add(v.clone().multiplyScalar(dist));cam.y=TOP+Hh+.9;
   goView(null,[cam.x,cam.y,cam.z],[p.x,(y+TOP+Hh)/2+.15,p.z]);
   document.querySelector(`[data-code="${CSS.escape(u.code)}"]`)?.scrollIntoView({block:"nearest",behavior:reduce?"auto":"smooth"});
@@ -1870,6 +1870,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261214f"></script>
+<script type="module" src="lang.js?v=20261214g"></script>
 </body>
 </html>

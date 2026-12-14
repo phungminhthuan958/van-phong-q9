@@ -2805,3 +2805,60 @@ begin
 end $$;
 grant execute on function public.week_report(int) to authenticated;
 select 'ok 66 ' || public.unit_due_days('thue','tot') || '/' || public.unit_due_days('ban','cao') as ket_qua;
+
+-- ============ 67. (14/12/2026 12h, anh dặn) CTV + Khách/Chủ TUYỆT ĐỐI không thấy mã căn, tầng, liên hệ ============
+-- Máy chủ chỉ gửi xuống những ô được xem; chữ tự do (khai thác, ghi chú, nội thất, view) được che mã căn, số tầng, SĐT.
+create or replace function public.mask_unit_text(t text, c text) returns text language sql immutable as $$
+  select case when t is null or t = '' then t else
+    regexp_replace(regexp_replace(regexp_replace(regexp_replace(regexp_replace(t,
+      '\m[A-Za-z]{1,3}[0-9]{0,2}([.\-/][0-9]{1,3}){2,3}\M', '***', 'g'),            -- mã căn dạng S10.05.05.04, A.20.13, GH6.13.12
+      '\m[A-Za-z]{1,3}[0-9]{5,8}\M', '***', 'g'),                                     -- mã căn viết liền S2012403
+      '([Tt][ẦầAa][Nn][Gg]|[Ll][ẦầAa][Uu]|[Ff]loor)\s*[0-9]{1,2}\M', '\1 **', 'g'),  -- tầng 12, lầu 5
+      '(\+?84|\m0)[0-9][0-9 .]{7,12}[0-9]', '***', 'g'),                              -- số điện thoại
+      case when coalesce(c,'') = '' then '\m\M_never_' else regexp_replace(c, '([.\\+*?\[^\]$(){}=!<>|:/-])', '\\\1', 'g') end, '***', 'gi')
+  end
+$$;
+-- Ảnh được xem: bỏ ảnh nhạy cảm (public_photos) và ảnh có mã căn trong đường dẫn
+create or replace function public.safe_photos(c text, p text[]) returns text[] language sql stable security definer set search_path = public as $$
+  select coalesce(array_agg(x order by i), '{}') from unnest(public.public_photos(c, p)) with ordinality t(x, i)
+  where coalesce(c,'') = '' or position(upper(replace(c,' ','')) in upper(x)) = 0
+$$;
+-- Danh sách căn cho CTV + Khách/Chủ: KHÔNG có mã căn, tầng, nguồn/nhóm Zalo, người nắm, giữ cho khách nào.
+-- Khách/Chủ chỉ nhận căn Giá tốt (và căn của chính mình), không có dòng Phí, không có ghi chú.
+create or replace function public.units_for_ctv() returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', u.id, 'ref', u.ref, 'code', 'Toà ' || u.tower || ' · MT' || u.ref,
+    'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'floor', null,
+    'dir', public.mask_unit_text(u.dir, u.code), 'view', public.mask_unit_text(u.view, u.code), 'furnish', public.mask_unit_text(u.furnish, u.code),
+    'price', u.price, 'status', u.status, 'deal', u.deal, 'tier', u.tier, 'hot', u.hot, 'has_pass', u.has_pass, 'pending', u.pending,
+    'posted_at', u.posted_at, 'checked_at', u.checked_at, 'created_at', u.created_at, 'updated_at', u.updated_at, 'hold_until', u.hold_until,
+    'photos', public.safe_photos(u.code, u.photos), 'source', null,
+    'holder_id', case when u.holder_id = auth.uid() then u.holder_id end,
+    'hold_note', case when u.holder_id = auth.uid() then u.hold_note end,
+    'note', case when u.holder_id = auth.uid() then u.note when o.ow then null else public.mask_unit_text(u.note, u.code) end,
+    'details', nullif(trim(both E'\n' from
+       case when o.ow then regexp_replace(public.mask_unit_text(u.details, u.code), '(^|\n)Phí:[^\n]*', '', 'g') else public.mask_unit_text(u.details, u.code) end), ''))
+  from units u, (select public.is_owner_acc() as ow) o
+  where public.is_approved() and (not u.pending or u.holder_id = auth.uid()) and (not o.ow or u.hot or u.holder_id = auth.uid())
+  order by u.price
+$$;
+grant execute on function public.units_for_ctv() to authenticated;
+-- Trang xem căn (can.html): khi ẩn mã (CTV gửi, h=1) thì che luôn mã/tầng/SĐT trong khai thác và ảnh có mã căn
+do $$ declare src text; begin
+  src := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  if position('mask_unit_text' in src) = 0 then
+    src := replace(src, 'coalesce(u.details,'''')', 'coalesce(case when showc then u.details else public.mask_unit_text(u.details, u.code) end,'''')');
+    src := replace(src, '''photos'', public.public_photos(u.code, u.photos)', '''photos'', case when showc then public.public_photos(u.code, u.photos) else public.safe_photos(u.code, u.photos) end');
+    src := replace(src, '(public.public_photos(s.code, s.photos))[1]', '(public.safe_photos(s.code, s.photos))[1]');
+    src := replace(src, '''dir'', u.dir, ''view'', u.view, ''furnish'', u.furnish,', '''dir'', u.dir, ''view'', case when showc then u.view else public.mask_unit_text(u.view, u.code) end, ''furnish'', case when showc then u.furnish else public.mask_unit_text(u.furnish, u.code) end,');
+    execute src;
+  end if;
+end $$;
+-- Thông báo chung (mọi tài khoản đều thấy): luôn che mã căn / tầng / SĐT
+create or replace function public.notices_mask() returns trigger language plpgsql as $$
+begin new.body := public.mask_unit_text(new.body, null); return new; end $$;
+drop trigger if exists notices_mask on public.notices;
+create trigger notices_mask before insert or update of body on public.notices for each row execute function public.notices_mask();
+update public.notices set body = body where body ~ '[0-9]';
+select 'ok 67' || case when position('mask_unit_text' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then ' pu' else ' NO-pu' end
+  || ' ' || public.mask_unit_text('Căn S10.05.05.04 tầng 5, s2012403, gọi 0933 114 527', 'S10.05.05.04');
