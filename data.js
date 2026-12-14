@@ -563,8 +563,11 @@ export function makeSearch(q, codeOf = u => u.code){
   if (mref) { const byRef = u => String(u.ref ?? "").replace(/^MT/i, "") === mref[1]; byRef.text = "Mã tin MT" + mref[1]; return byRef; }
   // 14/12 anh dặn: gõ mã căn không cần chấm (s2012403, bs71409, gh33806) vẫn ra căn
   const compact = raw.replace(/[\s.\-_/]/g, "");
-  if (/^[a-z]{0,3}\d{3,8}$/.test(compact) && !/\d\s*(ty|tr|trieu|m2|pn)/.test(raw)) {
-    const byCode = u => { const c = deaccent(codeOf(u) || "").replace(/[^a-z0-9]/g, ""); return c.startsWith(compact) || (compact.length >= 5 && c.includes(compact)); };
+  // gõ tới đâu lọc tới đó: s → s2 → s20 → s201 → s2012403
+  if ((/^[a-z]{1,3}\d{0,8}$/.test(compact) || /^\d{3,8}$/.test(compact)) && !/\d\s*(ty|tr|trieu|m2|pn)/.test(raw) && !/^(pn|tr|ty|ok|cc|ct|nt|bc|hot)$/.test(compact) && !SEARCH_FILLER.has(compact)) {
+    const dig = /^\d+$/.test(compact);
+    const byCode = u => { const c = deaccent(codeOf(u) || "").replace(/[^a-z0-9]/g, "");
+      return c.startsWith(compact) || ((compact.length >= 5 || dig) && c.includes(compact)) || (dig && String(u.ref ?? "").replace(/^MT/i, "") === compact); };
     byCode.text = "mã " + compact.toUpperCase(); return byCode; }
   const f = parseNeed(q);
   // mã căn / toà: bỏ giá, diện tích, loại căn trước rồi mới nhặt mã
@@ -789,7 +792,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261214d";
+export const APP_VER = "20261214e";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
