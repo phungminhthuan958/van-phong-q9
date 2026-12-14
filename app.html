@@ -518,7 +518,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zi";
+import { askAI, aiClear, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261213zi";
 import { CONTACT } from "./config.js";
 import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261213zi";
 const $ = s => document.querySelector(s);
@@ -894,8 +894,16 @@ $("#qHint").addEventListener("click",e=>{if(e.target.closest("[data-qx]")){$("#q
 /* ✨ Trợ lý gợi ý: đọc nhu cầu trong ô tìm, đề xuất 3–5 căn còn hàng hợp nhất kèm lý do (chạy ngay trên web, không tốn phí) */
 const SUG_EX=["gia đình có 2 con, tầm 3 tỷ","đầu tư cho thuê lại dưới 2 tỷ","thuê 1pn+ khoảng 8tr có pass","2pn view công viên hướng đông nam","studio full nội thất tầng cao"];
 let SUG=[], SUG_Q=null;
-function runSug(){
+let AI_SEQ=0;
+async function runSug(){
   const q=$("#q").value.trim(),box=$("#sugBox");
+  if(q&&!me.demo){const seq=++AI_SEQ;box.innerHTML=`<div class="sug-h"><div><b>🤖 Em đang tìm…</b><div class="sug-q">${esc(q)}</div></div></div>`;box.hidden=false;
+    const r=await askAI(sb,q,UNITS,{codeOf:shownCode,who:(me.full_name||"")+" · "+(isAdmin?"Admin":me.kind||"")});if(seq!==AI_SEQ)return;
+    if(r&&!r.error){SUG=r.list;SUG_Q=q;const head=`<div class="sug-h"><div><b>🤖 Trợ lý</b><div class="sug-q" style="white-space:pre-line">${esc(r.answer)}</div></div><button class="btn sm x" type="button" data-sx>✕ Đóng</button></div>`;
+      box.innerHTML=head+r.list.map((u,i)=>`<div class="sg"><span class="sg-n">${i+1}</span><div class="sg-m"><div class="sg-t"><b>${esc(shownCode(u))}</b> · ${esc(zoneOf(u.zone).name)} · ${esc(u.type)} · ${esc(u.area)}m²${u.floor?` · tầng ${esc(u.floor)}`:""}<span class="pr">${u.deal==="thue"?"Thuê ":""}${fmtPrice(u.price,u.deal)}</span></div></div>
+        <div class="sg-a"><button class="btn sm" type="button" data-sv="${i}">Xem căn</button><button class="btn sm" type="button" data-sc="${i}">📋 Chép bài gửi khách</button></div></div>`).join("")+`<div class="sug-q muted" style="font-size:11.5px">Hỏi tiếp được, em nhớ câu trước. Gõ câu mới rồi Enter.</div>`;
+      box.hidden=false;return}
+    if(r&&r.error)toast("Trợ lý AI đang bận, em dùng gợi ý thường: "+r.error.slice(0,80));}
   const exs=`<div class="sug-ex">${SUG_EX.map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
   const head=(t,sub)=>`<div class="sug-h"><div><b>✨ ${t}</b><div class="sug-q">${sub}</div></div><button class="btn sm x" type="button" data-sx>✕ Đóng</button></div>`;
   if(!q){box.innerHTML=head("Trợ lý gợi ý căn","Gõ nhu cầu của khách vào ô tìm rồi bấm ✨ Gợi ý (hoặc Enter). Bấm thử một mẫu:")+exs;box.hidden=false;return}
@@ -912,7 +920,7 @@ $("#aiBtn").addEventListener("click",runSug);
 $("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();runSug()}});
 $("#sugBox").addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.sx!==undefined){$("#sugBox").hidden=true;renderUnits();return}
+  if(b.dataset.sx!==undefined){$("#sugBox").hidden=true;aiClear();renderUnits();return}
   if(b.dataset.ex){$("#q").value=b.dataset.ex;renderUnits();runSug();return}
   const u=SUG[+(b.dataset.sv??b.dataset.sc)];if(!u)return;
   if(b.dataset.sv!==undefined)openView(u);

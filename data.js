@@ -794,3 +794,24 @@ if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   setTimeout(chk, 1500);
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chk(); });
 }
+
+/* 🤖 Ô hỏi AI (anh dặn 14/12): gửi câu hỏi + giỏ hàng người hỏi đang thấy (đã ẩn theo quyền) lên Edge Function ai-hoi.
+   Chưa có khoá AI (NO_KEY) hoặc lỗi mạng thì trả null để web dùng ✨ Gợi ý chạy sẵn. */
+let AI_OFF = false; const AI_HIST = [];
+export const aiReady = () => !AI_OFF;
+export async function askAI(sb, q, units, { codeOf = u => u.code, who = "" } = {}) {
+  if (AI_OFF || !sb?.functions) return null;
+  const rows = units.filter(u => !u.pending).map(u => ({ id: u.id, ma: codeOf(u), mt: refOf(u), deal: u.deal === "thue" ? "thuê" : "bán",
+    loai: u.type, dt: u.area, gia: u.price, khu: zoneOf(u.zone)?.name || u.zone || "", toa: u.tower || "", tang: u.floor ?? "", huong: u.dir || "", view: u.view || "",
+    noithat: u.furnish || "", pass: u.has_pass ? "có pass" : "", tt: u.status || "ok", giatot: u.hot ? "★" : "",
+    khai: String(u.details || "").replace(/^(SĐT|Tên Zalo)[^\n]*$/gim, "").replace(/\n+/g, "; ").trim() }));
+  try {
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { q, units: rows, who, history: AI_HIST.slice(-4) } });
+    if (error || !data) { AI_OFF = true; return null; }
+    if (data.error === "NO_KEY") { AI_OFF = true; return null; }
+    if (data.error) return { error: data.error };
+    AI_HIST.push({ q, a: data.answer }); if (AI_HIST.length > 8) AI_HIST.shift();
+    return { answer: data.answer || "", list: (data.ids || []).map(id => units.find(u => String(u.id) === id)).filter(Boolean), by: data.by };
+  } catch { return null; }
+}
+export const aiClear = () => { AI_HIST.length = 0; };

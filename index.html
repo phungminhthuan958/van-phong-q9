@@ -308,7 +308,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zi";
+import { askAI, aiClear, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261213zi";
 import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261213zi";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
@@ -657,9 +657,15 @@ $("#list").addEventListener("click",e=>{
 $("#fQ").addEventListener("input",e=>{state.q=e.target.value;render();highlight()});
 /* ✨ Trợ lý gợi ý: đọc nhu cầu trong ô tìm, đề xuất 3–5 căn còn hàng hợp nhất kèm lý do */
 const SUG_EX=["gia đình có 2 con, tầm 3 tỷ","đầu tư cho thuê lại dưới 2 tỷ","thuê 1pn+ khoảng 8tr có pass","2pn view công viên hướng đông nam","studio full nội thất tầng cao"];
-function closeSug(){$("#sugBox").hidden=true;$("#sugBox").innerHTML="";state.q=$("#fQ").value;render();highlight()}
-function runSug(){
+function closeSug(){aiClear();$("#sugBox").hidden=true;$("#sugBox").innerHTML="";state.q=$("#fQ").value;render();highlight()}
+let AI_SEQ=0;
+async function runSug(){
   const q=$("#fQ").value.trim(),box=$("#sugBox");
+  if(q&&sb&&!me?.demo){const seq=++AI_SEQ;box.innerHTML=`<div class="sug-h"><div><b>🤖 Em đang tìm…</b><div class="sug-q">${escA(q)}</div></div></div>`;box.hidden=false;
+    const r=await askAI(sb,q,UNITS,{codeOf:shownCode,who:(me?.full_name||"")+" · "+(me?.role==="admin"?"Admin":me?.kind||"")});if(seq!==AI_SEQ)return;
+    if(r&&!r.error){state.q="";render();highlight();
+      box.innerHTML=`<div class="sug-h"><div><b>🤖 Trợ lý</b><div class="sug-q" style="white-space:pre-line">${escA(r.answer)}</div></div><button class="x" type="button" aria-label="Đóng">✕</button></div>`+r.list.map((u,i)=>cardHtml(u,{rank:i+1,why:[],miss:[]})).join("")+`<div class="sug-q">Hỏi tiếp được, em nhớ câu trước.</div>`;
+      box.hidden=false;if(matchMedia("(max-width:860px)").matches)box.scrollIntoView({block:"start",behavior:"smooth"});return}}
   const exs=`<div class="sug-ex">${SUG_EX.map(x=>`<button type="button" data-ex="${escA(x)}">${escA(x)}</button>`).join("")}</div>`;
   if(!q){box.innerHTML=`<div class="sug-h"><div><b>✨ Trợ lý gợi ý căn</b><div class="sug-q">Gõ nhu cầu của khách vào ô tìm rồi bấm ✨ Gợi ý (hoặc Enter). Bấm thử một mẫu:</div></div><button class="x" type="button" aria-label="Đóng">✕</button></div>${exs}`;box.hidden=false;return}
   const r=suggestUnits(q,UNITS,{codeOf:shownCode});

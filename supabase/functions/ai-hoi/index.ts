@@ -1,0 +1,54 @@
+// Ô hỏi AI trên web giỏ hàng (anh dặn 14/12/2026): hỏi tự do, AI đọc giỏ hàng người hỏi đang thấy rồi trả lời + chọn căn.
+// Khoá AI do anh tự dán vào Supabase → Edge Functions → Secrets: GEMINI_API_KEY (miễn phí) hoặc ANTHROPIC_API_KEY.
+// Danh sách căn do trình duyệt gửi lên = đúng những căn tài khoản đó được xem (đã ẩn mã/liên hệ theo quyền), nên AI không lộ thêm gì.
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
+const J = (o: unknown, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
+
+const RULES = `Bạn là trợ lý của Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park (TP Thủ Đức, Q9). KHÔNG phải trang chủ đầu tư.
+Trả lời tiếng Việt, ngắn gọn, tự nhiên, xưng "em", gọi người hỏi là "anh" (hoặc "chị" nếu họ xưng vậy). Không dùng "bạn/mình".
+Người hỏi gõ tự do, có thể sai chính tả, viết tắt, không dấu: 2pn, 1pn+, ct = cho thuê, 7tr5 = 7,5 triệu, 3ty45 = 3,45 tỷ, bc = ban công, ntrong = nhà trống, ntcb = nội thất cơ bản, full nt, view nk = nội khu, MT161 = mã tin 161.
+Giá thuê tính triệu/tháng, giá bán tính tỷ. "Giá tốt" = căn rẻ nhất trong phân khu + loại căn.
+CHỈ dùng danh sách căn được gửi kèm, KHÔNG bịa căn, giá, thông tin. Không có căn hợp thì nói thật và gợi ý nới điều kiện (giá, phân khu, loại căn).
+Ưu tiên căn còn hàng (status ok). Chọn đúng nhu cầu: đúng loại thuê/bán, loại căn, phân khu, giá trong ngân sách (vượt tối đa 5% thì ghi rõ).
+Không tự nêu SĐT hay tên chủ nhà nếu danh sách không có. Không hứa giá, không nhận cọc.
+Trả về DUY NHẤT JSON: {"answer":"câu trả lời (tối đa 6 câu, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất, tối đa 8"]}`;
+
+async function gemini(key: string, sys: string, user: string) {
+  const model = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+    body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }],
+      generationConfig: { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 1200 } }) });
+  const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || "Gemini lỗi " + r.status);
+  return d?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+}
+async function claude(key: string, sys: string, user: string) {
+  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+    body: JSON.stringify({ model: Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5", max_tokens: 1200, system: sys, messages: [{ role: "user", content: user }] }) });
+  const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || "Claude lỗi " + r.status);
+  return (d?.content || []).map((c: { text?: string }) => c.text || "").join("");
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
+  try {
+    const gk = Deno.env.get("GEMINI_API_KEY"), ck = Deno.env.get("ANTHROPIC_API_KEY");
+    if (!gk && !ck) return J({ error: "NO_KEY" });
+    const b = await req.json();
+    const q = String(b?.q || "").slice(0, 600).trim(); if (!q) return J({ error: "EMPTY" });
+    const units = Array.isArray(b?.units) ? b.units.slice(0, 600) : [];
+    const hist = Array.isArray(b?.history) ? b.history.slice(-6) : [];
+    const who = String(b?.who || "").slice(0, 40);
+    const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
+    const head = units[0] ? Object.keys(units[0]).join("|") : "";
+    const user = `Người hỏi: ${who}\nHôm nay: ${new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\n` +
+      (hist.length ? "Trao đổi trước:\n" + hist.map((h: { q?: string; a?: string }) => `- Hỏi: ${String(h.q || "").slice(0, 300)}\n  Đáp: ${String(h.a || "").slice(0, 400)}`).join("\n") + "\n" : "") +
+      `Giỏ hàng (${units.length} căn, cột: ${head}):\n${list}\n\nCâu hỏi: ${q}`;
+    const raw = gk ? await gemini(gk, RULES, user) : await claude(ck!, RULES, user);
+    let out: { answer?: string; ids?: string[] } = {};
+    try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { out = { answer: raw.slice(0, 1500), ids: [] }; }
+    const ok = new Set(units.map((u: { id?: string }) => String(u.id)));
+    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 8), by: gk ? "gemini" : "claude" });
+  } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 300) }, 200); }
+});
