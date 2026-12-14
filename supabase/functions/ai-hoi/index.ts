@@ -10,17 +10,32 @@ Người hỏi gõ tự do, có thể sai chính tả, viết tắt, không dấ
 Giá thuê tính triệu/tháng, giá bán tính tỷ. "Giá tốt" = căn rẻ nhất trong phân khu + loại căn.
 CHỈ dùng danh sách căn được gửi kèm, KHÔNG bịa căn, giá, thông tin. Không có căn hợp thì nói thật và gợi ý nới điều kiện (giá, phân khu, loại căn).
 Ưu tiên căn còn hàng (status ok). Chọn đúng nhu cầu: đúng loại thuê/bán, loại căn, phân khu, giá trong ngân sách (vượt tối đa 5% thì ghi rõ).
-Không tự nêu SĐT hay tên chủ nhà nếu danh sách không có. Không hứa giá, không nhận cọc.
+Không tự nêu SĐT hay tên chủ nhà nếu danh sách không có. Không hứa giá, không nhận cọc, không hứa dẫn đi xem.
+KHÔNG mở đầu bằng "Dạ em chào", không chào hỏi, không giới thiệu bản thân: vào thẳng câu trả lời. Cấm dùng "bạn", "mình", "anh/chị".
+Người hỏi thường là Admin/Sales/CTV đang tìm căn cho khách: trả lời như đồng nghiệp, nêu mã căn (cột ma) hoặc mã tin (cột mt), giá, điểm hợp nhu cầu, mỗi căn 1 dòng.
 Trả về DUY NHẤT JSON: {"answer":"câu trả lời (tối đa 6 câu, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất, tối đa 8"]}`;
 
+// Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
+const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"].filter(Boolean) as string[];
+let gmOk = "", noThink = true;
 async function gemini(key: string, sys: string, user: string) {
-  const model = Deno.env.get("GEMINI_MODEL") || "gemini-2.5-flash";
-  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
-    method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-    body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }],
-      generationConfig: { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 1200 } }) });
-  const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || "Gemini lỗi " + r.status);
-  return d?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || "").join("") || "";
+  let last = "";
+  for (const model of gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM) {
+    for (let k = 0; k < 2; k++) {
+      const gc: Record<string, unknown> = { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 6000 };
+      if (noThink) gc.thinkingConfig = { thinkingBudget: 0 };
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+        method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: gc }) });
+      const d = await r.json();
+      if (r.ok) { gmOk = model; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
+      last = d?.error?.message || "Gemini lỗi " + r.status;
+      if (r.status === 400 && /think/i.test(last) && noThink) { noThink = false; continue; }   // model không cho tắt suy nghĩ
+      break;
+    }
+    if (!(/no longer available|not found|not supported|overloaded|unavailable|high demand|quota|exhausted/i.test(last))) break;   // lỗi khác thì dừng
+  }
+  throw new Error(last);
 }
 async function claude(key: string, sys: string, user: string) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
@@ -53,7 +68,9 @@ Deno.serve(async (req) => {
       `Giỏ hàng (${units.length} căn, cột: ${head}):\n${list}\n\nCâu hỏi: ${q}`;
     const raw = gk ? await gemini(gk, RULES, user) : await claude(ck!, RULES, user);
     let out: { answer?: string; ids?: string[] } = {};
-    try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { out = { answer: raw.slice(0, 1500), ids: [] }; }
+    try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); }
+    catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
+      out = { answer: m ? m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"') : raw.slice(0, 1500), ids }; }
     const ok = new Set(units.map((u: { id?: string }) => String(u.id)));
     return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 8), by: gk ? "gemini" : "claude" });
   } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 300) }, 200); }

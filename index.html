@@ -285,7 +285,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
       <div class="ch-top"><h2>Căn giá tốt <b id="count"></b></h2><div id="refBox" hidden></div></div>
       <div class="sample" id="roleNote" hidden></div>
       <div class="sample" id="sampleNote">Dữ liệu mẫu để xem giao diện. Giá, mã căn và trạng thái chưa phải hàng thật.</div>
-      <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🔎 Mã căn hoặc nhu cầu: 2PN Origami 59m² dưới 3 tỷ…" enterkeyhint="search"><button class="fbtn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn hợp nhất">✨ Gợi ý</button><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
+      <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🤖 Hỏi gì cũng được: 2 ngủ thuê tầm 8tr có nội thất, MT161 còn k…" enterkeyhint="search"><button class="fbtn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn hợp nhất">✨ Gợi ý</button><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
       <div class="qhint" id="qHint" hidden></div>
       <div class="filters" id="fBox" hidden>
         <select id="fDeal" aria-label="Thuê hay bán"><option value="">Thuê + bán</option><option value="ban">Bán</option><option value="thue">Cho thuê</option></select>
@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261214a";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261214a";
+import { askAI, aiClear, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261214b";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261214b";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -662,7 +662,7 @@ let AI_SEQ=0;
 async function runSug(){
   const q=$("#fQ").value.trim(),box=$("#sugBox");
   if(q&&sb&&!me?.demo){const seq=++AI_SEQ;box.innerHTML=`<div class="sug-h"><div><b>🤖 Em đang tìm…</b><div class="sug-q">${escA(q)}</div></div></div>`;box.hidden=false;
-    const r=await askAI(sb,q,UNITS,{codeOf:shownCode,who:(me?.full_name||"")+" · "+(me?.role==="admin"?"Admin":me?.kind||"")});if(seq!==AI_SEQ)return;
+    const r=await askAI(sb,q,UNITS,{codeOf:shownCode,who:(me?.role==="admin"?"Admin":me?.kind||"")});if(seq!==AI_SEQ)return;
     if(r&&!r.error){state.q="";render();highlight();
       box.innerHTML=`<div class="sug-h"><div><b>🤖 Trợ lý</b><div class="sug-q" style="white-space:pre-line">${escA(r.answer)}</div></div><button class="x" type="button" aria-label="Đóng">✕</button></div>`+r.list.map((u,i)=>cardHtml(u,{rank:i+1,why:[],miss:[]})).join("")+`<div class="sug-q">Hỏi tiếp được, em nhớ câu trước.</div>`;
       box.hidden=false;if(matchMedia("(max-width:860px)").matches)box.scrollIntoView({block:"start",behavior:"smooth"});return}}
@@ -1864,6 +1864,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261214a"></script>
+<script type="module" src="lang.js?v=20261214b"></script>
 </body>
 </html>
