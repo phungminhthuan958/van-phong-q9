@@ -15,12 +15,14 @@ KHÔNG mở đầu bằng "Dạ em chào", không chào hỏi, không giới thi
 Người hỏi thường là Admin/Sales/CTV đang tìm căn cho khách: trả lời như đồng nghiệp, nêu mã căn (cột ma) hoặc mã tin (cột mt), giá, điểm hợp nhu cầu, mỗi căn 1 dòng.
 Admin có thêm cột nguon (Sale tên Zalo / Chủ nhà / Hàng anh), nhom (nhóm Zalo lấy tin), sdt_nguon (có/THIẾU), zalo, thieu (ảnh, SĐT nguồn, khai thác). Hỏi kiểu "căn nào thiếu SĐT", "căn của Mai Bắc", "lọc căn thiếu ảnh" thì LỌC đúng theo các cột này, nêu tổng số và liệt kê.
 Hỏi để tìm căn cho khách: tối đa 8 id. Hỏi để LỌC / liệt kê / đếm: trả tối đa 40 id, answer ghi tổng số và nhóm gọn (vd theo người đăng).
+Khi người hỏi DÁN BÀI ĐĂNG hoặc gửi ẢNH CHỤP bài đăng/tin nhắn của người khác: đọc ra loại thuê/bán, loại căn, phân khu/toà, diện tích, giá, tầng, hướng, nội thất, mã căn nếu có; rồi tìm căn TRÙNG trên giỏ (cùng phân khu + loại + diện tích ±2m² + giá gần). Có thì mở đầu "✅ Căn này có trên giỏ:" + mã căn/mã tin, giá trên giỏ (ghi rõ nếu giá khác bài đăng). Không có thì "❌ Chưa có trên giỏ" + tóm tắt thông tin đọc được để nhập hàng, rồi gợi ý tối đa 3 căn gần giống. Không nói "chưa đúng 100%".
 Trả về DUY NHẤT JSON: {"answer":"câu trả lời (gọn, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất"]}`;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
 const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"].filter(Boolean) as string[];
 let gmOk = "", noThink = true;
-async function gemini(key: string, sys: string, user: string) {
+type Img = { mime: string; data: string } | null;
+async function gemini(key: string, sys: string, user: string, img: Img = null) {
   let last = "";
   for (const model of gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM) {
     for (let k = 0; k < 2; k++) {
@@ -28,7 +30,7 @@ async function gemini(key: string, sys: string, user: string) {
       if (noThink) gc.thinkingConfig = { thinkingBudget: 0 };
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [{ text: user }] }], generationConfig: gc }) });
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [...(img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []), { text: user }] }], generationConfig: gc }) });
       const d = await r.json();
       if (r.ok) { gmOk = model; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
       last = d?.error?.message || "Gemini lỗi " + r.status;
@@ -39,10 +41,10 @@ async function gemini(key: string, sys: string, user: string) {
   }
   throw new Error(last);
 }
-async function claude(key: string, sys: string, user: string) {
+async function claude(key: string, sys: string, user: string, img: Img = null) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5", max_tokens: 1200, system: sys, messages: [{ role: "user", content: user }] }) });
+    body: JSON.stringify({ model: Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5", max_tokens: 1200, system: sys, messages: [{ role: "user", content: img ? [{ type: "image", source: { type: "base64", media_type: img.mime, data: img.data } }, { type: "text", text: user }] : user }] }) });
   const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || "Claude lỗi " + r.status);
   return (d?.content || []).map((c: { text?: string }) => c.text || "").join("");
 }
@@ -68,7 +70,8 @@ Deno.serve(async (req) => {
     const user = `Người hỏi: ${who}\nHôm nay: ${new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\n` +
       (hist.length ? "Trao đổi trước:\n" + hist.map((h: { q?: string; a?: string }) => `- Hỏi: ${String(h.q || "").slice(0, 300)}\n  Đáp: ${String(h.a || "").slice(0, 400)}`).join("\n") + "\n" : "") +
       `Giỏ hàng (${units.length} căn, cột: ${head}):\n${list}\n\nCâu hỏi: ${q}`;
-    const raw = gk ? await gemini(gk, RULES, user) : await claude(ck!, RULES, user);
+    const im = b?.image && typeof b.image.data === "string" && b.image.data.length < 4_000_000 && /^image\/(jpeg|png|webp)$/.test(b.image.mime) ? { mime: b.image.mime, data: b.image.data } : null;
+    const raw = gk ? await gemini(gk, RULES, user, im) : await claude(ck!, RULES, user, im);
     let out: { answer?: string; ids?: string[] } = {};
     try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); }
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
