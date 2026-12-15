@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261215a">
+<link rel="stylesheet" href="app.css?v=20261214g">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -518,9 +518,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { thumb, makeThumbs, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261215a";
+import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261214g";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261215a";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261214g";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -765,8 +765,6 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-// 15/12: Admin mở trang thì máy tự làm ảnh nhỏ còn thiếu (lúc rảnh, tối đa 40 ảnh/lần), giúp web nhẹ băng thông Supabase
-if (sb && !me.demo && isAdmin && !sessionStorage.getItem("q9As")) setTimeout(() => makeThumbs(sb, UNITS, { max: 40 }).then(r => r.made && console.log("Ảnh nhỏ mới:", r.made), () => {}), 20000);
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
    Anh dặn 4/12: tài khoản nào cũng thấy (giỏ khách/chủ nhà bên index.html cũng ghi). Bài gửi khách không kèm phí. */
 let OWN = new Set();
@@ -1003,8 +1001,8 @@ function renderUnits(){
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
-    <td class="mpic">${u.photos?.length?`<img src="${esc(thumb(u.photos[0]))}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
-    <td class="ucode">${refOf(u)?`<span class="refc" title="Mã tin của căn">${refOf(u)}</span>`:""}${u.photos?.length?`<img class="thumb" src="${esc(thumb(u.photos[0]))}" alt="" loading="lazy" decoding="async" width="56" height="56">`:`<span class="thumb nophoto">🏠</span>`}<div class="uc"><b>${esc(shownCode(u))}</b><div class="dloc muted">${esc(zoneOf(u.zone).name)} · ${esc(u.tower)}${u.floor!=null?` · Tầng ${u.floor}`:""}</div><div class="tags">${u.deal==="thue"?`<span class="st hold">Cho thuê</span>`:""}${u.has_pass?`<span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${u.pending?`<span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${DEALP.has(u.id)?`<span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Báo chốt</span>`:""}${missChip(u)}</div></div></td>
+    <td class="mpic">${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
+    <td class="ucode">${refOf(u)?`<span class="refc" title="Mã tin của căn">${refOf(u)}</span>`:""}${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy" decoding="async" width="56" height="56">`:`<span class="thumb nophoto">🏠</span>`}<div class="uc"><b>${esc(shownCode(u))}</b><div class="dloc muted">${esc(zoneOf(u.zone).name)} · ${esc(u.tower)}${u.floor!=null?` · Tầng ${u.floor}`:""}</div><div class="tags">${u.deal==="thue"?`<span class="st hold">Cho thuê</span>`:""}${u.has_pass?`<span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${u.pending?`<span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${DEALP.has(u.id)?`<span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Báo chốt</span>`:""}${missChip(u)}</div></div></td>
     <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m²${u.floor!=null?` · Tầng <b>${u.floor}</b>`:""}</div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div></td>
     <td class="dk"><b>${esc(u.type)}</b> · ${u.area} m²<div class="muted" style="font-size:12px">${esc(u.dir||"-")} · ${esc(u.view||"-")}</div></td>
     <td class="price dk">${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small class="muted" style="font-weight:400">≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
