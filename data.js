@@ -350,6 +350,34 @@ export function clientText(u, contact, pool = []) {
   return (postText(u, contact, HIDE_UNIT_CODE).replace(/\n\n(#[^\n]*)$/, () => simTxt.replace("\n(Nhắn em để nhận ảnh các căn này)", link || "\n(Nhắn em để nhận ảnh các căn này)")))
     .replace(/\n{2,}/g, "\n");   // Zalo iPhone báo "Có lỗi xảy ra" nếu bài có dòng trống kèm ảnh (anh thử 3/12 9:05: chỉ nút 10 "bỏ dòng trống" gửi được)
 }
+/* 15/12/2026: Supabase gói Free vượt băng thông ảnh (Cached Egress). Danh sách dùng ẢNH NHỎ (unit-photos/t/...), ~10 lần nhẹ hơn.
+   Ảnh nhỏ chưa có thì tự quay về ảnh gốc. Trang Admin tự làm ảnh nhỏ còn thiếu (makeThumbs). */
+export const thumb = url => typeof url === "string" && url.includes("/object/public/unit-photos/") && !url.includes("/unit-photos/t/") ? url.replace("/object/public/unit-photos/", "/object/public/unit-photos/t/") : url;
+export const fullOf = url => typeof url === "string" ? url.replace("/unit-photos/t/", "/unit-photos/") : url;
+if (typeof document !== "undefined") document.addEventListener("error", e => { const t = e.target; if (t && t.tagName === "IMG" && t.src.includes("/unit-photos/t/")) t.src = fullOf(t.src); }, true);
+export async function makeThumbs(sb, units, { max = 40, side = 480, log = () => {} } = {}) {
+  let done = new Set(); try { done = new Set(JSON.parse(localStorage.getItem("q9Thumbs") || "[]")); } catch {}
+  const save = () => { try { localStorage.setItem("q9Thumbs", JSON.stringify([...done])); } catch {} };
+  const todo = [...new Set(units.flatMap(u => u.photos || []))].filter(u => thumb(u) !== u && !done.has(u)).slice(0, max);
+  let made = 0;
+  for (const url of todo) {
+    try {
+      const path = thumb(url).split("/object/public/unit-photos/")[1];
+      const h = await fetch(thumb(url), { method: "HEAD", cache: "no-store" });
+      if (!h.ok) {
+        const b = await (await fetch(url)).blob(); const bm = await createImageBitmap(b);
+        const k = Math.min(1, side / Math.max(bm.width, bm.height)), c = document.createElement("canvas");
+        c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+        const jb = await new Promise(r => c.toBlob(r, "image/jpeg", 0.72));
+        const { error } = await sb.storage.from("unit-photos").upload(path, jb, { contentType: "image/jpeg", cacheControl: "31536000", upsert: true });
+        if (error) { log(error.message); continue; }
+        made++;
+      }
+      done.add(url); if (done.size % 20 === 0) save();
+    } catch (e) { log(String(e?.message || e)); }
+  }
+  save(); return { checked: todo.length, made };
+}
 // Chuẩn bị sẵn ảnh (thu nhỏ) để bấm là mở bảng chia sẻ ngay (iPhone chỉ cho mở trong lúc bấm)
 const PREP = new Map();
 export function prepareSend(u) {
@@ -365,7 +393,12 @@ export function prepareSend(u) {
 }
 // Trang gọi 1 lần: thấy nút Gửi khách trên màn hình thì chuẩn bị ảnh trước
 export function watchSendButtons(root, findUnit) {
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); prepareSend(findUnit(e.target)); } }), { rootMargin: "200px" });
+  // 15/12: chỉ điện thoại mới chuẩn bị trước, và chỉ khi nút nằm trên màn ≥1,5 giây, tối đa 6 căn mỗi lần mở trang (tiết kiệm băng thông ảnh)
+  const touch = typeof matchMedia === "function" && matchMedia("(pointer:coarse)").matches; let budget = touch ? 6 : 0; const T = new Map();
+  const io = new IntersectionObserver(es => es.forEach(e => {
+    if (e.isIntersecting) { if (budget > 0 && !T.has(e.target)) T.set(e.target, setTimeout(() => { if (budget-- > 0) { io.unobserve(e.target); prepareSend(findUnit(e.target)); } }, 1500)); }
+    else if (T.has(e.target)) { clearTimeout(T.get(e.target)); T.delete(e.target); }
+  }));
   const scan = () => root.querySelectorAll("[data-send]:not([data-prep])").forEach(b => { b.setAttribute("data-prep", ""); io.observe(b); });
   new MutationObserver(scan).observe(root, { childList: true, subtree: true }); scan();
   root.addEventListener("pointerdown", e => { const b = e.target.closest?.("[data-send]"); if (b) prepareSend(findUnit(b)); }, true);
@@ -792,7 +825,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261214g";
+export const APP_VER = "20261215a";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

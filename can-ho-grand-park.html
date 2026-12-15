@@ -185,7 +185,7 @@ footer a{color:var(--gold)}
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261214g";
+import { zoneOf, FURN, furnLevel, thumb } from "./data.js?v=20261215a";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -201,7 +201,7 @@ function card(u){
   const c = hex(z.color || 0x5fa8d3);
   const tags = [u.dir ? `Hướng ${u.dir}` : "", u.view ? `View ${u.view}` : "", u.furnish ? FURN[furnLevel(u.furnish)] : ""].filter(Boolean);
   return `<a class="card" href="can.html?id=${esc(u.id)}">
-    <div class="ph">${u.photo ? `<img src="${esc(u.photo)}" alt="${esc(alt)}" loading="lazy">`
+    <div class="ph">${u.photo ? `<img src="${esc(thumb(u.photo))}" alt="${esc(alt)}" loading="lazy">`
       : `<div class="noimg" style="background:linear-gradient(135deg,${c},#0f2228)"><div>${esc(u.type || "Căn hộ")}<small>${esc(zn)}</small></div></div>`}
       <span class="badge${thue ? "" : " ban"}">${thue ? "Cho thuê" : "Mua bán"}</span><span class="hotb">★ Giá tốt</span>
       <div class="price">${pr}</div></div>
@@ -246,6 +246,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261214g"></script>
+<script type="module" src="lang.js?v=20261215a"></script>
 </body>
 </html>
