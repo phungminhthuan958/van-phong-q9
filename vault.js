@@ -2,7 +2,7 @@
 // MÃ HOÁ NGAY TRÊN MÁY ANH (AES-GCM 256, khoá sinh từ MẬT KHẨU KHO bằng PBKDF2 600.000 vòng).
 // Máy chủ (Supabase) chỉ giữ chuỗi đã mã hoá: kể cả người có quyền vào cơ sở dữ liệu, trợ lý AI hay Claude cũng KHÔNG đọc được.
 // Mật khẩu kho không lưu ở đâu cả: quên là mất hết dữ liệu trong kho.
-import { sb } from "./supa.js?v=20261217k";
+import { sb } from "./supa.js?v=20261217l";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
@@ -104,7 +104,7 @@ function form(root, it) {
     <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>Tên (vd: Ngân hàng, Gmail, iNET)<input name="title" value="${esc(d.title)}" required></label><label>Nhóm<input name="cat" value="${esc(d.cat)}" placeholder="Tài khoản, Giấy tờ, Thẻ…"></label></div>
     <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>Tên đăng nhập / số<input name="user" value="${esc(d.user)}" autocomplete="off"></label><label>Mật khẩu / mã bí mật<input name="secret" type="password" value="${esc(d.secret)}" autocomplete="new-password"></label></div>
     <label>Trang web<input name="url" value="${esc(d.url)}" placeholder="vd: inet.vn"></label>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">📷 Đọc từ ảnh chụp<input type="file" name="pic" accept="image/*" hidden></label><span class="muted" style="font-size:12px" data-ocr>Ảnh đọc ngay trên máy anh, không gửi đi đâu; ảnh lưu kèm mục (mã hoá).</span></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">📷 Đọc từ ảnh chụp<input type="file" name="pic" accept="image/*" hidden></label><span class="muted" style="font-size:12px" data-ocr>Bấm nút để chọn ảnh, hoặc <b>Ctrl+V dán ảnh chụp</b>, hoặc kéo thả ảnh vào khung này. Ảnh đọc ngay trên máy anh, không gửi đi đâu.</span></div>
     <div data-img>${d.img ? `<img src="${d.img}" style="max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in" data-zoom> <button class="btn sm" type="button" data-rmimg>Bỏ ảnh</button>` : ""}</div>
     <label>Ghi chú (mã khôi phục, câu hỏi bảo mật…)<textarea name="note" rows="4">${esc(d.note)}</textarea></label>
     <div style="display:flex;gap:6px"><button class="btn primary" type="submit">Lưu (mã hoá)</button><button class="btn" type="button" data-x>Huỷ</button></div></form>`;
@@ -113,7 +113,13 @@ function form(root, it) {
   const imgBox = fm.querySelector("[data-img]"), st = fm.querySelector("[data-ocr]");
   const showImg = () => { imgBox.innerHTML = img ? `<img src="${img}" style="max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in" data-zoom> <button class="btn sm" type="button" data-rmimg>Bỏ ảnh</button>` : ""; };
   imgBox.onclick = e => { if (e.target.closest("[data-rmimg]")) { img = ""; showImg(); } if (e.target.closest("[data-zoom]")) zoom(img); };
-  fm.pic.onchange = async () => { const file = fm.pic.files[0]; fm.pic.value = ""; if (!file) return;
+  // Dán ảnh (Ctrl+V) hoặc kéo thả ảnh vào khung cũng được
+  fm.addEventListener("paste", e => { const it = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith("image/")); if (it) { e.preventDefault(); readPic(it.getAsFile()); } });
+  fm.addEventListener("dragover", e => { e.preventDefault(); fm.style.outline = "2px dashed var(--brass)"; });
+  fm.addEventListener("dragleave", () => fm.style.outline = "");
+  fm.addEventListener("drop", e => { e.preventDefault(); fm.style.outline = ""; const f0 = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith("image/")); if (f0) readPic(f0); });
+  fm.pic.onchange = () => { const file = fm.pic.files[0]; fm.pic.value = ""; if (file) readPic(file); };
+  const readPic = async file => {
     try { img = await shrink(file); showImg(); st.textContent = "⏳ Đang đọc chữ trong ảnh (lần đầu tải bộ đọc ~10 giây)…";
       const text = await ocr(file, p => st.textContent = "⏳ Đang đọc chữ… " + Math.round(p * 100) + "%");
       const g = guess(text);
