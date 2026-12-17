@@ -10,9 +10,13 @@
   ["mousedown", "keydown", "wheel", "touchstart"].forEach(t => addEventListener(t, e => { if (e.isTrusted && !e.target.closest?.("#q9z")) lastAct = Date.now(); }, true));
   // Tab Zalo bị ẩn (anh xem tab khác) thì Chrome hãm đồng hồ trang còn 1 lần/phút → đọc nhóm rất chậm.
   // Lúc ẩn: nhờ phần nền của tiện ích hẹn giờ giùm (không bị hãm).
-  const sleep = ms => document.hidden
-    ? chrome.runtime.sendMessage({ type: "sleep", ms }).catch(() => new Promise(r => setTimeout(r, ms)))
-    : new Promise(r => setTimeout(r, ms));
+  // (1.1.5) chạy đua: phần nền trả lời trước thì đi tiếp, không thì đồng hồ trang (chậm nhưng chắc chắn tới) — không bao giờ treo
+  const sleep = ms => {
+    const local = new Promise(r => setTimeout(r, ms));
+    if (!document.hidden) return local;
+    let bg; try { bg = chrome.runtime.sendMessage({ type: "sleep", ms }).catch(() => local); } catch { bg = local; }
+    return Promise.race([local, bg]);
+  };
   const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn } });
 
   // ---- bảng nhỏ góc trái dưới ----
