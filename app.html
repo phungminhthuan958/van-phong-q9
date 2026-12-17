@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261217m">
+<link rel="stylesheet" href="app.css?v=20261218a">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -488,7 +488,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <section id="paneAimem" hidden><div class="panel" style="padding:12px"><h3 style="margin:0 0 4px;font-size:16px">🧠 Bộ nhớ trợ lý</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Trợ lý web đọc các dòng này mỗi lần trả lời. Dạy nhanh: gõ <b>nhớ: …</b> vào ô Trợ lý. <b>Ai thấy</b>: Mọi người / Nội bộ (Sales, CTV) / Chỉ Admin.</div>
     <form id="amForm" style="display:grid;gap:6px;margin-bottom:12px"><textarea id="amBody" rows="2" placeholder="Ghi điều trợ lý cần nhớ, vd: Căn hướng Đông Nam được cao hơn 2%" required></textarea><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="amKind"><option value="luat">Luật</option><option value="du_an">Dự án</option><option value="huong_dan">Cách dùng web</option><option value="mau">Bài mẫu</option></select><select id="amScope"><option value="noibo">Nội bộ</option><option value="all">Mọi người</option><option value="admin">Chỉ Admin</option></select><button class="btn primary" type="submit">➕ Thêm</button></div></form>
     <div id="amList" class="muted">Đang tải…</div></div></section>
-  <section id="paneZin" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📥 Tin nhóm Zalo</h3><span id="zinExt" class="muted" style="font-size:12.5px"></span><select id="zinF" style="margin-left:auto"><option value="wait">📥 Chờ anh xem</option><option value="done">✅ Trợ lý đã làm</option><option value="skip">Bỏ qua (không phải tin căn)</option><option value="all">Tất cả</option><option value="chat">💬 Trực tin (tin riêng)</option></select></div>
+  <section id="paneZin" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📥 Tin nhóm Zalo</h3><span id="zinExt" class="muted" style="font-size:12.5px"></span><select id="zinF" style="margin-left:auto"><option value="wait">📥 Chờ anh xem</option><option value="done">✅ Trợ lý đã làm</option><option value="skip">Bỏ qua (không phải tin căn)</option><option value="all">Tất cả</option><option value="chat">💬 Trực tin (tin riêng)</option><option value="out">📤 Nhắn chủ động hôm nay</option></select></div>
     <div class="muted" style="font-size:13px;margin:6px 0 10px">Tiện ích Chrome cạnh tab Zalo Web chuyển tin 3 nhóm An Tín Gia về đây. Trợ lý tự nhập căn mới, cập nhật giá/ảnh, gỡ căn hết. Tin đọc chưa chắc nằm ở <b>Chờ anh xem</b>: bấm <b>✏️ Nhập căn</b> sửa rồi Lưu, trợ lý ghi làm bài mẫu để lần sau tự hiểu.</div>
     <div id="zinList" class="muted">Đang tải…</div></div></section>
   <section id="paneWeek" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📊 Báo cáo tuần</h3><select id="wkDays" style="margin-left:auto"><option value="7">7 ngày qua</option><option value="14">14 ngày qua</option><option value="30">30 ngày qua</option></select></div><div id="wkBody" class="muted" style="margin-top:10px">Đang tải…</div></div></section>
@@ -525,9 +525,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261217m";
+import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218a";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261217m";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218a";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -622,6 +622,7 @@ async function loadZin(){
   $("#zinExt").textContent = ZIN_MOD?.ZIN.ext ? "🟢 Tiện ích đang nối" + (ZIN_MOD.zinQueue() ? ` · đang đọc ${ZIN_MOD.zinQueue()} tin` : "") : "⚪ Tiện ích chưa nối (mở tab Zalo Web có cài tiện ích)";
   const f = $("#zinF").value;
   if (f === "chat") return loadZchat(box);
+  if (f === "out") return loadZout(box);
   let q = sb.from("zalo_inbox").select("*").order("at", { ascending:false }).limit(80);
   q = f === "wait" ? q.in("status", ["wait","err","new"]) : f === "all" ? q : q.eq("status", f);
   const { data, error } = await q; if (error) { box.textContent = /zalo_inbox/.test(error.message) ? "Chưa chạy SQL 69." : "Chưa tải được: " + error.message; return; }
@@ -636,6 +637,17 @@ async function loadZin(){
 }
 $("#zinF")?.addEventListener("change", loadZin);
 const ZWHO = { khach:"👤 Khách", chu:"🏠 Chủ", sales:"🤝 Sales", khac:"·" };
+// 18/12: tiện ích nhắn chủ động (hỏi còn/hết, chăm khách, khai thác chủ, việc tới hẹn) — SQL 73
+async function loadZout(box){
+  const day = new Date().toLocaleDateString("en-CA", { timeZone:"Asia/Ho_Chi_Minh" });
+  const { data, error } = await sb.from("zalo_out").select("*").gte("day", day).order("id").limit(200);
+  if (error) { box.textContent = /zalo_out/.test(error.message) ? "Chưa chạy SQL 73." : "Chưa tải được: " + error.message; return; }
+  const K = { hoi_lai:"Hỏi còn/hết", cham:"Chăm khách/chủ", khai_thac:"Khai thác chủ" }, ST = { queued:"⏳ Chờ tới lượt", sending:"✍️ Đang soạn/gửi", sent:"✅ Đã nhắn", fail:"⚠ Chưa nhắn được", skip:"Bỏ qua" };
+  const n = s => (data||[]).filter(x => x.status === s).length;
+  box.innerHTML = `<div class="muted" style="font-size:12.5px;margin:6px 0">Tiện ích tự nhắn 8h–20h, tối đa 12 tin/giờ, cách nhau 3–6 phút. Việc tới hẹn làm trước. Hôm nay: ${n("sent")} đã nhắn · ${n("queued")} chờ · ${n("fail")} lỗi · ${n("skip")} bỏ qua.</div>` +
+    ((data||[]).map(x => `<div class="zin-r" style="border-top:1px solid var(--line);padding:8px 0"><b>${esc(x.name || x.phone)}</b> <span class="muted">· ${esc(x.phone)} · ${K[x.kind]||x.kind}${x.ref?.hen?" · ⏰ tới hẹn":""}</span> <span style="float:right">${ST[x.status]||x.status}${x.sent_at?" "+new Date(x.sent_at).toLocaleTimeString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit"}):""}</span>
+      ${x.body?`<div style="white-space:pre-line;font-size:13px;margin-top:4px">${esc(x.body)}</div>`:""}${x.err?`<div class="muted" style="font-size:12px">${esc(x.err)}</div>`:""}</div>`).join("") || `<div class="muted">Hôm nay chưa có việc nhắn. Danh sách tự lập khi tiện ích hỏi lần đầu sau 8h.</div>`);
+}
 async function loadZchat(box){
   const { data, error } = await sb.from("zalo_chat").select("*").order("updated_at", { ascending:false }).limit(60);
   if (error) { box.textContent = /zalo_chat/.test(error.message) ? "Chưa chạy SQL 70." : "Chưa tải được: " + error.message; return; }
@@ -712,7 +724,7 @@ const go = k => {
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
-    if (k === "vault") import("./vault.js?v=20261217m").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "vault") import("./vault.js?v=20261218a").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin") loadZin();
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -848,7 +860,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261217m").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218a").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.

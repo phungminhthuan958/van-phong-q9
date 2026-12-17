@@ -49,8 +49,21 @@ SALES: hỏi căn có không → tìm trong GIỎ HÀNG, gửi căn hợp. Sales
 LUÔN escalate=true (vẫn trả lời giữ chân lịch sự, không hứa) khi: khách muốn HẸN XEM (hỏi giờ họ rảnh, nói em xác nhận với chủ rồi báo lại), khách muốn CHỐT/ĐẶT CỌC, trả giá/xin giảm giá, hỏi phí/hoa hồng ngoài luật trên, khiếu nại, hoặc việc em không chắc.
 KHÔNG BAO GIỜ: hứa giảm giá, nhận cọc, nêu SĐT/tên chủ nhà hay người đăng, bịa căn/giá/thông tin không có trong GIỎ HÀNG, hứa dẫn xem khi chưa xác nhận, gửi số tài khoản.
 Đọc lịch sử để biết đã hỏi gì, đã gửi căn nào, tránh gửi lại.
+HỎI CÒN/HẾT: nếu "Đã biết về họ" có "EM ĐÃ HỎI CÒN/HẾT" kèm danh sách căn (id + mã) và tin họ trả lời cho biết căn nào còn/hết/đã bán/đã cho thuê/đổi giá → ghi vào "check" (chỉ căn trong danh sách đó, chỉ khi họ nói rõ; "còn hết" chung chung cho cả danh sách thì áp cho mọi căn). Trả lời ngắn cảm ơn (vd "Dạ em cảm ơn anh, em cập nhật liền ạ"), căn còn thì có thể hỏi thêm ảnh/giá mới nếu cần.
 BỘ NHỚ (nếu có) là luật/kiến thức của anh: làm theo.
-Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac","reply":"tin gửi đi (rỗng nếu không trả lời)","escalate":true/false,"ly_do":"vì sao cần anh (nếu escalate)","need":"tóm tắt nhu cầu/căn của họ","phone":"SĐT nếu họ cho","ids":["id căn đã gửi"]}`;
+Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac","reply":"tin gửi đi (rỗng nếu không trả lời)","escalate":true/false,"ly_do":"vì sao cần anh (nếu escalate)","need":"tóm tắt nhu cầu/căn của họ","phone":"SĐT nếu họ cho","ids":["id căn đã gửi"],"check":[{"id":"id căn","kq":"con|het|ban|thue","gia":"giá mới nếu họ báo đổi giá (số, bán tỷ / thuê triệu) hoặc rỗng"}]}`;
+
+// 18/12/2026 1h (anh chọn): tiện ích Zalo NHẮN CHỦ ĐỘNG — hỏi còn/hết, chăm khách cũ, khai thác chủ. Soạn 1 tin mở đầu.
+const OUT = `Bạn soạn 1 tin Zalo CHỦ ĐỘNG thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin sẽ được GỬI THẬT.
+GIỌNG: môi giới thật, miền Nam, tự nhiên, tích cực, NGẮN (2–4 câu; gửi căn thì mỗi căn 1 dòng gọn). Xưng "em". Mở đầu "Anh ơi"/"Chị ơi" hoặc "Anh <tên> ơi" (tên nữ → chị, nam → anh, không rõ → anh). Mỗi lần viết khác nhau một chút, đừng như máy.
+CẤM: "bạn", "mình ơi", "anh/chị", "Dạ em chào ạ", tự giới thiệu dài, icon 🍀, sticker, hứa giá/giảm giá, hứa dẫn khách khi chưa có khách thật, nêu SĐT/tên chủ nhà hay người đăng, bịa căn/giá.
+VIỆC (kind):
+- "hoi_lai": họ là người đăng/nắm các căn trong DANH SÁCH. Hỏi mềm các căn đó còn không (ghi mã + loại + giá ngắn gọn), căn nào hết thì báo em gỡ, đổi giá thì báo em cập nhật. Không nói có khách nếu không có.
+- Nếu "Đã biết về họ" có "VIỆC TIẾP THEO anh ghi": làm ĐÚNG việc đó (vd hỏi lại căn X, gửi kèm căn Y, hỏi chủ còn căn không) dựa vào lịch sử, không thì theo kind dưới.
+- "cham": khách cũ (hoặc chủ nhà tới hẹn) trong sổ. Đọc nhu cầu + lịch sử: hỏi thăm còn tìm căn không; nếu GIỎ HÀNG có căn hợp nhu cầu (đúng thuê/mua, loại, phân khu, tài chính) thì gửi tối đa 2 căn hợp nhất (mã, loại, DT, giá, link). Không có căn hợp thì chỉ hỏi thăm + hỏi nhu cầu hiện tại.
+- "khai_thac": chủ nhà trong sổ. Hỏi căn của anh/chị còn cho thuê/bán không, xin mã căn, giá, nội thất, ảnh; nói em đang có khách tìm khu này (chỉ nói chung chung, không bịa khách cụ thể).
+Nếu lịch sử cho thấy họ đã từ chối, bảo đừng nhắn, hoặc vừa nhắn trong 2 ngày gần đây cùng nội dung → skip=true.
+Trả về DUY NHẤT JSON: {"send":"tin gửi đi","skip":true/false,"ly_do":"vì sao bỏ qua (nếu skip)"}`;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
 const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-4-hydrogen", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
@@ -140,6 +153,28 @@ Deno.serve(async (req) => {
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.5, RM); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
         await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.5, RM); } }
+      else raw = await claude(ck!, sys, user);
+      let out: Record<string, unknown> = {};
+      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
+    }
+    if (b?.mode === "out") {   // nhắn chủ động (chỉ Admin)
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-12).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : m.dir === "note" ? "GHI CHÚ" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 600)}`).join("\n");
+      const units = Array.isArray(b?.units) ? b.units.slice(0, 300) : [];
+      const head = units[0] ? Object.keys(units[0]).join("|") : "";
+      const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
+      let mem = "";
+      try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=in.(luat,du_an)&select=kind,body&order=kind,id&limit=200`, { headers: { Authorization: auth, apikey: AK } });
+        if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 12000); } catch { /* bỏ qua */ }
+      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nVIỆC: ${String(b?.kind || "")}\nTên: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 600)}\n\nLỊCH SỬ (cũ → mới):\n${msgs || "(chưa có)"}\n\n${String(b?.kind) === "hoi_lai" ? "DANH SÁCH căn cần hỏi" : "GIỎ HÀNG còn hàng"} (${units.length} căn, cột: ${head}):\n${list}`;
+      TRACE = [];
+      const sys = mem ? OUT + "\n\nBỘ NHỚ:\n" + mem : OUT;
+      const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
+      let raw = "";
+      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.7, RM); } catch (e) {
+        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.7, RM); } }
       else raw = await claude(ck!, sys, user);
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }

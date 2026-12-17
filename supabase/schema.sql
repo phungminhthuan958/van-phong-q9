@@ -3031,3 +3031,26 @@ revoke all on public.admin_vault_meta, public.admin_vault from anon;
 grant select, insert, update, delete on public.admin_vault_meta, public.admin_vault to authenticated;
 grant usage, select on sequence public.admin_vault_id_seq to authenticated;
 select 'ok 72' as ket_qua;
+
+-- ============ 73. (18/12/2026 1h, anh chọn trên thẻ quyết định) TIỆN ÍCH ZALO NHẮN CHỦ ĐỘNG: hỏi còn/hết, chăm khách cũ, khai thác chủ ============
+-- Web (tab Admin) lập danh sách mỗi ngày → trợ lý soạn tin → tiện ích gửi chậm 8h–20h. Chỉ Admin.
+create table if not exists public.zalo_out (
+  id bigint generated always as identity primary key,
+  day date not null default (now() at time zone 'Asia/Ho_Chi_Minh')::date,
+  kind text not null check (kind in ('hoi_lai','cham','khai_thac')),
+  phone text not null,
+  name text,
+  body text,                        -- tin đã soạn (soạn lúc tới lượt gửi)
+  ref jsonb not null default '{}',  -- {units:[id], lead_id}
+  status text not null default 'queued' check (status in ('queued','sending','sent','fail','skip')),
+  conv text,                        -- mã hội thoại tiện ích mở được ("u-"+tên)
+  err text,
+  created_at timestamptz not null default now(),
+  sent_at timestamptz,
+  unique (day, kind, phone));
+alter table public.zalo_out enable row level security;
+drop policy if exists zalo_out_admin on public.zalo_out;
+create policy zalo_out_admin on public.zalo_out for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.zalo_out from anon;
+grant select, insert, update, delete on public.zalo_out to authenticated;
+select 'ok 73' as ket_qua;

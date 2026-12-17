@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261217m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217m";
+import { sb } from "./supa.js?v=20261218a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -207,7 +207,11 @@ async function onChat(c) {
   const now = Date.now(); while (HOUR.length && now - HOUR[0] > 3600e3) HOUR.shift();
   if (HOUR.length >= 40) return { why: "Đủ 40 tin trong 1 giờ, chờ chút" };
   if (row?.last_reply_at && now - new Date(row.last_reply_at) < 45e3) return { why: "Vừa trả lời người này" };
-  const known = row ? [row.who && "là " + row.who, row.need && "nhu cầu/căn: " + row.need, row.phone && "SĐT " + row.phone].filter(Boolean).join(", ") : "";
+  let known = row ? [row.who && "là " + row.who, row.need && "nhu cầu/căn: " + row.need, row.phone && "SĐT " + row.phone].filter(Boolean).join(", ") : "";
+  // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
+  const { data: asked } = await sb.from("zalo_out").select("ref").eq("conv", conv).eq("kind", "hoi_lai").eq("status", "sent").gte("sent_at", new Date(now - 4 * 864e5).toISOString());
+  const AU = (asked || []).flatMap(r => r.ref?.u || []);
+  if (AU.length) known += (known ? ". " : "") + "EM ĐÃ HỎI CÒN/HẾT các căn (id|mã|loại|giá): " + AU.map(u => [u.id, u.ma, u.loai, u.gia].join("|")).join("; ");
   let ai;
   try {
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known, units: await unitsForAI() } });
@@ -218,6 +222,12 @@ async function onChat(c) {
   const upd = { ...base, who: ai.who || row?.who || null, need: String(ai.need || "").slice(0, 400) || row?.need || null, phone: String(ai.phone || "").replace(/\D/g, "").slice(0, 12) || row?.phone || null,
     escalate: !!ai.escalate || !!row?.escalate, why: ai.escalate ? String(ai.ly_do || "Cần anh xem").slice(0, 300) : row?.why || null };
   await sb.from("zalo_chat").upsert(upd);
+  // ghi kết quả còn/hết họ trả lời (chỉ căn em đã hỏi họ)
+  if (AU.length && Array.isArray(ai.check)) for (const k of ai.check) {
+    if (!AU.some(u => u.id === k?.id) || !["con", "het", "ban", "thue"].includes(k?.kq)) continue;
+    const { error } = await sb.rpc("check_result", { p_id: k.id, p_result: k.kq, p_note: "Trợ lý Zalo: " + String(lastIn?.text || "").slice(0, 200) });
+    if (!error) ZOUT.checked++;
+  }
   if (ai.escalate) { ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: upd.why }; onChange(); }
   // khách / chủ có SĐT → vào sổ Khách & chủ (không lưu SĐT sales, anh dặn 2/12)
   if (upd.phone && /^0\d{9}$/.test(upd.phone) && ["khach", "chu"].includes(upd.who)) {
@@ -239,6 +249,98 @@ async function onSent(c) {
   } else await sb.from("zalo_chat_log").insert({ conv, dir: "fail", body: ("Chưa gửi được: " + (c.err || "") + "\n" + String(c.text || "")).slice(0, 2000) });
   ZCHAT.last = { at: Date.now(), ok: !!c.ok, name: c.name, text: c.text }; onChange(); return {};
 }
+/* ===== NHẮN CHỦ ĐỘNG (18/12 1h, anh chọn trên thẻ quyết định, SQL 73) =====
+   Mỗi ngày web lập danh sách zalo_out: hỏi còn/hết (căn tới hạn, gom theo người đăng có SĐT), chăm khách cũ, khai thác chủ (sổ Khách).
+   Tiện ích hỏi { kind:"out" } khi Zalo rảnh → web soạn 1 tin (ai-hoi mode "out") → tiện ích mở người đó bằng SĐT, gửi → { kind:"outdone" }.
+   Chỉ 8h–20h, tối đa 12 tin/giờ, cách nhau ≥ 3 phút. Không nhắn sales "Thảo Vương" (anh dặn 2/12). */
+export const ZOUT = { sent: 0, fail: 0, checked: 0, last: null };
+const vnNow = () => { const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh" })); return d; };
+const vnDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" });
+const NO_MSG = /thảo\s*vương|thao\s*vuong/i;
+let builtAt = 0;
+async function buildOut() {
+  if (Date.now() - builtAt < 30 * 60e3) return; builtAt = Date.now();
+  const day = vnDay(), rows = [], now = Date.now();
+  // 1. Hỏi còn/hết: căn tới hạn, chưa nhắn lượt này, có SĐT người nắm
+  const { data: F } = await sb.rpc("follow_list");
+  const G = new Map();
+  for (const f of F || []) {
+    if (new Date(f.due_at) > now) continue;
+    if (f.last_result && ["da_hoi", "khong_tra_loi"].includes(f.last_result) && new Date(f.last_result_at) > new Date(f.last_at) && now - new Date(f.last_result_at) < 2 * 864e5) continue;
+    const ph = nPhone(f.ask_phone); if (!ph || NO_MSG.test(f.ask_name || "")) continue;
+    if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [] } });
+    const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
+  }
+  rows.push(...[...G.values()].slice(0, 30));
+  // 0. (anh dặn 18/12 1h) "Việc anh cần làm · Tới hẹn hôm nay": khách/chủ tới hẹn (due_at ≤ hết hôm nay) → nhắn trước, làm xong trước 21h
+  const endDay = new Date(new Date(day + "T23:59:59+07:00")).toISOString();
+  const { data: D } = await sb.from("leads").select("id,phone,name,who,status").lte("due_at", endDay).not("status", "in", "(da_chot,khong_nhu_cau)").order("due_at").limit(40);
+  (D || []).filter(l => nPhone(l.phone) && l.who !== "sales" && !NO_MSG.test(l.name || "")).forEach(l => rows.push({ day, kind: "cham", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id, hen: true } }));
+  // 2. Chăm khách cũ + 3. khai thác chủ (sổ Khách & chủ)
+  const old = d => new Date(now - d * 864e5).toISOString();
+  const { data: K } = await sb.from("leads").select("id,phone,name,who,status,need,note,contacted_at,due_at").eq("who", "khach").in("status", ["da_nhan", "dang_cham", "co_nhu_cau"])
+    .or(`contacted_at.is.null,contacted_at.lt.${old(3)}`).order("contacted_at", { ascending: true, nullsFirst: true }).limit(40);
+  (K || []).filter(l => nPhone(l.phone) && (!l.due_at || new Date(l.due_at) < now + 12 * 3600e3)).slice(0, 15)
+    .forEach(l => rows.push({ day, kind: "cham", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
+  const { data: C } = await sb.from("leads").select("id,phone,name,status,contacted_at").eq("who", "chu").in("status", ["moi", "da_nhan", "dang_cham"])
+    .or(`contacted_at.is.null,contacted_at.lt.${old(5)}`).order("contacted_at", { ascending: true, nullsFirst: true }).limit(20);
+  (C || []).filter(l => nPhone(l.phone)).slice(0, 10).forEach(l => rows.push({ day, kind: "khai_thac", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
+  if (rows.length) await sb.from("zalo_out").upsert(rows, { onConflict: "day,kind,phone", ignoreDuplicates: true });
+}
+async function onOut() {
+  const h = vnNow().getHours();
+  if (h < 8 || h >= 20) return { why: "Ngoài giờ nhắn (8h–20h)" };
+  const { data: S } = await sb.from("zalo_out").select("sent_at").eq("status", "sent").gte("sent_at", new Date(Date.now() - 3600e3).toISOString()).order("sent_at", { ascending: false });
+  if ((S || []).length >= 12) return { why: "Đủ 12 tin chủ động trong 1 giờ" };
+  if (S?.[0] && Date.now() - new Date(S[0].sent_at) < (3 + Math.random() * 3) * 60e3) return { why: "Chờ giãn cách" };
+  // tin đang "sending" quá 10 phút (tiện ích mất kết nối) → trả lại hàng đợi
+  await sb.from("zalo_out").update({ status: "queued" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 10 * 60e3).toISOString());
+  await buildOut();
+  const { data: L } = await sb.from("zalo_out").select("*").eq("day", vnDay()).eq("status", "queued").order("id").limit(30);
+  const pri = it => it.ref?.hen ? 0 : { hoi_lai: 1, cham: 2, khai_thac: 3 }[it.kind];
+  const it = (L || []).sort((a, b) => pri(a) - pri(b) || a.id - b.id)[0];
+  if (!it) return { why: "Hôm nay hết việc nhắn" };
+  // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
+  const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
+  if (rec?.length && !it.ref?.hen) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
+  await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+  let msgs = [], known = "", units = [];
+  if (it.ref?.lead_id) {
+    const { data: l } = await sb.from("leads").select("name,who,need,note,status,next_step,due_at").eq("id", it.ref.lead_id).maybeSingle();
+    known = l ? [l.who && "là " + ({ khach: "khách", chu: "chủ nhà", sales: "sales" }[l.who] || l.who), l.need && "nhu cầu/căn: " + l.need, l.note && "ghi chú: " + String(l.note).slice(0, 300), l.status && "trạng thái sổ: " + l.status,
+      l.next_step && "VIỆC TIẾP THEO anh ghi (làm đúng việc này): " + l.next_step].filter(Boolean).join(". ") : "";
+    const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(12);
+    msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at }));
+    if (it.kind === "cham") units = await unitsForAI();
+  } else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia }));
+  let ai;
+  try {
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.kind, name: it.name, known, msgs, units } });
+    if (error || data?.error) throw new Error(data?.error || error.message);
+    ai = data;
+  } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }
+  const text = String(ai.send || "").trim().slice(0, 1800);
+  if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
+  await sb.from("zalo_out").update({ body: text }).eq("id", it.id);
+  return { id: it.id, phone: it.phone, name: it.name, text, kind: it.kind };
+}
+async function onOutDone(c) {
+  const id = +c.id; if (!id) return {};
+  const { data: it } = await sb.from("zalo_out").select("*").eq("id", id).maybeSingle(); if (!it) return {};
+  if (!c.ok) { ZOUT.fail++; await sb.from("zalo_out").update({ status: "fail", err: String(c.err || "").slice(0, 300) }).eq("id", id); ZOUT.last = { at: Date.now(), ok: false, name: it.name, err: c.err }; onChange(); return {}; }
+  ZOUT.sent++;
+  await sb.from("zalo_out").update({ status: "sent", sent_at: new Date().toISOString(), conv: String(c.conv || "").slice(0, 200) || null, err: null }).eq("id", id);
+  if (it.kind === "hoi_lai") for (const u of it.ref?.u || []) await sb.rpc("check_result", { p_id: u.id, p_result: "da_hoi", p_note: "Trợ lý Zalo đã nhắn hỏi" });
+  if (it.ref?.lead_id) {
+    await sb.from("lead_msgs").insert({ lead_id: it.ref.lead_id, dir: "out", channel: "zalo", body: String(it.body || "").slice(0, 2000), ext: "out:" + id });
+    const upd = { contacted_at: new Date().toISOString(), updated_at: new Date().toISOString() };
+    if (it.ref.hen) { const { data: l } = await sb.from("leads").select("next_step").eq("id", it.ref.lead_id).maybeSingle();
+      upd.due_at = new Date(Date.now() + 2 * 864e5).toISOString();   // đã làm việc tới hẹn → hẹn kiểm lại sau 2 ngày nếu họ chưa trả lời
+      upd.next_step = ("Trợ lý Zalo đã nhắn " + new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }) + " · chờ trả lời. Trước: " + (l?.next_step || "")).slice(0, 500); }
+    await sb.from("leads").update(upd).eq("id", it.ref.lead_id);
+  }
+  ZOUT.last = { at: Date.now(), ok: true, name: it.name, kind: it.kind }; onChange(); return {};
+}
 async function onDiag(c) {
   await sb.from("zalo_inbox").upsert({ ext: "diag-" + new Date().toISOString().slice(0, 13), grp: "diag", sender: "tiện ích", body: JSON.stringify(c.d || {}).slice(0, 20000), status: "skip", action: "khac", note: "Chẩn đoán Zalo Web" }, { onConflict: "ext" });
   return {};
@@ -251,7 +353,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, sent: onSent, diag: onDiag }[e.data.kind];
+      const H = { chat: onChat, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }
