@@ -2,7 +2,7 @@
 // MÃ HOÁ NGAY TRÊN MÁY ANH (AES-GCM 256, khoá sinh từ MẬT KHẨU KHO bằng PBKDF2 600.000 vòng).
 // Máy chủ (Supabase) chỉ giữ chuỗi đã mã hoá: kể cả người có quyền vào cơ sở dữ liệu, trợ lý AI hay Claude cũng KHÔNG đọc được.
 // Mật khẩu kho không lưu ở đâu cả: quên là mất hết dữ liệu trong kho.
-import { sb } from "./supa.js?v=20261217j";
+import { sb } from "./supa.js?v=20261217k";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
@@ -81,7 +81,8 @@ async function draw(root, note = "") {
       ${x.d.user ? `<div style="font-size:13px">👤 ${esc(x.d.user)} <button class="btn sm" data-cp="user">📋</button></div>` : ""}
       ${x.d.secret ? `<div style="font-size:13px">🔑 <span data-sec>••••••••</span> <button class="btn sm" data-show>👁</button> <button class="btn sm" data-cp="secret">📋</button></div>` : ""}
       ${x.d.url ? `<div style="font-size:13px">🌐 ${esc(x.d.url)}</div>` : ""}
-      ${x.d.note ? `<div class="muted" style="font-size:13px;white-space:pre-wrap">${esc(x.d.note)}</div>` : ""}</div>`).join("") || '<div class="muted">Không có mục khớp.</div>'; };
+      ${x.d.note ? `<div class="muted" style="font-size:13px;white-space:pre-wrap">${esc(x.d.note)}</div>` : ""}
+      ${x.d.img ? `<div><button class="btn sm" data-pic>🖼 Xem ảnh</button></div>` : ""}</div>`).join("") || '<div class="muted">Không có mục khớp.</div>'; };
   paint();
   root.querySelector("#vQ").oninput = e => paint(e.target.value);
   root.querySelector("#vLock").onclick = () => lock(root, "Đã khoá kho.");
@@ -90,6 +91,7 @@ async function draw(root, note = "") {
     if (e.target.closest("[data-show]")) { const s = row.querySelector("[data-sec]"); s.textContent = s.textContent.startsWith("•") ? it.d.secret : "••••••••"; }
     const cp = e.target.closest("[data-cp]"); if (cp) { const v = it.d[cp.dataset.cp] || ""; try { await navigator.clipboard.writeText(v); t("Đã chép, 30 giây nữa tự xoá");
       setTimeout(async () => { try { if ((await navigator.clipboard.readText()) === v) await navigator.clipboard.writeText(""); } catch { try { await navigator.clipboard.writeText(""); } catch {} } }, 30e3); } catch { t("Trình duyệt chưa cho chép"); } }
+    if (e.target.closest("[data-pic]")) zoom(it.d.img);
     if (e.target.closest("[data-ed]")) form(root, it);
     if (e.target.closest("[data-del]")) { if (!confirm(`Xoá "${it.d.title}" khỏi kho? Xoá là mất luôn.`)) return; const { error } = await sb.from("admin_vault").delete().eq("id", it.id); if (error) return t("Chưa xoá được: " + error.message); await reload(root); } };
 }
@@ -102,12 +104,25 @@ function form(root, it) {
     <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>Tên (vd: Ngân hàng, Gmail, iNET)<input name="title" value="${esc(d.title)}" required></label><label>Nhóm<input name="cat" value="${esc(d.cat)}" placeholder="Tài khoản, Giấy tờ, Thẻ…"></label></div>
     <div class="g2" style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><label>Tên đăng nhập / số<input name="user" value="${esc(d.user)}" autocomplete="off"></label><label>Mật khẩu / mã bí mật<input name="secret" type="password" value="${esc(d.secret)}" autocomplete="new-password"></label></div>
     <label>Trang web<input name="url" value="${esc(d.url)}" placeholder="vd: inet.vn"></label>
-    <label>Ghi chú (mã khôi phục, câu hỏi bảo mật…)<textarea name="note" rows="3">${esc(d.note)}</textarea></label>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><label class="btn sm" style="cursor:pointer">📷 Đọc từ ảnh chụp<input type="file" name="pic" accept="image/*" hidden></label><span class="muted" style="font-size:12px" data-ocr>Ảnh đọc ngay trên máy anh, không gửi đi đâu; ảnh lưu kèm mục (mã hoá).</span></div>
+    <div data-img>${d.img ? `<img src="${d.img}" style="max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in" data-zoom> <button class="btn sm" type="button" data-rmimg>Bỏ ảnh</button>` : ""}</div>
+    <label>Ghi chú (mã khôi phục, câu hỏi bảo mật…)<textarea name="note" rows="4">${esc(d.note)}</textarea></label>
     <div style="display:flex;gap:6px"><button class="btn primary" type="submit">Lưu (mã hoá)</button><button class="btn" type="button" data-x>Huỷ</button></div></form>`;
-  const fm = f.querySelector("form");
+  const fm = f.querySelector("form"); let img = d.img || "";
   fm.querySelector("[data-x]").onclick = () => { f.hidden = true; f.innerHTML = ""; };
+  const imgBox = fm.querySelector("[data-img]"), st = fm.querySelector("[data-ocr]");
+  const showImg = () => { imgBox.innerHTML = img ? `<img src="${img}" style="max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in" data-zoom> <button class="btn sm" type="button" data-rmimg>Bỏ ảnh</button>` : ""; };
+  imgBox.onclick = e => { if (e.target.closest("[data-rmimg]")) { img = ""; showImg(); } if (e.target.closest("[data-zoom]")) zoom(img); };
+  fm.pic.onchange = async () => { const file = fm.pic.files[0]; fm.pic.value = ""; if (!file) return;
+    try { img = await shrink(file); showImg(); st.textContent = "⏳ Đang đọc chữ trong ảnh (lần đầu tải bộ đọc ~10 giây)…";
+      const text = await ocr(file, p => st.textContent = "⏳ Đang đọc chữ… " + Math.round(p * 100) + "%");
+      const g = guess(text);
+      for (const k of ["title", "user", "secret", "url"]) if (g[k] && !fm[k].value.trim()) fm[k].value = g[k];
+      fm.note.value = [fm.note.value.trim(), text.trim()].filter(Boolean).join("\n");
+      st.textContent = "✅ Đã đọc xong: em điền sẵn các ô, anh xem lại rồi bấm Lưu. Chữ đọc được để ở Ghi chú.";
+    } catch (x) { st.textContent = "Chưa đọc được ảnh: " + (x.message || x) + ". Ảnh vẫn lưu kèm, anh tự gõ các ô."; } };
   fm.onsubmit = async e => { e.preventDefault(); if (!KEY) return lock(root, "Kho đã khoá, mở lại giúp em.");
-    const v = Object.fromEntries(["title", "cat", "user", "secret", "url", "note"].map(k => [k, fm[k].value.trim()]));
+    const v = Object.fromEntries(["title", "cat", "user", "secret", "url", "note"].map(k => [k, fm[k].value.trim()])); if (img) v.img = img;
     const s = await seal(v);
     const q = it ? sb.from("admin_vault").update({ iv: s.iv, ct: s.ct, updated_at: new Date().toISOString() }).eq("id", it.id) : sb.from("admin_vault").insert({ iv: s.iv, ct: s.ct });
     const { error } = await q; if (error) return t("Chưa lưu được: " + error.message);
@@ -122,3 +137,26 @@ async function reload(root) {
   draw(root);
 }
 export const vaultLock = root => lock(root);
+
+// ---- Ảnh chụp: thu nhỏ (lưu kèm, mã hoá) + đọc chữ NGAY TRÊN MÁY (Tesseract, tiếng Việt + Anh), không gửi ảnh lên AI ----
+function shrink(file, max = 1400) { return new Promise((ok, no) => { const u = URL.createObjectURL(file), im = new Image();
+  im.onload = () => { const r = Math.min(1, max / Math.max(im.width, im.height)), c = document.createElement("canvas"); c.width = Math.round(im.width * r); c.height = Math.round(im.height * r);
+    c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); ok(c.toDataURL("image/jpeg", 0.82)); };
+  im.onerror = () => no(new Error("ảnh không mở được")); im.src = u; }); }
+let TS = null;
+function loadTess() { return TS || (TS = new Promise((ok, no) => { if (window.Tesseract) return ok(window.Tesseract);
+  const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"; sc.onload = () => ok(window.Tesseract); sc.onerror = () => { TS = null; no(new Error("không tải được bộ đọc chữ")); }; document.head.appendChild(sc); })); }
+async function ocr(file, prog) { const T = await loadTess();
+  const w = await T.createWorker(["vie", "eng"], 1, { logger: m => m.status === "recognizing text" && prog?.(m.progress) });
+  try { const { data } = await w.recognize(file); return String(data.text || "").replace(/\n{3,}/g, "\n\n"); } finally { await w.terminate(); } }
+function guess(t) { const L = String(t).split("\n").map(x => x.trim()).filter(Boolean), g = {};
+  const pick = re => { for (const x of L) { const m = x.match(re); if (m && m[1]?.trim()) return m[1].trim(); } return ""; };
+  g.user = pick(/(?:tên đăng nhập|tai khoan|tài khoản|username|user|login|email|số tài khoản|stk|sđt|số điện thoại)\s*[:：]\s*(.+)/i)
+    || (String(t).match(/[\w.+-]+@[\w-]+\.[\w.]+/) || [])[0] || "";
+  g.secret = pick(/(?:mật khẩu|mat khau|password|pass|mã pin|pin|mã bảo mật)\s*[:：]\s*(.+)/i);
+  g.url = (String(t).match(/\b(?:https?:\/\/)?(?:[\w-]+\.)+(?:com|vn|net|org|io|me)(?:\/\S*)?/i) || [])[0] || "";
+  g.title = g.url ? g.url.replace(/^https?:\/\//, "").split("/")[0] : (L[0] || "").slice(0, 60);
+  return g; }
+function zoom(src) { if (!src) return; const d = document.createElement("div");
+  d.style.cssText = "position:fixed;inset:0;background:#000d;z-index:9999;display:grid;place-items:center;cursor:zoom-out";
+  d.innerHTML = `<img src="${src}" style="max-width:95vw;max-height:95vh">`; d.onclick = () => d.remove(); document.body.appendChild(d); }
