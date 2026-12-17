@@ -2957,3 +2957,62 @@ create policy "zalo_chat_admin" on public.zalo_chat for all using (public.is_adm
 drop policy if exists "zalo_chat_log_admin" on public.zalo_chat_log;
 create policy "zalo_chat_log_admin" on public.zalo_chat_log for all using (public.is_admin()) with check (public.is_admin());
 select 'ok 70';
+
+-- ============ 71. (17/12/2026 23h24, anh chốt trên thẻ quyết định) CĂN CHỦ NHÀ GỬI PHẢI ADMIN DUYỆT MỚI HIỆN (đổi quyết định 13/12) ============
+create or replace function public.owner_submit_unit(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ph text; zl text; rid uuid; dup boolean := false; ex units%rowtype; me profiles%rowtype; q jsonb; cols text;
+begin
+  if not public.is_owner_acc() then raise exception 'Chỉ tài khoản Chủ nhà dùng được'; end if;
+  select * into me from profiles where id = auth.uid();
+  ph := coalesce(nullif(trim(p->>'phone'),''), me.phone);
+  if ph is null or length(public.norm_phone(ph)) < 9 then raise exception 'Thiếu SĐT liên hệ'; end if;
+  zl := case p->>'zalo' when 'co' then ' (có Zalo)' when 'khong' then ' (KHÔNG dùng Zalo)' else '' end;
+  p := p || jsonb_build_object('extra', concat_ws(E'\n', 'SĐT liên hệ: ' || ph || zl, nullif(p->>'extra','')));
+  perform set_config('q9.auto', '1', true);   -- căn chủ nhà tự gửi: không bị chặn bởi luật người nắm
+  q := jsonb_strip_nulls(jsonb_build_object('code', upper(trim(p->>'code')), 'zone', p->>'zone', 'tower', p->>'tower', 'floor', nullif(p->>'floor','')::int,
+        'type', p->>'type', 'area', nullif(p->>'area','')::numeric, 'dir', nullif(p->>'dir',''), 'view', nullif(p->>'view',''), 'furnish', nullif(p->>'furnish',''),
+        'deal', case when p->>'deal' = 'thue' then 'thue' else 'ban' end, 'price', nullif(p->>'price','')::numeric, 'has_pass', case when (p->>'has_pass')::boolean then true end, 'details', nullif(left(p->>'details',1500),''),
+        'status', 'ok', 'source', 'Chủ nhà gửi trên web', 'posted_at', now(), 'checked_at', now()));
+  if coalesce(q->>'code','') = '' or q->>'zone' is null or q->>'tower' is null or q->>'type' is null or (q->>'area') is null or (q->>'price') is null then
+    raise exception 'Thiếu thông tin căn (mã căn, phân khu, toà, loại, diện tích, giá)'; end if;
+  select * into ex from units where code = q->>'code' and deal = q->>'deal' limit 1;
+  if ex.id is not null and ex.status in ('ok','hold') then
+    -- 13/12 anh dặn: căn đã có trên giỏ vẫn ưu tiên nhận chủ. Giá chủ thấp hơn thì cập nhật; giữ giá tốt nhất trên giỏ.
+    if (q->>'price')::numeric < ex.price then update units set price = (q->>'price')::numeric, posted_at = now(), checked_at = now() where id = ex.id; end if;
+    if nullif(p->>'details','') is not null then update units set details = left(p->>'details',1500) where id = ex.id; end if;
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (ex.id, me.full_name, ph, left(p->>'extra', 1500))
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone,
+        note = left(concat_ws(E'\n', nullif(unit_private.note,''), 'Chủ gửi trên web: ' || nullif(p->>'extra','')), 3000);
+    rid := ex.id; dup := true;
+  else
+    perform set_config('q9.force_price', '1', true);
+    select string_agg(quote_ident(k), ',') into cols from jsonb_object_keys(q) k
+      where k in (select column_name from information_schema.columns where table_schema = 'public' and table_name = 'units');
+    if ex.id is not null then
+      execute format('update units set (%s) = (select %s from jsonb_populate_record(null::units, $1)), holder_id = $3 where id = $2', cols, cols) using q, ex.id, auth.uid();
+      rid := ex.id;
+    else
+      execute format('insert into units (%s) select %s from jsonb_populate_record(null::units, $1) returning id', cols, cols) using q into rid;
+      update units set holder_id = auth.uid(), created_at = coalesce(created_at, now()) where id = rid;
+    end if;
+    update units set pending = true, hot = false where id = rid;   -- 17/12 anh chốt: căn chủ gửi chờ Admin duyệt mới hiện
+    perform set_config('q9.force_price', '', true);
+    insert into unit_private(unit_id, owner_name, owner_phone, note) values (rid, me.full_name, ph, left('Chủ nhà tự gửi trên web' || coalesce(E'\n' || nullif(p->>'extra',''), ''), 3000))
+      on conflict (unit_id) do update set owner_name = excluded.owner_name, owner_phone = excluded.owner_phone, note = excluded.note;
+  end if;
+  perform public.lead_touch('chu', format('Gửi căn %s %s %s%s', q->>'code', case when q->>'deal'='thue' then 'cho thuê' else 'bán' end, q->>'price', case when dup then ' (căn đã có trên giỏ, chủ tự gửi lại)' else '' end), 'Chủ nhà gửi trên web',
+    format('Chủ nhà gửi căn %s · %s · %s m² · giá %s%s', q->>'code', q->>'type', q->>'area', q->>'price', coalesce(E'\n' || nullif(p->>'extra',''), '')), ph);
+  perform set_config('q9.sys', '1', true); perform public.recompute_tiers(); perform set_config('q9.sys', '', true);
+  return jsonb_build_object('id', rid, 'dup', dup);
+end $$;
+grant execute on function public.owner_submit_unit(jsonb) to authenticated;
+drop function if exists public.owner_units();
+create or replace function public.owner_units() returns table(id uuid, code text, zone text, tower text, type text, area numeric, deal text, price numeric,
+  status text, hot boolean, tier text, photos text[], created_at timestamptz, pending boolean)
+language sql stable security definer set search_path = public as $$
+  select u.id, u.code, u.zone, u.tower, u.type, u.area, u.deal, u.price, u.status, u.hot, u.tier, u.photos, coalesce(u.created_at, u.posted_at), coalesce(u.pending, false)
+  from units u where public.is_owner_acc() and public.is_unit_owner(u.id::text) order by coalesce(u.created_at, u.posted_at) desc
+$$;
+grant execute on function public.owner_units() to authenticated;
+select 'ok 71' as ket_qua;
