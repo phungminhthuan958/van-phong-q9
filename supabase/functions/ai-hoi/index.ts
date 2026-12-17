@@ -111,6 +111,18 @@ Deno.serve(async (req) => {
       const d = await r.json();
       return J({ models: (d.models || []).filter((m: { supportedGenerationMethods?: string[] }) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m: { name: string; displayName?: string }) => m.name.replace("models/", "") + " · " + (m.displayName || "")) });
     }
+    if (b?.mode === "probe" && prof?.role === "admin" && gk) {   // thử nhanh từng model: chạy được không, lỗi gì
+      const out: Record<string, string> = {};
+      for (const m of (Array.isArray(b?.models) ? b.models : []).slice(0, 12)) {
+        if (!/^gemini-[\w.-]+$/.test(String(m))) continue;
+        const t0 = Date.now();
+        const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, { method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": gk },
+          body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "Trả lời đúng 1 chữ: ok" }] }], generationConfig: { maxOutputTokens: 50 } }) });
+        const d = await r.json().catch(() => ({}));
+        out[m] = `${r.status} ${Date.now() - t0}ms ` + (r.ok ? "OK" : String(d?.error?.message || "").slice(0, 160));
+      }
+      return J({ probe: out });
+    }
     if (b?.mode === "reply") {   // trực tin Zalo (chỉ Admin: tab web của anh)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-20).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 800)}`).join("\n");
