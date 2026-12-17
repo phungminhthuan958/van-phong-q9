@@ -123,7 +123,7 @@ Deno.serve(async (req) => {
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
       const sys = mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY;
-      const RM = Deno.env.get("GEMINI_MODEL_REPLY");
+      const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "";
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.5, RM); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
