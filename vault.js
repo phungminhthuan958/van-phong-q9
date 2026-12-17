@@ -2,7 +2,7 @@
 // MÃ HOÁ NGAY TRÊN MÁY ANH (AES-GCM 256, khoá sinh từ MẬT KHẨU KHO bằng PBKDF2 600.000 vòng).
 // Máy chủ (Supabase) chỉ giữ chuỗi đã mã hoá: kể cả người có quyền vào cơ sở dữ liệu, trợ lý AI hay Claude cũng KHÔNG đọc được.
 // Mật khẩu kho không lưu ở đâu cả: quên là mất hết dữ liệu trong kho.
-import { sb } from "./supa.js?v=20261217l";
+import { sb } from "./supa.js?v=20261217m";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));
@@ -26,6 +26,11 @@ export async function loadVault(root, toast) {
   root._toast = toast;
   if (!root._wired) { root._wired = 1;
     document.addEventListener("visibilitychange", () => { if (document.hidden && KEY) lock(root, "Kho đã khoá vì anh rời tab."); });
+    // Dán ảnh (Ctrl+V) ở BẤT KỲ đâu trong trang Kho: chưa mở form thì tự mở "Thêm mục" rồi đọc ảnh
+    document.addEventListener("paste", e => { if (!KEY || root.hidden || !root.isConnected) return;
+      const it = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith("image/")); if (!it) return;
+      e.preventDefault(); touch(root); const file = it.getAsFile(); const f = root.querySelector("#vForm");
+      if (f && !f.hidden && root._pic) root._pic(file); else form(root, null, file); });
     root.addEventListener("input", () => KEY && touch(root)); root.addEventListener("click", () => KEY && touch(root)); }
   if (KEY) return draw(root);
   draw(root);
@@ -72,6 +77,7 @@ async function draw(root, note = "") {
     <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">🔐 Kho riêng · ${L.length} mục</h3>
       <input id="vQ" placeholder="Tìm…" style="flex:1;min-width:140px"><button class="btn sm" id="vAdd">+ Thêm</button><button class="btn sm" id="vLock">🔒 Khoá</button></div>
     <div class="muted" style="font-size:12.5px">Tự khoá sau 5 phút không thao tác hoặc khi anh rời tab. Bấm 👁 để xem, 📋 để chép (tự xoá khỏi bộ nhớ chép sau 30 giây).</div>
+    <div id="vPaste" tabindex="0" style="border:2px dashed var(--brass);border-radius:10px;padding:14px;text-align:center;cursor:pointer;font-size:14px">📋 <b>Dán ảnh chụp vào đây (Ctrl+V)</b><br><span class="muted" style="font-size:12.5px">Chụp màn hình bằng Win+Shift+S, mở trang này rồi nhấn Ctrl+V: em tự đọc và điền sẵn, anh xem lại rồi bấm Lưu. Hoặc kéo thả ảnh vào ô này, hoặc bấm để chọn ảnh.</span><input type="file" accept="image/*" hidden></div>
     <div id="vForm" hidden></div>
     <div id="vList" style="display:grid;gap:8px">${L.length ? "" : '<div class="muted">Kho trống. Bấm "+ Thêm".</div>'}</div></div>`;
   const list = root.querySelector("#vList");
@@ -87,6 +93,11 @@ async function draw(root, note = "") {
   root.querySelector("#vQ").oninput = e => paint(e.target.value);
   root.querySelector("#vLock").onclick = () => lock(root, "Đã khoá kho.");
   root.querySelector("#vAdd").onclick = () => form(root, null);
+  const pz = root.querySelector("#vPaste"), pin = pz.querySelector("input");
+  pz.onclick = e => { if (e.target !== pin) pin.click(); }; pin.onchange = () => { const fl = pin.files[0]; pin.value = ""; if (fl) form(root, null, fl); };
+  pz.addEventListener("dragover", e => { e.preventDefault(); pz.style.background = "rgba(200,160,80,.12)"; });
+  pz.addEventListener("dragleave", () => pz.style.background = "");
+  pz.addEventListener("drop", e => { e.preventDefault(); pz.style.background = ""; const fl = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith("image/")); if (fl) form(root, null, fl); });
   list.onclick = async e => { const row = e.target.closest("[data-v]"); if (!row) return; const it = L.find(x => String(x.id) === row.dataset.v); if (!it) return;
     if (e.target.closest("[data-show]")) { const s = row.querySelector("[data-sec]"); s.textContent = s.textContent.startsWith("•") ? it.d.secret : "••••••••"; }
     const cp = e.target.closest("[data-cp]"); if (cp) { const v = it.d[cp.dataset.cp] || ""; try { await navigator.clipboard.writeText(v); t("Đã chép, 30 giây nữa tự xoá");
@@ -96,7 +107,7 @@ async function draw(root, note = "") {
     if (e.target.closest("[data-del]")) { if (!confirm(`Xoá "${it.d.title}" khỏi kho? Xoá là mất luôn.`)) return; const { error } = await sb.from("admin_vault").delete().eq("id", it.id); if (error) return t("Chưa xoá được: " + error.message); await reload(root); } };
 }
 
-function form(root, it) {
+function form(root, it, file) {
   const f = root.querySelector("#vForm"), d = it?.d || {}, t = root._toast || (() => {});
   f.hidden = false;
   f.innerHTML = `<form class="panel" style="padding:10px;display:grid;gap:6px" autocomplete="off">
@@ -109,12 +120,11 @@ function form(root, it) {
     <label>Ghi chú (mã khôi phục, câu hỏi bảo mật…)<textarea name="note" rows="4">${esc(d.note)}</textarea></label>
     <div style="display:flex;gap:6px"><button class="btn primary" type="submit">Lưu (mã hoá)</button><button class="btn" type="button" data-x>Huỷ</button></div></form>`;
   const fm = f.querySelector("form"); let img = d.img || "";
-  fm.querySelector("[data-x]").onclick = () => { f.hidden = true; f.innerHTML = ""; };
+  fm.querySelector("[data-x]").onclick = () => { f.hidden = true; f.innerHTML = ""; root._pic = null; };
   const imgBox = fm.querySelector("[data-img]"), st = fm.querySelector("[data-ocr]");
   const showImg = () => { imgBox.innerHTML = img ? `<img src="${img}" style="max-width:180px;max-height:140px;border-radius:6px;cursor:zoom-in" data-zoom> <button class="btn sm" type="button" data-rmimg>Bỏ ảnh</button>` : ""; };
   imgBox.onclick = e => { if (e.target.closest("[data-rmimg]")) { img = ""; showImg(); } if (e.target.closest("[data-zoom]")) zoom(img); };
   // Dán ảnh (Ctrl+V) hoặc kéo thả ảnh vào khung cũng được
-  fm.addEventListener("paste", e => { const it = [...(e.clipboardData?.items || [])].find(x => x.type.startsWith("image/")); if (it) { e.preventDefault(); readPic(it.getAsFile()); } });
   fm.addEventListener("dragover", e => { e.preventDefault(); fm.style.outline = "2px dashed var(--brass)"; });
   fm.addEventListener("dragleave", () => fm.style.outline = "");
   fm.addEventListener("drop", e => { e.preventDefault(); fm.style.outline = ""; const f0 = [...(e.dataTransfer?.files || [])].find(x => x.type.startsWith("image/")); if (f0) readPic(f0); });
@@ -127,6 +137,7 @@ function form(root, it) {
       fm.note.value = [fm.note.value.trim(), text.trim()].filter(Boolean).join("\n");
       st.textContent = "✅ Đã đọc xong: em điền sẵn các ô, anh xem lại rồi bấm Lưu. Chữ đọc được để ở Ghi chú.";
     } catch (x) { st.textContent = "Chưa đọc được ảnh: " + (x.message || x) + ". Ảnh vẫn lưu kèm, anh tự gõ các ô."; } };
+  root._pic = readPic; if (file) readPic(file); f.scrollIntoView({ block: "start", behavior: "smooth" });
   fm.onsubmit = async e => { e.preventDefault(); if (!KEY) return lock(root, "Kho đã khoá, mở lại giúp em.");
     const v = Object.fromEntries(["title", "cat", "user", "secret", "url", "note"].map(k => [k, fm[k].value.trim()])); if (img) v.img = img;
     const s = await seal(v);
