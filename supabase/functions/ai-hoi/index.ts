@@ -135,7 +135,7 @@ Deno.serve(async (req) => {
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
       const sys = mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY;
-      const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "";
+      const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.5, RM); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
@@ -182,15 +182,16 @@ Deno.serve(async (req) => {
     const sys = mem ? RULES + "\n\nBỘ NHỚ:\n" + mem : RULES;
     TRACE = [];
     let raw = "";
-    if (gk) { try { raw = await gemini(gk, sys, user, im); } catch (e) {   // máy Google đông khách: chờ 2 giây thử lại 1 lần
+    const SM = Deno.env.get("GEMINI_MODEL_ASK") || "gemini-4-hydrogen";   // 17/12 anh dặn dùng Gemini bản mới cho thông minh hơn
+    if (gk) { try { raw = await gemini(gk, sys, user, im, 0.3, SM); } catch (e) {   // máy Google đông khách: chờ 2 giây thử lại 1 lần
       if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-      await new Promise(r => setTimeout(r, 2000)); raw = await gemini(gk, sys, user, im); } }
+      await new Promise(r => setTimeout(r, 2000)); raw = await gemini(gk, sys, user, im, 0.3, SM); } }
     else raw = await claude(ck!, sys, user, im);
     let out: { answer?: string; ids?: string[] } = {};
     try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); }
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
       out = { answer: m ? m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"') : raw.slice(0, 1500), ids }; }
     const ok = new Set(units.map((u: { id?: string }) => String(u.id)));
-    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude", model: gk ? gmOk : "", trace: TRACE.slice(-8) });
+    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude", model: gk ? usedModel : "", trace: TRACE.slice(-8) });
   } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 300) }, 200); }
 });
