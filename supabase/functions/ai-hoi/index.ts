@@ -21,21 +21,24 @@ Trả về DUY NHẤT JSON: {"answer":"câu trả lời (gọn, có thể xuốn
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
 const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"].filter(Boolean) as string[];
-let gmOk = "", noThink = true;
+let gmOk = "";
 type Img = { mime: string; data: string } | null;
+// Cách tắt/giảm "suy nghĩ" khác nhau theo đời model: thử lần lượt, nhớ cách chạy được cho từng model
+const THINK: (Record<string, unknown> | null)[] = [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, { thinkingLevel: "low" }, null];
+const thinkOk: Record<string, number> = {};
 async function gemini(key: string, sys: string, user: string, img: Img = null) {
   let last = "";
   for (const model of gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM) {
-    for (let k = 0; k < 2; k++) {
+    for (let k = thinkOk[model] ?? 0; k < THINK.length; k++) {
       const gc: Record<string, unknown> = { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 6000 };
-      if (noThink) gc.thinkingConfig = { thinkingBudget: 0 };
+      if (THINK[k]) gc.thinkingConfig = THINK[k];
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
         body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [...(img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []), { text: user }] }], generationConfig: gc }) });
       const d = await r.json();
-      if (r.ok) { gmOk = model; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
+      if (r.ok) { gmOk = model; thinkOk[model] = k; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
       last = d?.error?.message || "Gemini lỗi " + r.status;
-      if (r.status === 400 && /think|invalid argument/i.test(last) && noThink) { noThink = false; continue; }   // model không cho tắt suy nghĩ
+      if (r.status === 400 && /think|invalid argument|unknown name|invalid value/i.test(last)) continue;   // model không nhận kiểu tắt suy nghĩ này → thử kiểu khác
       break;
     }
     if (!(/no longer available|not found|not supported|invalid argument|overloaded|unavailable|high demand|quota|exhausted/i.test(last))) break;   // lỗi khác thì dừng
