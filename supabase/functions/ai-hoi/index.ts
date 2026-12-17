@@ -20,7 +20,7 @@ Phần BỘ NHỚ (nếu có) là luật, kiến thức dự án, bài mẫu và
 Trả về DUY NHẤT JSON: {"answer":"câu trả lời (gọn, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất"]}`;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
-const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"].filter(Boolean) as string[];
+const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
 let gmOk = "";
 type Img = { mime: string; data: string } | null;
 // Cách tắt/giảm "suy nghĩ" khác nhau theo đời model: thử lần lượt, nhớ cách chạy được cho từng model
@@ -88,7 +88,11 @@ Deno.serve(async (req) => {
         mem = (await mr.json()).map((m: { kind: string; body: string }) => `- [${L[m.kind] || m.kind}] ${m.body}`).join("\n").slice(0, 24000); } } catch { /* bỏ qua */ }
     const sys = mem ? RULES + "\n\nBỘ NHỚ:\n" + mem : RULES;
     TRACE = [];
-    const raw = gk ? await gemini(gk, sys, user, im) : await claude(ck!, sys, user, im);
+    let raw = "";
+    if (gk) { try { raw = await gemini(gk, sys, user, im); } catch (e) {   // máy Google đông khách: chờ 2 giây thử lại 1 lần
+      if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+      await new Promise(r => setTimeout(r, 2000)); raw = await gemini(gk, sys, user, im); } }
+    else raw = await claude(ck!, sys, user, im);
     let out: { answer?: string; ids?: string[] } = {};
     try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); }
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
