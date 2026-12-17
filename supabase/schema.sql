@@ -2936,3 +2936,24 @@ alter table public.zalo_inbox enable row level security;
 drop policy if exists "zalo_inbox_admin" on public.zalo_inbox;
 create policy "zalo_inbox_admin" on public.zalo_inbox for all using (public.is_admin()) with check (public.is_admin());
 select 'ok 69';
+-- ============ 70. (17/12/2026 20h46, anh dặn) TRỰC TIN ZALO 24/24: trợ lý tự trả lời tin riêng về căn hộ (khách, chủ, sales) ============
+-- Tiện ích Chrome đọc hội thoại riêng có tin mới → web (Admin) hỏi Trợ lý soạn trả lời → tiện ích gõ + gửi trong Zalo.
+-- Giá chốt / trả giá / cọc / phí / hẹn xem: trợ lý trả lời giữ khách rồi bật "cần anh" (escalate). status 'stop' = không trả lời người này.
+create table if not exists public.zalo_chat (
+  conv text primary key, name text, who text, phone text, need text,
+  last_in text, last_in_at timestamptz, last_reply text, last_reply_at timestamptz,
+  n_reply int not null default 0, status text not null default 'auto' check (status in ('auto','stop')),
+  escalate boolean not null default false, why text, lead_id uuid,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create table if not exists public.zalo_chat_log (
+  id bigserial primary key, conv text not null, at timestamptz not null default now(),
+  dir text not null check (dir in ('in','out','note','fail')), body text, ext text);
+create unique index if not exists zalo_chat_log_ext on public.zalo_chat_log(conv, ext);
+create index if not exists zalo_chat_log_conv on public.zalo_chat_log(conv, at desc);
+alter table public.zalo_chat enable row level security;
+alter table public.zalo_chat_log enable row level security;
+drop policy if exists "zalo_chat_admin" on public.zalo_chat;
+create policy "zalo_chat_admin" on public.zalo_chat for all using (public.is_admin()) with check (public.is_admin());
+drop policy if exists "zalo_chat_log_admin" on public.zalo_chat_log;
+create policy "zalo_chat_log_admin" on public.zalo_chat_log for all using (public.is_admin()) with check (public.is_admin());
+select 'ok 70';

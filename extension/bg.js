@@ -5,6 +5,13 @@ async function appTab() {
   return L.find(t => t.status === "complete") || L[0] || null;
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "ask") {   // hỏi web (trực tin Zalo): chuyển nguyên câu hỏi, chờ web trả lời
+    (async () => {
+      const t = await appTab(); if (!t) { await chrome.tabs.create({ url: APP, pinned: true, active: false }); return reply({ why: "Đang mở tab web" }); }
+      try { reply(await chrome.tabs.sendMessage(t.id, msg) || { why: "Web chưa trả lời" }); } catch { reply({ why: "Tab web chưa sẵn sàng" }); }
+    })();
+    return true;
+  }
   if (msg?.type !== "posts") return;
   (async () => {
     let t = await appTab();

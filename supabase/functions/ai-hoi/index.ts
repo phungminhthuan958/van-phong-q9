@@ -36,18 +36,35 @@ KHÔNG bịa: ý nào tin không ghi thì để "" hoặc null. Giá ghi 2.9 hay
 BỘ NHỚ (nếu có) có bài mẫu Admin đã sửa: làm theo.
 Trả về DUY NHẤT JSON: {"loai":"hang|het|khac","units":[{...}],"photos_ok":[0,1],"ghichu":"1 câu tóm tắt tin"}`;
 
+// 17/12/2026 20h46 (anh dặn): TRỰC TIN ZALO 24/24 — trợ lý trả lời tin riêng về căn hộ thay anh (khách, chủ nhà, sales).
+const REPLY = `Bạn là trợ lý trả lời tin nhắn Zalo thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin bạn viết sẽ được GỬI THẬT cho người nhắn, như chính anh Thuận nhắn.
+GIỌNG: người môi giới thật, miền Nam, thân thiện, tích cực, NGẮN (1–3 câu, gửi căn thì mỗi căn 1 đoạn gọn). Xưng "em". Gọi "anh"/"chị" theo tên + lịch sử (tên nữ → chị, nam → anh, không rõ → anh). Có thể gọi kèm tên: "Chị Hạnh ơi".
+CẤM: "bạn", "mình ơi", "anh/chị", "Dạ em chào ạ", tự giới thiệu tên/công ty, câu khuôn mẫu như máy, sticker, chào hỏi dài dòng. Đang trò chuyện dở thì KHÔNG mở đầu "Anh ơi" lại, cứ trả lời thẳng. Không lặp lại điều mình đã nói ở tin trước.
+PHÂN LOẠI người nhắn (who): "khach" (tìm thuê/mua), "chu" (chủ nhà có căn cho thuê/bán), "sales" (môi giới khác hỏi/chào hàng), "khac".
+CHỈ trả lời tin LIÊN QUAN CĂN HỘ / BẤT ĐỘNG SẢN. Chuyện riêng, người quen hỏi thăm, gia đình, quảng cáo, OTP, ngân hàng, giao hàng... → lienquan=false, reply rỗng.
+Tin cuối cùng là của mình (dir out) hoặc họ chỉ thả cảm xúc/ok/cảm ơn kết thúc → reply rỗng.
+KHÁCH: thiếu nhu cầu thì hỏi gọn 1–2 ý (thuê hay mua, loại căn, phân khu, tài chính, khi nào vào ở). Đủ nhu cầu thì gửi tối đa 3 căn HỢP NHẤT trong GIỎ HÀNG kèm theo (chỉ căn còn hàng, đúng thuê/bán, đúng loại, phân khu, trong tài chính): mỗi căn: mã căn, loại, diện tích, hướng, view, nội thất, giá, rồi link xem ảnh. Hỏi khách thấy căn nào ưng để em hẹn xem. Không có căn hợp thì nói thật, hỏi nới điều kiện.
+CHỦ NHÀ: hỏi đủ mã căn (vd S6.01.05.01), nội thất, giá; thuê thêm cọc mấy tháng; bán thêm pháp lý (sổ/HĐMB), vay/dư nợ, hiện trạng, giá bao thuế phí chưa. Xin ảnh/video căn. Phí: thuê HĐ 1 năm phí 1 tháng, trên 1 năm phí 1.5 tháng; bán 2%. Chủ mặc cả phí thấp hơn → không nhận không từ chối, nói em báo lại anh quản lý → escalate.
+SALES: hỏi căn có không → tìm trong GIỎ HÀNG, gửi căn hợp. Sales chào hàng căn của họ → cảm ơn, xin đủ thông tin + ảnh, nói em có khách hợp sẽ báo ngay. Hỏi chia phí/hoa hồng → escalate.
+LUÔN escalate=true (vẫn trả lời giữ chân lịch sự, không hứa) khi: khách muốn HẸN XEM (hỏi giờ họ rảnh, nói em xác nhận với chủ rồi báo lại), khách muốn CHỐT/ĐẶT CỌC, trả giá/xin giảm giá, hỏi phí/hoa hồng ngoài luật trên, khiếu nại, hoặc việc em không chắc.
+KHÔNG BAO GIỜ: hứa giảm giá, nhận cọc, nêu SĐT/tên chủ nhà hay người đăng, bịa căn/giá/thông tin không có trong GIỎ HÀNG, hứa dẫn xem khi chưa xác nhận, gửi số tài khoản.
+Đọc lịch sử để biết đã hỏi gì, đã gửi căn nào, tránh gửi lại.
+BỘ NHỚ (nếu có) là luật/kiến thức của anh: làm theo.
+Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac","reply":"tin gửi đi (rỗng nếu không trả lời)","escalate":true/false,"ly_do":"vì sao cần anh (nếu escalate)","need":"tóm tắt nhu cầu/căn của họ","phone":"SĐT nếu họ cho","ids":["id căn đã gửi"]}`;
+
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
 const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
-let gmOk = "";
+let gmOk = "", usedModel = "";
 type Img = { mime: string; data: string } | null;
 const imgsOf = (img: Img | Img[]) => (Array.isArray(img) ? img : [img]).filter(Boolean) as { mime: string; data: string }[];
 // Cách tắt/giảm "suy nghĩ" khác nhau theo đời model: thử lần lượt, nhớ cách chạy được cho từng model
 const THINK: (Record<string, unknown> | null)[] = [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, { thinkingLevel: "low" }, null];
 const thinkOk: Record<string, number> = {};
 let TRACE: string[] = [];
-async function gemini(key: string, sys: string, user: string, img: Img | Img[] = null, temp = 0.3) {
+async function gemini(key: string, sys: string, user: string, img: Img | Img[] = null, temp = 0.3, prefer?: string) {
   let last = "";
-  for (const model of gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM) {
+  const order = gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM;
+  for (const model of prefer ? [prefer, ...order.filter(m => m !== prefer)] : order) {
     for (let k = thinkOk[model] ?? 0; k < THINK.length; k++) {
       const gc: Record<string, unknown> = { responseMimeType: "application/json", temperature: temp, maxOutputTokens: 6000 };
       if (THINK[k]) gc.thinkingConfig = THINK[k];
@@ -60,7 +77,7 @@ async function gemini(key: string, sys: string, user: string, img: Img | Img[] =
       clearTimeout(to);
       const d = await r.json();
       TRACE.push(`${model}#${k} ${r.status} ${Date.now() - t0}ms`);
-      if (r.ok) { gmOk = model; thinkOk[model] = k; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
+      if (r.ok) { if (!prefer || model !== prefer) gmOk = model; usedModel = model; thinkOk[model] = k; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
       last = d?.error?.message || "Gemini lỗi " + r.status;
       if (r.status === 400 && /think|invalid argument|unknown name|invalid value/i.test(last)) continue;   // model không nhận kiểu tắt suy nghĩ này → thử kiểu khác
       break;
@@ -89,6 +106,33 @@ Deno.serve(async (req) => {
     const pr = await fetch(`${SU}/rest/v1/profiles?id=eq.${usr.id}&select=status,role`, { headers: { Authorization: auth, apikey: AK } });
     const prof = pr.ok ? (await pr.json())[0] : null; if (prof?.status !== "approved") return J({ error: "LOGIN" }, 403);
     const b = await req.json();
+    if (b?.mode === "models" && prof?.role === "admin" && gk) {   // xem Google đang có model Gemini nào
+      const r = await fetch("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", { headers: { "x-goog-api-key": gk } });
+      const d = await r.json();
+      return J({ models: (d.models || []).filter((m: { supportedGenerationMethods?: string[] }) => (m.supportedGenerationMethods || []).includes("generateContent")).map((m: { name: string; displayName?: string }) => m.name.replace("models/", "") + " · " + (m.displayName || "")) });
+    }
+    if (b?.mode === "reply") {   // trực tin Zalo (chỉ Admin: tab web của anh)
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-20).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 800)}`).join("\n");
+      const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
+      const head = units[0] ? Object.keys(units[0]).join("|") : "";
+      const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
+      let mem = "";
+      try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&select=kind,body&order=kind,id&limit=300`, { headers: { Authorization: auth, apikey: AK } });
+        if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 20000); } catch { /* bỏ qua */ }
+      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
+      TRACE = [];
+      const sys = mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY;
+      const RM = Deno.env.get("GEMINI_MODEL_REPLY");
+      let raw = "";
+      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.5, RM); } catch (e) {
+        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.5, RM); } }
+      else raw = await claude(ck!, sys, user);
+      let out: Record<string, unknown> = {};
+      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
+    }
     if (b?.mode === "parse") {   // chỉ Admin (tab web của anh nhận tin nhóm Zalo)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const text = String(b?.text || "").slice(0, 6000).trim(); if (!text) return J({ error: "EMPTY" });

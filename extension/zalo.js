@@ -1,26 +1,28 @@
-// Q9 Trợ lý nhập hàng: chạy trong tab Zalo Web (chat.zalo.me). CHỈ ĐỌC tin, không gửi, không thả tim, không bấm "Kích hoạt".
+// Q9 Trợ lý nhập hàng: chạy trong tab Zalo Web (chat.zalo.me). Nhóm An Tín Gia: CHỈ ĐỌC. Tin riêng: trợ lý trả lời tin về căn hộ (anh dặn 17/12). Không bấm "Kích hoạt".
 // Đọc tin mới trong 3 nhóm An Tín Gia → gửi về web (tab app.html Admin) để Trợ lý web nhập hàng.
 // Khi anh không dùng Zalo (≥ 90 giây không bấm/gõ), tiện ích tự mở lần lượt 3 nhóm để đọc tin mới.
 (() => {
   if (window.__q9z) return; window.__q9z = 1;
   const GROUPS = ["Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia"];
   const DONE_MS = 90e3, IDLE_MS = 90e3, ROTATE_MS = 3 * 60e3, SCAN_MS = 20e3;
-  const S = { on: false, since: 0, sent: [], n: 0, lastScan: 0, msg: "", gi: 0, lastRotate: 0 };
+  const S = { on: false, since: 0, sent: [], n: 0, lastScan: 0, msg: "", gi: 0, lastRotate: 0, rep: true, hs: {}, hsInit: 0, rn: 0 };
   let lastAct = Date.now();
   ["mousedown", "keydown", "wheel", "touchstart"].forEach(t => addEventListener(t, e => { if (e.isTrusted && !e.target.closest?.("#q9z")) lastAct = Date.now(); }, true));
   const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n } });
+  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn } });
 
   // ---- bảng nhỏ góc trái dưới ----
   const box = document.createElement("div"); box.id = "q9z";
   box.style.cssText = "position:fixed;left:72px;bottom:10px;z-index:99999;background:#10161c;color:#eee;font:13px system-ui;padding:8px 10px;border-radius:10px;box-shadow:0 4px 16px #0006;max-width:280px;display:grid;gap:4px";
-  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><b>🤖 Nhập hàng</b><button id="q9zBtn" style="margin-left:auto;border:0;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer"></button><span id="q9zMin" style="cursor:pointer;opacity:.6">–</span></div><div id="q9zSt" style="opacity:.85;font-size:12px"></div><a id="q9zBack" style="font-size:12px;color:#8ecbff;cursor:pointer">↺ Đọc lại tin cũ…</a>`;
+  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><b>🤖 Nhập hàng</b><button id="q9zBtn" style="margin-left:auto;border:0;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer"></button><span id="q9zMin" style="cursor:pointer;opacity:.6">–</span></div><div id="q9zSt" style="opacity:.85;font-size:12px"></div><div style="display:flex;gap:8px;align-items:center"><b>💬 Trả lời tin</b><button id="q9zRep" style="margin-left:auto;border:0;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer"></button></div><a id="q9zBack" style="font-size:12px;color:#8ecbff;cursor:pointer">↺ Đọc lại tin cũ…</a>`;
   const paint = () => {
     const b = box.querySelector("#q9zBtn"); b.textContent = S.on ? "ĐANG BẬT" : "ĐANG TẮT"; b.style.background = S.on ? "#3ecf8e" : "#666"; b.style.color = S.on ? "#06231a" : "#fff";
     box.querySelector("#q9zSt").textContent = (S.on ? `Đã chuyển ${S.n} bài về web` + (S.lastScan ? ` · quét lúc ${new Date(S.lastScan).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : "") : "Bấm để bật: tiện ích đọc tin mới 3 nhóm An Tín Gia, chuyển về web") + (S.msg ? "\n" + S.msg : "");
     box.querySelector("#q9zSt").style.whiteSpace = "pre-line";
+    const r = box.querySelector("#q9zRep"); const ron = S.on && S.rep; r.textContent = ron ? `BẬT · ${S.rn || 0} tin` : "TẮT"; r.style.background = ron ? "#3ecf8e" : "#666"; r.style.color = ron ? "#06231a" : "#fff";
   };
   box.querySelector("#q9zBtn").onclick = () => { S.on = !S.on; if (S.on && !S.since) S.since = Date.now() - 2 * 3600e3; S.msg = ""; save(); paint(); if (S.on) tick(); };
+  box.querySelector("#q9zRep").onclick = () => { S.rep = !S.rep; S.hsInit = 0; save(); paint(); };
   box.querySelector("#q9zBack").onclick = () => {
     const h = prompt("Đọc lại tin 3 nhóm từ bao nhiêu giờ trước? (vd 12 = 12 tiếng trước, 24 = 1 ngày). Tin đã nhập rồi web tự bỏ qua.", "12");
     const n = parseFloat(String(h || "").replace(",", ".")); if (!(n > 0 && n <= 72)) return;
@@ -111,6 +113,99 @@
       first.scrollIntoView({ block: "start" }); await sleep(1500);
     }
   }
+
+  // ===== TRỰC TIN 24/24 (anh dặn 17/12 20h46): tin riêng có tin mới → web soạn trả lời → gõ + gửi =====
+  const ask = (kind, payload) => chrome.runtime.sendMessage({ type: "ask", kind, payload }).catch(e => ({ why: String(e.message || e) }));
+  const SKIPNAME = /^(cloud của tôi|my cloud|zalo|zalopay|zalo official|media box|tin nhắn từ người lạ|thông báo)/i;
+  const preview = e => { const L = (e.innerText || "").split("\n").map(x => x.trim()).filter(Boolean); return L.slice(2).join(" ").slice(0, 200); };
+  function convs() {
+    return [...document.querySelectorAll(".conv-item")].filter(e => e.id && !/^group-item-/.test(e.id)).map(e => ({ el: e, id: e.id,
+      name: (e.querySelector(".conv-item-title__name")?.innerText || "").trim(), prev: preview(e) }))
+      .filter(c => c.name && !SKIPNAME.test(c.name));
+  }
+  const isOut = m => !!m.querySelector("[data-id^='div_Sent'], [data-id^='div_LastSent']") || /\bme\b/.test(m.closest(".chat-item")?.className || "");
+  function readChat() {
+    return [...document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")].slice(-20).map(m => {
+      const id = m.id.replace("bb_msg_id_", ""), ts = +id.split("_")[0];
+      let text = clean([...m.querySelectorAll(".text-message__container, [data-component='message-text-content']")].map(e => e.innerText).filter((v, i, a) => a.indexOf(v) === i).join("\n"));
+      if (!text && m.querySelector("img[src^='blob:'], [data-id*='Photo']")) text = "[gửi ảnh]";
+      if (!text && m.querySelector("[data-id*='Sticker'], .sticker")) text = "[sticker]";
+      return { id, dir: isOut(m) ? "out" : "in", text, at: ts ? new Date(ts).toISOString() : null };
+    }).filter(m => m.text);
+  }
+  const composer = () => document.querySelector("#richInput") || [...document.querySelectorAll("[contenteditable='true']")].find(e => e.offsetParent && !e.closest("#q9z"));
+  function sendBtn() {
+    const c = composer(); const root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput") || document;
+    return [...root.querySelectorAll("[data-id*='Send'], [data-id*='send'], [title='Gửi'], [aria-label*='Gửi'], [class*='send-btn'], [class*='btn-send']")].find(e => e.offsetParent && !/sticker|file|photo|image/i.test(e.getAttribute("data-id") || ""));
+  }
+  const clickEl = el => ["mousedown", "mouseup", "click"].forEach(t => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
+  async function typeSend(text) {
+    const c = composer(); if (!c) throw new Error("không thấy ô soạn tin");
+    c.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false);
+    const L = text.split("\n");
+    for (let i = 0; i < L.length; i++) {
+      if (i) { c.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, shiftKey: true, bubbles: true, cancelable: true })); document.execCommand("insertLineBreak", false); }
+      if (L[i]) document.execCommand("insertText", false, L[i]);
+      await sleep(80);
+    }
+    await sleep(900);
+    const before = document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length;
+    const b = sendBtn();
+    if (b) clickEl(b); else ["keydown", "keypress", "keyup"].forEach(t => c.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+    for (let i = 0; i < 10; i++) { await sleep(500); if (!(composer()?.innerText || "").trim() && document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length > before) return b ? "nút gửi" : "Enter"; }
+    throw new Error("bấm gửi chưa ăn (" + (b ? "có nút gửi" : "không thấy nút gửi, thử Enter") + ")");
+  }
+  async function openConv(c) {
+    clickEl(c.el);
+    for (let i = 0; i < 12; i++) { await sleep(400); if (key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) === key(c.name)) break; }
+    await sleep(1800);
+    return key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) === key(c.name);
+  }
+  let chatBusy = false;
+  async function chatTick(idle) {
+    if (!S.rep || chatBusy) return; chatBusy = true;
+    try {
+      S.hs = S.hs || {};
+      const L = convs();
+      if (!S.hsInit) { L.forEach(c => S.hs[c.id] = c.prev); S.hsInit = 1; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
+      const todo = L.filter(c => S.hs[c.id] !== c.prev && !/^Bạn\s*:/i.test(c.prev));
+      L.filter(c => /^Bạn\s*:/i.test(c.prev)).forEach(c => S.hs[c.id] = c.prev);
+      if (!todo.length || !idle) return;
+      const c = todo[0];
+      if (!(await openConv(c))) { S.hs[c.id] = c.prev; return; }
+      const msgs = readChat(); S.hs[c.id] = c.prev; save();
+      if (!msgs.length || msgs[msgs.length - 1].dir === "out") return;
+      S.msg = "💬 Đang soạn trả lời " + c.name; paint();
+      const r = await ask("chat", { conv: c.id, name: c.name, msgs });
+      if (!r?.send) { S.msg = r?.why ? "💬 " + c.name + ": " + r.why : ""; return; }
+      await sleep(r.wait || 8000);
+      // kiểm lại: vẫn đúng người, không có tin mới chen, anh không đang gõ
+      const now = readChat();
+      if (key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) !== key(c.name) || now[now.length - 1]?.id !== msgs[msgs.length - 1].id || Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) {
+        S.hs[c.id] = "";   // lượt sau đọc lại
+        S.msg = "💬 Hoãn trả lời " + c.name + " (có thay đổi)"; return;
+      }
+      try { const how = await typeSend(r.send); await ask("sent", { conv: c.id, name: c.name, ok: true, text: r.send, how }); S.rn = (S.rn || 0) + 1; S.msg = "💬 Đã trả lời " + c.name; }
+      catch (e) { await ask("sent", { conv: c.id, name: c.name, ok: false, text: r.send, err: String(e.message || e) }); S.msg = "⚠ Chưa gửi được cho " + c.name + ": " + String(e.message || e).slice(0, 80); }
+      S.hs[c.id] = preview(c.el); save();
+    } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
+    finally { chatBusy = false; paint(); }
+  }
+  // Chẩn đoán cấu trúc Zalo Web (chỉ đọc) gửi về web 1 lần mỗi giờ: để sửa tiện ích khi Zalo đổi giao diện
+  let diagAt = 0;
+  function diag() {
+    if (Date.now() - diagAt < 3600e3) return; diagAt = Date.now();
+    const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
+    const d = { v: chrome.runtime.getManifest().version, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+        badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
+      composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
+      rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
+      btns: root ? [...root.querySelectorAll("[data-id], [title], [aria-label], button")].slice(0, 40).map(e => [e.tagName, e.getAttribute("data-id"), e.getAttribute("title"), e.getAttribute("aria-label"), String(e.className).slice(0, 40)].filter(Boolean).join("|")) : [],
+      sendBtn: (() => { const b = sendBtn(); return b ? [b.tagName, b.getAttribute("data-id"), String(b.className).slice(0, 60)].join("|") : null; })(),
+      chatItemCls: [...new Set([...document.querySelectorAll(".chat-item")].map(e => String(e.className).replace(/\s+/g, " ").slice(0, 90)))].slice(0, 6),
+      sentIds: [...new Set([...document.querySelectorAll("[data-id^='div_Sent'], [data-id^='div_LastSent']")].map(e => e.getAttribute("data-id")))].slice(0, 8) };
+    ask("diag", { d });
+  }
   let running = false;
   async function tick() {
     if (!S.on || running) return; running = true;
@@ -125,6 +220,8 @@
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
         if (curGroup() !== GROUPS[S.gi]) { if (await openGroup(GROUPS[S.gi])) await scan(); }
       }
+      await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
+      diag();
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     running = false; paint();
   }
