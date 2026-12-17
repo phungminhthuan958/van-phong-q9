@@ -119,8 +119,10 @@
   const SKIPNAME = /^(cloud của tôi|my cloud|zalo|zalopay|zalo official|media box|tin nhắn từ người lạ|thông báo)/i;
   const preview = e => { const L = (e.innerText || "").split("\n").map(x => x.trim()).filter(Boolean); return L.slice(2).join(" ").slice(0, 200); };
   function convs() {
-    return [...document.querySelectorAll(".conv-item")].filter(e => e.id && !/^group-item-/.test(e.id)).map(e => ({ el: e, id: e.id,
-      name: (e.querySelector(".conv-item-title__name")?.innerText || "").trim(), prev: preview(e) }))
+    // Zalo Web: hội thoại riêng KHÔNG có id (nhóm có id "group-item-…") → nhận diện theo tên
+    return [...document.querySelectorAll(".conv-item")].filter(e => !/^group-item-/.test(e.id || "")).map(e => {
+      const name = (e.querySelector(".conv-item-title__name")?.innerText || "").trim();
+      return { el: e, id: e.id || "u-" + key(name), name, prev: preview(e) }; })
       .filter(c => c.name && !SKIPNAME.test(c.name));
   }
   const isOut = m => !!m.querySelector("[data-id^='div_Sent'], [data-id^='div_LastSent']") || /\bme\b/.test(m.closest(".chat-item")?.className || "");
@@ -135,8 +137,9 @@
   }
   const composer = () => document.querySelector("#richInput") || [...document.querySelectorAll("[contenteditable='true']")].find(e => e.offsetParent && !e.closest("#q9z"));
   function sendBtn() {
-    const c = composer(); const root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput") || document;
-    return [...root.querySelectorAll("[data-id*='Send'], [data-id*='send'], [title='Gửi'], [aria-label*='Gửi'], [class*='send-btn'], [class*='btn-send']")].find(e => e.offsetParent && !/sticker|file|photo|image/i.test(e.getAttribute("data-id") || ""));
+    const c = composer(); let root = c?.closest("footer, #chatInput, [id^='chatInput']") || c?.closest("[class*='chat-input']")?.parentElement?.parentElement?.parentElement || document;
+    return [...root.querySelectorAll("[data-id*='Send'], [data-id*='send'], [icon*='Sent-msg'], [icon*='send'], [data-translate-inner='STR_SEND'], [title='Gửi'], [aria-label*='Gửi'], [class*='send-btn'], [class*='btn-send'], [class*='send-msg']")]
+      .map(e => e.closest("button, [role='button'], div[class*='btn'], div[class*='send']") || e).find(e => e.offsetParent && !/sticker|file|photo|image|like/i.test((e.getAttribute("data-id") || "") + (e.getAttribute("icon") || "")));
   }
   const clickEl = el => ["mousedown", "mouseup", "click"].forEach(t => el.dispatchEvent(new MouseEvent(t, { bubbles: true, cancelable: true, view: window })));
   async function typeSend(text) {
@@ -153,6 +156,7 @@
     const b = sendBtn();
     if (b) clickEl(b); else ["keydown", "keypress", "keyup"].forEach(t => c.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     for (let i = 0; i < 10; i++) { await sleep(500); if (!(composer()?.innerText || "").trim() && document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length > before) return b ? "nút gửi" : "Enter"; }
+    const cc = composer(); if (cc && (cc.innerText || "").trim()) { cc.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); }   // gửi không được thì xoá chữ, khỏi kẹt ô soạn
     throw new Error("bấm gửi chưa ăn (" + (b ? "có nút gửi" : "không thấy nút gửi, thử Enter") + ")");
   }
   async function openConv(c) {
@@ -167,7 +171,7 @@
     try {
       S.hs = S.hs || {};
       const L = convs();
-      if (!S.hsInit) { L.forEach(c => S.hs[c.id] = c.prev); S.hsInit = 1; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
+      if (S.hsInit !== 2) { S.hs = {}; L.forEach(c => S.hs[c.id] = c.prev); S.hsInit = 2; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
       const todo = L.filter(c => S.hs[c.id] !== c.prev && !/^Bạn\s*:/i.test(c.prev));
       L.filter(c => /^Bạn\s*:/i.test(c.prev)).forEach(c => S.hs[c.id] = c.prev);
       if (!todo.length || !idle) return;
@@ -201,6 +205,7 @@
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
       btns: root ? [...root.querySelectorAll("[data-id], [title], [aria-label], button")].slice(0, 40).map(e => [e.tagName, e.getAttribute("data-id"), e.getAttribute("title"), e.getAttribute("aria-label"), String(e.className).slice(0, 40)].filter(Boolean).join("|")) : [],
+      around: (() => { const r = c?.closest("[class*='chat-input']")?.parentElement?.parentElement?.parentElement; return r ? [...r.querySelectorAll("[icon], [data-translate-inner], [data-id], button")].slice(0, 40).map(e => [e.tagName, e.getAttribute("icon"), e.getAttribute("data-translate-inner"), e.getAttribute("data-id"), String(e.className).slice(0, 40)].filter(Boolean).join("|")) : []; })(),
       sendBtn: (() => { const b = sendBtn(); return b ? [b.tagName, b.getAttribute("data-id"), String(b.className).slice(0, 60)].join("|") : null; })(),
       chatItemCls: [...new Set([...document.querySelectorAll(".chat-item")].map(e => String(e.className).replace(/\s+/g, " ").slice(0, 90)))].slice(0, 6),
       sentIds: [...new Set([...document.querySelectorAll("[data-id^='div_Sent'], [data-id^='div_LastSent']")].map(e => e.getAttribute("data-id")))].slice(0, 8) };
