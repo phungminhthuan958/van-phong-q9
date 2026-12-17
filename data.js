@@ -489,14 +489,14 @@ export function initMenus() {
 const STAFF_KINDS = ["sales", "ctv", "nhanvien"];
 export const isStaffUser = me => me?.role === "admin" || STAFF_KINDS.includes(me?.kind);
 export function menuFor(me) {
-  const adm = me?.role === "admin", k = me?.kind, I = (key, icon, label, sub) => ({ key, icon, label, sub });
-  if (adm) return [   // 18/12 anh dặn sắp xếp lại: chia nhóm có tiêu đề, việc hằng ngày trên cùng, trợ lý Zalo 1 chỗ
-    "#Việc hằng ngày", I("today", "✅", "Việc anh cần làm · Hôm nay"), I("cart", "🛒", "Giỏ hàng"), I("leads", "📇", "Khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận"), I("follow", "🔁", "Hỏi lại còn/hết"),
-    "#Trợ lý Zalo (tự chạy)", I("zchat", "💬", "Trực tin", "Tin riêng trợ lý đã trả lời, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động hôm nay", "Tới hẹn, hỏi còn/hết, chăm khách, khai thác chủ"), I("zin", "📥", "Tin nhóm Zalo", "Trợ lý tự nhập hàng 3 nhóm, tin chờ anh xem"), I("aimem", "🧠", "Bộ nhớ trợ lý", "Điều trợ lý nhớ, dạy thêm"),
-    "#Nhập hàng", I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "📋", "Dán tin Zalo để nhập", "Dán tay 1 tin, trợ lý tách thông tin"), I("notice", "🔔", "Báo hàng mới cho mọi người"),
-    "#Quản lý", I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"), I("byacc", "👥", "Giỏ hàng từng tài khoản", "Xem căn mỗi Sales/CTV đã nhập"), I("act", "📈", "Ai vào web, ai cập nhật hàng"), I("week", "📊", "Báo cáo tuần", "Căn mới, căn hết, khách, ai làm nhiều"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"),
-    "#Khác", I("vault", "🔐", "Kho riêng của Admin", "Tài khoản, mật khẩu, giấy tờ: mã hoá, chỉ anh xem"), I("trash", "🗑", "Thùng rác", "Khôi phục trong 30 ngày"), I("3d", "🏢", "Văn phòng 3D"), I("viewas", "👁", "Xem như tài khoản khác", "Sales, CTV, khách, chủ nhà thấy gì"), "-",
-    I("logout", "⎋", "Đăng xuất")];
+  const adm = me?.role === "admin", k = me?.kind, I = (key, icon, label, sub) => ({ key, icon, label, sub }), G = (key, icon, label, kids) => ({ key, icon, label, kids });
+  if (adm) return [   // 18/12 2h anh dặn: menu gọn, chỉ mục CHÍNH, bấm mục chính mới xổ mục PHỤ; bỏ "Báo hàng mới cho mọi người"
+    I("today", "✅", "Hôm nay", "Việc anh cần làm, số liệu trợ lý"),
+    G("g_cart", "🛒", "Giỏ hàng", [I("cart", "🛒", "Xem giỏ hàng"), I("add", "✏️", "Nhập 1 căn"), I("zalo", "📋", "Dán tin Zalo để nhập"), I("bulk", "📊", "Nhập từ Excel"), I("follow", "🔁", "Hỏi lại còn/hết"), I("byacc", "👥", "Căn từng tài khoản"), I("trash", "🗑", "Thùng rác")]),
+    G("g_lead", "📇", "Khách & chủ nhà", [I("leads", "📇", "Sổ khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận")]),
+    G("g_bot", "🤖", "Trợ lý Zalo", [I("zchat", "💬", "Trực tin", "Tin riêng, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động hôm nay"), I("zin", "📥", "Tin nhóm Zalo", "Tin chờ anh xem"), I("aimem", "🧠", "Bộ nhớ trợ lý")]),
+    G("g_adm", "⚙️", "Quản lý", [I("people", "👤", "Tài khoản"), I("act", "📈", "Ai vào web"), I("week", "📊", "Báo cáo tuần"), I("ref", "🔗", "Link giới thiệu"), I("viewas", "👁", "Xem như tài khoản khác"), I("vault", "🔐", "Kho riêng"), I("3d", "🏢", "Văn phòng 3D")]),
+    "-", I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
     I("follow", "🔁", "Hỏi lại còn/hết", "Căn bạn nắm tới hạn hỏi lại"), I("deals", "🤝", "Chốt hàng", "Báo chốt căn, xem căn mình đã chốt"), I("comm", "💰", "Hoa hồng của tôi", "Căn đã chốt, phí dự kiến"), I("level", "📊", k === "ctv" ? "Phòng của tôi · lên Sales" : "Phòng của tôi"), "-",
@@ -504,6 +504,7 @@ export function menuFor(me) {
     I("3d", "🏢", "Văn phòng 3D"), I("ref", "🔗", "Link giới thiệu & thưởng", "100.000đ mỗi deal chốt, tối đa 300.000đ"), "-", I("logout", "⎋", "Đăng xuất")];
   return [I("cart", "🛒", "Giỏ hàng"), I("saved", "♡", "Căn đã lưu"), I("need", "🔔", "Báo tôi khi có căn hợp", "Để lại nhu cầu, có căn mới web báo"), "-", I("sendUnit", "📤", "Gửi căn lên Giỏ hàng", "Có căn bán / cho thuê? Gửi kèm ảnh"), I("myUnits", "🏠", "Căn tôi đã gửi"), "-", I("contact", "📞", "Liên hệ"), "-", I("logout", "⎋", "Đăng xuất")];
 }
+export const menuKeys = items => items.flatMap(x => x?.kids ? x.kids : [x]).filter(x => x?.key).map(x => x.key);
 let DRAWER = null;
 export function mountDrawer({ host, me, items, run, active = "cart", who = "" }) {
   if (!document.getElementById("q9DrawerCss")) document.head.insertAdjacentHTML("beforeend", `<style id="q9DrawerCss">
@@ -522,6 +523,8 @@ export function mountDrawer({ host, me, items, run, active = "cart", who = "" })
 .q9-dl i{font-style:normal;width:22px;text-align:center;flex:none}.q9-dl span{flex:1;min-width:0}.q9-dl small{display:block;color:var(--muted,#93a9a6);font-size:12px;font-weight:400;margin-top:2px}
 .q9-dl .bd{flex:none;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:#f0a35e;color:#1a1206;font-size:12px;font-weight:700;display:grid;place-items:center}
 .q9-dl .q9-gh{padding:12px 12px 4px;font-size:11.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--muted,#93a9a6)}.q9-dl .q9-gh:first-child{padding-top:4px}
+.q9-dl .q9-grp{font-weight:600}.q9-dl .q9-grp.has{color:var(--brass,#d6a75c)}.q9-dl .car{font-weight:400;opacity:.7;flex:none}
+.q9-dl .q9-kids{margin:0 0 4px 18px;border-left:1px solid var(--line,#284049);padding-left:4px}.q9-dl .q9-sub{padding:9px 10px;font-size:14.5px}
 .q9-dl hr{border:0;border-top:1px solid var(--line,#284049);margin:6px 8px}
 @media (prefers-reduced-motion:reduce){.q9-drawer,.q9-scrim{transition:none}}</style>`);
   const root = document.createElement("div"); root.className = "q9-dwrap";
@@ -532,8 +535,16 @@ export function mountDrawer({ host, me, items, run, active = "cart", who = "" })
   host.prepend(btn);
   const list = root.querySelector(".q9-dl"), dr = root.querySelector(".q9-drawer");
   const badges = {};
-  const draw = () => { list.innerHTML = items.map(x => x === "-" ? "<hr>" : typeof x === "string" && x[0] === "#" ? `<div class="q9-gh">${esc(x.slice(1))}</div>` : `<button type="button" data-k="${x.key}" class="${x.key === DRAWER.active ? "on" : ""}"><i>${x.icon}</i><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${badges[x.key] ? `<em class="bd">${badges[x.key]}</em>` : ""}</button>`).join("");
+  const OPEN = new Set();
+  const btnH = (x, sub) => `<button type="button" data-k="${x.key}" class="${x.key === DRAWER.active ? "on" : ""}${sub ? " q9-sub" : ""}"><i>${x.icon}</i><span>${esc(x.label)}${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</span>${badges[x.key] ? `<em class="bd">${badges[x.key]}</em>` : ""}</button>`;
+  const draw = () => { list.innerHTML = items.map(x => { if (x === "-") return "<hr>"; if (typeof x === "string" && x[0] === "#") return `<div class="q9-gh">${esc(x.slice(1))}</div>`;
+      if (!x.kids) return btnH(x);
+      const has = x.kids.some(c => c.key === DRAWER.active), op = OPEN.has(x.key) || (has && !OPEN.has("!" + x.key)), n = x.kids.reduce((a, c) => a + (+badges[c.key] || 0), 0);
+      return `<button type="button" data-g="${x.key}" class="q9-grp${has ? " has" : ""}" aria-expanded="${op}"><i>${x.icon}</i><span>${esc(x.label)}</span>${n && !op ? `<em class="bd">${n}</em>` : ""}<b class="car">${op ? "▾" : "▸"}</b></button>${op ? `<div class="q9-kids">${x.kids.map(c => btnH(c, 1)).join("")}</div>` : ""}`; }).join("");
     btn.innerHTML = "☰" + (Object.values(badges).some(Boolean) ? '<span class="dot"></span>' : ""); };
+  list.addEventListener("click", e => { const g = e.target.closest("button[data-g]"); if (!g) return; const k = g.dataset.g, was = g.getAttribute("aria-expanded") === "true";
+    items.forEach(x => { if (x?.kids && x.key !== k) { OPEN.delete(x.key); if (x.kids.some(c => c.key === DRAWER.active)) OPEN.add("!" + x.key); } });
+    if (was) { OPEN.delete(k); OPEN.add("!" + k); } else { OPEN.add(k); OPEN.delete("!" + k); } draw(); });
   const open = () => { draw(); document.documentElement.classList.add("q9-open"); dr.setAttribute("aria-hidden", "false"); btn.setAttribute("aria-expanded", "true"); setTimeout(() => list.querySelector("button.on, button")?.focus({ preventScroll: true }), 60); };
   const close = () => { document.documentElement.classList.remove("q9-open"); dr.setAttribute("aria-hidden", "true"); btn.setAttribute("aria-expanded", "false"); };
   btn.addEventListener("click", open);
@@ -795,7 +806,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261218e";
+export const APP_VER = "20261218f";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
