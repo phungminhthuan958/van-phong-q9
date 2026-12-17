@@ -35,3 +35,22 @@ chrome.action.onClicked.addListener(async () => {
   const L = await chrome.tabs.query({ url: "https://chat.zalo.me/*" });
   if (L[0]) chrome.tabs.update(L[0].id, { active: true }); else chrome.tabs.create({ url: "https://chat.zalo.me/" });
 });
+
+// 1.1.7: máy anh không ai đụng ≥2 phút (chrome.idle) mà tab Zalo đang khuất → tự đưa tab Zalo lên màn hình cho tiện ích chạy.
+// Anh quay lại dùng máy thì trả về đúng tab anh đang xem trước đó (nếu Zalo vẫn là tab đang mở).
+let prevTab = null;
+async function showZalo() {
+  const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); if (!z) return;
+  const w = await chrome.windows.get(z.windowId);
+  if (z.active && w.state !== "minimized" && w.focused) return;
+  if (!z.active) { const [cur] = await chrome.tabs.query({ active: true, windowId: z.windowId }); prevTab = cur ? { id: cur.id, z: z.id } : null; }
+  await chrome.tabs.update(z.id, { active: true }).catch(() => {});
+  await chrome.windows.update(z.windowId, w.state === "minimized" ? { state: "normal", focused: true } : { focused: true }).catch(() => {});
+}
+async function backToPrev() {
+  if (!prevTab) return; const p = prevTab; prevTab = null;
+  const z = await chrome.tabs.get(p.z).catch(() => null); if (!z?.active) return;
+  chrome.tabs.update(p.id, { active: true }).catch(() => {});
+}
+chrome.idle.setDetectionInterval(120);
+chrome.idle.onStateChanged.addListener(st => { if (st === "idle") showZalo(); else if (st === "active") backToPrev(); });
