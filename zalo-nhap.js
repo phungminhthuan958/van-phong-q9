@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218b";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218b";
+import { sb } from "./supa.js?v=20261218c";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218c";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -33,6 +33,13 @@ async function upPhotos(list) {
   return out;
 }
 
+// 18/12 tự học: căn có đủ loại + DT + hướng mà trục chưa có trong sổ mặt bằng → ghi vào sổ để căn sau cùng trục tự điền
+export async function learn(u, source = "tro_ly") {
+  try { const cp = codeParts(u.code || ""); if (!cp || !u.type || !(+u.area > 0) || !u.dir) return;
+    const { data: s } = await sb.rpc("stack_info", { p_tower: cp.tower, p_no: cp.no });
+    if (s?.src === "mat_bang") return;
+    await sb.rpc("layout_set", { p_tower: cp.tower, p_no: cp.no, p_type: u.type, p_area: +u.area, p_dir: u.dir, p_view: u.view || null, p_source: source }); } catch {}
+}
 // Điền ý còn thiếu theo sổ tra căn (mặt bằng) hoặc căn cùng trục: ghi "🤖 tự điền" cho anh biết
 async function fillStack(row) {
   const cp = codeParts(row.code); if (!cp) return [];
@@ -46,7 +53,7 @@ async function fillStack(row) {
 }
 
 async function findUnit(code, deal) {
-  const { data } = await sb.from("units").select("id,code,deal,status,price,photos").eq("code", code);
+  const { data } = await sb.from("units").select("id,code,deal,status,price,photos,type,area,dir,view,furnish,floor,details,tower").eq("code", code);
   const L = data || []; return L.find(u => u.deal === deal && !["sold", "rented"].includes(u.status)) || L.find(u => !deal || u.deal === deal) || L[0] || null;
 }
 
@@ -79,6 +86,15 @@ async function applyUnit(x, post, photoUrls, local) {
     const patch = {}, said = [];
     if (price < +ex.price) { patch.price = price; said.push(`giá ${ex.price} → ${price}`); }
     if (photoUrls.length && !(ex.photos || []).length) { patch.photos = photoUrls; said.push(`thêm ${photoUrls.length} ảnh`); }
+    // 18/12 (anh dặn): căn trên giỏ còn THIẾU mục nào mà tin mới có → bổ sung (chỉ điền chỗ trống, không ghi đè)
+    const add = { dir: dirOf(x.dir), view: String(x.view || "").trim() || null, furnish: String(x.furnish || "").trim() || null, floor: pc.floor || num(x.floor), area: num(x.area) };
+    if (!ex.dir && add.dir) { patch.dir = add.dir; said.push("thêm hướng " + add.dir); }
+    if (!ex.view && add.view) { patch.view = add.view; said.push("thêm view " + add.view); }
+    if (!ex.furnish && add.furnish) { patch.furnish = add.furnish; said.push("thêm nội thất"); }
+    if (ex.floor == null && add.floor) { patch.floor = add.floor; said.push("thêm tầng"); }
+    if (!(+ex.area > 0) && add.area && typeOf(x.type) === ex.type) { patch.area = add.area; said.push("thêm DT " + add.area); }
+    if (!ex.details && x.khai && Object.values(x.khai).some(Boolean)) { const k = x.khai; const d = khaiPub(ex.deal, { phaply: k.phaply, vay: k.vay, hientrang: k.hientrang, coc: k.coc, pass: k.pass, ghichu: k.ghichu, nguon: ex.deal === "thue" ? "Nhóm hàng" : "", phi: k.phi || FEE_DEFAULT[ex.deal] }); if (d) { patch.details = d; said.push("thêm khai thác"); } }
+    if (patch.dir || patch.area) learn({ ...ex, ...patch }, "nhom_zalo");
     if (!said.length) return { act: "co_roi", id: ex.id, note: `${code} đã có trên giỏ (giá ${ex.price}), không đổi` };
     const { error } = await sb.rpc("save_unit", { p_id: ex.id, p: patch, p_force: true });
     if (error) return { err: error.message };
@@ -220,7 +236,7 @@ async function onChat(c) {
   // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
   const { data: asked } = await sb.from("zalo_out").select("ref").eq("conv", conv).eq("kind", "hoi_lai").eq("status", "sent").gte("sent_at", new Date(now - 4 * 864e5).toISOString());
   const AU = (asked || []).flatMap(r => r.ref?.u || []);
-  if (AU.length) known += (known ? ". " : "") + "EM ĐÃ HỎI CÒN/HẾT các căn (id|mã|loại|giá): " + AU.map(u => [u.id, u.ma, u.loai, u.gia].join("|")).join("; ");
+  if (AU.length) known += (known ? ". " : "") + "EM ĐÃ HỎI CÒN/HẾT các căn (id|mã|loại|giá|còn thiếu): " + AU.map(u => [u.id, u.ma, u.loai, u.gia, u.thieu || ""].join("|")).join("; ");
   let ai;
   try {
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known, units: await unitsForAI() } });
@@ -236,6 +252,12 @@ async function onChat(c) {
     if (!AU.some(u => u.id === k?.id) || !["con", "het", "ban", "thue"].includes(k?.kq)) continue;
     const { error } = await sb.rpc("check_result", { p_id: k.id, p_result: k.kq, p_note: "Trợ lý Zalo: " + String(lastIn?.text || "").slice(0, 200) });
     if (!error) ZOUT.checked++;
+    // họ báo thêm mục còn thiếu → điền vào căn (chỉ chỗ trống) + tự học sổ mặt bằng
+    const b = k.bo_sung || {}; if (k.kq !== "con" || !Object.values(b).some(Boolean)) continue;
+    const { data: u } = await sb.from("units").select("id,code,type,area,dir,view,furnish,details,deal").eq("id", k.id).maybeSingle(); if (!u) continue;
+    const patch = {}; if (!u.dir && dirOf(b.huong)) patch.dir = dirOf(b.huong); if (!u.view && b.view) patch.view = String(b.view).slice(0, 60); if (!u.furnish && b.noi_that) patch.furnish = String(b.noi_that).slice(0, 60);
+    if (!u.details && (b.phap_ly || b.coc)) { const d = khaiPub(u.deal, { phaply: b.phap_ly, coc: b.coc, phi: FEE_DEFAULT[u.deal] }); if (d) patch.details = d; }
+    if (Object.keys(patch).length) { await sb.from("units").update(patch).eq("id", k.id).then(() => {}, () => {}); learn({ ...u, ...patch }, "tro_ly_hoi"); }
   }
   if (ai.escalate) { ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: upd.why }; onChange(); }
   // khách / chủ có SĐT → vào sổ Khách & chủ (không lưu SĐT sales, anh dặn 2/12)
@@ -281,7 +303,13 @@ async function buildOut() {
     if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [] } });
     const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
   }
-  rows.push(...[...G.values()].slice(0, 30));
+  const HL = [...G.values()].slice(0, 30);
+  // 18/12 (anh dặn): hỏi lại thì hỏi luôn mục căn còn THIẾU (hướng, view, nội thất, ảnh, khai thác) để trợ lý điền
+  const ids = HL.flatMap(g => g.ref.u.map(u => u.id));
+  if (ids.length) { const { data: UU } = await sb.from("units").select("id,dir,view,furnish,photos,details").in("id", ids);
+    const MI = {}; (UU || []).forEach(x => MI[x.id] = [!x.dir && "hướng ban công", !x.view && "view", !x.furnish && "nội thất", !(x.photos || []).length && "ảnh", !x.details && (x.deal === "ban" ? "pháp lý" : "cọc mấy tháng")].filter(Boolean).join(", "));
+    HL.forEach(g => g.ref.u.forEach(u => { if (MI[u.id]) u.thieu = MI[u.id]; })); }
+  rows.push(...HL);
   // 0. (anh dặn 18/12 1h) "Việc anh cần làm · Tới hẹn hôm nay": khách/chủ tới hẹn (due_at ≤ hết hôm nay) → nhắn trước, làm xong trước 21h
   const endDay = new Date(new Date(day + "T23:59:59+07:00")).toISOString();
   const { data: D } = await sb.from("leads").select("id,phone,name,who,status").lte("due_at", endDay).not("status", "in", "(da_chot,khong_nhu_cau)").order("due_at").limit(40);
@@ -322,7 +350,7 @@ async function onOut() {
     const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(12);
     msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at }));
     if (it.kind === "cham") units = await unitsForAI();
-  } else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia }));
+  } else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
   let ai;
   try {
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.kind, name: it.name, known, msgs, units } });
