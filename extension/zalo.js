@@ -91,6 +91,16 @@
     S.msg = "⚠ " + (r?.why || "Chưa gửi được về web"); return 0;
   }
   // ---- mở lần lượt 3 nhóm khi anh không dùng Zalo ----
+  // Ô tìm của Zalo còn mở (kẹt kết quả tìm) thì danh sách hội thoại bị thay bằng kết quả → đóng hẳn
+  async function clearSearch() {
+    const inp = document.querySelector("#contact-search-input"); if (!inp) return;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    if (inp.value) { set.call(inp, ""); inp.dispatchEvent(new Event("input", { bubbles: true })); }
+    const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && e.offsetParent && key(e.innerText) === "dong"); close?.click();
+    ["keydown", "keyup"].forEach(t => inp.dispatchEvent(new KeyboardEvent(t, { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true })));
+    inp.blur(); await sleep(400);
+  }
+  const searchOpen = () => { const inp = document.querySelector("#contact-search-input"); return !!(inp && (inp.value || document.activeElement === inp)) || [...document.querySelectorAll("div,button,span")].some(e => e.children.length === 0 && e.offsetParent && key(e.innerText) === "dong"); };
   async function openGroup(name) {
     const inp = document.querySelector("#contact-search-input"); if (!inp) return false;
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -98,8 +108,7 @@
     let el = null; for (let i = 0; i < 10 && !el; i++) { await sleep(400); el = [...document.querySelectorAll(".conv-item[id^='group-item-']")].find(e => key(e.querySelector(".conv-item-title__name")?.innerText) === key(name)); }
     if (el) ["mousedown", "mouseup", "click"].forEach(t => el.dispatchEvent(new MouseEvent(t, { bubbles: true })));
     await sleep(600);
-    const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && key(e.innerText) === "dong"); close?.click();
-    inp.blur();
+    await clearSearch();
     for (let i = 0; i < 12; i++) { await sleep(500); if (curGroup() === name) break; }
     await sleep(2500);   // chờ tin + ảnh hiện
     if (curGroup() !== name) return false;
@@ -204,7 +213,7 @@
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
@@ -220,6 +229,7 @@
     if (!S.on || running) return; running = true;
     S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
     try {
+      if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
       await scan(); S.lastScan = Date.now();
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
       const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now();
