@@ -26,16 +26,22 @@ type Img = { mime: string; data: string } | null;
 // Cách tắt/giảm "suy nghĩ" khác nhau theo đời model: thử lần lượt, nhớ cách chạy được cho từng model
 const THINK: (Record<string, unknown> | null)[] = [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, { thinkingLevel: "low" }, null];
 const thinkOk: Record<string, number> = {};
+let TRACE: string[] = [];
 async function gemini(key: string, sys: string, user: string, img: Img = null) {
   let last = "";
   for (const model of gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM) {
     for (let k = thinkOk[model] ?? 0; k < THINK.length; k++) {
       const gc: Record<string, unknown> = { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 6000 };
       if (THINK[k]) gc.thinkingConfig = THINK[k];
-      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+      const t0 = Date.now(), ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
+      let r: Response;
+      try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { signal: ac.signal,
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [...(img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []), { text: user }] }], generationConfig: gc }) });
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [...(img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []), { text: user }] }], generationConfig: gc }) }); }
+      catch { clearTimeout(to); last = "overloaded (quá 25 giây)"; TRACE.push(`${model}#${k} timeout`); break; }
+      clearTimeout(to);
       const d = await r.json();
+      TRACE.push(`${model}#${k} ${r.status} ${Date.now() - t0}ms`);
       if (r.ok) { gmOk = model; thinkOk[model] = k; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
       last = d?.error?.message || "Gemini lỗi " + r.status;
       if (r.status === 400 && /think|invalid argument|unknown name|invalid value/i.test(last)) continue;   // model không nhận kiểu tắt suy nghĩ này → thử kiểu khác
@@ -81,12 +87,13 @@ Deno.serve(async (req) => {
       if (mr.ok) { const L: Record<string, string> = { luat: "Luật", du_an: "Dự án", mau: "Bài mẫu", huong_dan: "Cách dùng web" };
         mem = (await mr.json()).map((m: { kind: string; body: string }) => `- [${L[m.kind] || m.kind}] ${m.body}`).join("\n").slice(0, 24000); } } catch { /* bỏ qua */ }
     const sys = mem ? RULES + "\n\nBỘ NHỚ:\n" + mem : RULES;
+    TRACE = [];
     const raw = gk ? await gemini(gk, sys, user, im) : await claude(ck!, sys, user, im);
     let out: { answer?: string; ids?: string[] } = {};
     try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); }
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
       out = { answer: m ? m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"') : raw.slice(0, 1500), ids }; }
     const ok = new Set(units.map((u: { id?: string }) => String(u.id)));
-    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude", model: gk ? gmOk : "" });
+    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude", model: gk ? gmOk : "", trace: TRACE.slice(-8) });
   } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 300) }, 200); }
 });
