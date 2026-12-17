@@ -86,6 +86,7 @@ form{display:grid;gap:12px}
           <label class="f">Email<input id="upEmail" type="email" autocomplete="email" required></label>
         </div>
         <label class="f">Mật khẩu (ít nhất 8 ký tự)<input id="upPass" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="f" style="display:flex;gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" id="upConsent" required style="width:auto;margin-top:3px"> <span>Tôi đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ về căn hộ. Xem <a href="gioi-thieu.html#bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span></label>
         <button class="btn primary" type="submit">Đăng ký</button>
         <div class="small">Thông tin của bạn chỉ dùng để Minh Thuận Group tư vấn căn hộ. Đặt mật khẩu mới, đừng dùng lại mật khẩu Gmail hay Facebook. Xem <a href="gioi-thieu.html">chính sách bảo mật</a>.</div>
       </form>
@@ -95,7 +96,7 @@ form{display:grid;gap:12px}
 
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261217g";
+import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261217h";
 import { CONTACT } from "./config.js";
 const $ = s => document.querySelector(s);
 const appUrl = new URL("app.html", location.href).href;
@@ -156,6 +157,7 @@ $("#forgot").addEventListener("click", async ()=>{
 });
 $("#fUp").addEventListener("submit", async e=>{
   e.preventDefault();
+  if(!$("#upConsent").checked) return say("Bạn tick ô đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ giúp nhé.","warn");
   if(!configured) return say("Chế độ xem thử chưa đăng ký được. Khi web nối máy chủ thì đăng ký sẽ hoạt động.","warn");
   const f=e.currentTarget; if(f.dataset.busy) return; f.dataset.busy=1; busy(f,true);
   const kind=kindNow();
@@ -172,6 +174,7 @@ $("#fUp").addEventListener("submit", async e=>{
   else { markLoginToday(); goIfApproved(); }
 });
 </script>
-<script type="module" src="lang.js?v=20261217g"></script>
+<script type="module" src="lang.js?v=20261217h"></script>
+<script src="footer.js?v=20261217h" defer></script>
 </body>
 </html>

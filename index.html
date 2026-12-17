@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261217g";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261217g";
+import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261217h";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261217h";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -409,6 +409,7 @@ function ownerForm(){
   <label>Ảnh căn (nên 5–15 ảnh: phòng khách, bếp, phòng ngủ, WC, view)<input type="file" name="ph" accept="image/*" multiple></label>
   <p class="hint">Không gửi ảnh sổ, giấy tờ, ảnh chụp màn hình hay ảnh có số điện thoại.</p>
   <div class="phs" id="ownPh"></div>
+  <label class="tgl consent" style="display:flex;gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" name="consent" style="margin-top:3px"> <span>Tôi đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ về căn hộ. Xem <a href="gioi-thieu.html#bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span></label>
   <p class="err" id="ownErr" hidden></p>
   <div class="row"><button type="submit" class="btn primary" id="ownGo">Gửi căn</button></div></form>`);
   const f=d.querySelector("form"),files=[],ob=d.querySelector("#ownBody");let where=null,KD="ban";
@@ -425,6 +426,7 @@ function ownerForm(){
   f.onsubmit=async e=>{e.preventDefault();const err=d.querySelector("#ownErr"),bad=m=>{err.textContent=m;err.hidden=false};err.hidden=true;
     const num=v=>+String(v).replace(",",".").replace(/[^\d.]/g,""),dv=deal();
     const phone=f.phone.value.replace(/[^\d+]/g,"");if(phone.replace(/\D/g,"").length<9){f.phone.focus();return bad("Bạn ghi số điện thoại giúp để Admin liên hệ nhé")}
+    if(!f.consent.checked){f.consent.focus();return bad("Bạn tick ô đồng ý cho Minh Thuận Group lưu tên, SĐT để liên hệ giúp nhé")}
     const zalo="co",zname=f.zname.value.trim();
     if(!where)return bad("Mã căn chưa đúng. Ghi theo dạng Toà.Tầng.Căn, VD S1.02.18.05");
     const price=num(f.price.value),area=num(f.area.value),type=normType(f.type.value);
@@ -477,6 +479,7 @@ function needForm(){
   <div class="g2"><label>Số điện thoại *<input name="phone" type="tel" inputmode="tel" maxlength="15" placeholder="09..."></label>
   ${T("zalo","SĐT có dùng Zalo không?","VD: có Zalo","nlZalo")}</div>
   <label>Ghi chú<textarea name="note" rows="2" maxlength="300" placeholder="Số người ở, yêu cầu khác…"></textarea></label>
+  <label class="tgl consent" style="display:flex;gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" name="consent" style="margin-top:3px"> <span>Tôi đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ về căn hộ. Xem <a href="gioi-thieu.html#bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span></label>
   <p class="err" id="needErr" hidden></p><div class="row"><button type="submit" class="btn primary" id="needGo">Lưu nhu cầu</button></div></form>`);
   const f=d.querySelector("form"),zn=v=>ZONES.find(z=>z.id===v)?.name||v||"";
   const old={coban:"Nội thất cơ bản",full:"Full nội thất",trong:"Nhà trống",thap:"Tầng thấp",trung:"Tầng trung",cao:"Tầng cao",co:"Có",khong:"Không"},ov=v=>old[v]||v||"";
@@ -486,6 +489,7 @@ function needForm(){
     d.querySelectorAll("[data-for]").forEach(x=>x.hidden=x.dataset.for!==f.deal.value)};f.deal.onchange=setL;setL();
   f.onsubmit=async e=>{e.preventDefault();const th=f.deal.value==="thue",v=k=>f[k].value.trim();
     const ph=f.phone.value.replace(/[^\d+]/g,"");if(ph.replace(/\D/g,"").length<9){const er=d.querySelector("#needErr");er.textContent="Bạn ghi số điện thoại giúp để tư vấn viên gửi căn nhé";er.hidden=false;f.phone.focus();return}
+    if(!f.consent.checked){const er=d.querySelector("#needErr");er.textContent="Bạn tick ô đồng ý cho Minh Thuận Group lưu tên, SĐT để liên hệ giúp nhé";er.hidden=false;f.consent.focus();return}
     const mt=v("max").toLowerCase().replace(/,/g,".").replace(/(\d+)\s*(?:tỷ|ty|t)\s*(\d+)/,"$1.$2").replace(/(\d+)\s*(?:tr|triệu|trieu)\s*(\d+)/,"$1.$2"),nums=(mt.match(/\d+(?:\.\d+)?/g)||[]).map(Number),mx=nums.length?Math.max(...nums):null;
     const p={deal:f.deal.value,type:v("type"),zone:v("zone"),zone_name:v("zone"),max_price:mx,max_text:v("max"),note:v("note"),
       furnish:th?v("furnish"):"",stay:th?v("stay"):"",dir:th?"":v("dir"),floor_pref:th?"":v("floor_pref"),view:th?"":v("view"),loan:th?"":v("loan"),phone:ph,zalo:v("zalo")};
@@ -1870,6 +1874,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261217g"></script>
+<script type="module" src="lang.js?v=20261217h"></script>
 </body>
 </html>
