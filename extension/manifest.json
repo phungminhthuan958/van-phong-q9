@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Q9 Trợ lý nhập hàng",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "description": "Chuyển tin mới 3 nhóm Zalo An Tín Gia về web mtgroupq9.com để Trợ lý web tự nhập hàng. Chỉ đọc, không gửi tin.",
   "permissions": ["storage", "tabs"],
   "host_permissions": ["https://chat.zalo.me/*", "https://mtgroupq9.com/*"],

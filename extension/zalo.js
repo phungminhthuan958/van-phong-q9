@@ -117,7 +117,11 @@
     S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
     try {
       await scan(); S.lastScan = Date.now();
-      if (Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
+      // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
+      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now();
+      const draft = [...document.querySelectorAll("#richInput, [contenteditable='true']")].some(e => (e.innerText || "").trim());
+      S.msg = pause ? "⏸ Đang nhường Zalo cho lịch chăm khách" : S.msg.startsWith("⏸") ? "" : S.msg;
+      if (!pause && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
         if (curGroup() !== GROUPS[S.gi]) { if (await openGroup(GROUPS[S.gi])) await scan(); }
       }
