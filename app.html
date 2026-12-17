@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261218c">
+<link rel="stylesheet" href="app.css?v=20261218d">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -497,6 +497,8 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
       <label class="f" style="min-width:0">Ngày<input type="date" id="tdDay"></label>
       <span class="muted" id="tdUpd" style="font-size:12px"></span></div>
     <section class="panel" id="myTodo" hidden style="margin-bottom:12px;border-color:var(--brass)"></section>
+    <div id="tdBot" hidden style="margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">🤖 Trợ lý Zalo hôm nay <span class="muted" id="tdBotSt" style="font-size:12px;font-weight:400"></span></h3><div class="kpis" id="tdBotK"></div></div>
+    <h3 style="margin:0 0 8px;font-size:15px">🛒 Giỏ hàng & khách</h3>
     <div class="kpis" id="tdKpi"></div>
     <div class="dcards" id="tdDepts"></div>
     <details class="panel fold" id="trashBox" hidden style="margin-top:14px"><summary><b>🗑 Thùng rác</b> <span class="muted" id="trashN"></span></summary>
@@ -513,7 +515,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <script>/* 18/12 (anh báo): điện thoại tải chậm thì mở mục nào cũng hiện Giỏ hàng trước rồi mới nhảy đúng mục → hiện NGAY mục sắp mở (hoặc "Đang tải…"), không hiện Giỏ hàng trước */
 setTimeout(function(){var b=document.getElementById("bootWait");if(b&&!b.hidden&&![].some.call(document.querySelectorAll("main>section[id^=pane]"),function(x){return!x.hidden})){b.hidden=true;document.getElementById("paneCart").hidden=false}},20000);
 (function(){var P=new URLSearchParams(location.search),g=P.get("go");if(!g&&!P.get("q")&&!P.get("sua")){try{g=sessionStorage.getItem("q9Pane")}catch(e){}}
-var M={cart:"cart",mine:"mine",byacc:"cart",today:"today",people:"people",leads:"leads",follow:"follow",level:"mine",trash:"trash",act:"act",week:"week",aimem:"aimem",vault:"vault",zin:"zin",clients:"clients",ref:"ref",deals:"deals",comm:"comm"};
+var M={cart:"cart",mine:"mine",byacc:"cart",today:"today",people:"people",leads:"leads",follow:"follow",level:"mine",trash:"trash",act:"act",week:"week",aimem:"aimem",vault:"vault",zin:"zin",zchat:"zin",zout:"zin",clients:"clients",ref:"ref",deals:"deals",comm:"comm"};
 if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.getElementById("pane"+t.charAt(0).toUpperCase()+t.slice(1));if(el){el.hidden=false;document.getElementById("bootWait").hidden=true}})();</script>
 </main>
 <div class="toast" id="toast" hidden></div>
@@ -531,9 +533,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218c";
+import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218d";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218c";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218d";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -603,7 +605,7 @@ $("#addBtn").hidden = !canEdit;
 $("#bulkBtn").hidden = !canEdit;
 $("#zaloBtn").hidden = !canEdit;
 
-function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("main>section[id^=pane]").forEach(x => x.hidden = x.id.toLowerCase() !== "pane" + t); if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
+function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("main>section[id^=pane]").forEach(x => x.hidden = x.id.toLowerCase() !== "pane" + t); if (t==="follow") loadFollow?.(); if (t==="today") { renderToday?.(); loadTdBot?.(); } }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): mọi tác vụ chính, đúng theo loại tài khoản */
 /* 🧠 Bộ nhớ trợ lý (anh duyệt 15/12, bảng ai_memory SQL 68) */
@@ -722,7 +724,7 @@ const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
   if (!["add","bulk","zalo","notice","3d","logout","viewas"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", vault:"vault", zin:"zin", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", vault:"vault", zin:"zin", zchat:"zin", zout:"zin", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; }
@@ -730,8 +732,8 @@ const go = k => {
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
-    if (k === "vault") import("./vault.js?v=20261218c").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
-    if (k === "zin") loadZin();
+    if (k === "vault") import("./vault.js?v=20261218d").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "zin" || k === "zchat" || k === "zout") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : ($("#zinF").value === "chat" || $("#zinF").value === "out" ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
     if (k === "deals") loadDeals().then(renderDeals);
@@ -749,6 +751,11 @@ const DR = mountDrawer({ host: document.querySelector("header.top"), me, items: 
   who: isAdmin ? "Quản trị" : me.kind === "nhanvien" ? (deptOf(me.dept)?.name || "Nhân viên") : (KINDS[me.kind] || "") });
 { const sync = (id, k) => { const e = $(id); if (!e) return; const f = () => DR.badge(k, e.hidden ? 0 : +e.textContent || 0); new MutationObserver(f).observe(e, { attributes: true, childList: true, characterData: true, subtree: true }); f(); };
   sync("#todoCount", "today"); sync("#pendingCount", "people"); sync("#followCount", "follow"); }
+/* 18/12: số trên menu cho Trợ lý Zalo: 🔔 trực tin cần anh, tin nhóm chờ anh xem (tự cập nhật 5 phút/lần) */
+if (isAdmin && !me.demo) { const zb = async () => { try {
+    const a = await sb.from("zalo_chat").select("conv", { count:"exact", head:true }).eq("escalate", true); DR.badge("zchat", a.count || 0);
+    const b = await sb.from("zalo_inbox").select("id", { count:"exact", head:true }).in("status", ["wait"]); DR.badge("zin", b.count || 0);
+  } catch {} }; setTimeout(zb, 4000); setInterval(zb, 5 * 60e3); }
 $("#mineBar").addEventListener("click", e => { if (e.target.closest("[data-mx]")) { if (isAdmin) $("#fBy").value = ""; go("cart"); } });
 let DEAL_U = null;
 function openDeal(u){
@@ -866,7 +873,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218c").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218d").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
@@ -2034,6 +2041,27 @@ $("#myTodo").addEventListener("click", async e => {
   }
 });
 if (isAdmin) { loadFeed(); setInterval(loadFeed, 5 * 60000); }
+/* 18/12 anh dặn sắp xếp lại: lịch Claude đã ngưng, việc Zalo do tiện ích làm → trang Hôm nay hiện số liệu Trợ lý Zalo trên cùng */
+async function loadTdBot(){
+  if (!isAdmin || me.demo) return; const day = vnDay(Date.now()); if ($("#tdDay").value && $("#tdDay").value !== day) { $("#tdBot").hidden = true; return; }
+  const t0 = new Date(day + "T00:00:00+07:00").toISOString();
+  try {
+    const [inb, ch, esc_, out, dg] = await Promise.all([
+      sb.from("zalo_inbox").select("status,action").gte("at", t0).neq("grp", "diag").limit(1000),
+      sb.from("zalo_chat").select("conv", { count:"exact", head:true }).gte("updated_at", t0),
+      sb.from("zalo_chat").select("conv", { count:"exact", head:true }).eq("escalate", true),
+      sb.from("zalo_out").select("status").eq("day", day).limit(500),
+      sb.from("zalo_inbox").select("body").eq("grp", "diag").order("id", { ascending:false }).limit(1)]);
+    const I = inb.data || [], has = a => I.filter(r => String(r.action || "").split(",").includes(a)).length, O = out.data || [];
+    const k = [["Tin nhóm đã đọc", I.length, "", "zin"], ["Căn mới tự nhập", has("moi"), "good", "zin"], ["Đổi giá", has("gia"), "", "zin"], ["Gỡ hết", has("het"), "", "zin"],
+      ["Chờ anh xem", I.filter(r => r.status === "wait").length, I.some(r => r.status === "wait") ? "warn" : "", "zin"],
+      ["Người nhắn riêng", ch.count || 0, "", "zchat"], ["🔔 Cần anh", esc_.count || 0, esc_.count ? "warn" : "", "zchat"],
+      ["Đã nhắn chủ động", O.filter(x => x.status === "sent").length, "good", "zout"], ["Chờ nhắn", O.filter(x => x.status === "queued").length, "", "zout"]];
+    $("#tdBotK").innerHTML = k.map(([l,n,c,g]) => `<button class="kpi ${c}" type="button" data-zgo="${g}"><b>${n}</b><span>${l}</span></button>`).join("");
+    let st = ""; try { const b = JSON.parse(dg.data?.[0]?.body || "{}"), at = b.t; if (at) { const m = Math.round((Date.now() - new Date(at)) / 60e3); st = m <= 20 ? `· 🟢 tiện ích chạy (${m} phút trước)` : `· ⚪ tiện ích im ${m >= 120 ? Math.round(m/60) + " giờ" : m + " phút"}: mở tab Zalo cho hiện trên màn hình`; } } catch {}
+    $("#tdBotSt").textContent = st; $("#tdBot").hidden = false;
+  } catch {}
+}
 function renderToday(){
   if (!IS_STAFF || !REPORTS) return;
   const day = $("#tdDay").value, isToday = day === vnDay(Date.now());
@@ -2121,6 +2149,7 @@ function renderActivity(){
 $("#actStaff").addEventListener("change", renderActivity);
 $("#tdDay").addEventListener("change", loadActivity);
 $("#tdDay").addEventListener("change", loadReports);
+$("#tdBotK").addEventListener("click", e => { const b = e.target.closest("[data-zgo]"); if (b) go(b.dataset.zgo); });
 $("#tdKpi").addEventListener("click", e => {
   const go = e.target.closest("[data-go]")?.dataset.go; if (!go) return;
   const [tab, v] = go.split(":");
