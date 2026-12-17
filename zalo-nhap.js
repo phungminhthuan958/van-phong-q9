@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261217c";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217c";
+import { sb } from "./supa.js?v=20261217d";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217d";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -108,7 +108,7 @@ async function applyUnit(x, post, photoUrls, local) {
 async function handle(post) {
   ZIN.seen++;
   const { data: old } = await sb.from("zalo_inbox").select("id,status").eq("ext", post.ext).maybeSingle();
-  if (old && old.status !== "new") return;   // bài đã xử lý
+  if (old && old.status !== "new" && !(post.retry && old.status === "err")) return;   // bài đã xử lý
   let rid = old?.id;
   if (!rid) {
     const { data, error } = await sb.from("zalo_inbox").insert({ ext: post.ext, grp: post.grp, sender: post.sender, body: post.text, at: post.at, n_photos: (post.photos || []).length }).select("id").single();
@@ -127,7 +127,10 @@ async function handle(post) {
       images: (post.photos || []).slice(0, 12).map(d => ({ mime: "image/jpeg", data: b64(d) })) } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
-  } catch (e) { return fin("err", null, "Trợ lý chưa đọc được: " + String(e.message || e).slice(0, 160)); }
+  } catch (e) {   // Gemini hết lượt/quá tải: giữ ảnh lại, 10 phút sau web tự đọc lại (tối đa 4 lần)
+    const ph = post.retry ? post.photoUrls || [] : await upPhotos((post.photos || []).slice(0, 20));
+    return fin("err", null, "Trợ lý chưa đọc được: " + String(e.message || e).slice(0, 160), { photos: ph, result: { tries: (post.tries || 0) + 1 } });
+  }
   const ok = new Set((ai.photos_ok || []).map(Number));
   const goodPhotos = (post.photos || []).filter((_, i) => ok.has(i));
   if (ai.loai === "khac" || !(ai.units || []).length) return fin("skip", "khac", ai.ghichu || "Không phải tin căn", { result: { ai: ai.ghichu || "" } });
@@ -148,6 +151,20 @@ async function handle(post) {
   }
   if (res.some(r => ["moi", "gia", "het"].includes(r.act))) sb.rpc("recompute_tiers").then(() => {}, () => {});
   return fin("done", res.map(r => r.act).join(","), res.map(r => r.note).join(" · "), { result, unit_ids: ids });
+}
+
+// Bài lỗi (Gemini hết lượt) → đọc lại sau 10 phút, tối đa 4 lần
+const toData = u => fetch(u).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }));
+async function retryErr() {
+  if (busy || Q.length) return;
+  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at").eq("status", "err").neq("grp", "diag")
+    .lt("updated_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id").limit(4);
+  for (const r of data || []) {
+    const tries = +(r.result?.tries || 1); if (tries >= 4) continue;
+    const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
+    Q.push({ ext: r.ext, grp: r.grp, sender: r.sender, text: r.body || "", at: r.at, photos, photoUrls: r.photos || [], retry: true, tries });
+  }
+  pump();
 }
 
 async function pump() {
@@ -242,5 +259,6 @@ export function startZaloInbox({ changed } = {}) {
     }
   });
   postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin);
+  setTimeout(() => retryErr().catch(() => {}), 20e3); setInterval(() => retryErr().catch(() => {}), 5 * 60e3);
 }
 export const zinQueue = () => Q.length + (busy ? 1 : 0);

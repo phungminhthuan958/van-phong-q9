@@ -792,7 +792,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261217c";
+export const APP_VER = "20261217d";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
@@ -800,6 +800,7 @@ if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
     location.reload();
   }).catch(() => {});
   setTimeout(chk, 1500);
+  setInterval(() => { if (document.visibilityState === "hidden") chk(); }, 10 * 60e3);   // tab ghim (nhận tin Zalo) chạy nền: tự lên bản mới
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") chk(); });
 }
 

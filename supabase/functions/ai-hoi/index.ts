@@ -53,7 +53,7 @@ BỘ NHỚ (nếu có) là luật/kiến thức của anh: làm theo.
 Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac","reply":"tin gửi đi (rỗng nếu không trả lời)","escalate":true/false,"ly_do":"vì sao cần anh (nếu escalate)","need":"tóm tắt nhu cầu/căn của họ","phone":"SĐT nếu họ cho","ids":["id căn đã gửi"]}`;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
-const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
+const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-3-flash-preview", "gemini-4-hydrogen", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
 let gmOk = "", usedModel = "";
 type Img = { mime: string; data: string } | null;
 const imgsOf = (img: Img | Img[]) => (Array.isArray(img) ? img : [img]).filter(Boolean) as { mime: string; data: string }[];
