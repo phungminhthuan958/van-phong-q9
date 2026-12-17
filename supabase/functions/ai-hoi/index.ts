@@ -19,25 +19,43 @@ Khi người hỏi DÁN BÀI ĐĂNG hoặc gửi ẢNH CHỤP bài đăng/tin nh
 Phần BỘ NHỚ (nếu có) là luật, kiến thức dự án, bài mẫu và hướng dẫn dùng web của Minh Thuận Group: LUÔN làm theo, ưu tiên hơn hiểu biết chung. Câu hỏi về cách dùng web, hoa hồng, phí, luật, dự án thì trả lời theo BỘ NHỚ, ids để rỗng; BỘ NHỚ không có thì nói thật là em chưa có thông tin, anh hỏi Admin 0933114527, không tự bịa.
 Trả về DUY NHẤT JSON: {"answer":"câu trả lời (gọn, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất"]}`;
 
+// 17/12/2026 (bước 2 trợ lý web): đọc tin 3 nhóm Zalo An Tín Gia do tiện ích Chrome chuyển về → JSON để web tự nhập/cập nhật căn.
+const PARSE = `Bạn đọc tin nhắn trong nhóm Zalo nguồn hàng căn hộ Vinhomes Grand Park (nhóm "Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia") cho Minh Thuận Group.
+Mỗi tin là 1 bài của 1 người (có thể kèm ảnh, có thể là trả lời tin khác: phần "↪" là tin gốc được trả lời).
+Mã căn chuẩn TOÀ.TẦNG.CĂN: Rainbow S1.01–S5.03 (vd S1.02.18.05), Origami S6.01–S10.07 (vd S10.05.05.04), Glory GH1–GH6 (GH1.21.32), Beverly Solari BS7–BS16 (BS10.12.32.09), Beverly BE1–BE7 (BE2.14.04), Opus OS1–OS5 (OS1.23.21), Masteri Centre Point block A,B,C,D,E1,E2 (A.12.07), Lumière Boulevard (LBV) A,B,C,D1,D2,E1,E2 (D1.05.08).
+Viết tắt: ct/cho thuê, 7tr5 = 7,5 triệu, 3ty45 = 3,45 tỷ, bc = ban công, ntrong = nhà trống, ntcb = nội thất cơ bản, full nt, view nk = nội khu, ĐN = Đông Nam, TB = Tây Bắc, pn = phòng ngủ, 1pn+ = 1PN+, sổ/shr = sổ hồng.
+Phân loại tin:
+- "hang": đăng căn mới / cập nhật giá / cập nhật ảnh ("CẬP NHẬT HÌNH ẢNH", "giảm giá", "còn") của căn cụ thể.
+- "het": báo căn đã bán / đã cho thuê / đã cọc / hết / out / dạ hết (nếu là trả lời thì lấy mã căn trong tin gốc "↪").
+- "khac": hỏi đáp, cần tìm căn cho khách, cảm ơn, quảng cáo, không phải căn cụ thể.
+Với mỗi căn: code (mã chuẩn, KHÔNG đoán: tin không ghi mã thì để ""), deal ("ban"/"thue"), type (Studio, 1PN, 1PN+, 2PN, 2PN+, 3PN), area (m², số), floor (số), dir (Đông Nam, Tây Bắc, Đông Bắc, Tây Nam, Đông, Tây, Nam, Bắc theo BAN CÔNG), view (Nội khu, Ngoại khu, Công viên 36ha, Hồ bơi, Thành phố, Sông, hoặc chữ trong tin), furnish (Full nội thất, Nội thất cơ bản, Bếp rèm, Nhà trống, Bàn giao cơ bản), price (bán: TỶ, thuê: TRIỆU/tháng, số), status ("ok" còn, "sold" đã bán, "rented" đã thuê, "hold" đã cọc/giữ),
+khai: {phaply, vay, hientrang, coc, pass ("Có pass thẻ" nếu có pass), ghichu, phi} chỉ ghi ý có trong tin,
+poster_name (tên người đăng, bỏ SĐT), poster_phone (SĐT người đăng/liên hệ trong tin hoặc trong tên, dạng 0xxxxxxxxx), chac (0–1: mức chắc chắn đọc đúng mã + giá + loại), thieu (các ý tin không có).
+KHÔNG bịa: ý nào tin không ghi thì để "" hoặc null. Giá ghi 2.9 hay 2,9 là 2.9.
+Ảnh (nếu có, đánh số từ 0 theo thứ tự gửi): photos_ok = các ảnh CĂN HỘ dùng được (phòng, bếp, view, ban công). BỎ ảnh sổ hồng, hợp đồng, giấy tờ, bảng giá, chụp màn hình, ảnh có số điện thoại, ảnh người, ảnh nhạy cảm.
+BỘ NHỚ (nếu có) có bài mẫu Admin đã sửa: làm theo.
+Trả về DUY NHẤT JSON: {"loai":"hang|het|khac","units":[{...}],"photos_ok":[0,1],"ghichu":"1 câu tóm tắt tin"}`;
+
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
 const GM = [Deno.env.get("GEMINI_MODEL"), "gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"].filter(Boolean) as string[];
 let gmOk = "";
 type Img = { mime: string; data: string } | null;
+const imgsOf = (img: Img | Img[]) => (Array.isArray(img) ? img : [img]).filter(Boolean) as { mime: string; data: string }[];
 // Cách tắt/giảm "suy nghĩ" khác nhau theo đời model: thử lần lượt, nhớ cách chạy được cho từng model
 const THINK: (Record<string, unknown> | null)[] = [{ thinkingLevel: "minimal" }, { thinkingBudget: 0 }, { thinkingLevel: "low" }, null];
 const thinkOk: Record<string, number> = {};
 let TRACE: string[] = [];
-async function gemini(key: string, sys: string, user: string, img: Img = null) {
+async function gemini(key: string, sys: string, user: string, img: Img | Img[] = null, temp = 0.3) {
   let last = "";
   for (const model of gmOk ? [gmOk, ...GM.filter(m => m !== gmOk)] : GM) {
     for (let k = thinkOk[model] ?? 0; k < THINK.length; k++) {
-      const gc: Record<string, unknown> = { responseMimeType: "application/json", temperature: 0.3, maxOutputTokens: 6000 };
+      const gc: Record<string, unknown> = { responseMimeType: "application/json", temperature: temp, maxOutputTokens: 6000 };
       if (THINK[k]) gc.thinkingConfig = THINK[k];
       const t0 = Date.now(), ac = new AbortController(), to = setTimeout(() => ac.abort(), 25000);
       let r: Response;
       try { r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, { signal: ac.signal,
         method: "POST", headers: { "Content-Type": "application/json", "x-goog-api-key": key },
-        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [...(img ? [{ inlineData: { mimeType: img.mime, data: img.data } }] : []), { text: user }] }], generationConfig: gc }) }); }
+        body: JSON.stringify({ systemInstruction: { parts: [{ text: sys }] }, contents: [{ role: "user", parts: [...imgsOf(img).map(i => ({ inlineData: { mimeType: i.mime, data: i.data } })), { text: user }] }], generationConfig: gc }) }); }
       catch { clearTimeout(to); last = "overloaded (quá 25 giây)"; TRACE.push(`${model}#${k} timeout`); break; }
       clearTimeout(to);
       const d = await r.json();
@@ -51,10 +69,10 @@ async function gemini(key: string, sys: string, user: string, img: Img = null) {
   }
   throw new Error(last);
 }
-async function claude(key: string, sys: string, user: string, img: Img = null) {
+async function claude(key: string, sys: string, user: string, img: Img | Img[] = null) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5", max_tokens: 1200, system: sys, messages: [{ role: "user", content: img ? [{ type: "image", source: { type: "base64", media_type: img.mime, data: img.data } }, { type: "text", text: user }] : user }] }) });
+    body: JSON.stringify({ model: Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5", max_tokens: 3000, system: sys, messages: [{ role: "user", content: imgsOf(img).length ? [...imgsOf(img).map(i => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: user }] : user }] }) });
   const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || "Claude lỗi " + r.status);
   return (d?.content || []).map((c: { text?: string }) => c.text || "").join("");
 }
@@ -68,9 +86,28 @@ Deno.serve(async (req) => {
     const SU = Deno.env.get("SUPABASE_URL"), AK = Deno.env.get("SUPABASE_ANON_KEY") || "", auth = req.headers.get("Authorization") || "";
     const ur = await fetch(`${SU}/auth/v1/user`, { headers: { Authorization: auth, apikey: AK } });
     const usr = ur.ok ? await ur.json() : null; if (!usr?.id) return J({ error: "LOGIN" }, 401);
-    const pr = await fetch(`${SU}/rest/v1/profiles?id=eq.${usr.id}&select=status`, { headers: { Authorization: auth, apikey: AK } });
+    const pr = await fetch(`${SU}/rest/v1/profiles?id=eq.${usr.id}&select=status,role`, { headers: { Authorization: auth, apikey: AK } });
     const prof = pr.ok ? (await pr.json())[0] : null; if (prof?.status !== "approved") return J({ error: "LOGIN" }, 403);
     const b = await req.json();
+    if (b?.mode === "parse") {   // chỉ Admin (tab web của anh nhận tin nhóm Zalo)
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const text = String(b?.text || "").slice(0, 6000).trim(); if (!text) return J({ error: "EMPTY" });
+      const imgs = (Array.isArray(b?.images) ? b.images : []).filter((i: { mime?: string; data?: string }) => typeof i?.data === "string" && i.data.length < 1_500_000 && /^image\/(jpeg|png|webp)$/.test(String(i.mime))).slice(0, 12);
+      let mem = "";
+      try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=in.(mau,du_an)&select=kind,body&order=id.desc&limit=80`, { headers: { Authorization: auth, apikey: AK } });
+        if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 16000); } catch { /* bỏ qua */ }
+      const user = `Nhóm: ${String(b?.grp || "").slice(0, 80)}\nNgười đăng (tên Zalo): ${String(b?.sender || "").slice(0, 80)}\nSố ảnh kèm: ${imgs.length}\nTin:\n${text}`;
+      TRACE = [];
+      const sys = mem ? PARSE + "\n\nBỘ NHỚ:\n" + mem : PARSE;
+      let raw = "";
+      if (gk) { try { raw = await gemini(gk, sys, user, imgs, 0.1); } catch (e) {
+        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, imgs, 0.1); } }
+      else raw = await claude(ck!, sys, user, imgs);
+      let out: Record<string, unknown> = {};
+      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      return J({ ...out, model: gk ? gmOk : "claude", trace: TRACE.slice(-6) });
+    }
     const q = String(b?.q || "").slice(0, 600).trim(); if (!q) return J({ error: "EMPTY" });
     const units = Array.isArray(b?.units) ? b.units.slice(0, 600) : [];
     const hist = Array.isArray(b?.history) ? b.history.slice(-6) : [];

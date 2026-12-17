@@ -1,0 +1,19 @@
+// Chạy trong tab mtgroupq9.com/app.html: chuyển bài từ tiện ích vào trang (zalo-nhap.js), chờ trang báo đã nhận.
+let ready = false;
+addEventListener("message", e => { if (e.source === window && e.data?.type === "q9-zalo-ready") ready = true; });
+postMessage({ type: "q9-zalo-hello" }, location.origin);
+setInterval(() => { if (!ready) postMessage({ type: "q9-zalo-hello" }, location.origin); }, 5000);
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type !== "posts") return;
+  if (!ready) { reply({ ok: false, why: "Web chưa sẵn sàng: đăng nhập tài khoản Admin ở tab app.html" }); return; }
+  const want = new Set(msg.posts.map(p => p.ext));
+  const on = e => {
+    if (e.source !== window || e.data?.type !== "q9-zalo-ack") return;
+    const ids = (e.data.ids || []).filter(i => want.has(i)); if (!ids.length) return;
+    removeEventListener("message", on); clearTimeout(to); reply({ ok: true, ids });
+  };
+  const to = setTimeout(() => { removeEventListener("message", on); reply({ ok: false, why: "Web không nhận (tải lại tab app.html)" }); }, 8000);
+  addEventListener("message", on);
+  postMessage({ type: "q9-zalo-posts", posts: msg.posts }, location.origin);
+  return true;
+});

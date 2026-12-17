@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261217a">
+<link rel="stylesheet" href="app.css?v=20261217b">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -487,6 +487,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <section id="paneAimem" hidden><div class="panel" style="padding:12px"><h3 style="margin:0 0 4px;font-size:16px">🧠 Bộ nhớ trợ lý</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Trợ lý web đọc các dòng này mỗi lần trả lời. Dạy nhanh: gõ <b>nhớ: …</b> vào ô Trợ lý. <b>Ai thấy</b>: Mọi người / Nội bộ (Sales, CTV) / Chỉ Admin.</div>
     <form id="amForm" style="display:grid;gap:6px;margin-bottom:12px"><textarea id="amBody" rows="2" placeholder="Ghi điều trợ lý cần nhớ, vd: Căn hướng Đông Nam được cao hơn 2%" required></textarea><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="amKind"><option value="luat">Luật</option><option value="du_an">Dự án</option><option value="huong_dan">Cách dùng web</option><option value="mau">Bài mẫu</option></select><select id="amScope"><option value="noibo">Nội bộ</option><option value="all">Mọi người</option><option value="admin">Chỉ Admin</option></select><button class="btn primary" type="submit">➕ Thêm</button></div></form>
     <div id="amList" class="muted">Đang tải…</div></div></section>
+  <section id="paneZin" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📥 Tin nhóm Zalo</h3><span id="zinExt" class="muted" style="font-size:12.5px"></span><select id="zinF" style="margin-left:auto"><option value="wait">📥 Chờ anh xem</option><option value="done">✅ Trợ lý đã làm</option><option value="skip">Bỏ qua (không phải tin căn)</option><option value="all">Tất cả</option></select></div>
+    <div class="muted" style="font-size:13px;margin:6px 0 10px">Tiện ích Chrome cạnh tab Zalo Web chuyển tin 3 nhóm An Tín Gia về đây. Trợ lý tự nhập căn mới, cập nhật giá/ảnh, gỡ căn hết. Tin đọc chưa chắc nằm ở <b>Chờ anh xem</b>: bấm <b>✏️ Nhập căn</b> sửa rồi Lưu, trợ lý ghi làm bài mẫu để lần sau tự hiểu.</div>
+    <div id="zinList" class="muted">Đang tải…</div></div></section>
   <section id="paneWeek" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📊 Báo cáo tuần</h3><select id="wkDays" style="margin-left:auto"><option value="7">7 ngày qua</option><option value="14">14 ngày qua</option><option value="30">30 ngày qua</option></select></div><div id="wkBody" class="muted" style="margin-top:10px">Đang tải…</div></div></section>
   <section id="paneToday" hidden>
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
@@ -521,9 +524,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261217a";
+import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261217b";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261217a";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261217b";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -610,6 +613,42 @@ $("#amForm")?.addEventListener("submit", async e => { e.preventDefault(); const 
 $("#amList")?.addEventListener("click", async e => { const row = e.target.closest("[data-am]"); if (!row) return; const id = +row.dataset.am;
   if (e.target.closest("[data-amsave]")) { const { error } = await sb.from("ai_memory").update({ body: row.querySelector("textarea").value.trim(), scope: row.querySelector("[data-ams]").value, updated_at: new Date().toISOString() }).eq("id", id); toast(error ? "Chưa lưu được: " + error.message : "Đã lưu"); }
   if (e.target.closest("[data-amdel]")) { if (!confirm("Xoá dòng này khỏi bộ nhớ trợ lý?")) return; const { error } = await sb.from("ai_memory").delete().eq("id", id); if (error) return toast("Chưa xoá được: " + error.message); row.remove(); toast("Đã xoá"); } });
+/* 📥 Tin nhóm Zalo (bước 2 trợ lý web, 17/12, SQL 69 + zalo-nhap.js + tiện ích Chrome) */
+let ZIN_ITEM = null, ZIN_MOD = null;
+const ZIN_ACT = { moi:"🆕 Nhập mới", gia:"💲 Đổi giá", anh:"🖼 Thêm ảnh", het:"🚫 Gỡ hết", co_roi:"= Đã có", khac:"·" };
+async function loadZin(){
+  const box = $("#zinList"); if (me.demo) { box.textContent = "Bản thử không có tin Zalo."; return; }
+  $("#zinExt").textContent = ZIN_MOD?.ZIN.ext ? "🟢 Tiện ích đang nối" + (ZIN_MOD.zinQueue() ? ` · đang đọc ${ZIN_MOD.zinQueue()} tin` : "") : "⚪ Tiện ích chưa nối (mở tab Zalo Web có cài tiện ích)";
+  const f = $("#zinF").value; let q = sb.from("zalo_inbox").select("*").order("at", { ascending:false }).limit(80);
+  q = f === "wait" ? q.in("status", ["wait","err","new"]) : f === "all" ? q : q.eq("status", f);
+  const { data, error } = await q; if (error) { box.textContent = /zalo_inbox/.test(error.message) ? "Chưa chạy SQL 69." : "Chưa tải được: " + error.message; return; }
+  box.classList.remove("muted");
+  box.innerHTML = data.length ? data.map(r => `<div class="panel" data-zin="${r.id}" style="padding:10px;margin:0 0 8px;display:grid;gap:6px">
+    <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px"><b>${esc(r.sender || "?")}</b><span class="muted">· ${esc(r.grp || "")} · ${new Date(r.at).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})}${r.n_photos ? " · " + r.n_photos + " ảnh" : ""}</span>
+      <span style="margin-left:auto">${(r.action||"").split(",").filter(Boolean).map(a => ZIN_ACT[a] || a).join(" ")}</span></div>
+    ${r.note ? `<div style="font-size:13.5px;${r.status === "wait" || r.status === "err" ? "color:var(--brass)" : ""}">${r.status === "wait" || r.status === "err" ? "⚠ " : "🤖 "}${esc(r.note)}</div>` : ""}
+    <details><summary class="muted" style="font-size:12.5px">Tin gốc</summary><div style="white-space:pre-wrap;font-size:13px;margin-top:4px">${esc(r.body || "")}</div></details>
+    ${(r.photos||[]).length ? `<div style="display:flex;gap:4px;overflow:auto">${r.photos.slice(0,8).map(u => `<img src="${esc(u)}" loading="lazy" style="height:60px;border-radius:6px">`).join("")}</div>` : ""}
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${["wait","err","new"].includes(r.status) ? `<button class="btn" data-zinadd>✏️ Nhập căn</button><button class="btn ghost" data-zinskip>Bỏ qua</button>` : ""}${(r.unit_ids||[]).length ? `<button class="btn ghost" data-zinsee="${esc(r.unit_ids[0])}">Xem căn</button>` : ""}</div></div>`).join("") : `<div class="muted">${f === "wait" ? "Không có tin nào chờ anh xem 👍" : "Chưa có tin."}</div>`;
+}
+$("#zinF")?.addEventListener("change", loadZin);
+$("#zinList")?.addEventListener("click", async e => { const el = e.target.closest("[data-zin]"); if (!el) return; const id = +el.dataset.zin;
+  if (e.target.closest("[data-zinskip]")) { await sb.from("zalo_inbox").update({ status:"skip", note:"Anh bỏ qua", updated_at:new Date().toISOString() }).eq("id", id); el.remove(); return toast("Đã bỏ qua"); }
+  if (e.target.closest("[data-zinsee]")) { const u = UNITS.find(x => x.id === e.target.closest("[data-zinsee]").dataset.zinsee); return u ? openForm(u) : toast("Căn chưa có trong danh sách, tải lại trang"); }
+  if (e.target.closest("[data-zinadd]")) { const { data: r } = await sb.from("zalo_inbox").select("*").eq("id", id).single(); if (!r) return;
+    ZIN_ITEM = r; openForm(null); $("#u_quick").value = r.body || ""; $("#u_quick").dispatchEvent(new Event("input"));
+    const x = r.result?.units?.[0]; if (x) { setTimeout(() => { if (x.code && !$("#u_code").value) { const pc = parseCode(x.code); if (pc?.known) applyCode(pc.code, pc.zone); }
+      if (x.price && !$("#u_price").value) $("#u_price").value = x.price; if (x.area && !$("#u_area").value) $("#u_area").value = x.area; }, 700); }
+    $("#p_poster_name").value = String(x?.poster_name || r.sender || "").replace(/(?:\+?84|0)[\d .]{8,12}/g, "").trim(); $("#p_poster_phone").value = String(x?.poster_phone || (String(r.sender||"").match(/0\d{9}/)||[""])[0]); pvLoad();
+    PHOTOS = [...(r.photos || [])]; renderPhotos(); }
+});
+async function zinSaved(row){ const r = ZIN_ITEM; ZIN_ITEM = null; if (!r) return;
+  const u = UNITS.find(x => x.code === row.code && x.deal === row.deal);
+  await sb.from("zalo_inbox").update({ status:"done", action:"moi", note:"Anh nhập " + (row.code || "căn"), unit_ids: u ? [u.id] : [], updated_at:new Date().toISOString() }).eq("id", r.id);
+  // Lưu làm bài mẫu: lần sau trợ lý đọc tin kiểu này tự hiểu (anh duyệt 15/12)
+  const mau = `Bài mẫu nhóm ${r.grp || "Zalo"}: tin "${String(r.body || "").replace(/\s+/g, " ").slice(0, 280)}" → đọc đúng là: ${row.code}, ${row.deal === "thue" ? "cho thuê" : "bán"}, ${row.type}, ${row.area}m², hướng ${row.dir}${row.view ? ", view " + row.view : ""}, ${row.furnish}, giá ${row.price}${row.deal === "thue" ? " triệu" : " tỷ"}.`;
+  await sb.rpc("ai_mem_add", { p_body: mau, p_kind: "mau", p_scope: "admin" });
+  toast("🧠 Trợ lý đã lưu bài mẫu từ tin này"); if (!$("#paneZin").hidden) loadZin(); }
 /* 📊 Báo cáo tuần (anh duyệt 13/12, rpc week_report SQL 66) */
 async function loadWeek(){
   const box = $("#wkBody"), days = +($("#wkDays").value || 7); let r;
@@ -641,7 +680,7 @@ const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
   if (!["add","bulk","zalo","notice","3d","logout","viewas"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", zin:"zin", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; }
@@ -649,6 +688,7 @@ const go = k => {
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
+    if (k === "zin") loadZin();
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
     if (k === "deals") loadDeals().then(renderDeals);
@@ -783,6 +823,9 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261217b").then(m => { ZIN_MOD = m; let lw = 0;
+  m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const L = m.ZIN.last;
+    if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
    Anh dặn 4/12: tài khoản nào cũng thấy (giỏ khách/chủ nhà bên index.html cũng ghi). Bài gửi khách không kèm phí. */
 let OWN = new Set();
@@ -1272,7 +1315,7 @@ async function addPhotos(files){
   $("#phBusy").hidden = true; $("#phAdd").style.pointerEvents = "";
   toast(fail ? `Có ${fail} ảnh chưa tải lên được, anh thử lại` : `Đã thêm ${files.length} ảnh, nhớ bấm Lưu`);
 }
-const closeForm=()=>{ $("#unitForm").hidden=true; document.body.style.overflow=""; };
+const closeForm=()=>{ $("#unitForm").hidden=true; document.body.style.overflow=""; setTimeout(() => { ZIN_ITEM = null; }, 0); };
 $("#cancelForm").addEventListener("click", closeForm); $("#closeForm").addEventListener("click", closeForm);
 addEventListener("keydown", e=>{ if(e.key==="Escape"&&!$("#unitForm").hidden) closeForm(); });
 addEventListener("unhandledrejection", e => { const m = e.reason?.message || String(e.reason||""); if (m) toast("Có lỗi, chưa lưu được: " + m.slice(0,140)); });
@@ -1316,7 +1359,7 @@ $("#unitForm").addEventListener("submit", async e => {
     if (passChanged) { const { error: e3 } = await sb.rpc("set_unit_pass", { p_unit: data.id, p_pass: pass }); if (e3) toast("Đã lưu căn, nhưng chưa lưu được pass: "+e3.message); }
     UNITS = await loadUnits(HIDE); await loadOwn(); await loadPriv(); await loadPass();
   }
-  const wasNew = !editing; closeForm(); renderUnits(); toast("Đã lưu "+(row.code&&!HIDE ? row.code : editing ? shownCode(editing) : "căn mới"));
+  const wasNew = !editing; closeForm(); renderUnits(); if (ZIN_ITEM && wasNew) zinSaved(row); toast("Đã lưu "+(row.code&&!HIDE ? row.code : editing ? shownCode(editing) : "căn mới"));
   if (wasNew) { const nu = me.demo ? UNITS[UNITS.length - 1] : UNITS.find(x => x.code === row.code && x.deal === row.deal); if (nu) showFits(nu); }
 });
 renderUnits();

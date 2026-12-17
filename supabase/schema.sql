@@ -2916,3 +2916,23 @@ select k, s, b from (values
 ) v(k, s, b)
 where not exists (select 1 from public.ai_memory);
 select 'ok 68 · ' || count(*) || ' dòng nhớ' from public.ai_memory;
+-- ============ 69. (17/12/2026, bước 2 trợ lý web, anh duyệt 15/12) HỘP TIN 3 NHÓM ZALO AN TÍN GIA ============
+-- Tiện ích Chrome trên máy anh đọc tin mới trong 3 nhóm, chuyển về tab app.html (Admin) → ghi vào đây → Trợ lý đọc, tự nhập / cập nhật / gỡ căn.
+-- Tin trợ lý đọc chưa chắc thì để "wait" (📥 Chờ xem) cho anh xem; anh sửa xong thì lưu làm bài mẫu (ai_memory kind 'mau').
+create table if not exists public.zalo_inbox (
+  id bigserial primary key,
+  ext text not null unique,              -- mã tin Zalo (tin đầu của bài)
+  grp text, sender text, body text,
+  photos text[] not null default '{}',   -- ảnh đã lọc (ảnh căn), chỉ lưu khi cần
+  n_photos int not null default 0,
+  at timestamptz not null default now(), -- giờ đăng trên Zalo
+  status text not null default 'new' check (status in ('new','done','wait','skip','err')),
+  action text,                           -- moi / gia / anh / het / co_roi / khac
+  result jsonb, unit_ids uuid[] not null default '{}', note text,
+  created_at timestamptz not null default now(), updated_at timestamptz not null default now()
+);
+create index if not exists zalo_inbox_status on public.zalo_inbox (status, at desc);
+alter table public.zalo_inbox enable row level security;
+drop policy if exists "zalo_inbox_admin" on public.zalo_inbox;
+create policy "zalo_inbox_admin" on public.zalo_inbox for all using (public.is_admin()) with check (public.is_admin());
+select 'ok 69';
