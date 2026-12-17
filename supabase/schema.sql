@@ -2862,3 +2862,57 @@ create trigger notices_mask before insert or update of body on public.notices fo
 update public.notices set body = body where body ~ '[0-9]';
 select 'ok 67' || case when position('mask_unit_text' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then ' pu' else ' NO-pu' end
   || ' ' || public.mask_unit_text('Căn S10.05.05.04 tầng 5, s2012403, gọi 0933 114 527', 'S10.05.05.04');
+
+-- ============ 68. (15/12/2026, anh duyệt) BỘ NHỚ TRỢ LÝ WEB ============
+-- Trợ lý (Edge Function ai-hoi) đọc bảng này mỗi lần trả lời. Admin dạy bằng "nhớ: …" hoặc trang ☰ Bộ nhớ trợ lý.
+-- scope: all = mọi tài khoản · noibo = Admin/nhân viên/Sales/CTV (Khách/Chủ không thấy) · admin = chỉ Admin
+create table if not exists public.ai_memory (
+  id bigserial primary key,
+  kind text not null default 'luat' check (kind in ('luat','du_an','mau','huong_dan')),
+  scope text not null default 'noibo' check (scope in ('all','noibo','admin')),
+  body text not null check (length(body) between 2 and 2000),
+  active boolean not null default true,
+  created_at timestamptz not null default now(),
+  created_by uuid default auth.uid(),
+  updated_at timestamptz not null default now()
+);
+alter table public.ai_memory enable row level security;
+drop policy if exists ai_memory_read on public.ai_memory;
+create policy ai_memory_read on public.ai_memory for select using (
+  public.is_approved() and (scope = 'all' or public.is_admin() or (scope = 'noibo' and not public.is_owner_acc())));
+drop policy if exists ai_memory_admin on public.ai_memory;
+create policy ai_memory_admin on public.ai_memory for all using (public.is_admin()) with check (public.is_admin());
+grant select, insert, update, delete on public.ai_memory to authenticated;
+grant usage, select on sequence public.ai_memory_id_seq to authenticated;
+create or replace function public.ai_mem_add(p_body text, p_kind text default 'luat', p_scope text default 'noibo') returns bigint
+language plpgsql security definer set search_path = public as $$
+declare nid bigint;
+begin
+  if not public.is_admin() then raise exception 'Chỉ Admin dạy trợ lý được'; end if;
+  insert into ai_memory(body, kind, scope) values (trim(p_body), coalesce(nullif(p_kind,''),'luat'), coalesce(nullif(p_scope,''),'noibo')) returning id into nid;
+  return nid;
+end $$;
+grant execute on function public.ai_mem_add(text, text, text) to authenticated;
+-- Nội dung ban đầu (chỉ thêm 1 lần)
+insert into public.ai_memory(kind, scope, body)
+select k, s, b from (values
+ ('du_an','all','Vinhomes Grand Park (TP Thủ Đức, Q9 cũ). Phân khu và toà: The Rainbow S1–S5 (17 toà, 25–35 tầng); The Origami S6–S10 (21 toà, 20–30 tầng); Glory Heights GH1,2,3,5,6 (24–39 tầng); The Beverly Solari BS7–BS16 (8 toà, 24–39 tầng); The Beverly BE1,2,3,5,6,7 (32–34 tầng, không có BE4); The Opus One OS1,2,3,5 (32–34 tầng); Masteri Centre Point block A,B,C,D,E1,E2 (30 tầng); LUMIÈRE Boulevard A Angelica, B Banyan, C Camellia, D1/D2 Daisy, E1/E2 Erica (28–30 tầng).'),
+ ('du_an','noibo','Mã căn chuẩn TOÀ.TẦNG.CĂN, tầng và căn 2 chữ số: S10.05.05.04 = toà S10.05, tầng 05, căn 04; GH1.21.32; BS10.12.32.09; BE2.14.04; OS1.23.21; Masteri A.12.07. Viết liền S2012403 cũng là mã căn. Opus One là OS (không phải OP), Beverly là BE.'),
+ ('du_an','all','Loại căn: Studio, 1PN+, 2PN, 2PN+, 3PN. Viết tắt: ct = cho thuê, 7tr5 = 7,5 triệu, 3ty45 = 3,45 tỷ, 1n+ = 1PN+, ntcb = nội thất cơ bản, ntrong = nhà trống, full nt = full nội thất, bc tb = ban công Tây Bắc, view nk = nội khu, bếp rèm = có bếp + rèm, pass = có thẻ pass ra vào xem nhà dễ.'),
+ ('du_an','all','Minh Thuận Group là MÔI GIỚI ĐỘC LẬP, không phải chủ đầu tư Vinhomes. Liên hệ Admin: 0933114527 (Zalo/gọi). Web: https://mtgroupq9.com'),
+ ('luat','noibo','Giá tốt (★): mỗi phân khu + loại căn lấy 3–5 căn rẻ nhất theo giá/m²; hướng Đông Nam, Đông Bắc, Đông được cao hơn 2%. Chỉ Admin bật Giá tốt.'),
+ ('luat','noibo','Hoa hồng: Sales 45%, CTV 40% phí môi giới căn chốt; hàng của anh Thuận (căn không có Sale đăng, hoặc chủ nhà gửi) thì Sales và CTV đều 50%. Thưởng giới thiệu 100.000đ/deal, đủ 300.000đ trả 1 lần. Báo chốt phải Admin xác nhận. Xem ☰ Hoa hồng của tôi.'),
+ ('luat','noibo','Phí mặc định: Bán 2%. Thuê: hợp đồng 1 năm phí 1 tháng tiền thuê, trên 1 năm phí 1,5 tháng. Phí khác mặc định thì Admin quyết.'),
+ ('luat','noibo','Quyền xem: Admin thấy hết. Sales thấy mã căn, tầng, không thấy SĐT chủ/người đăng. CTV không thấy mã căn, tầng, liên hệ (chỉ thấy toà + mã tin MT). Khách/Chủ chỉ thấy căn Giá tốt, gửi căn, tìm căn. Sales/CTV chỉ sửa căn mình nhập; căn người khác chỉ hạ giá và thêm ảnh; muốn báo hết/giữ chỗ thì Thao tác → Báo Admin.'),
+ ('luat','noibo','Hỏi lại còn/hết theo tuổi căn: Giá tốt thuê 5 ngày / bán 10 ngày; giá thị trường thuê 10 / bán 20; giá cao thuê 15 / bán 30. Giữ chỗ phải ghi giữ cho khách nào, tự trả về Còn hàng sau 30 phút.'),
+ ('luat','all','Trợ lý không hứa giá, không nhận cọc, không hứa dẫn đi xem, không tự đổi phí/hoa hồng, không xoá căn. Việc đó liên hệ Admin 0933114527.'),
+ ('huong_dan','all','Ô tìm = Trợ lý: gõ mã căn, MT số, "2pn origami" thì lọc ngay; gõ câu hỏi rồi Enter thì Trợ lý trả lời. Bấm 📷 hoặc dán ảnh (Ctrl+V) bài đăng để tìm căn trùng. Bấm 💬 ở góc để mở Trợ lý.'),
+ ('huong_dan','noibo','Nhập căn: ☰ → ➕ Thêm căn (hoặc nút Thêm căn). Dán tin Zalo vào ô dán nhanh trên cùng, web tự điền; gõ mã căn thì tự điền phân khu/toà/tầng, loại/diện tích/hướng/view theo sổ mặt bằng. Bắt buộc: mã căn, giá, diện tích, loại, nội thất, phân khu, toà, tầng, hướng; thêm mới cần SĐT sales hoặc chủ. Căn Sales/CTV mới đăng chờ Admin duyệt.'),
+ ('huong_dan','noibo','Gửi khách: bấm 📤 Gửi khách trên thẻ căn. Điện thoại mở bảng chia sẻ kèm ảnh + bài chép sẵn; máy tính chép bài và tải ảnh. Bài của CTV luôn ẩn mã căn. Link trong bài mở trang xem căn có liên hệ của chính người gửi.'),
+ ('huong_dan','noibo','Khách của tôi: ☰ → 👥 Khách của tôi: lưu nhu cầu khách, web gợi ý 3 căn hợp và báo 🆕 khi có căn mới hợp. Lưu căn xong web hiện 🎯 Khách hợp căn này.'),
+ ('huong_dan','noibo','Báo chốt: thẻ căn → ⋯ → Báo chốt, ghi khách + giá; Admin xác nhận rồi mới tính hoa hồng. Link giới thiệu: ☰ → 🔗 Chép link, người đăng ký qua link được gắn với mình.'),
+ ('huong_dan','all','Khách/Chủ: 📤 Gửi căn lên Giỏ hàng (kèm ảnh) để chủ đăng căn, lên giỏ ngay; 🏠 Căn tôi đã gửi để xem lại; 🔔 Báo tôi khi có căn hợp để để lại nhu cầu, có căn hợp web báo; ♡ Lưu để lưu căn thích.'),
+ ('huong_dan','admin','Admin: ☰ Hôm nay = việc cần làm (tài khoản/căn chờ duyệt, hẹn xem, giữ chỗ, đổi trạng thái); ☰ Tài khoản = duyệt, đổi loại, nâng CTV lên Sales; ☰ Xem như tài khoản khác = xem web như Sales/CTV/Khách; ☰ Báo cáo tuần; ☰ Thùng rác (khôi phục 30 ngày); ☰ Bộ nhớ trợ lý = xem/sửa điều trợ lý nhớ. Dạy trợ lý: gõ "nhớ: ..." vào ô Trợ lý.')
+) v(k, s, b)
+where not exists (select 1 from public.ai_memory);
+select 'ok 68 · ' || count(*) || ' dòng nhớ' from public.ai_memory;

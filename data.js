@@ -493,7 +493,7 @@ export function menuFor(me) {
   if (adm) return [   // 5/12: xếp theo nhóm việc: việc hằng ngày → nhập hàng → quản lý
     I("today", "✅", "Việc anh cần làm · Hôm nay"), I("cart", "🛒", "Giỏ hàng"), I("leads", "📇", "Khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận"), I("follow", "🔁", "Hỏi lại còn/hết"), "-",
     I("add", "✏️", "Nhập 1 căn"), I("bulk", "📊", "Nhập nhiều căn từ Excel"), I("zalo", "💬", "Đọc tin nhóm Zalo"), I("notice", "🔔", "Báo hàng mới cho mọi người"), "-",
-    I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"), I("byacc", "👥", "Giỏ hàng từng tài khoản", "Xem căn mỗi Sales/CTV đã nhập"), I("act", "📈", "Ai vào web, ai cập nhật hàng"), I("week", "📊", "Báo cáo tuần", "Căn mới, căn hết, khách, ai làm nhiều"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"), I("trash", "🗑", "Thùng rác", "Khôi phục trong 30 ngày"), I("3d", "🏢", "Văn phòng 3D"), I("viewas", "👁", "Xem như tài khoản khác", "Sales, CTV, khách, chủ nhà thấy gì"), "-",
+    I("people", "👤", "Tài khoản", "Duyệt, nâng CTV lên Sales"), I("byacc", "👥", "Giỏ hàng từng tài khoản", "Xem căn mỗi Sales/CTV đã nhập"), I("act", "📈", "Ai vào web, ai cập nhật hàng"), I("week", "📊", "Báo cáo tuần", "Căn mới, căn hết, khách, ai làm nhiều"), I("aimem", "🧠", "Bộ nhớ trợ lý", "Điều trợ lý web nhớ, dạy thêm"), I("ref", "🔗", "Link giới thiệu & thưởng", "Ai giới thiệu ai, thưởng bao nhiêu"), I("trash", "🗑", "Thùng rác", "Khôi phục trong 30 ngày"), I("3d", "🏢", "Văn phòng 3D"), I("viewas", "👁", "Xem như tài khoản khác", "Sales, CTV, khách, chủ nhà thấy gì"), "-",
     I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
@@ -792,7 +792,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261215b";
+export const APP_VER = "20261215c";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
@@ -808,6 +808,12 @@ if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
 let AI_OFF = false; const AI_HIST = [];
 export const aiReady = () => !AI_OFF;
 export async function askAI(sb, q, units, { codeOf = u => u.code, who = "", extra = null, image = null } = {}) {
+  // Admin dạy trợ lý: "nhớ: ..." → lưu vào Bộ nhớ (bảng ai_memory), không cần hỏi AI
+  const teach = String(q || "").match(/^\s*nh[ớơo]\s*[:：]\s*([\s\S]{2,2000})$/i);
+  if (teach && sb?.rpc) {
+    const { error } = await sb.rpc("ai_mem_add", { p_body: teach[1].trim(), p_kind: "luat", p_scope: "noibo" });
+    return { answer: error ? "Chỉ Admin dạy trợ lý được. " + (error.message || "") : "🧠 Em đã nhớ: " + teach[1].trim() + "\n(Xem/sửa ở ☰ Bộ nhớ trợ lý)", list: [], by: "mem" };
+  }
   if (AI_OFF || !sb?.functions) return null;
   const rows = units.filter(u => !u.pending).map(u => ({ id: u.id, ma: codeOf(u), mt: refOf(u), deal: u.deal === "thue" ? "thuê" : "bán",
     loai: u.type, dt: u.area, gia: u.price, khu: zoneOf(u.zone)?.name || u.zone || "", toa: u.tower || "", tang: u.floor ?? "", huong: u.dir || "", view: u.view || "",
@@ -823,6 +829,13 @@ export async function askAI(sb, q, units, { codeOf = u => u.code, who = "", extr
   } catch { return null; }
 }
 export const aiClear = () => { AI_HIST.length = 0; };
+/* 💬 Nút Trợ lý nổi ở góc phải dưới (mọi trang): bấm là mở ô Trợ lý */
+export function aiFab(onOpen) {
+  if (typeof document === "undefined" || document.getElementById("aiFab")) return;
+  document.head.insertAdjacentHTML("beforeend", `<style>#aiFab{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:9000;border:0;border-radius:28px;padding:12px 16px;font:700 15px/1 system-ui,sans-serif;background:#2f6fe0;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35);cursor:pointer}#aiFab:hover{filter:brightness(1.1)}@media print{#aiFab{display:none}}</style>`);
+  const b = document.createElement("button"); b.id = "aiFab"; b.type = "button"; b.textContent = "💬 Trợ lý"; b.title = "Hỏi trợ lý: tìm căn, cách dùng web, hoa hồng…";
+  b.addEventListener("click", onOpen); document.body.appendChild(b);
+}
 
 /* 📷 Ảnh chụp bài đăng → thu nhỏ (cạnh dài 1280px, JPEG) để gửi AI đọc */
 export function imageForAI(file) {

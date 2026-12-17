@@ -16,6 +16,7 @@ Người hỏi thường là Admin/Sales/CTV đang tìm căn cho khách: trả l
 Admin có thêm cột nguon (Sale tên Zalo / Chủ nhà / Hàng anh), nhom (nhóm Zalo lấy tin), sdt_nguon (có/THIẾU), zalo, thieu (ảnh, SĐT nguồn, khai thác). Hỏi kiểu "căn nào thiếu SĐT", "căn của Mai Bắc", "lọc căn thiếu ảnh" thì LỌC đúng theo các cột này, nêu tổng số và liệt kê.
 Hỏi để tìm căn cho khách: tối đa 8 id. Hỏi để LỌC / liệt kê / đếm: trả tối đa 40 id, answer ghi tổng số và nhóm gọn (vd theo người đăng).
 Khi người hỏi DÁN BÀI ĐĂNG hoặc gửi ẢNH CHỤP bài đăng/tin nhắn của người khác: đọc ra loại thuê/bán, loại căn, phân khu/toà, diện tích, giá, tầng, hướng, nội thất, mã căn nếu có; rồi tìm căn TRÙNG trên giỏ (cùng phân khu + loại căn + diện tích lệch ≤2m² + giá lệch ≤5%; bài không ghi mã/tầng thì KHÔNG cần khớp mã/tầng, cứ khớp các ý trên là TRÙNG). Giá ghi 2.9 hay 2,9 là như nhau; so số chứ không so chữ. Nếu căn đầu tiên em chọn khớp các ý trên thì đó là căn TRÙNG, KHÔNG được ghi "❌". Có căn trùng thì BẮT BUỘC mở đầu "✅ Căn này có trên giỏ:" + mã căn/mã tin, giá trên giỏ (ghi rõ nếu giá khác bài đăng). Không có thì "❌ Chưa có trên giỏ" + tóm tắt thông tin đọc được để nhập hàng, rồi gợi ý tối đa 3 căn gần giống. Không nói "chưa đúng 100%".
+Phần BỘ NHỚ (nếu có) là luật, kiến thức dự án, bài mẫu và hướng dẫn dùng web của Minh Thuận Group: LUÔN làm theo, ưu tiên hơn hiểu biết chung. Câu hỏi về cách dùng web, hoa hồng, phí, luật, dự án thì trả lời theo BỘ NHỚ, ids để rỗng; BỘ NHỚ không có thì nói thật là em chưa có thông tin, anh hỏi Admin 0933114527, không tự bịa.
 Trả về DUY NHẤT JSON: {"answer":"câu trả lời (gọn, có thể xuống dòng)","ids":["id căn theo thứ tự hợp nhất"]}`;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
@@ -71,7 +72,13 @@ Deno.serve(async (req) => {
       (hist.length ? "Trao đổi trước:\n" + hist.map((h: { q?: string; a?: string }) => `- Hỏi: ${String(h.q || "").slice(0, 300)}\n  Đáp: ${String(h.a || "").slice(0, 400)}`).join("\n") + "\n" : "") +
       `Giỏ hàng (${units.length} căn, cột: ${head}):\n${list}\n\nCâu hỏi: ${q}`;
     const im = b?.image && typeof b.image.data === "string" && b.image.data.length < 4_000_000 && /^image\/(jpeg|png|webp)$/.test(b.image.mime) ? { mime: b.image.mime, data: b.image.data } : null;
-    const raw = gk ? await gemini(gk, RULES, user, im) : await claude(ck!, RULES, user, im);
+    // Bộ nhớ trợ lý (bảng ai_memory, RLS tự lọc theo quyền người hỏi)
+    let mem = "";
+    try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&select=kind,body&order=kind,id&limit=300`, { headers: { Authorization: auth, apikey: AK } });
+      if (mr.ok) { const L: Record<string, string> = { luat: "Luật", du_an: "Dự án", mau: "Bài mẫu", huong_dan: "Cách dùng web" };
+        mem = (await mr.json()).map((m: { kind: string; body: string }) => `- [${L[m.kind] || m.kind}] ${m.body}`).join("\n").slice(0, 24000); } } catch { /* bỏ qua */ }
+    const sys = mem ? RULES + "\n\nBỘ NHỚ:\n" + mem : RULES;
+    const raw = gk ? await gemini(gk, sys, user, im) : await claude(ck!, sys, user, im);
     let out: { answer?: string; ids?: string[] } = {};
     try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); }
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);

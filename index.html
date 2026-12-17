@@ -285,7 +285,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
       <div class="ch-top"><h2>Căn giá tốt <b id="count"></b></h2><div id="refBox" hidden></div></div>
       <div class="sample" id="roleNote" hidden></div>
       <div class="sample" id="sampleNote">Dữ liệu mẫu để xem giao diện. Giá, mã căn và trạng thái chưa phải hàng thật.</div>
-      <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🤖 Hỏi gì cũng được: 2 ngủ thuê tầm 8tr có nội thất, MT161 còn k…" enterkeyhint="search"><button class="fbtn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="fbtn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn hợp nhất">✨ Gợi ý</button><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
+      <div class="qrow"><input id="fQ" type="search" autocomplete="off" aria-label="Tìm hàng" placeholder="🤖 Trợ lý: tìm căn, hỏi cách dùng web… (Enter)" enterkeyhint="search"><button class="fbtn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="fbtn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn hợp nhất">✨ Gợi ý</button><button class="fbtn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button></div>
       <div class="qhint" id="qHint" hidden></div>
       <div class="filters" id="fBox" hidden>
         <select id="fDeal" aria-label="Thuê hay bán"><option value="">Thuê + bán</option><option value="ban">Bán</option><option value="thue">Cho thuê</option></select>
@@ -308,8 +308,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261215b";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261215b";
+import { aiFab, askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261215c";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261215c";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -526,6 +526,7 @@ const DRW = mountDrawer({ host: document.querySelector("header"), me, items: men
 const goCart = () => { if (STAFF) { state.saved = false; state.need = false; showTab("cart"); render(); $("#list").scrollTop = 0; } else goMenu("cart");
   if (MOBILE && !document.body.classList.contains("lite")) document.querySelector("aside")?.scrollIntoView({ behavior: "smooth" }); };
 $("#cartChip").addEventListener("click", goCart);
+aiFab(()=>{ goCart(); setTimeout(()=>{ const q=$("#fQ"); q.scrollIntoView({block:"center"}); q.focus(); },250); });
 if (STAFF) { const t = document.querySelector('.tab[data-tab="cart"]'); if (t) t.textContent = "🛒 Giá tốt";
   const br = document.querySelector("header .brand"); br?.querySelector(".b-long")?.remove(); if (br?.firstChild?.nodeType === 3) br.firstChild.textContent = "Văn phòng 3D · Grand Park Q9 "; }
 /* Link giới thiệu riêng của Sales/CTV/nhân viên: gửi cho khách, khách đăng ký qua link thì gắn với mình và thấy SĐT của mình */
@@ -1870,6 +1871,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261215b"></script>
+<script type="module" src="lang.js?v=20261215c"></script>
 </body>
 </html>

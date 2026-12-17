@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261215b">
+<link rel="stylesheet" href="app.css?v=20261215c">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -295,7 +295,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <main>
   <section id="paneCart">
     <div class="bar">
-      <div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="🤖 Hỏi gì cũng được: 2 ngủ thuê tầm 8tr có nội thất, MT161 còn k… (Enter)">
+      <div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="🤖 Trợ lý: tìm căn, hỏi cách dùng web, hoa hồng… (Enter)">
         <button class="btn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="btn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn còn hàng hợp nhất">✨<span class="lbl"> Gợi ý</span></button>
         <button class="btn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button>
         <details class="dd addmenu" id="addMenu"><summary class="btn primary">＋<span class="lbl"> Thêm hàng</span></summary><div class="dd-menu">
@@ -484,6 +484,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <section id="paneComm" hidden></section>
   <section id="paneTrash" hidden></section>
   <section id="paneAct" hidden></section>
+  <section id="paneAimem" hidden><div class="panel" style="padding:12px"><h3 style="margin:0 0 4px;font-size:16px">🧠 Bộ nhớ trợ lý</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Trợ lý web đọc các dòng này mỗi lần trả lời. Dạy nhanh: gõ <b>nhớ: …</b> vào ô Trợ lý. <b>Ai thấy</b>: Mọi người / Nội bộ (Sales, CTV) / Chỉ Admin.</div>
+    <form id="amForm" style="display:grid;gap:6px;margin-bottom:12px"><textarea id="amBody" rows="2" placeholder="Ghi điều trợ lý cần nhớ, vd: Căn hướng Đông Nam được cao hơn 2%" required></textarea><div style="display:flex;gap:6px;flex-wrap:wrap"><select id="amKind"><option value="luat">Luật</option><option value="du_an">Dự án</option><option value="huong_dan">Cách dùng web</option><option value="mau">Bài mẫu</option></select><select id="amScope"><option value="noibo">Nội bộ</option><option value="all">Mọi người</option><option value="admin">Chỉ Admin</option></select><button class="btn primary" type="submit">➕ Thêm</button></div></form>
+    <div id="amList" class="muted">Đang tải…</div></div></section>
   <section id="paneWeek" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><h3 style="margin:0;font-size:16px">📊 Báo cáo tuần</h3><select id="wkDays" style="margin-left:auto"><option value="7">7 ngày qua</option><option value="14">14 ngày qua</option><option value="30">30 ngày qua</option></select></div><div id="wkBody" class="muted" style="margin-top:10px">Đang tải…</div></div></section>
   <section id="paneToday" hidden>
     <div class="td-head"><h2 id="tdTitle">Hôm nay</h2>
@@ -518,9 +521,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261215b";
+import { aiFab, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261215c";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261215b";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261215c";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -593,6 +596,20 @@ $("#zaloBtn").hidden = !canEdit;
 function showTab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); document.querySelectorAll("main>section[id^=pane]").forEach(x => x.hidden = x.id.toLowerCase() !== "pane" + t); if (t==="follow") loadFollow?.(); if (t==="today") renderToday?.(); }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): mọi tác vụ chính, đúng theo loại tài khoản */
+/* 🧠 Bộ nhớ trợ lý (anh duyệt 15/12, bảng ai_memory SQL 68) */
+const AM_K = { luat:"Luật", du_an:"Dự án", huong_dan:"Cách dùng web", mau:"Bài mẫu" }, AM_S = { all:"Mọi người", noibo:"Nội bộ", admin:"Chỉ Admin" };
+async function loadAimem(){
+  const box = $("#amList"); if (me.demo) { box.textContent = "Bản thử không có bộ nhớ."; return; }
+  const { data, error } = await sb.from("ai_memory").select("id,kind,scope,body,active").order("kind").order("id");
+  if (error) { box.textContent = "Chưa tải được: " + error.message; return; }
+  box.innerHTML = Object.keys(AM_K).map(k => { const L = data.filter(m => m.kind === k); return L.length ? `<h4 style="margin:12px 0 6px">${AM_K[k]} · ${L.length}</h4>` + L.map(m => `<div class="panel" data-am="${m.id}" style="padding:8px;margin:0 0 6px;display:grid;gap:6px${m.active?"":";opacity:.55"}"><textarea rows="${Math.min(6, Math.ceil(m.body.length/70)+1)}">${esc(m.body)}</textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"><select data-ams>${Object.entries(AM_S).map(([v,n])=>`<option value="${v}"${v===m.scope?" selected":""}>${n}</option>`).join("")}</select><button class="btn sm" type="button" data-amsave>💾 Lưu</button><button class="btn sm" type="button" data-amdel>🗑 Xoá</button></div></div>`).join("") : ""; }).join("") || "Chưa có dòng nào.";
+}
+$("#amForm")?.addEventListener("submit", async e => { e.preventDefault(); const body = $("#amBody").value.trim(); if (!body) return;
+  const { error } = await sb.rpc("ai_mem_add", { p_body: body, p_kind: $("#amKind").value, p_scope: $("#amScope").value });
+  if (error) return toast("Chưa lưu được: " + error.message); $("#amBody").value = ""; toast("🧠 Trợ lý đã nhớ"); loadAimem(); });
+$("#amList")?.addEventListener("click", async e => { const row = e.target.closest("[data-am]"); if (!row) return; const id = +row.dataset.am;
+  if (e.target.closest("[data-amsave]")) { const { error } = await sb.from("ai_memory").update({ body: row.querySelector("textarea").value.trim(), scope: row.querySelector("[data-ams]").value, updated_at: new Date().toISOString() }).eq("id", id); toast(error ? "Chưa lưu được: " + error.message : "Đã lưu"); }
+  if (e.target.closest("[data-amdel]")) { if (!confirm("Xoá dòng này khỏi bộ nhớ trợ lý?")) return; const { error } = await sb.from("ai_memory").delete().eq("id", id); if (error) return toast("Chưa xoá được: " + error.message); row.remove(); toast("Đã xoá"); } });
 /* 📊 Báo cáo tuần (anh duyệt 13/12, rpc week_report SQL 66) */
 async function loadWeek(){
   const box = $("#wkBody"), days = +($("#wkDays").value || 7); let r;
@@ -624,13 +641,14 @@ const go = k => {
   if (!menuHas(k)) k = "cart"; GO_SET = true;
   if (!["add","bulk","zalo","notice","3d","logout","viewas"].includes(k)) try { sessionStorage.setItem("q9Pane", k); } catch {}
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
+  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; }
     if (k === "trash") loadTrash();
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
+    if (k === "aimem") loadAimem();
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
     if (k === "deals") loadDeals().then(renderDeals);
@@ -920,6 +938,7 @@ async function runSug(img=null){
   box.hidden=false;renderUnits();
 }
 $("#aiBtn").addEventListener("click",()=>runSug());
+aiFab(()=>{ if (typeof go === "function") go("cart"); scrollTo(0,0); const q=$("#q"); q.focus(); if(!q.value) q.placeholder="🤖 Hỏi em: tìm căn, cách dùng web, hoa hồng… rồi Enter"; });
 /* 📷 gửi ảnh chụp bài đăng (bấm nút hoặc dán ảnh Ctrl+V vào ô tìm) */
 const sendPic=async f=>{if(!f||!/^image\//.test(f.type))return;try{runSug(await imageForAI(f))}catch(e){toast(e.message)}};
 $("#aiPic").addEventListener("click",()=>$("#aiPicIn").click());
