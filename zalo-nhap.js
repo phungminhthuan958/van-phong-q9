@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261217d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217d";
+import { sb } from "./supa.js?v=20261217e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -90,8 +90,11 @@ async function applyUnit(x, post, photoUrls, local) {
     view: String(x.view || "").trim() || null, price, furnish: String(x.furnish || "").trim() || "Bàn giao cơ bản", status: "ok", photos: photoUrls,
     source: post.grp || null, posted_at: post.at || new Date().toISOString(), hot: false };
   const auto = await fillStack(row);
-  const miss = [!row.type && "loại căn", !row.area && "diện tích", !row.dir && "hướng"].filter(Boolean);
-  if (miss.length) return { wait: `${code}: thiếu ${miss.join(", ")}`, row };
+  // 17/12 anh hỏi căn chưa nhập: thiếu loại/diện tích (web bắt buộc) mới chờ anh; thiếu hướng vẫn nhập, ghi ⚠ để bổ sung sau
+  const must = [!row.type && "loại căn", !row.area && "diện tích"].filter(Boolean);
+  if (must.length) return { wait: `${code}: thiếu ${must.join(", ")}`, row };
+  const miss = [!row.dir && "hướng"].filter(Boolean);
+  if (miss.length) auto.push("⚠ Tin nhóm chưa ghi " + miss.join(", ") + ", sổ mặt bằng chưa có: bổ sung khi hỏi lại");
   const k = x.khai || {};
   const vals = { phaply: k.phaply, vay: k.vay, hientrang: k.hientrang, coc: k.coc, pass: k.pass, ghichu: k.ghichu, nguon: deal === "thue" ? "Nhóm hàng" : "", phi: k.phi || FEE_DEFAULT[deal] };
   row.details = khaiPub(deal, vals) || null;
@@ -102,13 +105,13 @@ async function applyUnit(x, post, photoUrls, local) {
   const note = [khaiFee(deal, vals.phi), ...auto, "🤖 Trợ lý nhập từ nhóm " + (post.grp || "Zalo") + " lúc " + new Date(post.at || Date.now()).toLocaleString("vi-VN")].filter(Boolean).join("\n");
   await sb.from("unit_private").upsert({ unit_id: id, poster_name: pname, poster_phone: pphone, holder: null, note, updated_at: new Date().toISOString() });
   if (/có pass/i.test(k.pass || "")) await sb.rpc("set_unit_pass", { p_unit: id, p_pass: "Có pass" });
-  return { act: "moi", id, note: `Nhập ${code} ${deal === "thue" ? "thuê" : "bán"} ${price}${deal === "thue" ? " tr" : " tỷ"}${auto.length ? " (🤖 tự điền)" : ""}` };
+  return { act: "moi", id, note: `Nhập ${code} ${deal === "thue" ? "thuê" : "bán"} ${price}${deal === "thue" ? " tr" : " tỷ"}${miss.length ? " (thiếu " + miss.join(", ") + ")" : auto.length ? " (🤖 tự điền)" : ""}` };
 }
 
 async function handle(post) {
   ZIN.seen++;
   const { data: old } = await sb.from("zalo_inbox").select("id,status").eq("ext", post.ext).maybeSingle();
-  if (old && old.status !== "new" && !(post.retry && old.status === "err")) return;   // bài đã xử lý
+  if (old && old.status !== "new" && !(post.retry && ["err", "wait"].includes(old.status))) return;   // bài đã xử lý
   let rid = old?.id;
   if (!rid) {
     const { data, error } = await sb.from("zalo_inbox").insert({ ext: post.ext, grp: post.grp, sender: post.sender, body: post.text, at: post.at, n_photos: (post.photos || []).length }).select("id").single();
@@ -157,10 +160,10 @@ async function handle(post) {
 const toData = u => fetch(u).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }));
 async function retryErr() {
   if (busy || Q.length) return;
-  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at").eq("status", "err").neq("grp", "diag")
+  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*)").neq("grp", "diag")
     .lt("updated_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id").limit(4);
   for (const r of data || []) {
-    const tries = +(r.result?.tries || 1); if (tries >= 4) continue;
+    const tries = +(r.result?.tries || 1); if (tries >= 4 || (r.status === "wait" && /thiếu (loại|diện)/.test(r.note || ""))) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
     Q.push({ ext: r.ext, grp: r.grp, sender: r.sender, text: r.body || "", at: r.at, photos, photoUrls: r.photos || [], retry: true, tries });
   }
