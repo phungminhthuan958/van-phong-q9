@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261217f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217f";
+import { sb } from "./supa.js?v=20261217g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -160,8 +160,8 @@ async function handle(post) {
 const toData = u => fetch(u).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }));
 async function retryErr() {
   if (busy || Q.length) return;
-  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*),and(status.eq.wait,note.ilike.*thiếu diện tích*)").neq("grp", "diag")
-    .lt("updated_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id").limit(4);
+  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.new,status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*),and(status.eq.wait,note.ilike.*thiếu diện tích*)").neq("grp", "diag")
+    .lt("updated_at", new Date(Date.now() - 12 * 60e3).toISOString()).order("id").limit(4);
   for (const r of data || []) {
     const tries = +(r.result?.tries || 1); if (tries >= 4 || (r.status === "wait" && /thiếu loại/.test(r.note || ""))) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
@@ -252,16 +252,30 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
       const H = { chat: onChat, sent: onSent, diag: onDiag }[e.data.kind];
-      (H ? H(e.data.payload || {}) : Promise.resolve({})).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
+      sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }
     if (e.data.type === "q9-zalo-posts" && Array.isArray(e.data.posts)) {
       ZIN.ext = true;
       const L = e.data.posts.filter(p => p && p.ext && typeof p.text === "string").slice(0, 50);
-      Q.push(...L); postMessage({ type: "q9-zalo-ack", ids: L.map(p => p.ext) }, location.origin); pump();
+      // 17/12 23h: bài báo "đã chuyển" mà không vào web (tab nền hết phiên đăng nhập / tab tự tải lại mất hàng đợi)
+      // → làm mới phiên, GHI bài vào zalo_inbox TRƯỚC rồi mới báo nhận; ghi không được thì không báo → tiện ích gửi lại.
+      (async () => {
+        await sb.auth.getSession().catch(() => {});
+        const ok = [];
+        await Promise.all(L.map(async p => {
+          const { data: old } = await sb.from("zalo_inbox").select("id").eq("ext", p.ext).maybeSingle();
+          if (old) { ok.push(p); return; }
+          const { error } = await sb.from("zalo_inbox").insert({ ext: p.ext, grp: p.grp, sender: p.sender, body: p.text, at: p.at, n_photos: (p.photos || []).length });
+          if (!error || /duplicate/.test(error.message)) ok.push(p); else console.warn("zalo-nhap ghi bài", error.message);
+        }));
+        if (!ok.length) return;
+        Q.push(...ok); postMessage({ type: "q9-zalo-ack", ids: ok.map(p => p.ext) }, location.origin); pump();
+      })();
     }
   });
   postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin);
   setTimeout(() => retryErr().catch(() => {}), 20e3); setInterval(() => retryErr().catch(() => {}), 5 * 60e3);
 }
 export const zinQueue = () => Q.length + (busy ? 1 : 0);
+if (typeof window !== "undefined") window.__q9Busy = () => Q.length > 0 || busy;
