@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218d";
+import { sb } from "./supa.js?v=20261218e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -57,6 +57,30 @@ async function findUnit(code, deal) {
   const L = data || []; return L.find(u => u.deal === deal && !["sold", "rented"].includes(u.status)) || L.find(u => !deal || u.deal === deal) || L[0] || null;
 }
 
+/* 18/12 anh dặn: anh lưu danh bạ Zalo dạng "Tên 09xxxxxxxx" → tên Zalo + SĐT người đăng lấy từ tên người gửi trước, tin không có mới lấy trong bài */
+export function posterOf(x, post) {
+  const snd = String(post?.sender || ""), re = /(?:\+?84|0)\d[\d .-]{7,12}\d/;
+  const pname = snd.replace(new RegExp(re.source, "g"), "").replace(/[\s·|,-]+$/, "").trim() || String(x?.poster_name || "").trim() || null;
+  const pphone = nPhone((snd.match(re) || [])[0]) || nPhone(x?.poster_phone) || null;
+  return { pname, pphone };
+}
+// Tên Zalo lần này không kèm SĐT (vd "Mai Bắc") → tìm SĐT ở tin trước cùng người ("Mai Bắc 0983…") hoặc căn khác cùng người đăng
+async function phoneByName(name) {
+  const nm = String(name || "").normalize("NFC").trim(); if (nm.length < 4) return null;
+  const like = nm.replace(/[%_,()]/g, " ");
+  const { data: a } = await sb.from("zalo_inbox").select("sender").ilike("sender", like + " %").neq("grp", "diag").order("id", { ascending:false }).limit(20);
+  const { data: b } = await sb.from("unit_private").select("poster_phone").ilike("poster_name", like).not("poster_phone", "is", null).limit(20);
+  const ph = new Set([...(a || []).map(r => posterOf({}, { sender: r.sender }).pphone), ...(b || []).map(r => nPhone(r.poster_phone))].filter(Boolean));
+  return ph.size === 1 ? [...ph][0] : null;
+}
+async function fillPoster(id, x, post) {   // căn đã có trên giỏ: thiếu tên Zalo / SĐT người đăng thì điền (không ghi đè)
+  let { pname, pphone } = posterOf(x, post); if (!pphone && pname) pphone = await phoneByName(pname).catch(() => null); if (!pname && !pphone) return "";
+  const { data: pv } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone").eq("unit_id", id).maybeSingle();
+  const patch = {}; if (!pv?.poster_name && pname) patch.poster_name = pname; if (!pv?.poster_phone && pphone) patch.poster_phone = pphone;
+  if (!Object.keys(patch).length) return "";
+  const { error } = pv ? await sb.from("unit_private").update({ ...patch, updated_at: new Date().toISOString() }).eq("unit_id", id) : await sb.from("unit_private").insert({ unit_id: id, ...patch, updated_at: new Date().toISOString() });
+  return error ? "" : (patch.poster_phone ? "thêm SĐT người đăng" : "thêm tên Zalo");
+}
 async function applyUnit(x, post, photoUrls, local) {
   const pc = parseCode(x.code || "");
   const code = pc?.known ? pc.code : "";
@@ -95,6 +119,7 @@ async function applyUnit(x, post, photoUrls, local) {
     if (!(+ex.area > 0) && add.area && typeOf(x.type) === ex.type) { patch.area = add.area; said.push("thêm DT " + add.area); }
     if (!ex.details && x.khai && Object.values(x.khai).some(Boolean)) { const k = x.khai; const d = khaiPub(ex.deal, { phaply: k.phaply, vay: k.vay, hientrang: k.hientrang, coc: k.coc, pass: k.pass, ghichu: k.ghichu, nguon: ex.deal === "thue" ? "Nhóm hàng" : "", phi: k.phi || FEE_DEFAULT[ex.deal] }); if (d) { patch.details = d; said.push("thêm khai thác"); } }
     if (patch.dir || patch.area) learn({ ...ex, ...patch }, "nhom_zalo");
+    const fp = await fillPoster(ex.id, x, post).catch(() => ""); if (fp && !Object.keys(patch).length) return { act: "co_roi", id: ex.id, note: `${code}: ${fp}` }; if (fp) said.push(fp);
     if (!said.length) return { act: "co_roi", id: ex.id, note: `${code} đã có trên giỏ (giá ${ex.price}), không đổi` };
     const { error } = await sb.rpc("save_unit", { p_id: ex.id, p: patch, p_force: true });
     if (error) return { err: error.message };
@@ -116,8 +141,7 @@ async function applyUnit(x, post, photoUrls, local) {
   row.details = khaiPub(deal, vals) || null;
   const { data: id, error } = await sb.rpc("save_unit", { p_id: null, p: row, p_force: false });
   if (error) { if (/CAN_DA_CO|GIA_KHONG_TOT_HON/.test(error.message)) return { act: "co_roi", note: `${code} đã có trên giỏ với giá bằng/thấp hơn` }; return { err: error.message, row }; }
-  const pname = String(x.poster_name || post.sender || "").replace(/(?:\+?84|0)[\d .]{8,12}/g, "").trim() || null;
-  const pphone = nPhone(x.poster_phone) || nPhone((String(post.sender || "").match(/(?:\+?84|0)[\d .]{8,12}/) || [])[0]) || null;
+  let { pname, pphone } = posterOf(x, post); if (!pphone && pname) pphone = await phoneByName(pname).catch(() => null);
   const note = [khaiFee(deal, vals.phi), ...auto, "🤖 Trợ lý nhập từ nhóm " + (post.grp || "Zalo") + " lúc " + new Date(post.at || Date.now()).toLocaleString("vi-VN")].filter(Boolean).join("\n");
   await sb.from("unit_private").upsert({ unit_id: id, poster_name: pname, poster_phone: pphone, holder: null, note, updated_at: new Date().toISOString() });
   if (/có pass/i.test(k.pass || "")) await sb.rpc("set_unit_pass", { p_unit: id, p_pass: "Có pass" });
