@@ -12,6 +12,7 @@ chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/app.html*", "https://chat.zalo.me/*"] })) chrome.tabs.reload(t.id).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "sleep") { setTimeout(() => reply(true), Math.min(+msg.ms || 0, 60e3)); return true; }   // hẹn giờ cho tab Zalo đang ẩn
   if (msg?.type === "ask") {   // hỏi web (trực tin Zalo): chuyển nguyên câu hỏi, chờ web trả lời
     (async () => {
       const t = await appTab(); if (!t) { await chrome.tabs.create({ url: APP, pinned: true, active: false }); return reply({ why: "Đang mở tab web" }); }

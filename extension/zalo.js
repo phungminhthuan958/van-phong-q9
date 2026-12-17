@@ -8,7 +8,11 @@
   const S = { on: false, since: 0, sent: [], n: 0, lastScan: 0, msg: "", gi: 0, lastRotate: 0, rep: true, hs: {}, hsInit: 0, rn: 0 };
   let lastAct = Date.now();
   ["mousedown", "keydown", "wheel", "touchstart"].forEach(t => addEventListener(t, e => { if (e.isTrusted && !e.target.closest?.("#q9z")) lastAct = Date.now(); }, true));
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  // Tab Zalo bị ẩn (anh xem tab khác) thì Chrome hãm đồng hồ trang còn 1 lần/phút → đọc nhóm rất chậm.
+  // Lúc ẩn: nhờ phần nền của tiện ích hẹn giờ giùm (không bị hãm).
+  const sleep = ms => document.hidden
+    ? chrome.runtime.sendMessage({ type: "sleep", ms }).catch(() => new Promise(r => setTimeout(r, ms)))
+    : new Promise(r => setTimeout(r, ms));
   const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn } });
 
   // ---- bảng nhỏ góc trái dưới ----
@@ -198,9 +202,9 @@
   // Chẩn đoán cấu trúc Zalo Web (chỉ đọc) gửi về web 1 lần mỗi giờ: để sửa tiện ích khi Zalo đổi giao diện
   let diagAt = 0;
   function diag() {
-    if (Date.now() - diagAt < 3600e3) return; diagAt = Date.now();
+    if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
@@ -230,5 +234,6 @@
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     running = false; paint();
   }
-  chrome.storage.local.get("q9z", ({ q9z }) => { Object.assign(S, q9z || {}); document.body.appendChild(box); paint(); setInterval(tick, SCAN_MS); setTimeout(tick, 4000); });
+  chrome.storage.local.get("q9z", ({ q9z }) => { Object.assign(S, q9z || {}); document.body.appendChild(box); paint();
+    (async () => { await sleep(4000); for (;;) { await tick(); await sleep(SCAN_MS); } })(); });
 })();
