@@ -3016,3 +3016,18 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.owner_units() to authenticated;
 select 'ok 71' as ket_qua;
+
+-- ============ 72. (17/12/2026 23h47, anh dặn) KHO RIÊNG CỦA ADMIN: chỉ Admin, bảo mật cao, lưu thông tin tài khoản cá nhân ============
+-- Dữ liệu đã MÃ HOÁ trên máy anh (vault.js, AES-GCM + PBKDF2 từ mật khẩu kho). Máy chủ chỉ giữ chuỗi mã hoá.
+create table if not exists public.admin_vault_meta (id int primary key check (id = 1), salt text not null, iv text not null, ct text not null, created_at timestamptz default now());
+create table if not exists public.admin_vault (id bigserial primary key, iv text not null, ct text not null, created_at timestamptz default now(), updated_at timestamptz default now());
+alter table public.admin_vault_meta enable row level security;
+alter table public.admin_vault enable row level security;
+drop policy if exists admin_vault_meta_admin on public.admin_vault_meta;
+create policy admin_vault_meta_admin on public.admin_vault_meta for all to authenticated using (public.is_admin()) with check (public.is_admin());
+drop policy if exists admin_vault_admin on public.admin_vault;
+create policy admin_vault_admin on public.admin_vault for all to authenticated using (public.is_admin()) with check (public.is_admin());
+revoke all on public.admin_vault_meta, public.admin_vault from anon;
+grant select, insert, update, delete on public.admin_vault_meta, public.admin_vault to authenticated;
+grant usage, select on sequence public.admin_vault_id_seq to authenticated;
+select 'ok 72' as ket_qua;
