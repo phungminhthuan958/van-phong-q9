@@ -4,7 +4,7 @@
 (() => {
   if (window.__q9z) return; window.__q9z = 1;
   const GROUPS = ["Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia"];
-  const DONE_MS = 90e3, IDLE_MS = 90e3, ROTATE_MS = 4 * 60e3, SCAN_MS = 20e3;
+  const DONE_MS = 90e3, IDLE_MS = 90e3, ROTATE_MS = 3 * 60e3, SCAN_MS = 20e3;
   const S = { on: false, since: 0, sent: [], n: 0, lastScan: 0, msg: "", gi: 0, lastRotate: 0 };
   let lastAct = Date.now();
   ["mousedown", "keydown", "wheel", "touchstart"].forEach(t => addEventListener(t, e => { if (e.isTrusted && !e.target.closest?.("#q9z")) lastAct = Date.now(); }, true));
@@ -14,13 +14,17 @@
   // ---- bảng nhỏ góc trái dưới ----
   const box = document.createElement("div"); box.id = "q9z";
   box.style.cssText = "position:fixed;left:72px;bottom:10px;z-index:99999;background:#10161c;color:#eee;font:13px system-ui;padding:8px 10px;border-radius:10px;box-shadow:0 4px 16px #0006;max-width:280px;display:grid;gap:4px";
-  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><b>🤖 Nhập hàng</b><button id="q9zBtn" style="margin-left:auto;border:0;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer"></button><span id="q9zMin" style="cursor:pointer;opacity:.6">–</span></div><div id="q9zSt" style="opacity:.85;font-size:12px"></div>`;
+  box.innerHTML = `<div style="display:flex;gap:8px;align-items:center"><b>🤖 Nhập hàng</b><button id="q9zBtn" style="margin-left:auto;border:0;border-radius:8px;padding:4px 10px;font-weight:700;cursor:pointer"></button><span id="q9zMin" style="cursor:pointer;opacity:.6">–</span></div><div id="q9zSt" style="opacity:.85;font-size:12px"></div><a id="q9zBack" style="font-size:12px;color:#8ecbff;cursor:pointer">↺ Đọc lại tin cũ…</a>`;
   const paint = () => {
     const b = box.querySelector("#q9zBtn"); b.textContent = S.on ? "ĐANG BẬT" : "ĐANG TẮT"; b.style.background = S.on ? "#3ecf8e" : "#666"; b.style.color = S.on ? "#06231a" : "#fff";
     box.querySelector("#q9zSt").textContent = (S.on ? `Đã chuyển ${S.n} bài về web` + (S.lastScan ? ` · quét lúc ${new Date(S.lastScan).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}` : "") : "Bấm để bật: tiện ích đọc tin mới 3 nhóm An Tín Gia, chuyển về web") + (S.msg ? "\n" + S.msg : "");
     box.querySelector("#q9zSt").style.whiteSpace = "pre-line";
   };
   box.querySelector("#q9zBtn").onclick = () => { S.on = !S.on; if (S.on && !S.since) S.since = Date.now() - 2 * 3600e3; S.msg = ""; save(); paint(); if (S.on) tick(); };
+  box.querySelector("#q9zBack").onclick = () => {
+    const h = prompt("Đọc lại tin 3 nhóm từ bao nhiêu giờ trước? (vd 12 = 12 tiếng trước, 24 = 1 ngày). Tin đã nhập rồi web tự bỏ qua.", "12");
+    const n = parseFloat(String(h || "").replace(",", ".")); if (!(n > 0 && n <= 72)) return;
+    S.since = Date.now() - n * 3600e3; S.sent = []; S.lastRotate = 0; S.msg = "↺ Đọc lại " + n + " tiếng, để yên Zalo vài phút"; save(); paint(); lastAct = 0; tick(); };
   box.querySelector("#q9zMin").onclick = () => { const st = box.querySelector("#q9zSt"); st.hidden = !st.hidden; };
 
   // ---- đọc tin trong nhóm đang mở ----
@@ -75,7 +79,7 @@
       const sc = document.querySelector("#chatViewContainer .message-view__scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
     P = P.filter(p => !(p.ph.length && !p.imgs.some(i => i.complete && i.naturalWidth >= 160)) || Date.now() - p.last > 30 * 60e3);
     if (!P.length) return 0;
-    const out = P.slice(0, 15).map(p => ({ ext: p.ext, grp: p.grp, sender: p.sender, at: p.at, text: p.text.slice(0, 6000), photos: p.imgs.slice(0, 20).map(shot).filter(Boolean) }));
+    const out = P.slice(0, 8).map(p => ({ ext: p.ext, grp: p.grp, sender: p.sender, at: p.at, text: p.text.slice(0, 6000), photos: p.imgs.slice(0, 20).map(shot).filter(Boolean) }));
     const r = await chrome.runtime.sendMessage({ type: "posts", posts: out }).catch(e => ({ ok: false, why: String(e.message || e) }));
     if (r?.ok) { S.sent.push(...(r.ids || [])); S.n += (r.ids || []).length; S.msg = ""; save(); return r.ids.length; }
     S.msg = "⚠ " + (r?.why || "Chưa gửi được về web"); return 0;
@@ -92,7 +96,20 @@
     inp.blur();
     for (let i = 0; i < 12; i++) { await sleep(500); if (curGroup() === name) break; }
     await sleep(2500);   // chờ tin + ảnh hiện
-    return curGroup() === name;
+    if (curGroup() !== name) return false;
+    await loadBack();
+    return true;
+  }
+  // Cuộn ngược lên cho Zalo tải tin cũ tới mốc "since" (tin bị bỏ lỡ lúc máy tắt / lúc anh dùng Zalo)
+  async function loadBack() {
+    let same = 0, prev = "";
+    for (let i = 0; i < 40 && same < 3; i++) {
+      const L = document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']"); if (!L.length) break;
+      const first = L[0], ts = +first.id.replace("bb_msg_id_", "").split("_")[0];
+      if (ts && ts < S.since) break;
+      if (first.id === prev) same++; else { same = 0; prev = first.id; }
+      first.scrollIntoView({ block: "start" }); await sleep(1500);
+    }
   }
   let running = false;
   async function tick() {
