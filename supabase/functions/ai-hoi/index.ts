@@ -35,10 +35,10 @@ async function gemini(key: string, sys: string, user: string, img: Img = null) {
       const d = await r.json();
       if (r.ok) { gmOk = model; return d?.candidates?.[0]?.content?.parts?.filter((p: { thought?: boolean }) => !p.thought).map((p: { text?: string }) => p.text || "").join("") || ""; }
       last = d?.error?.message || "Gemini lỗi " + r.status;
-      if (r.status === 400 && /think/i.test(last) && noThink) { noThink = false; continue; }   // model không cho tắt suy nghĩ
+      if (r.status === 400 && /think|invalid argument/i.test(last) && noThink) { noThink = false; continue; }   // model không cho tắt suy nghĩ
       break;
     }
-    if (!(/no longer available|not found|not supported|overloaded|unavailable|high demand|quota|exhausted/i.test(last))) break;   // lỗi khác thì dừng
+    if (!(/no longer available|not found|not supported|invalid argument|overloaded|unavailable|high demand|quota|exhausted/i.test(last))) break;   // lỗi khác thì dừng
   }
   throw new Error(last);
 }
@@ -84,6 +84,6 @@ Deno.serve(async (req) => {
     catch { const m = raw.match(/"answer"\s*:\s*"((?:[^"\\]|\\.)*)/); const ids = [...raw.matchAll(/"([0-9a-f]{8}-[0-9a-f-]{27})"/g)].map(x => x[1]);
       out = { answer: m ? m[1].replace(/\\n/g, "\n").replace(/\\"/g, '"') : raw.slice(0, 1500), ids }; }
     const ok = new Set(units.map((u: { id?: string }) => String(u.id)));
-    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude" });
+    return J({ answer: String(out.answer || "").slice(0, 2000), ids: (out.ids || []).map(String).filter(id => ok.has(id)).slice(0, 40), by: gk ? "gemini" : "claude", model: gk ? gmOk : "" });
   } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 300) }, 200); }
 });
