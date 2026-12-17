@@ -114,6 +114,7 @@
   let running = false;
   async function tick() {
     if (!S.on || running) return; running = true;
+    S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
     try {
       await scan(); S.lastScan = Date.now();
       if (Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
