@@ -106,13 +106,20 @@
   }
   const searchOpen = () => { const inp = document.querySelector("#contact-search-input"); return !!(inp && (inp.value || document.activeElement === inp)) || [...document.querySelectorAll("div,button,span")].some(e => e.children.length === 0 && e.offsetParent && key(e.innerText) === "dong"); };
   async function openGroup(name) {
+    // Nhóm đang có sẵn trong danh sách hội thoại thì bấm thẳng, khỏi dùng ô tìm
+    const inList = [...document.querySelectorAll(".conv-item[id^='group-item-']")].find(e => key(e.querySelector(".conv-item-title__name")?.innerText) === key(name));
+    if (inList) { ["mousedown", "mouseup", "click"].forEach(t => inList.dispatchEvent(new MouseEvent(t, { bubbles: true })));
+      for (let i = 0; i < 12; i++) { await sleep(500); if (curGroup() === name) break; }
+      if (curGroup() === name) { await sleep(2500); await loadBack(); return true; } }
     const inp = document.querySelector("#contact-search-input"); if (!inp) return false;
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
     inp.focus(); set.call(inp, name); inp.dispatchEvent(new Event("input", { bubbles: true }));
     let el = null; for (let i = 0; i < 10 && !el; i++) { await sleep(400); el = [...document.querySelectorAll(".conv-item[id^='group-item-']")].find(e => key(e.querySelector(".conv-item-title__name")?.innerText) === key(name)); }
     if (el) ["mousedown", "mouseup", "click"].forEach(t => el.dispatchEvent(new MouseEvent(t, { bubbles: true })));
     await sleep(600);
-    await clearSearch();
+    // 1.1.6: chỉ bấm "Đóng" (Escape / xoá chữ có thể làm Zalo bỏ chọn nhóm vừa mở)
+    const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && e.offsetParent && key(e.innerText) === "dong"); close?.click();
+    inp.blur();
     for (let i = 0; i < 12; i++) { await sleep(500); if (curGroup() === name) break; }
     await sleep(2500);   // chờ tin + ảnh hiện
     if (curGroup() !== name) return false;
@@ -217,7 +224,7 @@
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, lastOpen: S.lastOpen, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
@@ -241,7 +248,7 @@
       S.msg = pause ? "⏸ Đang nhường Zalo cho lịch chăm khách" : S.msg.startsWith("⏸") ? "" : S.msg;
       if (!pause && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
-        if (curGroup() !== GROUPS[S.gi]) { if (await openGroup(GROUPS[S.gi])) await scan(); }
+        if (curGroup() !== GROUPS[S.gi]) { const ok = await openGroup(GROUPS[S.gi]); S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) await scan(); }
       }
       await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
       diag();
