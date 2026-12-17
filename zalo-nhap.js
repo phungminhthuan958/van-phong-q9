@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218a";
+import { sb } from "./supa.js?v=20261218b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -185,11 +185,20 @@ const HOUR = [];
 let UCACHE = null, UCACHE_AT = 0;
 async function unitsForAI() {
   if (UCACHE && Date.now() - UCACHE_AT < 5 * 60e3) return UCACHE;
-  const { data } = await sb.from("units").select("id,code,ref,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending").in("status", ["ok"]).eq("pending", false).limit(800);
+  const { data } = await sb.from("units").select("id,code,ref,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
   UCACHE = (data || []).map(u => ({ id: u.id, ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
     chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u) }));
+  PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
   UCACHE_AT = Date.now(); return UCACHE;
+}
+// 18/12 (anh dặn): gửi khách TỪNG CĂN + ẢNH, rồi 1 câu hỏi khơi gợi nhu cầu
+let PHOTOS = {};
+function unitItems(ids) {
+  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(Boolean).map(u => ({
+    text: [`🏢 ${u.phan_khu} · Căn ${u.ma}${u.mt ? " (" + u.mt + ")" : ""}`, `${u.loai_gd} · ${u.loai} · ${u.dt}${u.huong ? " · BC " + u.huong : ""}${u.view ? " · View " + u.view : ""}`,
+      u.noi_that && `🛋️ ${u.noi_that}`, `💰 ${u.gia}${u.gia_tot ? " (Giá tốt)" : ""}`, `🔗 Xem thêm ảnh: ${u.link}`].filter(Boolean).join("\n"),
+    photos: PHOTOS[u.id] || [] }));
 }
 async function onChat(c) {
   ZCHAT.n++;
@@ -235,9 +244,10 @@ async function onChat(c) {
       call_me: !!ai.escalate, msgs: msgs.slice(-6).map(m => ({ dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), at: m.at, ext: "z:" + (m.id || "") })) } });
       if (lid) await sb.from("zalo_chat").update({ lead_id: lid }).eq("conv", conv); } catch {}
   }
-  if (!ai.lienquan || !reply) return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" };
+  const items = unitItems(ai.ids), ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  if (!ai.lienquan || (!reply && !items.length)) return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" };
   HOUR.push(now);
-  return { send: reply, wait: 6000 + Math.round(Math.random() * 14000) };
+  return { send: reply, items, ask: ask2, wait: 6000 + Math.round(Math.random() * 14000) };
 }
 async function onSent(c) {
   const conv = String(c.conv || ""); if (!conv) return {};
@@ -321,8 +331,9 @@ async function onOut() {
   } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }
   const text = String(ai.send || "").trim().slice(0, 1800);
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
-  await sb.from("zalo_out").update({ body: text }).eq("id", it.id);
-  return { id: it.id, phone: it.phone, name: it.name, text, kind: it.kind };
+  const items = it.kind === "cham" ? unitItems(ai.ids).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask2].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", it.id);
+  return { id: it.id, phone: it.phone, name: it.name, text, items, ask: ask2, kind: it.kind };
 }
 async function onOutDone(c) {
   const id = +c.id; if (!id) return {};

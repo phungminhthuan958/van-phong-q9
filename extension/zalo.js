@@ -171,11 +171,16 @@
   async function typeSend(text) {
     const c = composer(); if (!c) throw new Error("không thấy ô soạn tin");
     c.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false);
-    const L = text.split("\n");
-    for (let i = 0; i < L.length; i++) {
-      if (i) { c.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, shiftKey: true, bubbles: true, cancelable: true })); document.execCommand("insertLineBreak", false); }
-      if (L[i]) document.execCommand("insertText", false, L[i]);
-      await sleep(80);
+    // 1.2.0: dán cả đoạn (giữ xuống dòng — Zalo bỏ xuống dòng khi gõ insertLineBreak); không ăn thì gõ từng dòng như cũ
+    try { const dt = new DataTransfer(); dt.setData("text/plain", text); c.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); } catch {}
+    await sleep(400);
+    if (!(c.innerText || "").trim()) {
+      const L = text.split("\n");
+      for (let i = 0; i < L.length; i++) {
+        if (i) { c.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, shiftKey: true, bubbles: true, cancelable: true })); document.execCommand("insertLineBreak", false); }
+        if (L[i]) document.execCommand("insertText", false, L[i]);
+        await sleep(80);
+      }
     }
     await sleep(900);
     const before = document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length;
@@ -190,6 +195,31 @@
     for (let i = 0; i < 12; i++) { await sleep(400); if (key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) === key(c.name)) break; }
     await sleep(1800);
     return key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) === key(c.name);
+  }
+  // 18/12 (anh dặn): gửi khách TỪNG CĂN + ẢNH, rồi câu hỏi khơi gợi. Ảnh: chọn tệp qua ô chọn ảnh ẩn của Zalo, không được thì dán.
+  const nMsgs = () => document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length;
+  async function sendPhotos(urls) {
+    const files = [];
+    for (const [i, u] of (urls || []).slice(0, 10).entries()) { try { const b = await (await fetch(u)).blob(); if (/^image\//.test(b.type)) files.push(new File([b], `can-${i + 1}.${b.type.split("/")[1] || "jpg"}`, { type: b.type })); } catch {} }
+    if (!files.length) return "không tải được ảnh";
+    const before = nMsgs(), dt = new DataTransfer(); files.forEach(f => dt.items.add(f));
+    const inp = [...document.querySelectorAll("input[type='file']")].find(e => /image/.test(e.accept || "") && !e.closest("#q9z"));
+    if (inp) { inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); }
+    else { const c = composer(); c?.focus(); c?.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); }
+    for (let i = 0; i < 16; i++) { await sleep(500); if (nMsgs() > before) return files.length + " ảnh"; }
+    const b = sendBtn(); if (b) { clickEl(b); for (let i = 0; i < 10; i++) { await sleep(500); if (nMsgs() > before) return files.length + " ảnh (bấm gửi)"; } }
+    return "ảnh chưa gửi được";
+  }
+  async function sendSeq(r) {
+    const how = [];
+    if ((r.send || r.text || "").trim()) how.push(await typeSend(r.send || r.text));
+    for (const it of r.items || []) {
+      await sleep(2500 + Math.random() * 2500);
+      if (it.photos?.length) how.push(await sendPhotos(it.photos)), await sleep(1500);
+      how.push(await typeSend(it.text));
+    }
+    if ((r.ask || "").trim()) { await sleep(3000 + Math.random() * 3000); how.push(await typeSend(r.ask)); }
+    return how.join(", ");
   }
   // ===== NHẮN CHỦ ĐỘNG (18/12, anh chọn): web lập danh sách + soạn tin, tiện ích mở người đó bằng SĐT rồi gửi =====
   // An toàn: chỉ bấm khi kết quả tìm SĐT ra ĐÚNG 1 người; mở xong kiểm tiêu đề hội thoại không phải nhóm; lỗi thì bỏ, báo web.
@@ -232,7 +262,7 @@
       if (o.err) { S.outDbg = o.dbg; await ask("outdone", { id: r.id, ok: false, err: o.err + (o.dbg ? " | " + o.dbg.join(" ; ") : "") }); S.msg = "📤 " + (r.name || r.phone) + ": " + o.err; return; }
       await sleep(3000 + Math.random() * 5000);
       if (Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang dùng Zalo, hoãn" }); return; }
-      try { await typeSend(r.text); S.on2 = (S.on2 || 0) + 1; save(); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "📤 Đã nhắn " + o.title; }
+      try { await sendSeq(r); S.on2 = (S.on2 || 0) + 1; save(); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "📤 Đã nhắn " + o.title; }
       catch (e) { await ask("outdone", { id: r.id, ok: false, err: String(e.message || e) }); S.msg = "⚠ Chưa nhắn được " + o.title; }
       // đánh dấu đã xem để trực tin không trả lời lại chính tin mình vừa gửi
       const me = convs().find(c => key(c.name) === key(o.title)); if (me) { S.hs[me.id] = me.prev; save(); }
@@ -263,7 +293,7 @@
         S.hs[c.id] = "";   // lượt sau đọc lại
         S.msg = "💬 Hoãn trả lời " + c.name + " (có thay đổi)"; return;
       }
-      try { const how = await typeSend(r.send); await ask("sent", { conv: c.id, name: c.name, ok: true, text: r.send, how }); S.rn = (S.rn || 0) + 1; S.msg = "💬 Đã trả lời " + c.name; }
+      try { const how = await sendSeq(r); await ask("sent", { conv: c.id, name: c.name, ok: true, text: [r.send, ...(r.items || []).map(x => x.text), r.ask].filter(Boolean).join("\n\n"), how }); S.rn = (S.rn || 0) + 1; S.msg = "💬 Đã trả lời " + c.name; }
       catch (e) { await ask("sent", { conv: c.id, name: c.name, ok: false, text: r.send, err: String(e.message || e) }); S.msg = "⚠ Chưa gửi được cho " + c.name + ": " + String(e.message || e).slice(0, 80); }
       S.hs[c.id] = preview(c.el); save();
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
