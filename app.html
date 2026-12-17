@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261215c">
+<link rel="stylesheet" href="app.css?v=20261217a">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -295,8 +295,8 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 <main>
   <section id="paneCart">
     <div class="bar">
-      <div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="🤖 Trợ lý: tìm căn, hỏi cách dùng web, hoa hồng… (Enter)">
-        <button class="btn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="btn ai" id="aiBtn" type="button" title="Trợ lý đọc nhu cầu và đề xuất 3–5 căn còn hàng hợp nhất">✨<span class="lbl"> Gợi ý</span></button>
+      <div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="Hỏi trợ lý: tìm căn, MT…, cách dùng web, hoa hồng… (Enter)">
+        <button class="btn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="btn ai" id="aiBtn" type="button" title="Hỏi trợ lý (hoặc bấm Enter)">🤖<span class="lbl"> Trợ lý</span></button>
         <button class="btn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button>
         <details class="dd addmenu" id="addMenu"><summary class="btn primary">＋<span class="lbl"> Thêm hàng</span></summary><div class="dd-menu">
           <button id="addBtn" type="button" hidden><i>✏️</i>Nhập 1 căn</button>
@@ -521,9 +521,9 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { aiFab, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261215c";
+import { askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261217a";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261215c";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261217a";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -938,7 +938,6 @@ async function runSug(img=null){
   box.hidden=false;renderUnits();
 }
 $("#aiBtn").addEventListener("click",()=>runSug());
-aiFab(()=>{ if (typeof go === "function") go("cart"); scrollTo(0,0); const q=$("#q"); q.focus(); if(!q.value) q.placeholder="🤖 Hỏi em: tìm căn, cách dùng web, hoa hồng… rồi Enter"; });
 /* 📷 gửi ảnh chụp bài đăng (bấm nút hoặc dán ảnh Ctrl+V vào ô tìm) */
 const sendPic=async f=>{if(!f||!/^image\//.test(f.type))return;try{runSug(await imageForAI(f))}catch(e){toast(e.message)}};
 $("#aiPic").addEventListener("click",()=>$("#aiPicIn").click());
