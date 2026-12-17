@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261217e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217e";
+import { sb } from "./supa.js?v=20261217f";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261217f";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -147,7 +147,7 @@ async function handle(post) {
     if (r.id) ids.push(r.id);
     if (r.wait) waits.push(r.wait); else if (r.err) waits.push("Lỗi: " + r.err); else res.push(r);
   }
-  const result = { ai: ai.ghichu || "", units: ai.units, model: ai.model };
+  const result = { ai: ai.ghichu || "", units: ai.units, model: ai.model, tries: post.retry ? (post.tries || 1) + 1 : 1 };
   if (waits.length) {
     if (goodPhotos.length && !photoUrls) photoUrls = await upPhotos(goodPhotos.slice(0, 20));
     return fin("wait", res[0]?.act || null, [...res.map(r => r.note), ...waits].join(" · "), { result, unit_ids: ids, photos: photoUrls || [] });
@@ -160,10 +160,10 @@ async function handle(post) {
 const toData = u => fetch(u).then(r => r.blob()).then(b => new Promise(ok => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }));
 async function retryErr() {
   if (busy || Q.length) return;
-  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*)").neq("grp", "diag")
+  const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*),and(status.eq.wait,note.ilike.*thiếu diện tích*)").neq("grp", "diag")
     .lt("updated_at", new Date(Date.now() - 10 * 60e3).toISOString()).order("id").limit(4);
   for (const r of data || []) {
-    const tries = +(r.result?.tries || 1); if (tries >= 4 || (r.status === "wait" && /thiếu (loại|diện)/.test(r.note || ""))) continue;
+    const tries = +(r.result?.tries || 1); if (tries >= 4 || (r.status === "wait" && /thiếu loại/.test(r.note || ""))) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
     Q.push({ ext: r.ext, grp: r.grp, sender: r.sender, text: r.body || "", at: r.at, photos, photoUrls: r.photos || [], retry: true, tries });
   }
