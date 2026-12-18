@@ -8,7 +8,7 @@ const INFO = {
 };
 const f = document.createElement("footer");
 f.className = "legal-foot";
-f.style.cssText = "max-width:980px;margin:32px auto 0;padding:16px;border-top:1px solid rgba(255,255,255,.12);font-size:12.5px;line-height:1.6;color:#9fb0ac;text-align:center";
+f.style.cssText = "max-width:980px;margin:32px auto 0;padding:16px;border-top:1px solid var(--line,#e6e6e9);font-size:12.5px;line-height:1.6;color:var(--muted,#6b6b76);text-align:center";
 const it = [INFO.ten, INFO.mst && "MST: " + INFO.mst, INFO.diachi && "Địa chỉ: " + INFO.diachi,
   `Gọi/Zalo <a href="tel:${INFO.phone}" style="color:inherit">${INFO.phone.replace(/(\d{4})(\d{3})(\d{3})/, "$1 $2 $3")}</a>`,
   `<a href="gioi-thieu.html#bao-mat" style="color:inherit">Chính sách bảo mật</a>`].filter(Boolean);
