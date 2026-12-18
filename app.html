@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261219c">
+<link rel="stylesheet" href="app.css?v=20261219d">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -218,6 +218,19 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .qsearch input{font-size:15px;padding:11px 12px;border-color:rgba(214,167,92,.55)}
 .qsearch{display:grid;gap:4px;font-size:12px;color:var(--muted)}
 .qline input{color:var(--text)}
+.qline .qgrow{flex:1}
+/* 18/12 anh dặn: Trợ lý thành khung chat góc dưới phải (thay ô Hỏi trợ lý trên giỏ hàng) */
+.chatfab{position:fixed;right:16px;bottom:18px;z-index:60;display:flex;align-items:center;gap:6px;border:0;border-radius:24px;padding:11px 16px;background:var(--navy);color:#fff;font:600 14px var(--body);box-shadow:0 4px 16px rgba(0,0,0,.25);cursor:pointer}
+.chatfab span{font-size:18px;line-height:1}
+.chatbox{position:fixed;right:16px;bottom:16px;z-index:61;width:400px;max-width:calc(100vw - 24px);height:min(620px,calc(100dvh - 32px));display:flex;flex-direction:column;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 40px rgba(0,0,0,.25);overflow:hidden}
+.chatbox[hidden],.chatfab[hidden]{display:none}
+.cb-h{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}.cb-h .muted{flex:1;font-size:12px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cb-log{flex:1;overflow:auto;padding:10px 12px;display:flex;flex-direction:column;gap:10px;background:var(--ink)}
+.cb-log .sug{margin:0;border-radius:10px;background:var(--panel);border-color:var(--line)}.cb-log .sug .x{display:none}.cb-log .sug-h b{color:var(--text)}.cb-log .sg{grid-template-columns:auto minmax(0,1fr);background:var(--ink)}.cb-log .sg-a{grid-column:1/-1;justify-content:flex-start}
+.cb-log .me{align-self:flex-end;max-width:85%;background:var(--navy);color:#fff;padding:8px 12px;border-radius:12px 12px 2px 12px;font-size:14px;white-space:pre-line}
+.cb-in{display:flex;gap:6px;padding:8px;border-top:1px solid var(--line);background:var(--panel)}.cb-in input{flex:1;min-width:0;font-size:16px;padding:10px 12px}
+.cb-in .btn{flex:none}.cb-in #aiBtn{background:var(--navy);color:#fff;border-color:var(--navy);min-width:44px;font-size:16px}
+@media (max-width:640px){.chatbox{right:0;left:0;bottom:0;width:auto;max-width:none;height:85dvh;border-radius:14px 14px 0 0}.chatfab{bottom:16px;right:12px;padding:12px 14px}.chatfab b{display:none}}
 .qline{display:flex;gap:8px;align-items:stretch}.qline input{flex:1;min-width:0;font-size:15px;padding:10px 12px}.qline>.btn,.qline summary.btn{height:100%;white-space:nowrap}
 .btn.ai{flex:none;border-color:rgba(214,167,92,.6);color:#f0cf98;font-weight:600;white-space:nowrap}
 .sug{border:1px solid rgba(214,167,92,.55);border-radius:12px;padding:10px 12px;margin:0 0 12px;display:grid;gap:8px;background:linear-gradient(180deg,rgba(214,167,92,.1),rgba(214,167,92,.03))}
@@ -328,11 +341,17 @@ thead th{font-size:11.5px;letter-spacing:.05em;color:var(--muted);font-weight:60
   <button class="tab" data-tab="mine" id="tabMine" hidden>Phòng của tôi</button>
 </nav>
 
+<button class="chatfab" id="chatFab" type="button" aria-label="Mở trợ lý" hidden><span>🤖</span><b>Trợ lý</b></button>
+<div class="chatbox" id="chatBox" hidden role="dialog" aria-label="Trợ lý">
+  <div class="cb-h"><b>🤖 Trợ lý</b><span class="muted">tìm căn, MT…, nhu cầu khách, cách dùng web</span><button class="btn sm" type="button" id="chatNew" title="Hỏi lại từ đầu">Mới</button><button class="btn sm" type="button" id="chatX" aria-label="Đóng">✕</button></div>
+  <div class="cb-log" id="sugBox"></div>
+  <div class="cb-in"><input id="q" type="text" autocomplete="off" enterkeyhint="send" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="Hỏi trợ lý: tìm căn, MT…, nhu cầu khách…">
+        <button class="btn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="btn ai" id="aiBtn" type="button" title="Hỏi trợ lý (hoặc bấm Enter)">➤</button></div>
+</div>
 <main>
   <section id="paneCart" hidden>
     <div class="bar">
-      <div class="qline"><input id="q" type="search" autocomplete="off" enterkeyhint="search" aria-label="Tìm hàng hoặc gõ nhu cầu khách" placeholder="Hỏi trợ lý: tìm căn, MT…, cách dùng web, hoa hồng… (Enter)">
-        <button class="btn" id="aiPic" type="button" title="Gửi ảnh chụp bài đăng, AI đọc rồi tìm căn trên giỏ">📷</button><input type="file" id="aiPicIn" accept="image/*" hidden><button class="btn ai" id="aiBtn" type="button" title="Hỏi trợ lý (hoặc bấm Enter)">🤖<span class="lbl"> Trợ lý</span></button>
+      <div class="qline"><span class="qgrow"></span>
         <button class="btn" id="fToggle" type="button" aria-expanded="false">Lọc<span id="fCount"></span> ▾</button>
         <details class="dd addmenu" id="addMenu"><summary class="btn primary">＋<span class="lbl"> Thêm hàng</span></summary><div class="dd-menu">
           <button id="addBtn" type="button" hidden><i>✏️</i>Nhập 1 căn</button>
@@ -359,7 +378,6 @@ thead th{font-size:11.5px;letter-spacing:.05em;color:var(--muted);font-weight:60
       <form id="mcForm" class="mc-form"><input id="mcNeed" required placeholder="Nhu cầu khách, vd: thuê 2PN Rainbow 7–9tr" aria-label="Nhu cầu khách"><input id="mcName" placeholder="Tên / SĐT khách (tuỳ chọn)" aria-label="Tên khách"><button class="btn primary sm" type="submit">＋ Lưu khách</button></form>
       <p class="muted" style="margin:4px 0 8px;font-size:12px">Web đưa 3 căn còn hàng khớp nhu cầu. Có căn mới khớp thì hiện 🆕 ở đây. Chỉ bạn thấy khách của mình.</p>
       <div id="mcList"></div></details>
-    <section class="sug" id="sugBox" hidden></section>
     <div class="panel" id="zalo" hidden>
       <h3>Đọc tin từ nhóm Zalo nguồn hàng</h3>
       <p class="muted" style="margin:0">Trong nhóm Zalo, anh chọn nhiều tin (giữ tin nhắn → Chọn nhiều → Sao chép), rồi dán vào ô dưới. Web tự tách mã căn, toà, loại, diện tích, tầng, hướng, giá và số điện thoại người đăng.
@@ -569,9 +587,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261219c";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261219d";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261219c";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261219d";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -768,7 +786,7 @@ const go = k => {
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
-    if (k === "vault") import("./vault.js?v=20261219c").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "vault") import("./vault.js?v=20261219d").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : ($("#zinF").value === "chat" || $("#zinF").value === "out" ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -909,7 +927,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261219c").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261219d").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
@@ -1036,8 +1054,8 @@ $("#u_quick").addEventListener("input", () => { clearTimeout(quickT); quickT = s
   $("#quickNote").textContent = (got.length ? "✓ Đã điền: " + got.join(", ") + "." : "Chưa đọc được, anh điền tay giúp em.") + missText();
 }, 250); });
 $("#u_zone").addEventListener("change", ()=>fillTowers()); fillTowers();
-["#q","#fZone","#fType","#fStatus","#fHot","#fDeal","#fPass","#fSort","#fBy"].forEach(s=>$(s).addEventListener("input",renderUnits));
-$("#qHint").addEventListener("click",e=>{if(e.target.closest("[data-qx]")){$("#q").value="";$("#sugBox").hidden=true;renderUnits();$("#q").focus()}});
+["#fZone","#fType","#fStatus","#fHot","#fDeal","#fPass","#fSort","#fBy"].forEach(s=>$(s).addEventListener("input",renderUnits));
+$("#qHint").addEventListener("click",e=>{if(e.target.closest("[data-qx]")){QSTR="";renderUnits()}});
 /* ✨ Trợ lý gợi ý: đọc nhu cầu trong ô tìm, đề xuất 3–5 căn còn hàng hợp nhất kèm lý do (chạy ngay trên web, không tốn phí) */
 const SUG_EX=["gia đình có 2 con, tầm 3 tỷ","đầu tư cho thuê lại dưới 2 tỷ","thuê 1pn+ khoảng 8tr có pass","2pn view công viên hướng đông nam","studio full nội thất tầng cao"];
 let SUG=[], SUG_Q=null;
@@ -1045,39 +1063,54 @@ let AI_SEQ=0;
 /* Admin hỏi AI về nguồn hàng: chỉ gửi TÊN người đăng + có/thiếu SĐT, có Zalo, thiếu gì; KHÔNG gửi số điện thoại lên Google */
 const aiExtra=u=>{const pv=PRIV[u.id]||{};const ph=pv.poster_phone||pv.holder||pv.owner_phone;
   return {nguon:pv.poster_name?("Sale "+pv.poster_name):(pv.owner_name||pv.owner_phone?"Chủ nhà "+(pv.owner_name||""):"Hàng anh"),nhom:u.source||"",sdt_nguon:ph?"có":"THIẾU",zalo:/zalo/i.test(pv.note||"")||pv.poster_name?"có":"",thieu:missOf(u).map(k=>MISS_L[k]).join(", ")}};
+let QSTR="";
+const LOG=()=>$("#sugBox");
+function openChat(){ $("#chatBox").hidden=false; $("#chatFab").hidden=true; if(!LOG().children.length) runSug(); setTimeout(()=>{ if(matchMedia("(hover:hover)").matches) $("#q").focus(); },50); }
+function closeChat(){ $("#chatBox").hidden=true; $("#chatFab").hidden=false; }
 async function runSug(img=null){
-  const q=$("#q").value.trim()||(img?"Ảnh này là bài đăng/tin căn hộ. Đọc thông tin trong ảnh rồi tìm căn đó trên giỏ hàng.":""),box=$("#sugBox");
+  const q0=$("#q").value.trim(); $("#q").value="";
+  const q=q0||(img?"Ảnh này là bài đăng/tin căn hộ. Đọc thông tin trong ảnh rồi tìm căn đó trên giỏ hàng.":"");
+  if(q0||img) LOG().insertAdjacentHTML("beforeend",`<div class="me">${img?"📷 ":""}${esc(q0||"Gửi ảnh")}</div>`);
+  const box=document.createElement("section"); box.className="sug"; LOG().append(box);
+  const scr=()=>{ const L=LOG(); L.scrollTop=L.scrollHeight; }; scr(); new ResizeObserver(scr).observe(box);
+  // gõ mã căn / MT… → ra ngay, không cần chờ AI
+  if(q0&&!img&&/^(mt\s*\d+|[a-z]{1,3}\s*\d{1,2}([.\s-]?\d{1,2}){0,3})$/i.test(q0)){ const hit=UNITS.filter(makeSearch(q0,shownCode)).slice(0,8); if(hit.length){ box._list=hit;
+    box.innerHTML=`<div class="sug-h"><div><b>🔎 ${hit.length} căn khớp "${esc(q0)}"</b></div></div>`+hit.map((u,i)=>`<div class="sg"><span class="sg-n">${i+1}</span><div class="sg-m"><div class="sg-t"><b>${esc(shownCode(u))}</b> · ${esc(zoneOf(u.zone).name)} · ${esc(u.type)} · ${esc(u.area)}m²<span class="pr">${u.deal==="thue"?"Thuê ":""}${fmtPrice(u.price,u.deal)}</span></div><div class="sg-w"><span>${esc(stOf(u.status,u.deal))}</span></div></div><div class="sg-a">${isAdmin?`<button class="btn sm" type="button" data-se="${i}">✏️ Sửa</button>`:""}<button class="btn sm" type="button" data-sv="${i}">Xem căn</button><button class="btn sm" type="button" data-sc="${i}">📋 Chép bài gửi khách</button></div></div>`).join("")+`<div class="sg-a" style="padding:6px 0 0"><button class="btn sm" type="button" data-sf="${esc(q0)}">Lọc giỏ hàng theo "${esc(q0)}"</button></div>`; return; } }
   if(q&&!me.demo){const seq=++AI_SEQ;box.innerHTML=`<div class="sug-h"><div><b>🤖 Em đang tìm…</b><div class="sug-q">${esc(q)}</div></div></div>`;box.hidden=false;
     const r=await askAI(sb,q,UNITS,{image:img,codeOf:shownCode,extra:isAdmin?aiExtra:null,who:(isAdmin?"Admin":me.kind||"")});if(seq!==AI_SEQ)return;
-    if(r&&!r.error){SUG=r.list;SUG_Q=q;const head=`<div class="sug-h"><div><b>🤖 Trợ lý</b><div class="sug-q" style="white-space:pre-line">${esc(r.answer)}</div></div><button class="btn sm x" type="button" data-sx>✕ Đóng</button></div>`;
+    if(r&&!r.error){SUG=r.list;SUG_Q=q;box._list=r.list;const head=`<div class="sug-h"><div><b>🤖 Trợ lý</b><div class="sug-q" style="white-space:pre-line">${esc(r.answer)}</div></div><button class="btn sm x" type="button" data-sx>✕ Đóng</button></div>`;
       box.innerHTML=head+r.list.map((u,i)=>`<div class="sg"><span class="sg-n">${i+1}</span><div class="sg-m"><div class="sg-t"><b>${esc(shownCode(u))}</b> · ${esc(zoneOf(u.zone).name)} · ${esc(u.type)} · ${esc(u.area)}m²${u.floor?` · tầng ${esc(u.floor)}`:""}<span class="pr">${u.deal==="thue"?"Thuê ":""}${fmtPrice(u.price,u.deal)}</span></div>${isAdmin?`<div class="sg-w">${(x=>`<span>${esc(x.nguon)}${x.nhom?" · "+esc(x.nhom):""}</span>${x.sdt_nguon==="THIẾU"?`<span class="m">△ thiếu SĐT</span>`:""}${x.thieu?`<span class="m">△ thiếu ${esc(x.thieu)}</span>`:""}`)(aiExtra(u))}</div>`:""}</div>
         <div class="sg-a">${isAdmin?`<button class="btn sm" type="button" data-se="${i}">✏️ Sửa</button>`:""}<button class="btn sm" type="button" data-sv="${i}">Xem căn</button><button class="btn sm" type="button" data-sc="${i}">📋 Chép bài gửi khách</button></div></div>`).join("")+`<div class="sug-q muted" style="font-size:11.5px">Hỏi tiếp được, em nhớ câu trước. Gõ câu mới rồi Enter.</div>`;
       box.hidden=false;return}
     if(r&&r.error)toast("Trợ lý AI đang bận, em dùng gợi ý thường: "+r.error.slice(0,80));}
   const exs=`<div class="sug-ex">${SUG_EX.map(x=>`<button type="button" data-ex="${esc(x)}">${esc(x)}</button>`).join("")}</div>`;
   const head=(t,sub)=>`<div class="sug-h"><div><b>✨ ${t}</b><div class="sug-q">${sub}</div></div><button class="btn sm x" type="button" data-sx>✕ Đóng</button></div>`;
-  if(!q){box.innerHTML=head("Trợ lý gợi ý căn","Gõ nhu cầu của khách vào ô tìm rồi bấm ✨ Gợi ý (hoặc Enter). Bấm thử một mẫu:")+exs;box.hidden=false;return}
-  const r=suggestUnits(q,UNITS,{codeOf:shownCode});SUG=r.list.map(x=>x.u);SUG_Q=q;
+  if(!q){box.innerHTML=head("Chào anh, em là trợ lý","Gõ mã căn / MT…, nhu cầu khách, hoặc hỏi cách dùng web rồi bấm ➤. Có thể gửi 📷 ảnh bài đăng. Bấm thử một mẫu:")+exs;box.hidden=false;return}
+  const r=suggestUnits(q,UNITS,{codeOf:shownCode});SUG=r.list.map(x=>x.u);SUG_Q=q;box._list=SUG;
   box.innerHTML=head(r.list.length?`${r.list.length} căn hợp nhất`:"Chưa có căn hợp",`Em hiểu nhu cầu: ${esc(r.summary||q)}`)+
     (r.list.length?r.list.map((x,i)=>{const u=x.u;return `<div class="sg"><span class="sg-n">${i+1}</span><div class="sg-m">
       <div class="sg-t"><b>${esc(shownCode(u))}</b> · ${esc(zoneOf(u.zone).name)} · ${esc(u.type)} · ${esc(u.area)}m²${u.floor?` · tầng ${esc(u.floor)}`:""}<span class="pr">${u.deal==="thue"?"Thuê ":""}${fmtPrice(u.price,u.deal)}</span></div>
       <div class="sg-w">${x.why.slice(0,5).map(w=>`<span>✓ ${esc(w)}</span>`).join("")}${x.miss.map(w=>`<span class="m">△ ${esc(w)}</span>`).join("")}</div></div>
       <div class="sg-a"><button class="btn sm" type="button" data-sv="${i}">Xem căn</button><button class="btn sm" type="button" data-sc="${i}">📋 Chép bài gửi khách</button></div></div>`}).join("")
-      :`<div class="sug-q">Chưa có căn <b>còn hàng</b> đúng nhu cầu này.${(n=>n?` Bên dưới có ${n} căn khớp tìm nhưng đang giữ chỗ hoặc đã bán/thuê.`:" Anh thử nới ngân sách, bỏ bớt điều kiện, hoặc thử mẫu:")(UNITS.filter(makeSearch(q,shownCode)).length)}</div>${exs}`);
-  box.hidden=false;renderUnits();
+      :`<div class="sug-q">Chưa có căn <b>còn hàng</b> đúng nhu cầu này.${(n=>n?` Có ${n} căn khớp nhưng đang giữ chỗ hoặc đã bán/thuê. <button class="btn sm" type="button" data-sf="${esc(q)}">Xem ${n} căn đó</button>`:" Anh thử nới ngân sách, bỏ bớt điều kiện, hoặc thử mẫu:")(UNITS.filter(makeSearch(q,shownCode)).length)}</div>${exs}`);
+  box.hidden=false;
 }
-$("#aiBtn").addEventListener("click",()=>runSug());
+$("#aiBtn").addEventListener("click",()=>{ if($("#q").value.trim()) runSug(); else $("#q").focus(); });
 /* 📷 gửi ảnh chụp bài đăng (bấm nút hoặc dán ảnh Ctrl+V vào ô tìm) */
 const sendPic=async f=>{if(!f||!/^image\//.test(f.type))return;try{runSug(await imageForAI(f))}catch(e){toast(e.message)}};
 $("#aiPic").addEventListener("click",()=>$("#aiPicIn").click());
 $("#aiPicIn").addEventListener("change",e=>{sendPic(e.target.files[0]);e.target.value=""});
 $("#q").addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])].find(x=>/^image\//.test(x.type));if(f){e.preventDefault();sendPic(f)}});
-$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();runSug()}});
+$("#q").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.isComposing){e.preventDefault();if($("#q").value.trim())runSug()}});
+$("#chatFab").addEventListener("click",openChat); $("#chatX").addEventListener("click",closeChat);
+$("#chatNew").addEventListener("click",()=>{ aiClear(); LOG().innerHTML=""; runSug(); });
+$("#chatFab").hidden=false;
 $("#sugBox").addEventListener("click",async e=>{
   const b=e.target.closest("button");if(!b)return;
-  if(b.dataset.sx!==undefined){$("#sugBox").hidden=true;aiClear();renderUnits();return}
-  if(b.dataset.ex){$("#q").value=b.dataset.ex;renderUnits();runSug();return}
-  const u=SUG[+(b.dataset.sv??b.dataset.sc??b.dataset.se)];if(!u)return;
+  if(b.dataset.sx!==undefined){closeChat();return}
+  if(b.dataset.ex){$("#q").value=b.dataset.ex;runSug();return}
+  if(b.dataset.sf!==undefined){QSTR=b.dataset.sf;if(typeof go==="function")go("cart");renderUnits();closeChat();return}
+  const L=b.closest(".sug")?._list||SUG; const u=L[+(b.dataset.sv??b.dataset.sc??b.dataset.se)];if(!u)return;
   if(b.dataset.se!==undefined){openForm(u);return}
   if(b.dataset.sv!==undefined)openView(u);
   else toast(await copyText(postText(u, SHARE_CONTACT, !!HIDE)) ? "Đã chép bài đầy đủ thông tin, dán gửi khách" : "Trình duyệt chặn chép, bạn thử lại");
@@ -1134,15 +1167,15 @@ function srcCell(u){
 }
 function renderUnits(){
   if (isAdmin) $("#thSrc").hidden = false;
-  const qv=$("#q").value, qf=makeSearch(qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value, ty=$("#fType").value, so=$("#fSort").value;
+  const qv=QSTR, qf=makeSearch(qv, shownCode), z=$("#fZone").value, s=$("#fStatus").value, h=$("#fHot").value, dl=$("#fDeal").value, pf=$("#fPass").value, ty=$("#fType").value, so=$("#fSort").value;
   const by = isAdmin ? $("#fBy").value : "", admIds = new Set((typeof PEOPLE!=="undefined"?PEOPLE:[]).filter(p=>p.role==="admin").map(p=>p.id));
   const rows = UNITS.filter(u=>(!by||(by==="_adm"?(!u.holder_id||admIds.has(u.holder_id)):u.holder_id===by))&&(!MINE||u.holder_id===me.id||(me.demo&&u.id&&/[02468]$/.test(u.id)))&&qf(u)&&selOk("#fZone",u.zone)&&(!s||selVals("#fStatus").some(s=>s==="stale"?isStale(u):s==="due1"?(!isDone(u.status)&&leftDays(u)<=1):u.status===s))&&(!h||!!u.hot===(h==="1"))&&(!pf||!!u.has_pass===(pf==="1"))&&(!$("#fMiss").value||(mf=>$("#fMiss").value==="any"?mf.length:mf.includes($("#fMiss").value))(missOf(u)))&&(!dl||(u.deal||"ban")===dl)&&selOk("#fType",u.type))
     .sort((a,b)=>(isDone(a.status)-isDone(b.status))||(so==="price"?a.price-b.price:so==="-price"?b.price-a.price:so==="area"?a.area-b.area:0)||(!!b.hot-!!a.hot)||((b.tier==="tot")-(a.tier==="tot"))||(a.deal||"ban").localeCompare(b.deal||"ban")||a.price-b.price);   // mặc định căn giá tốt lên đầu
   const mb=$("#mineBar"); mb.hidden=!MINE&&!by; if(MINE) mb.innerHTML=`🏠 Đang xem: <b>Căn của tôi</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
   else if(by) mb.innerHTML=`👤 Đang xem giỏ hàng của: <b>${esc($("#fBy").selectedOptions[0]?.text.replace(/ · \d+ căn$/,"")||"")}</b> · ${rows.length} căn <button class="btn sm" type="button" data-mx>✕ Xem cả giỏ hàng</button>`;
   const hint=$("#qHint"); hint.hidden=!qv.trim();
-  clearTimeout(window.__aiT); if(qv.trim().length>=6&&!rows.length&&$("#sugBox").hidden) window.__aiT=setTimeout(()=>{if($("#q").value===qv)runSug()},1500);   // gõ xong mà 0 căn thì AI tự tìm
-  if(qv.trim()) hint.innerHTML=`🔎 Đang tìm: <b>${esc(qf.text||qv.trim())}</b> · ${rows.length} căn${rows.length?"":qv.trim().length>=6?" · <b>🤖 AI đang tự tìm giúp…</b>":" · bấm Enter để 🤖 AI tìm"} <button class="btn sm" type="button" data-qx>✕ Xoá tìm</button>`;
+   // gõ xong mà 0 căn thì AI tự tìm
+  if(qv.trim()) hint.innerHTML=`🔎 Đang tìm: <b>${esc(qf.text||qv.trim())}</b> · ${rows.length} căn <button class="btn sm" type="button" data-qx>✕ Xoá tìm</button>`;
   if (!UNITS.length) {
     $("#units").innerHTML = `<tr><td colspan="7" class="empty">Giỏ hàng đang trống.${canEdit?` Bấm "Thêm căn" để nhập căn đầu tiên, hoặc <button class="btn sm" id="seed">nạp 48 căn mẫu</button> để xem thử (nhớ xoá trước khi gửi khách).`:""}</td></tr>`;
     $("#seed")?.addEventListener("click", seed); return;
@@ -1480,7 +1513,7 @@ initMenus(); ["#fZone","#fType","#fStatus"].forEach(multiSelect);
 { const P = new URLSearchParams(location.search); let g = P.get("go"); const q = P.get("q");
   if (!g && !q) try { g = sessionStorage.getItem("q9Pane"); } catch {}   // 5/12: quay lại trang thì về đúng mục đang xem, không nhảy về Hôm nay
   if (g || q) { history.replaceState(null, "", location.pathname + location.hash); GO_SET = true; }
-  if (q) { $("#q").value = q; renderUnits(); }
+  if (q) { QSTR = q; renderUnits(); }
   if (g && g !== "cart") PENDING_GO = g; }   // mở mục ở cuối trang, khi mọi phần đã sẵn sàng
 watchSendButtons(document.body, b => { const id = b.closest("[data-u]")?.dataset.u ?? b.closest("tr")?.dataset.id; return UNITS.find(x => String(x.id) === String(id)); });
 /* ====== Báo "đã có nguồn hàng mới" cho mọi tài khoản con (chỉ Admin) ====== */
