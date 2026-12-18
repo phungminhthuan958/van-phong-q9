@@ -3077,3 +3077,38 @@ language sql stable security definer set search_path = public as $$
     order by coalesce(u.hot,false) desc, u.created_at desc limit least(greatest(coalesce(p_limit, 400), 1), 600)) t
 $$;
 grant execute on function public.public_units(int) to anon, authenticated;
+-- 76. (18/12, anh chốt) BỎ tài khoản Khách + Chủ nhà: trang ngoài nhận tên + Zalo + nhu cầu / căn chủ gửi, KHÔNG cần đăng nhập.
+--     Vào sổ Khách & chủ nhà (leads, kênh web), hẹn việc HÔM NAY để trợ lý Zalo (zalo_out) nhắn chăm sóc / khai thác.
+create or replace function public.public_lead(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ph text := public.norm_phone(p->>'phone'); who text := case when p->>'who' = 'chu' then 'chu' else 'khach' end;
+        lid uuid; n int; body text; step text;
+begin
+  if ph is null or length(ph) < 9 or length(ph) > 12 then return jsonb_build_object('ok', false, 'err', 'SĐT chưa đúng'); end if;
+  select id into lid from leads where public.norm_phone(phone) = ph limit 1;
+  if lid is not null then
+    select count(*) into n from lead_msgs where lead_id = lid and channel = 'web' and at > now() - interval '1 day';
+    if n >= 5 then return jsonb_build_object('ok', false, 'err', 'Bạn đã gửi nhiều lần hôm nay, vui lòng nhắn Zalo 0933 114 527'); end if;
+  end if;
+  select count(*) into n from lead_msgs where channel = 'web' and by is null and at > now() - interval '1 hour';
+  if n >= 60 then return jsonb_build_object('ok', false, 'err', 'Hệ thống đang bận, vui lòng nhắn Zalo 0933 114 527'); end if;
+  body := left(case when who = 'chu' then
+      'Chủ nhà gửi căn (trang ngoài): ' || concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'code',''), nullif(p->>'type',''), nullif(p->>'price',''), nullif(p->>'note',''))
+    else 'Khách để lại nhu cầu (trang ngoài): ' || concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget',''), nullif(p->>'note',''), nullif('Căn đang xem: ' || nullif(p->>'unit',''), 'Căn đang xem: ')) end
+    || coalesce(' · Sales giới thiệu: ' || nullif(p->>'ref',''), ''), 2000);
+  step := case when who = 'chu' then 'Nhắn Zalo khai thác căn chủ gửi từ web (mã căn, giá, nội thất, ảnh)' else 'Nhắn Zalo hỏi nhu cầu khách để lại trên web, gửi căn hợp (giá tốt trước)' end;
+  if lid is null then
+    insert into leads(phone, name, who, dept, source, need, status, next_step, due_at, created_by)
+    values (ph, left(nullif(trim(p->>'name'),''), 80), who, 'zalo', 'Web trang ngoài', left(concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget','')), 300), 'moi', step, now(), null)
+    returning id into lid;
+  else
+    update leads set name = coalesce(name, left(nullif(trim(p->>'name'),''), 80)), next_step = step, due_at = now(),
+      need = coalesce(nullif(left(concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget','')), 300), ''), need),
+      status = case when status in ('khong_nhu_cau','da_chot') then 'moi' else status end where id = lid;
+  end if;
+  insert into lead_msgs(lead_id, dir, channel, body, by) values (lid, 'in', 'web', body, null);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.public_lead(jsonb) from public;
+grant execute on function public.public_lead(jsonb) to anon, authenticated;
+select 'ok 76';
