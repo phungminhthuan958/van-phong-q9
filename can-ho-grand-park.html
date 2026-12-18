@@ -134,6 +134,7 @@ footer a{color:#fff}
 .lf .msg{grid-column:1/-1;font-size:13.5px;padding:9px 11px;border-radius:6px}.lf .msg.ok{background:#ecfdf3;color:#067647}.lf .msg.err{background:#fef3f2;color:#b42318}
 .lf.chu{border-top:3px solid var(--navy)}.lf.kh{border-top:3px solid var(--or)}
 @media (max-width:760px){.lh{grid-template-columns:1fr}.lf form{grid-template-columns:1fr}.lf{padding:16px}}
+.morebtn{font:500 15px var(--f);padding:11px 28px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}.morebtn:hover{background:var(--navy);color:#fff}
 </style>
 </head>
 <body>
@@ -164,6 +165,7 @@ footer a{color:#fff}
       <button class="chip on" data-t="">Mọi loại căn</button><button class="chip" data-t="Studio">Studio</button><button class="chip" data-t="1PN">1PN</button><button class="chip" data-t="2PN">2PN</button><button class="chip" data-t="3PN">3PN</button>
     </div>
     <div class="grid" id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
+    <div style="text-align:center;margin:22px 0 4px"><button class="morebtn" id="moreBtn" type="button" hidden>Xem thêm</button></div>
   </section>
 
   <section id="lien-he">
@@ -232,7 +234,7 @@ footer a{color:#fff}
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218w";
+import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218x";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -261,7 +263,18 @@ function card(u){
 function render(){
   const rows = ALL.filter(u => (!D || u.deal === D) && (!Z || u.zone === Z) && typeOk(u)).sort((a, b) => SO === "p" ? a.price - b.price : SO === "-p" ? b.price - a.price : SO === "a" ? a.area - b.area : (!!b.hot - !!a.hot) || (!!b.photo - !!a.photo));
   $("#dsSub").textContent = Z ? `Đang xem phân khu ${zoneOf(Z).name}. Bấm "Tất cả" để xem mọi phân khu.` : `${rows.length} căn · căn giá tốt xếp trước. Bấm vào căn để xem ảnh và chi tiết.`;
-  $("#list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">Hiện chưa có căn ở mục này. Nhắn Zalo 0933 114 527 để được gửi căn phù hợp.</div>`;
+  // Vẽ 24 căn đầu, bấm "Xem thêm" mới vẽ tiếp (điện thoại không phải vẽ cả ~300 căn một lúc)
+  ROWS = rows; SHOWN = 0;
+  $("#list").innerHTML = rows.length ? "" : `<div class="empty">Hiện chưa có căn ở mục này. Nhắn Zalo 0933 114 527 để được gửi căn phù hợp.</div>`;
+  more(24);
+}
+let ROWS = [], SHOWN = 0;
+$("#moreBtn").addEventListener("click", () => more(24));
+function more(n){
+  const part = ROWS.slice(SHOWN, SHOWN + n); SHOWN += part.length;
+  $("#list").insertAdjacentHTML("beforeend", part.map(card).join(""));
+  const mb = $("#moreBtn"), left = ROWS.length - SHOWN;
+  mb.hidden = left <= 0; mb.textContent = `Xem thêm ${Math.min(left, 24)} căn (còn ${left})`;
 }
 function hero(){
   const t = ALL.filter(u => u.deal === "thue" && u.price), b = ALL.filter(u => u.deal === "ban" && u.price);
@@ -313,6 +326,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261218w"></script>
+<script type="module" src="lang.js?v=20261218x"></script>
 </body>
 </html>
