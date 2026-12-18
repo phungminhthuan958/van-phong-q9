@@ -101,9 +101,9 @@ export async function initNotices(units, onOpen) {
   if (!sb) return;
   const today = vnToday();
   const { data } = await sb.from("notices").select("*").order("created_at", { ascending: false }).limit(1);
-  const n = data?.[0], newToday = (units || []).filter(u => u.created_at && vnDay(u.created_at) === today).length;
+  const n = data?.[0];
   if (n && vnDay(n.created_at) === today) noticeBanner(n.body, "n" + n.id, onOpen);
-  else if (newToday) noticeBanner(`🔔 Hôm nay đã có ${newToday} căn mới trong giỏ hàng. Mọi người vào xem nhé!`, "auto" + today + ":" + newToday, onOpen);
+  // 18/12 anh dặn: bỏ thông báo tự động "Hôm nay đã có N căn mới… Xem hàng"
   sb.channel("notices-live").on("postgres_changes", { event: "INSERT", schema: "public", table: "notices" }, p => noticeBanner(p.new.body, "n" + p.new.id, onOpen)).subscribe();
 }
 export async function sendNotice(body, newCount) {
