@@ -11,7 +11,7 @@ function pick(code){
 }
 const lang = cur();
 document.head.insertAdjacentHTML("beforeend", `<style id="q9LangCss">
-.q9-lang{font:600 13px/1 system-ui,sans-serif;height:32px;padding:0 6px;border-radius:999px;border:1px solid var(--line,#284049);background:var(--panel,#16242b);color:var(--text,#e8efe9);cursor:pointer;max-width:130px}
+.q9-lang{font:600 13px/1 system-ui,sans-serif;height:32px;padding:0 6px;border-radius:6px;border:1px solid var(--line,#d0d5dd);background:var(--panel,#fff);color:var(--text,#1d2939);cursor:pointer;max-width:130px}
 .q9-lang.fix{position:fixed;right:12px;bottom:12px;z-index:8000;box-shadow:0 4px 14px rgba(0,0,0,.35)}
 iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame,.VIpgJd-ZVi9od-ORHb-OEVmcd,.VIpgJd-ZVi9od-aZ2wEe-wOHMyf{display:none!important}
 body{top:0!important}.goog-text-highlight{background:none!important;box-shadow:none!important}#q9GT{display:none}</style>`);
