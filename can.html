@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ảnh và thông tin căn hộ Grand Park Q9">
 <meta property="og:description" content="Bấm để xem ảnh và đầy đủ thông tin căn.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261218u">
+<link rel="stylesheet" href="app.css?v=20261218v">
 <style>
 body{background:var(--ink)}
 .wrap{max-width:760px;margin:0 auto;padding:12px 16px 110px}
@@ -60,6 +60,7 @@ h2{font-size:16px;margin:22px 0 10px}
 .top .lg small{display:block;font-size:11px;color:var(--muted);font-weight:400;font-family:var(--body)}
 .galw{position:relative}
 .gal img{border-radius:14px;max-height:480px}
+.gnav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.88);color:#1f2328;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);display:grid;place-items:center;padding:0 0 3px}.gnav.p{left:10px}.gnav.n{right:10px}@media (hover:none){.gnav{display:none}}
 .gcnt{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:7px;pointer-events:none}
 .ghot{position:absolute;left:10px;top:10px;background:var(--brass);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:4px 9px;border-radius:7px;pointer-events:none}
 .crumb{font-size:12px;color:var(--muted);margin-top:14px}
@@ -99,7 +100,7 @@ h1{font-size:21px;line-height:1.3;margin:4px 0 0}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261218u";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261218v";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -163,6 +164,20 @@ function render(d){
   const gal = $("#gal"), dots = [...document.querySelectorAll("#dots i")];
   gal.addEventListener("scroll", () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((x, k) => x.classList.toggle("on", k === i)); const gc = $("#gcnt"); if (gc) gc.textContent = `${i + 1}/${photos.length}`; }, { passive: true });
   gal.addEventListener("click", e => { const im = e.target.closest("img"); if (im) openLb(photos, +im.dataset.i); });
+  // Tự qua hình (anh dặn 18/12): 3,5 giây/ảnh, quay vòng; dừng khi rê chuột, chạm, hoặc đang xem ảnh lớn
+  if (photos.length > 1) {
+    const go = k => { const n = (k + photos.length) % photos.length; gal.scrollTo({ left: n * gal.clientWidth, behavior: "smooth" }); };
+    const cur = () => Math.round(gal.scrollLeft / gal.clientWidth);
+    let hold = 0;
+    const pause = ms => { hold = Date.now() + ms; };
+    gal.addEventListener("mouseenter", () => pause(864e5)); gal.addEventListener("mouseleave", () => pause(0));
+    gal.addEventListener("touchstart", () => pause(8000), { passive: true });
+    setInterval(() => { if (Date.now() < hold || document.hidden || !$("#lb").hidden) return; go(cur() + 1); }, 3500);
+    const w = $(".galw");
+    w.insertAdjacentHTML("beforeend", `<button class="gnav p" aria-label="Ảnh trước">&#8249;</button><button class="gnav n" aria-label="Ảnh sau">&#8250;</button>`);
+    w.querySelector(".gnav.p").onclick = () => { pause(8000); go(cur() - 1); };
+    w.querySelector(".gnav.n").onclick = () => { pause(8000); go(cur() + 1); };
+  }
   // Link "Xem thêm 3 căn tương tự" (anh dặn 3/12): bài + ảnh căn chính khách đã có trong Zalo → trang chỉ hiện căn tương tự
   const tt = document.getElementById("tuong-tu");
   if ((location.hash === "#tuong-tu" || IDP.includes("t")) && tt) {
@@ -193,7 +208,7 @@ addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "E
 
 load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
 </script>
-<script type="module" src="lang.js?v=20261218u"></script>
-<script src="footer.js?v=20261218u" defer></script>
+<script type="module" src="lang.js?v=20261218v"></script>
+<script src="footer.js?v=20261218v" defer></script>
 </body>
 </html>
