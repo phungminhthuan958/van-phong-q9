@@ -26,7 +26,7 @@ html,body{margin:0}
   color-scheme:dark;
 }
 /* 18/12 anh dặn: giao diện chuyên nghiệp — nền TRẮNG, đỏ cam chủ đạo (anh chọn) (3D giữ nguyên). Muốn quay lại tối: xoá khối này. */
-:root{--ink:#f4f4f5;--panel:#ffffff;--line:#e6e6e9;--text:#1b1b1f;--muted:#6b6b76;--brass:#e0461f;--navy:#e03c31;--navy2:#c42e24;--ok:#16935f;--hold:#c98a0b;--sold:#c4473a;--display:"Lexend","Be Vietnam Pro",system-ui,sans-serif;color-scheme:light}
+:root{--ink:#f5f6f7;--panel:#ffffff;--line:#e5e7eb;--text:#1f2328;--muted:#6b7280;--brass:#b3362c;--navy:#b3362c;--navy2:#922c24;--ok:#16935f;--hold:#c98a0b;--sold:#c4473a;--display:"Lexend","Be Vietnam Pro",system-ui,sans-serif;color-scheme:light}
 html,body{height:100%}
 body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
@@ -41,7 +41,7 @@ header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding-block:7
 button{font:inherit;color:inherit;cursor:pointer}
 .chip{background:transparent;border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:12.5px;white-space:nowrap}
 .chip:hover{border-color:var(--brass)}
-.chip.cartChip{background:#2f9e6b;border-color:#2f9e6b;color:#fff;font-weight:700}.chip.cartChip:hover{filter:brightness(1.1)}
+.chip.cartChip{background:#fff;border-color:#d1d5db;color:var(--text);font-weight:600}.chip.cartChip:hover{filter:brightness(1.1)}
 .chip[aria-pressed="true"]{background:var(--brass);border-color:var(--brass);color:var(--ink);font-weight:600}
 :focus-visible{outline:2px solid var(--brass);outline-offset:2px}
 
@@ -119,7 +119,7 @@ label.f{display:grid;gap:3px;font-size:11px;text-transform:uppercase;letter-spac
 .u-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .u-act .sp{margin-left:auto}
 .btn{border-radius:6px;padding:5px 9px;font-size:12px;border:1px solid var(--line);background:transparent;text-decoration:none;color:var(--text);display:inline-flex;align-items:center}
-.btn.zalo{background:#0068ff;border-color:#0068ff;color:#fff;font-weight:600}
+.btn.zalo{background:var(--navy);border-color:var(--navy);color:#fff;font-weight:600}
 .btn.fb{background:#1b4fa8;border-color:#1b4fa8;color:#fff;font-weight:600}
 .btn:hover{filter:brightness(1.12)}
 .unit.sold-out{opacity:.55}
@@ -251,7 +251,7 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 /* 18/12 anh duyệt đề xuất: thẻ căn KIỂU A (ảnh lớn trên, giá đỏ to, thông số có biểu tượng) như Batdongsan/PropertyGuru */
 .unit{flex-shrink:0;min-height:max-content;background:#fff;border:1px solid var(--line);border-radius:14px;padding:0;gap:0;overflow:hidden;box-shadow:0 1px 3px rgba(20,20,30,.06);transition:box-shadow .15s}
 @media (hover:hover){.unit:hover{box-shadow:0 6px 20px rgba(20,20,30,.12)}}
-.unit.active{border-color:var(--navy);box-shadow:0 0 0 2px rgba(224,60,49,.25)}
+.unit.active{border-color:var(--navy);box-shadow:0 0 0 2px rgba(179,54,44,.2)}
 .u-body{grid-template-columns:1fr!important;gap:0!important}
 .u-pic{aspect-ratio:16/10!important;border-radius:0!important;background:#eceef1}
 .u-pic.none{border:none!important;background:linear-gradient(160deg,#eef0f3,#e3e6ea)}
@@ -269,6 +269,10 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 .u-act{padding:9px 13px 11px;border-top:1px solid var(--line);margin-top:8px}
 .list{grid-auto-rows:max-content}
 body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:14px;align-content:start}
+
+/* 18/12 anh: màu bớt nổi, dễ nhìn — đỏ trầm chỉ ở giá + nút chính, nút phụ trắng xám */
+.chip[aria-pressed="true"]{background:#fff!important;color:var(--navy)!important;border-color:var(--navy)!important}
+.u-hot{background:rgba(179,54,44,.92)}
 </style>
 </head>
 <body>
@@ -332,8 +336,8 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218o";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218o";
+import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218p";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218p";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -1898,6 +1902,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261218o"></script>
+<script type="module" src="lang.js?v=20261218p"></script>
 </body>
 </html>

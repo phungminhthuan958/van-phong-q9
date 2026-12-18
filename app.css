@@ -64,8 +64,8 @@ details.dd[open]>summary{border-color:var(--brass)}
 /* ===== 18/12 anh dặn: giao diện chuyên nghiệp như web BĐS lớn — nền TRẮNG, đỏ cam chủ đạo (anh chọn 18/12, kiểu Batdongsan), chữ Be Vietnam Pro =====
    Muốn quay lại tông tối: xoá khối này. */
 :root{
-  --ink:#f4f4f5; --panel:#ffffff; --line:#e6e6e9; --text:#1b1b1f; --muted:#6b6b76; --brass:#e0461f;
-  --navy:#e03c31; --navy2:#c42e24; --ok:#16935f; --hold:#c98a0b; --sold:#c4473a;
+  --ink:#f5f6f7; --panel:#ffffff; --line:#e5e7eb; --text:#1f2328; --muted:#6b7280; --brass:#b3362c;
+  --navy:#b3362c; --navy2:#922c24; --ok:#16935f; --hold:#c98a0b; --sold:#c4473a;
   --display:"Lexend","Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
   --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
@@ -79,7 +79,7 @@ a{color:var(--navy2)}
 .btn.primary{background:var(--navy);border-color:var(--navy);color:#fff}
 .btn.primary:hover{background:var(--navy2);color:#fff}
 input,select,textarea{background:#fff;border-color:#d5dce6}
-input:focus,select:focus,textarea:focus{border-color:var(--navy2);box-shadow:0 0 0 3px rgba(224,60,49,.14)}
+input:focus,select:focus,textarea:focus{border-color:var(--navy2);box-shadow:0 0 0 3px rgba(179,54,44,.12)}
 :focus-visible{outline-color:var(--navy2)}
 .msg.err{color:#a3352a}.msg.ok{color:#11734a}.msg.warn{color:#8a5d00}
 .dd-menu{background:#fff;box-shadow:0 12px 32px rgba(15,35,65,.16)}

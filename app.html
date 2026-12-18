@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261218o">
+<link rel="stylesheet" href="app.css?v=20261218p">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -25,10 +25,10 @@ main{padding:16px;max-width:1200px;margin:0 auto;display:grid;gap:14px}
 .fbox[hidden]{display:none}
 #fCount b{display:inline-block;margin-left:5px;min-width:17px;padding:0 4px;border-radius:9px;background:var(--brass);color:var(--ink);font-size:11px}
 #fToggle[aria-expanded="true"]{border-color:var(--brass)}
-header.top{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;padding:10px 16px;border-bottom:3px solid var(--navy,#e03c31);background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.06)}
-header.top .q9-burger{background:var(--navy,#e03c31);border-color:var(--navy,#e03c31);color:#fff}
+header.top{display:flex;flex-wrap:nowrap;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line);background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.06)}
+header.top .q9-burger{background:#fff;border-color:#d1d5db;color:var(--text)}
 .brandbox{display:flex;align-items:center;gap:10px;min-width:0}
-.org{font-family:var(--display);font-weight:700;font-size:13px;letter-spacing:.12em;color:var(--brass);white-space:nowrap}
+.org{font-family:var(--display);font-weight:600;font-size:14px;letter-spacing:.02em;color:var(--text);white-space:nowrap}
 .proj{display:block;margin:0;min-width:0}.proj select{width:auto;max-width:100%;padding:5px 28px 5px 10px;font-family:var(--display);font-weight:600;font-size:14px;border-radius:999px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 .topacts{margin-left:auto;display:flex;flex:0 0 auto;gap:6px;align-items:center}
@@ -262,7 +262,7 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .udet{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:var(--muted);margin-top:3px}.udet b{color:var(--text);font-weight:500}
 .fwg{border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:grid;gap:6px;margin:8px 0}.fwg-r{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px}
 .fitdlg{border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:14px;padding:0;width:min(560px,94vw)}.fitdlg::backdrop{background:rgba(0,0,0,.55)}.fit-b{display:grid;gap:8px;padding:14px 16px}.fit-b h3{margin:0;display:flex;gap:8px;align-items:center;font-size:16px}.fit-b h3 button{margin-left:auto}.fit-r{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:8px}
-.st.miss{background:rgba(240,163,94,.15);color:#f0a35e;border:1px dashed #f0a35e;cursor:pointer;font:inherit;font-size:11px}
+.st.miss{background:#fdf6e7;color:#8a5d00;border:none;cursor:pointer;font:inherit;font-size:11px}
 .khc{display:contents}#khWrap[hidden],#unitForm.nopriv .privf{display:none!important}.nh legend{font-size:14px}.pvsrc.f{display:grid;gap:4px;align-content:start}.pvsrc.f>span{font-size:13px;color:var(--muted)}.pvsrc.f .pvopt{padding:7px 10px;font-size:13px;white-space:nowrap}.pvsrc.f>div{flex-wrap:nowrap!important}
 .khbox{display:grid;gap:6px;border-top:1px dashed var(--line);padding-top:8px}.khh{font-size:13px;font-weight:600}.khh .muted{font-weight:400;font-size:12px}
 .sheet .photos-box{border:none;padding:0}
@@ -566,9 +566,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218o";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218p";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218o";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218p";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -765,7 +765,7 @@ const go = k => {
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
-    if (k === "vault") import("./vault.js?v=20261218o").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "vault") import("./vault.js?v=20261218p").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : ($("#zinF").value === "chat" || $("#zinF").value === "out" ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -906,7 +906,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218o").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218p").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
