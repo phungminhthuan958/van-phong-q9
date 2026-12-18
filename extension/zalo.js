@@ -286,34 +286,57 @@
     finally { outBusy = false; paint(); }
   }
   let chatBusy = false;
+  // 1.3.0 (18/12 7h anh dặn): tin tới → CHỜ 7–10 phút, anh chưa trả lời thì trợ lý mới trả lời; anh trả lời rồi thì trợ lý HỌC cách anh trả lời.
+  // Nhóm: chỉ trả lời khi có người NHẮC TỚI anh (@Minh Thuận / @Thuận).
+  const MENTION = /@\s*(minh\s*)?thu[aậ]n\b|nhắc (đến|tới) bạn|@bạn/i;
+  function groupItems() { return [...document.querySelectorAll(".conv-item[id^='group-item-']")].map(e => { const name = (e.querySelector(".conv-item-title__name")?.innerText || "").trim(); return { el: e, id: e.id, name, prev: preview(e), grp: 1, mention: MENTION.test(e.innerText || "") || !!e.querySelector("[class*='mention'], [class*='Mention']") }; }).filter(c => c.name && !GROUPS.some(g => key(g) === key(c.name))); }
+  const mentionedInChat = () => { const M = [...document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")].slice(-15); let k = M.length; for (let i = M.length - 1; i >= 0; i--) if (isOut(M[i])) { k = i; break; } return M.slice(k === M.length ? 0 : k + 1).some(m => !isOut(m) && (MENTION.test(m.innerText || "") || m.querySelector("[class*='mention']") && /thu[aậ]n/i.test(m.querySelector("[class*='mention']").innerText || ""))); };
+  async function learnConv(c) {
+    if (!c || !(await openConv(c))) return;
+    const msgs = readChat(); if (msgs.length < 2 || msgs[msgs.length - 1].dir !== "out") return;
+    await ask("learn", { conv: c.id, name: c.name, msgs, group: c.grp ? 1 : 0 }); S.msg = "🧠 Học cách anh trả lời " + c.name; paint();
+  }
   async function chatTick(idle) {
     if (!S.rep || chatBusy) return; chatBusy = true;
     try {
-      S.hs = S.hs || {};
-      const L = convs();
+      S.hs = S.hs || {}; S.pend = S.pend || {}; S.learnQ = S.learnQ || [];
+      const L = [...convs(), ...groupItems()], now = Date.now();
       if (S.hsInit !== 2) { S.hs = {}; L.forEach(c => S.hs[c.id] = c.prev); S.hsInit = 2; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
-      const todo = L.filter(c => S.hs[c.id] !== c.prev && !/^Bạn\s*:/i.test(c.prev));
-      L.filter(c => /^Bạn\s*:/i.test(c.prev)).forEach(c => S.hs[c.id] = c.prev);
-      if (!todo.length || !idle) return;
-      const c = todo[0];
-      if ((S.grpConv || {})[c.id]) { S.hs[c.id] = c.prev; return; }
-      if (!(await openConv(c))) { S.hs[c.id] = c.prev; return; }
-      if (isGroupChat()) { S.grpConv = { ...(S.grpConv || {}), [c.id]: 1 }; S.hs[c.id] = c.prev; save(); S.msg = "💬 Bỏ qua nhóm " + c.name; return; }   // KHÔNG BAO GIỜ trả lời trong nhóm
-      const msgs = readChat(); S.hs[c.id] = c.prev; save();
-      if (!msgs.length || msgs[msgs.length - 1].dir === "out") return;
+      for (const c of L) {
+        if (/^Bạn\s*:/i.test(c.prev)) {   // tin cuối là của mình
+          if (S.pend[c.id] && !S.learnQ.some(x => x.id === c.id)) S.learnQ.push({ id: c.id, name: c.name, grp: c.grp });   // anh tự trả lời trong lúc trợ lý chờ → học
+          delete S.pend[c.id]; S.hs[c.id] = c.prev; continue;
+        }
+        if (S.hs[c.id] === c.prev) continue;
+        S.hs[c.id] = c.prev;
+        if (c.grp && !c.mention) continue;   // nhóm không nhắc tới anh → bỏ
+        if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (7 + Math.random() * 3) * 60e3, grp: c.grp ? 1 : 0 };
+      }
+      S.learnQ = S.learnQ.slice(-10); save();
+      if (!idle) return;
+      const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= S.pend[x.id].w);
+      if (!c) { const lq = S.learnQ.shift(); save(); if (lq) await learnConv(L.find(x => x.id === lq.id)); return; }
+      const P = S.pend[c.id]; delete S.pend[c.id]; save();
+      if (!(await openConv(c))) return;
+      const grp = P.grp || (S.grpConv || {})[c.id] || isGroupChat(); if (grp && !P.grp) { S.grpConv = { ...(S.grpConv || {}), [c.id]: 1 }; save(); }
+      if (grp && !mentionedInChat()) { S.msg = "💬 Nhóm " + c.name + ": không ai nhắc tới anh"; return; }   // KHÔNG trả lời nhóm khi không nhắc tới anh
+      const msgs = readChat();
+      if (!msgs.length) return;
+      if (msgs[msgs.length - 1].dir === "out") { S.learnQ.push({ id: c.id, name: c.name }); save(); return; }   // anh đã trả lời
+
       S.msg = "💬 Đang soạn trả lời " + c.name; paint();
-      const r = await ask("chat", { conv: c.id, name: c.name, msgs });
+      const r = await ask("chat", { conv: c.id, name: c.name, msgs, group: grp ? 1 : 0 });
       if (!r?.send) { S.msg = r?.why ? "💬 " + c.name + ": " + r.why : ""; return; }
       await sleep(r.wait || 8000);
       // kiểm lại: vẫn đúng người, không có tin mới chen, anh không đang gõ
-      const now = readChat();
-      if (isGroupChat() || key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) !== key(c.name) || now[now.length - 1]?.id !== msgs[msgs.length - 1].id || Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) {
-        S.hs[c.id] = "";   // lượt sau đọc lại
+      const now2 = readChat();
+      if ((!grp && isGroupChat()) || (grp && !mentionedInChat()) || key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) !== key(c.name) || now2[now2.length - 1]?.id !== msgs[msgs.length - 1].id || Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) {
+        S.pend[c.id] = { t: Date.now(), w: 60e3, grp: grp ? 1 : 0 };   // lượt sau đọc lại
         S.msg = "💬 Hoãn trả lời " + c.name + " (có thay đổi)"; return;
       }
       try { const how = await sendSeq(r); await ask("sent", { conv: c.id, name: c.name, ok: true, text: [r.send, ...(r.items || []).map(x => x.text), r.ask].filter(Boolean).join("\n\n"), how }); S.rn = (S.rn || 0) + 1; S.msg = "💬 Đã trả lời " + c.name; }
       catch (e) { await ask("sent", { conv: c.id, name: c.name, ok: false, text: r.send, err: String(e.message || e) }); S.msg = "⚠ Chưa gửi được cho " + c.name + ": " + String(e.message || e).slice(0, 80); }
-      S.hs[c.id] = preview(c.el); save();
+      S.hs[c.id] = preview(c.el); delete S.pend[c.id]; save();
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     finally { chatBusy = false; paint(); }
   }

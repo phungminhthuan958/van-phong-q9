@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218i";
+import { sb } from "./supa.js?v=20261218j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -236,7 +236,7 @@ async function unitsForAI() {
 let PHOTOS = {};
 // 18/12 7h anh dặn: tin gửi căn đừng như AI → mỗi căn 1–2 câu theo giọng anh (AI viết "mo_ta"), mở đầu ☘️, link ngắn
 function unitItems(ids, mota) {
-  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(Boolean).map(u => {
+  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(Boolean).sort((a, b) => (b.gia_tot ? 1 : 0) - (a.gia_tot ? 1 : 0)).map(u => {
     let t = String(mota?.[u.id] || "").replace(/https?:\/\/\S+/g, "").trim();
     if (t.length < 25) t = `${u.ma} ${u.phan_khu}, ${u.loai} ${u.dt}${u.huong ? ", BC " + u.huong : ""}${u.view ? ", view " + u.view.toLowerCase() : ""}${u.noi_that ? ", " + u.noi_that.toLowerCase() : ""}, giá ${u.gia}${u.gia_tot ? " đang là giá tốt" : ""} nha`;
     t = "☘️ " + t.replace(/^[\s☘️🍀]+/u, "");
@@ -254,7 +254,7 @@ async function onChat(c) {
   await sb.from("zalo_chat_log").upsert(msgs.map(m => ({ conv, at: m.at || new Date().toISOString(), dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), ext: String(m.id || "") || null })), { onConflict: "conv,ext", ignoreDuplicates: true });
   const base = { conv, name: c.name || row?.name || null, last_in: lastIn?.text?.slice(0, 500) || row?.last_in || null, last_in_at: lastIn?.at || row?.last_in_at || null, updated_at: new Date().toISOString() };
   // 18/12: tên hội thoại kiểu nhóm làm việc ("Thuê S1.0304.13", "Nhóm…") → không bao giờ tự trả lời
-  if (/^(thuê|bán|nhóm|group|hđ|hợp đồng|bàn giao|cọc)\b/i.test(String(c.name || "").normalize("NFC").trim())) { await sb.from("zalo_chat").upsert({ ...base, status: "stop", why: "Nhóm/hội thoại làm việc: trợ lý không trả lời" }); return { why: "Nhóm, không trả lời" }; }
+  if (!c.group && /^(thuê|bán|nhóm|group|hđ|hợp đồng|bàn giao|cọc)\b/i.test(String(c.name || "").normalize("NFC").trim())) { await sb.from("zalo_chat").upsert({ ...base, status: "stop", why: "Nhóm/hội thoại làm việc: trợ lý không trả lời" }); return { why: "Nhóm, không trả lời" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
   if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert(base); return { why: "Tin cuối là của mình" }; }
   // giới hạn: 1 người tối đa 1 tin / 45 giây, cả máy tối đa 40 tin / giờ (Zalo dễ khoá nếu gửi dồn)
@@ -262,6 +262,7 @@ async function onChat(c) {
   if (HOUR.length >= 40) return { why: "Đủ 40 tin trong 1 giờ, chờ chút" };
   if (row?.last_reply_at && now - new Date(row.last_reply_at) < 45e3) return { why: "Vừa trả lời người này" };
   let known = row ? [row.who && "là " + row.who, row.need && "nhu cầu/căn: " + row.need, row.phone && "SĐT " + row.phone].filter(Boolean).join(", ") : "";
+  if (c.group) known = "ĐÂY LÀ NHÓM ZALO, có người NHẮC TỚI anh Thuận: chỉ trả lời đúng câu nhắc tới anh, 1–2 câu, không gửi căn nếu họ không hỏi căn. " + known;
   // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
   const { data: asked } = await sb.from("zalo_out").select("ref").eq("conv", conv).eq("kind", "hoi_lai").eq("status", "sent").gte("sent_at", new Date(now - 4 * 864e5).toISOString());
   const AU = (asked || []).flatMap(r => r.ref?.u || []);
@@ -299,6 +300,24 @@ async function onChat(c) {
   if (!ai.lienquan || (!reply && !items.length)) return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" };
   HOUR.push(now);
   return { send: reply, items, ask: ask2, wait: 6000 + Math.round(Math.random() * 14000) };
+}
+// 18/12 7h anh dặn "đào tạo AI": tin tới mà ANH tự trả lời trong 7–10 phút chờ → lưu cặp (họ hỏi → anh trả lời) làm BÀI MẪU, trợ lý đọc mỗi lần trả lời
+async function onLearn(c) {
+  const conv = String(c.conv || ""), msgs = (c.msgs || []).filter(m => m && (m.text || "").trim()); if (!conv || msgs.length < 2) return {};
+  const { data: bot } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(30);
+  const B = (bot || []).map(x => String(x.body || "").replace(/\s+/g, " "));
+  const isBot = t => { const k = String(t).replace(/\s+/g, " ").trim(); return k.length > 3 && B.some(b => b.includes(k)); };
+  let k = msgs.length - 1; const mine = []; while (k >= 0 && msgs[k].dir === "out") { if (!isBot(msgs[k].text) && !/^\[(gửi ảnh|sticker)\]$/.test(msgs[k].text)) mine.unshift(msgs[k].text); k--; }
+  const theirs = []; while (k >= 0 && msgs[k].dir === "in" && theirs.length < 3) { theirs.unshift(msgs[k].text); k--; }
+  if (!mine.length || !theirs.length) return {};
+  const cut = t => String(t).replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").slice(0, 300);
+  const body = `Mẫu anh Thuận tự trả lời Zalo${c.group ? " (trong nhóm)" : ""}: HỌ nhắn "${theirs.map(cut).join(" / ")}" → ANH trả lời "${mine.map(cut).join(" / ")}". Học giọng + cách xử lý này.`;
+  const { data: old } = await sb.from("ai_memory").select("id,body").eq("kind", "mau").like("body", "Mẫu anh Thuận tự trả lời Zalo%").order("id", { ascending: false }).limit(200);
+  if ((old || []).some(o => o.body === body)) return {};
+  await sb.rpc("ai_mem_add", { p_body: body, p_kind: "mau", p_scope: "admin" });
+  const extra = (old || []).slice(59).map(o => o.id); if (extra.length) await sb.from("ai_memory").delete().in("id", extra);   // giữ 60 mẫu mới nhất
+  await sb.from("zalo_chat_log").insert({ conv, dir: "note", body: "🧠 Trợ lý học: " + mine.join(" / ").slice(0, 500), ext: "learn:" + Date.now() }).then(() => {}, () => {});
+  return { ok: 1 };
 }
 async function onSent(c) {
   const conv = String(c.conv || ""); if (!conv) return {};
@@ -421,7 +440,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }
