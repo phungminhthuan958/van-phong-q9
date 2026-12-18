@@ -7,14 +7,14 @@
 <meta name="description" content="Web nội bộ của Minh Thuận Group: giỏ hàng căn hộ Grand Park Q9 cho khách hàng, chủ nhà và sales của Minh Thuận Group. Không phải trang chính thức của chủ đầu tư.">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="app.css?v=20261218n">
 <style>
 .wrap{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 .side{padding:48px max(24px,5vw);display:flex;flex-direction:column;justify-content:flex-end;gap:14px;
-  background:radial-gradient(120% 80% at 20% 10%,rgba(214,167,92,.18),transparent 60%),linear-gradient(160deg,#13242b,#0b1418);border-right:1px solid var(--line)}
-.side h1{font-size:clamp(26px,3.4vw,40px);line-height:1.15;max-width:16ch}
-.side p{color:var(--muted);max-width:46ch;margin:0}
-.side ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;color:var(--muted);font-size:13px}
+  background:radial-gradient(120% 80% at 20% 10%,rgba(255,255,255,.16),transparent 60%),linear-gradient(160deg,#e03c31,#b8281f);border-right:1px solid var(--line)}
+.side{color:#fff}.side h1{font-size:clamp(26px,3.4vw,40px);line-height:1.15;max-width:16ch;color:#fff}.side a,.side .org,.side [class*=org]{color:#fff!important}.side li::before{background:#fff!important}
+.side p{color:rgba(255,255,255,.9);max-width:46ch;margin:0}
+.side ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;color:rgba(255,255,255,.92);font-size:13px}
 .side li::before{content:"";display:inline-block;width:6px;height:6px;border-radius:2px;background:var(--brass);margin-right:8px;vertical-align:middle}
 .formcol{display:flex;align-items:center;justify-content:center;padding:32px 16px}
 .card{width:100%;max-width:400px;display:grid;gap:16px}
@@ -39,7 +39,7 @@ form{display:grid;gap:12px}
 <body>
 <div class="wrap">
   <section class="side">
-    <div class="small" style="letter-spacing:.08em;text-transform:uppercase;color:var(--brass)">Minh Thuận Group</div>
+    <div class="small" style="letter-spacing:.08em;text-transform:uppercase;color:#fff;font-weight:700">Minh Thuận Group</div>
     <h1>Giỏ hàng căn hộ Grand Park Q9</h1>
     <p>Web nội bộ của Minh Thuận Group, đơn vị môi giới căn hộ độc lập tại Grand Park (TP Thủ Đức). Đăng ký tài khoản để xem giỏ hàng cập nhật mỗi ngày: giá, toà, hướng và tình trạng còn hàng.</p>
     <ul>
@@ -96,7 +96,7 @@ form{display:grid;gap:12px}
 
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261218m";
+import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261218n";
 import { CONTACT } from "./config.js";
 const $ = s => document.querySelector(s);
 const appUrl = new URL("app.html", location.href).href;
@@ -174,7 +174,7 @@ $("#fUp").addEventListener("submit", async e=>{
   else { markLoginToday(); goIfApproved(); }
 });
 </script>
-<script type="module" src="lang.js?v=20261218m"></script>
-<script src="footer.js?v=20261218m" defer></script>
+<script type="module" src="lang.js?v=20261218n"></script>
+<script src="footer.js?v=20261218n" defer></script>
 </body>
 </html>

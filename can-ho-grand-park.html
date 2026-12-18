@@ -185,7 +185,7 @@ footer a{color:var(--gold)}
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218m";
+import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218n";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -246,6 +246,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261218m"></script>
+<script type="module" src="lang.js?v=20261218n"></script>
 </body>
 </html>
