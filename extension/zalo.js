@@ -247,9 +247,11 @@
     inp.focus(); set.call(inp, phone); inp.dispatchEvent(new Event("input", { bubbles: true }));
     let cand = [];
     for (let i = 0; i < 15; i++) { await sleep(500);
-      const P = [...document.querySelectorAll("[class*='conv-item'], [class*='contact-item'], [class*='search-item'], [class*='friend-item'], [class*='global-search'] [class*='item'], [id^='friend-item'], [id^='contact-item']")]
+      // 1.3.1: trước đây bắt nhầm cả ô tên bên trong (.conv-item-title__name) → 1 người thành "2 kết quả". Nay chỉ lấy khung từng người, gộp trùng theo tên.
+      const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item")]
         .filter(e => vis(e) && !/^group-item-/.test(e.id || "") && !e.closest("#q9z") && (e.innerText || "").trim());
-      cand = P.filter(e => !P.some(o => o !== e && e.contains(o)));   // lấy phần tử trong cùng
+      const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));   // lấy khung ngoài cùng
+      const seen = new Set(); cand = top.filter(e => { const k = key((e.innerText || "").split("\n")[0]); if (!k || seen.has(k)) return false; seen.add(k); return true; });
       if (cand.length) break; }
     const dbg = cand.slice(0, 4).map(e => (e.id || "") + "." + String(e.className).slice(0, 60) + ":" + (e.innerText || "").split("\n")[0].slice(0, 30));
     if (cand.length !== 1) { await clearSearch(); return { err: cand.length ? `tìm SĐT ra ${cand.length} kết quả` : "tìm SĐT không ra ai", dbg }; }
