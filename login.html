@@ -7,7 +7,7 @@
 <meta name="description" content="Web nội bộ của Minh Thuận Group: giỏ hàng căn hộ Grand Park Q9 cho khách hàng, chủ nhà và sales của Minh Thuận Group. Không phải trang chính thức của chủ đầu tư.">
 <meta name="robots" content="noindex">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261218t">
+<link rel="stylesheet" href="app.css?v=20261218u">
 <style>
 .wrap{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
 .side{padding:48px max(24px,5vw);display:flex;flex-direction:column;justify-content:flex-end;gap:14px;
@@ -70,14 +70,14 @@ form{display:grid;gap:12px}
       <form id="fUp" hidden>
         <div class="f">Bạn là ai?
           <div class="kinds">
-            <label><input type="radio" name="kind" value="khach" checked>Khách hàng / Chủ nhà</label>
-            <label><input type="radio" name="kind" value="sales">Sales</label>
+            <label><input type="radio" name="kind" value="sales" checked>Sales</label>
             <label><input type="radio" name="kind" value="ctv">Cộng tác viên</label>
           </div>
         </div>
-        <label class="f" id="salesWrap">Sales đang làm việc với bạn (tên hoặc SĐT, nếu có)<input id="upSales" autocomplete="off" maxlength="120"></label>
-        <div class="ownerbox" id="salesBox" hidden><div>Tài khoản <b>Sales</b> được xem mã căn.</div></div>
-        <div class="ownerbox" id="ownerBox"><div>Bạn tìm căn hoặc có căn cần bán / cho thuê đều dùng tài khoản này. Có căn thì vào web bấm <b>📤 Gửi căn lên Giỏ hàng</b>, hoặc liên hệ Admin <b id="ownPhone"></b>.</div>
+        <div class="ownerbox" id="khNote"><div>Khách thuê/mua và chủ nhà <b>không cần đăng ký</b>. Vào <a href="can-ho-grand-park.html#lien-he">trang căn hộ</a> để lại tên + Zalo, em liên hệ lại ngay.</div></div>
+        <label class="f" id="salesWrap" hidden>Sales đang làm việc với bạn (tên hoặc SĐT, nếu có)<input id="upSales" autocomplete="off" maxlength="120"></label>
+        <div class="ownerbox" id="salesBox"><div>Tài khoản <b>Sales</b> được xem mã căn.</div></div>
+        <div class="ownerbox" id="ownerBox" hidden><div>Bạn tìm căn hoặc có căn cần bán / cho thuê đều dùng tài khoản này. Có căn thì vào web bấm <b>📤 Gửi căn lên Giỏ hàng</b>, hoặc liên hệ Admin <b id="ownPhone"></b>.</div>
           <div class="acts"><a class="btn sm" id="ownZalo" target="_blank" rel="noopener">💬 Nhắn Zalo Admin</a><a class="btn sm" id="ownTel">📞 Gọi Admin</a></div></div>
         <div class="ownerbox" id="approveNote"><div>Mọi tài khoản đăng ký xong đều cần <b>Admin duyệt</b>. Đăng ký xong bạn liên hệ Admin <b class="adPhone"></b> (gọi hoặc Zalo) để được duyệt nhanh.</div></div>
         <label class="f">Họ và tên<input id="upName" autocomplete="name" required></label>
@@ -96,7 +96,7 @@ form{display:grid;gap:12px}
 
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261218t";
+import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20261218u";
 import { CONTACT } from "./config.js";
 const $ = s => document.querySelector(s);
 const appUrl = new URL("app.html", location.href).href;
@@ -110,7 +110,7 @@ document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>tab(
 
 $("#ownPhone").textContent=CONTACT.phone; document.querySelectorAll(".adPhone").forEach(x=>x.textContent=CONTACT.phone); $("#ownZalo").href="https://zalo.me/"+CONTACT.phone; $("#ownTel").href="tel:"+CONTACT.phone;
 const SALES_ID=salesRefFromLink();
-if(new URLSearchParams(location.search).get("dk")==="1"){ tab("up"); const kh=document.querySelector("[name=kind][value=khach]"); if(kh){kh.checked=true;kh.dispatchEvent(new Event("change"));} }
+if(new URLSearchParams(location.search).get("dk")==="1"){ location.replace("can-ho-grand-park.html"+(SALES_ID?"?s="+encodeURIComponent(SALES_ID):"")+"#lien-he"); }
 if(SALES_ID){ $("#salesWrap").firstChild.textContent="Sales đang làm việc với bạn: đã ghi nhận theo link sales gửi (có thể ghi thêm nếu cần)"; }
 const kindNow=()=>document.querySelector("[name=kind]:checked").value;
 document.querySelectorAll("[name=kind]").forEach(r=>r.addEventListener("change",()=>{ $("#salesWrap").hidden=kindNow()!=="khach"; $("#ownerBox").hidden=kindNow()!=="khach"; $("#salesBox").hidden=kindNow()!=="sales"; }));
@@ -174,7 +174,7 @@ $("#fUp").addEventListener("submit", async e=>{
   else { markLoginToday(); goIfApproved(); }
 });
 </script>
-<script type="module" src="lang.js?v=20261218t"></script>
-<script src="footer.js?v=20261218t" defer></script>
+<script type="module" src="lang.js?v=20261218u"></script>
+<script src="footer.js?v=20261218u" defer></script>
 </body>
 </html>

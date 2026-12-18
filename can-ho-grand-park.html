@@ -119,12 +119,27 @@ footer a{color:#fff}
 @media (max-width:760px){.bar{display:flex}.hd .in{height:56px;gap:12px}.logo small{display:none}.hd .call span{display:none}.hd .q9-lang{max-width:104px;font-size:12px}.hd .ln{display:none}.hero .in{padding-top:24px;padding-bottom:22px}.sub{display:none}
  .sbox{flex-wrap:wrap;padding:4px}.sbox label{flex:1 1 45%;border-right:0;border-bottom:1px solid var(--line);padding:8px 10px}.sbox .go{flex:1 1 100%;margin:6px 0 0;padding:12px;justify-content:center}
  .why div{border-right:0;border-bottom:1px solid var(--line)}.why div:last-child{border-bottom:0}.chip{padding:9px 10px;font-size:14px;white-space:nowrap}.sep{display:none}.filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.stats{gap:4px 16px;font-size:13px}.lhead .sort{width:100%}footer{padding-bottom:90px}}
+.lh{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.lf{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 22px}
+.lf h2{font-size:19px;margin:0 0 2px}.lf .h2s{margin:0 0 14px;font-size:13.5px}
+.lf form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.lf label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:#475467;font-weight:500}
+.lf label.w{grid-column:1/-1}
+.lf input,.lf select,.lf textarea{border:1px solid #d0d5dd;border-radius:6px;padding:9px 10px;font:400 14.5px var(--f);color:var(--text);background:#fff;width:100%}
+.lf input:focus,.lf select:focus,.lf textarea:focus{outline:none;border-color:var(--navy);box-shadow:0 0 0 3px rgba(22,50,92,.12)}
+.lf textarea{min-height:64px;resize:vertical}
+.lf .ck{flex-direction:row;align-items:flex-start;gap:8px;font-weight:400;color:var(--muted);grid-column:1/-1}.lf .ck input{width:auto;margin-top:3px}
+.lf button{grid-column:1/-1;background:var(--or);color:#fff;border:0;border-radius:6px;padding:12px;font:700 15px var(--f);cursor:pointer}
+.lf button:hover{background:var(--or2)}.lf button:disabled{opacity:.6}
+.lf .msg{grid-column:1/-1;font-size:13.5px;padding:9px 11px;border-radius:6px}.lf .msg.ok{background:#ecfdf3;color:#067647}.lf .msg.err{background:#fef3f2;color:#b42318}
+.lf.chu{border-top:3px solid var(--navy)}.lf.kh{border-top:3px solid var(--or)}
+@media (max-width:760px){.lh{grid-template-columns:1fr}.lf form{grid-template-columns:1fr}.lf{padding:16px}}
 </style>
 </head>
 <body>
 <header class="hd"><div class="in">
   <a class="logo" href="can-ho-grand-park.html"><img src="logo-mtg.svg" alt="Logo Minh Thuận Group" width="36" height="36"><span><b>Minh Thuận Group</b><small>Căn hộ Vinhomes Grand Park</small></span></a>
-  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a></nav>
+  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he">Ký gửi căn</a></nav>
   <span data-lang-host></span><a class="ln" href="login.html">Đăng nhập</a><a class="call" href="tel:0933114527"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>0933 114 527</span></a>
 </div></header>
 
@@ -151,9 +166,33 @@ footer a{color:#fff}
     <div class="grid" id="list"><div class="sk"></div><div class="sk"></div><div class="sk"></div><div class="sk"></div></div>
   </section>
 
-  <section>
-    <div class="band"><div><h2>Chưa thấy căn ưng ý?</h2><p>Gửi nhu cầu (loại căn, ngân sách, phân khu), Minh Thuận Group lọc căn phù hợp và gửi ảnh thật cho bạn.</p></div>
-      <div class="cta"><a class="btn zalo" href="https://zalo.me/0933114527" rel="nofollow">Gửi nhu cầu qua Zalo</a><a class="btn gold" href="tel:0933114527">Gọi 0933 114 527</a></div></div>
+  <section id="lien-he">
+    <div class="lh">
+      <div class="lf kh"><h2>Bạn cần thuê hoặc mua căn?</h2><p class="h2s">Để lại Zalo và nhu cầu, chúng tôi gửi ảnh thật các căn phù hợp trong ít phút. Không cần đăng ký.</p>
+        <form data-who="khach">
+          <label>Họ tên<input name="name" maxlength="80" autocomplete="name" placeholder="VD: Chị Lan"></label>
+          <label>SĐT Zalo *<input name="phone" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="09xx xxx xxx"></label>
+          <label>Nhu cầu<select name="deal"><option>Thuê</option><option>Mua</option></select></label>
+          <label>Loại căn<select name="type"><option value="">Chưa rõ</option><option>Studio</option><option>1PN</option><option>1PN+</option><option>2PN</option><option>2PN+</option><option>3PN</option></select></label>
+          <label>Phân khu mong muốn<input name="zone" maxlength="80" placeholder="VD: Rainbow, Origami"></label>
+          <label>Tài chính<input name="budget" maxlength="60" placeholder="VD: 8 triệu/tháng, 2,5 tỷ"></label>
+          <label class="w">Ghi chú<textarea name="note" maxlength="500" placeholder="Nội thất, thời gian dọn vào, số người ở…"></textarea></label>
+          <label class="ck"><input type="checkbox" required><span>Tôi đồng ý để Minh Thuận Group lưu tên, SĐT để liên hệ tư vấn (<a href="gioi-thieu.html#bao-mat" style="color:var(--navy)">chính sách bảo mật</a>).</span></label>
+          <button type="submit">Gửi nhu cầu</button><div class="msg" hidden></div>
+        </form></div>
+      <div class="lf chu"><h2>Bạn là chủ nhà, cần cho thuê hoặc bán?</h2><p class="h2s">Gửi thông tin căn, chúng tôi liên hệ qua Zalo để nhận ảnh và tìm khách cho bạn.</p>
+        <form data-who="chu">
+          <label>Họ tên<input name="name" maxlength="80" autocomplete="name"></label>
+          <label>SĐT Zalo *<input name="phone" required inputmode="tel" autocomplete="tel" maxlength="15" placeholder="09xx xxx xxx"></label>
+          <label>Bạn muốn<select name="deal"><option>Cho thuê</option><option>Bán</option></select></label>
+          <label>Mã căn / Toà<input name="code" maxlength="40" placeholder="VD: S1.03.12.05"></label>
+          <label>Loại căn<select name="type"><option value="">Chưa rõ</option><option>Studio</option><option>1PN</option><option>1PN+</option><option>2PN</option><option>2PN+</option><option>3PN</option></select></label>
+          <label>Giá mong muốn<input name="price" maxlength="60" placeholder="VD: 9 triệu/tháng, 3,2 tỷ"></label>
+          <label class="w">Ghi chú<textarea name="note" maxlength="500" placeholder="Nội thất, hướng, view, thời gian trống…"></textarea></label>
+          <label class="ck"><input type="checkbox" required><span>Tôi đồng ý để Minh Thuận Group lưu tên, SĐT để liên hệ (<a href="gioi-thieu.html#bao-mat" style="color:var(--navy)">chính sách bảo mật</a>).</span></label>
+          <button type="submit">Gửi thông tin căn</button><div class="msg" hidden></div>
+        </form></div>
+    </div>
   </section>
 
   <section>
@@ -183,7 +222,7 @@ footer a{color:#fff}
     <details><summary>Thuê căn hộ cần đặt cọc bao nhiêu?</summary><p>Thường đặt cọc 1 đến 2 tháng tiền nhà và trả trước theo thoả thuận với chủ nhà. Chúng tôi báo rõ từng căn trước khi bạn đi xem.</p></details>
     <details><summary>Mua căn hộ cần lưu ý gì?</summary><p>Nên xem pháp lý, tình trạng vay ngân hàng, dư nợ còn lại và các khoản thuế phí. Chúng tôi hỗ trợ kiểm tra và giải thích trước khi bạn đặt cọc.</p></details>
     <details><summary>Làm sao xem nhà thực tế?</summary><p>Gọi hoặc nhắn Zalo 0933 114 527, chọn căn bạn thích trong danh sách, chúng tôi hẹn giờ và dẫn bạn đi xem.</p></details>
-    <details><summary>Tôi là chủ nhà, muốn gửi căn cho thuê hoặc bán?</summary><p>Nhắn Zalo 0933 114 527 kèm ảnh và thông tin căn, hoặc đăng ký tài khoản Chủ nhà trên web để gửi căn.</p></details>
+    <details><summary>Tôi là chủ nhà, muốn gửi căn cho thuê hoặc bán?</summary><p>Điền khung "Bạn là chủ nhà" ngay trên trang này, hoặc nhắn Zalo 0933 114 527 kèm ảnh và thông tin căn.</p></details>
   </section>
   <p class="note">Minh Thuận Group là đơn vị môi giới độc lập, không phải trang chính thức của chủ đầu tư Vinhomes hay Vingroup. Giá và tình trạng căn có thể thay đổi, vui lòng liên hệ để kiểm tra căn còn trống.</p>
 </main>
@@ -193,7 +232,7 @@ footer a{color:#fff}
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218t";
+import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218u";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -246,6 +285,20 @@ function hero(){
 $("#sgo").addEventListener("click", () => { const sd = $("#sd").value, st = $("#st").value;
   document.querySelector(`#f [data-d="${sd}"]`)?.click(); document.querySelector(`#f [data-t="${st}"]`)?.click(); Z = $("#sz").value; render();
   document.querySelector("#ds").scrollIntoView({ behavior: "smooth" }); });
+const REFQ = new URLSearchParams(location.search).get("s") || "";
+document.querySelectorAll(".lf form").forEach(f => f.addEventListener("submit", async e => {
+  e.preventDefault(); const m = f.querySelector(".msg"), b = f.querySelector("button");
+  const p = Object.fromEntries(new FormData(f)); p.who = f.dataset.who; if (REFQ) p.ref = REFQ;
+  if (String(p.phone || "").replace(/\D/g, "").length < 9) { m.className = "msg err"; m.textContent = "Bạn nhập giúp SĐT Zalo đúng (9–11 số)."; m.hidden = false; return; }
+  b.disabled = true; m.hidden = true;
+  try {
+    const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
+    const { data, error } = await sb.rpc("public_lead", { p }); if (error) throw error;
+    if (!data?.ok) throw new Error(data?.err || "Chưa gửi được");
+    m.className = "msg ok"; m.textContent = p.who === "chu" ? "Đã nhận thông tin căn. Chúng tôi sẽ nhắn Zalo cho bạn sớm để nhận ảnh và tư vấn." : "Đã nhận nhu cầu. Chúng tôi sẽ nhắn Zalo gửi bạn các căn phù hợp sớm nhất."; f.reset();
+  } catch (err) { m.className = "msg err"; m.textContent = (err.message || "Chưa gửi được") + ". Bạn có thể nhắn Zalo 0933 114 527."; }
+  m.hidden = false; b.disabled = false;
+}));
 $("#sort").addEventListener("change", e => { SO = e.target.value; render(); });
 document.querySelectorAll(".nav [data-go]").forEach(a => a.addEventListener("click", () => document.querySelector(`#f [data-d="${a.dataset.go}"]`)?.click()));
 $("#f").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return;
@@ -260,6 +313,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261218t"></script>
+<script type="module" src="lang.js?v=20261218u"></script>
 </body>
 </html>

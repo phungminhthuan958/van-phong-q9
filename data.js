@@ -262,7 +262,7 @@ function parseRest(raw, b, rent, tower, zone, num){
 let SHARE_REF = "", HIDE_UNIT_CODE = false;
 export function setShareRef(id) { SHARE_REF = id || ""; }
 // Link giới thiệu chung của Sales/CTV: khách mở link sẽ vào thẳng trang Đăng ký, đăng ký xong tự gắn với người giới thiệu
-export const refLink = id => new URL("login.html", location.href.startsWith("http") ? location.href : "https://mtgroupq9.com/").href + "?s=" + encodeURIComponent(id) + "&dk=1";
+export const refLink = id => new URL("can-ho-grand-park.html", location.href.startsWith("http") ? location.href : "https://mtgroupq9.com/").href + "?s=" + encodeURIComponent(id) + "#lien-he";
 // Cộng tác viên không được xem mã căn: bài đăng chỉ ghi toà, link mở căn theo mã ẩn (id)
 export function setHideCode(v) { HIDE_UNIT_CODE = !!v; }
 export const refOf = u => u?.ref ? (String(u.ref).startsWith("MT") ? String(u.ref) : "MT" + u.ref) : "";   // 13/12: mã tin riêng mỗi căn (SQL 58)
@@ -806,7 +806,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261218t";
+export const APP_VER = "20261218u";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
