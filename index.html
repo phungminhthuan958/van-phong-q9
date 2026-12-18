@@ -339,8 +339,8 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218z";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218z";
+import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261219a";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261219a";
 const me = await requireApproved();
 // 18/12 anh bỏ tài khoản Khách/Chủ nhà: khách chỉ dùng trang ngoài (xem căn, để lại Zalo), web trong chỉ cho Admin/Sales/CTV
 if (["khach","chunha"].includes(me.kind) && me.role !== "admin" && !me.demo) { location.replace("can-ho-grand-park.html"); await new Promise(() => {}); }
@@ -1895,10 +1895,12 @@ let STAGE_VIS=true;try{new IntersectionObserver(es=>{STAGE_VIS=es[0].isIntersect
   updateAgents(reduce?0:dt,now/1000);
   controls.update();renderer.render(scene,camera)})();
 /* Bản nhẹ cho điện thoại (mặc định bật, nhớ lựa chọn của người xem) */
-function setLite(on){document.body.classList.toggle("lite",on);$("#liteBtn").textContent=on?"🏢 Xem 3D":"📋 Chỉ giỏ hàng";try{localStorage.setItem("q9Lite",on?"1":"0")}catch{}if(on)showTab("cart");else requestAnimationFrame(resize)}
-if(MOBILE){$("#liteBtn").hidden=false;let on=true;try{on=localStorage.getItem("q9Lite")!=="0"}catch{}setLite(on);
+// 18/12 anh duyệt: Admin/nhân viên trên điện thoại cũng có nút "Chỉ giỏ hàng" (3D nặng máy); mặc định vẫn 3D, nhớ lựa chọn
+const LITE_KEY=STAFF?"q9LiteS":"q9Lite";
+function setLite(on){document.body.classList.toggle("lite",on);$("#liteBtn").textContent=on?"🏢 Xem 3D":"📋 Chỉ giỏ hàng";try{localStorage.setItem(LITE_KEY,on?"1":"0")}catch{}if(on)showTab("cart");else{requestAnimationFrame(resize);if(STAFF)showTab("dept")}}
+if(MOBILE){$("#liteBtn").hidden=false;let on=!STAFF;try{const v=localStorage.getItem(LITE_KEY);if(v!=null)on=v==="1"}catch{}setLite(on);
   $("#liteBtn").addEventListener("click",()=>{setLite(!document.body.classList.contains("lite"));scrollTo({top:0})})}
-if(STAFF){$("#liteBtn").hidden=true;if(document.body.classList.contains("lite")){document.body.classList.remove("lite");requestAnimationFrame(resize)}showTab("dept")}
+if(STAFF){if(!MOBILE)$("#liteBtn").hidden=true;if(!document.body.classList.contains("lite"))showTab("dept")}
 else showTab("cart");   // khách, chủ nhà: vào thẳng giỏ căn
 if(me.kind==="khach"&&me.role!=="admin"&&sb)loadNeed().catch(()=>{});
 /* Mọi tài khoản (khách, chủ nhà, sales, CTV) đều xem được tab Phòng ban */
@@ -1907,6 +1909,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261218z"></script>
+<script type="module" src="lang.js?v=20261219a"></script>
 </body>
 </html>
