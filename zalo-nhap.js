@@ -283,7 +283,7 @@ async function onChat(c) {
   // Có người nhắc tới anh trong nhóm thì chỉ 🔔 báo anh.
   if (c.group) { await sb.from("zalo_chat").upsert({ ...base, escalate: true, why: "Nhóm có người nhắc tới anh: để anh trả lời" }); return { why: "Nhóm: để anh trả lời" }; }
   // Việc không phải của mình (tạm trú, VNeID, giấy tờ khách thuê, công an khu vực…) → bỏ qua, không trả lời, không báo
-  if (/t[ạa]m\s*tr[úu]|vneid|c[ưu]\s*tr[úu]|khai b[áa]o|c[ôo]ng an|gi[ấa]y t[ờo]|h[ộo] kh[ẩa]u|c[aă]n c[ưu][ớo]c|cccd/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Việc giấy tờ/tạm trú: không phải việc mình, bỏ qua" }); return { why: "Không phải việc mình" }; }
+  if (/t[ạa]m\s*tr[úu]|vneid|c[ưu]\s*tr[úu]|khai b[áa]o|c[ôo]ng an|h[ộo] kh[ẩa]u/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Việc giấy tờ/tạm trú: không phải việc mình, bỏ qua" }); return { why: "Không phải việc mình" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
   if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert(base); return { why: "Tin cuối là của mình" }; }
   // 18/12 8h44 anh dặn: hội thoại ANH đang tự nói chuyện thì trợ lý KHÔNG chen vào (trước đó trợ lý bịa "khách đang thuê", "chủ vẫn gửi bán")
