@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218y";
+import { sb } from "./supa.js?v=20261218z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -105,11 +105,28 @@ async function applyUnit(x, post, photoUrls, local) {
   if (deal === "ban" && (price < 0.5 || price > 40)) return { wait: `${code}: giá bán ${price} tỷ lạ, anh xem` };
   if (deal === "thue" && (price < 2 || price > 150)) return { wait: `${code}: giá thuê ${price} triệu lạ, anh xem` };
   if ((+x.chac || 0) < 0.7) return { wait: `${code}: trợ lý đọc chưa chắc (${Math.round((+x.chac || 0) * 100)}%)` };
-  // Căn đang có trên giỏ: giá thấp hơn thì cập nhật, có ảnh mới mà căn chưa có ảnh thì thêm ảnh
+  // Căn đang có trên giỏ.
+  // 18/12 (anh dặn "thiếu chỗ nào điền chỗ đó", Quản lý tổng báo S1.03.14.19 chủ tăng 2,55→2,58 không cập nhật):
+  //  - CÙNG NGƯỜI ĐĂNG (hoặc căn chưa ghi người đăng): tin mới là thông tin mới nhất → cập nhật giá cả tăng lẫn giảm, ghi đè nội thất, ảnh, khai thác (phí, pass, cọc…).
+  //  - NGƯỜI KHÁC đăng cùng căn: chỉ nhận giá thấp hơn, chỉ điền ô còn trống (giữ giá tốt nhất trên giỏ).
   if (ex && ["ok", "hold"].includes(ex.status)) {
     const patch = {}, said = [];
+    const { data: pv0 } = await sb.from("unit_private").select("poster_name,poster_phone").eq("unit_id", ex.id).maybeSingle();
+    const me0 = posterOf(x, post), nm = v => String(v || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+    const same = (!pv0?.poster_phone && !pv0?.poster_name) || (me0.pphone && nPhone(pv0?.poster_phone) === me0.pphone) || (!!me0.pname && nm(pv0?.poster_name) === nm(me0.pname));
     if (price < +ex.price) { patch.price = price; said.push(`giá ${ex.price} → ${price}`); }
+    else if (price > +ex.price && same) { patch.price = price; said.push(`chủ tăng giá ${ex.price} → ${price}`); }
     if (photoUrls.length && !(ex.photos || []).length) { patch.photos = photoUrls; said.push(`thêm ${photoUrls.length} ảnh`); }
+    else if (photoUrls.length >= 2 && same && (photoUrls.length > (ex.photos || []).length || /(ảnh|hình)\s*(mới|cập nhật)|(cập nhật|thay)\s*(ảnh|hình)/i.test(post.text || ""))) { patch.photos = photoUrls; said.push(`thay ${photoUrls.length} ảnh mới`); }
+    if (same) {
+      const fu = String(x.furnish || "").trim(); if (fu && ex.furnish && fu !== ex.furnish) { patch.furnish = fu; said.push("đổi nội thất"); }
+      const k = x.khai || {}, nk = Object.fromEntries(["phaply", "vay", "hientrang", "coc", "pass", "ghichu", "phi"].map(f => [f, String(k[f] || "").trim()]).filter(([, v]) => v));
+      if (ex.details && Object.keys(nk).length) {
+        const { vals } = khaiParse(ex.details, ex.deal); const ch = Object.keys(nk).filter(f => nk[f] !== (vals[f] || ""));
+        if (ch.length) { const d = khaiPub(ex.deal, { ...vals, ...nk }); if (d && d !== ex.details) { patch.details = d; said.push("cập nhật " + ch.map(f => ({ phaply:"pháp lý", vay:"vay", hientrang:"hiện trạng", coc:"cọc", pass:"pass", ghichu:"ghi chú", phi:"phí" }[f])).join(", ")); } }
+        if (/có\s*pass/i.test(nk.pass || "")) sb.rpc("set_unit_pass", { p_unit: ex.id, p_pass: "Có pass" }).then(() => {}, () => {});
+      }
+    }
     // 18/12 (anh dặn): căn trên giỏ còn THIẾU mục nào mà tin mới có → bổ sung (chỉ điền chỗ trống, không ghi đè)
     const add = { dir: dirOf(x.dir), view: String(x.view || "").trim() || null, furnish: String(x.furnish || "").trim() || null, floor: pc.floor || num(x.floor), area: num(x.area) };
     if (!ex.dir && add.dir) { patch.dir = add.dir; said.push("thêm hướng " + add.dir); }
@@ -166,10 +183,15 @@ async function handle(post) {
   if (text.length < 8 && !(post.photos || []).length) return fin("skip", "khac", "Tin ngắn");
   let ai;
   try {
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "parse", text, grp: post.grp, sender: post.sender,
-      images: (post.photos || []).slice(0, 12).map(d => ({ mime: "image/jpeg", data: b64(d) })) } });
-    if (error || data?.error) throw new Error(data?.error || error.message);
-    ai = data;
+    // 18/12: AI thỉnh thoảng trả JSON hỏng (PARSE_FAIL) hoặc quá tải → thử lại ngay tối đa 3 lần (cách 3s, 8s) trước khi để chờ
+    const body = { mode: "parse", text, grp: post.grp, sender: post.sender, images: (post.photos || []).slice(0, 12).map(d => ({ mime: "image/jpeg", data: b64(d) })) };
+    for (let i = 0; ; i++) {
+      const { data, error } = await sb.functions.invoke("ai-hoi", { body });
+      if (!error && !data?.error) { ai = data; break; }
+      const m = data?.error || error?.message || "lỗi";
+      if (i >= 2 || /NO_KEY|FORBIDDEN|401|403/.test(m)) throw new Error(m);
+      await new Promise(r => setTimeout(r, i ? 8000 : 3000));
+    }
   } catch (e) {   // Gemini hết lượt/quá tải: giữ ảnh lại, 10 phút sau web tự đọc lại (tối đa 4 lần)
     const ph = post.retry ? post.photoUrls || [] : await upPhotos((post.photos || []).slice(0, 20));
     return fin("err", null, "Trợ lý chưa đọc được: " + String(e.message || e).slice(0, 160), { photos: ph, result: { tries: (post.tries || 0) + 1 } });
@@ -201,9 +223,9 @@ const toData = u => fetch(u).then(r => r.blob()).then(b => new Promise(ok => { c
 async function retryErr() {
   if (busy || Q.length) return;
   const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.new,status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*),and(status.eq.wait,note.ilike.*thiếu diện tích*)").neq("grp", "diag")
-    .lt("updated_at", new Date(Date.now() - 12 * 60e3).toISOString()).order("id").limit(4);
+    .lt("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).order("id").limit(4);
   for (const r of data || []) {
-    const tries = +(r.result?.tries || 1); if (tries >= 4 || (r.status === "wait" && /thiếu loại/.test(r.note || ""))) continue;
+    const tries = +(r.result?.tries || 1); if (tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4) || (r.status === "wait" && /thiếu loại/.test(r.note || ""))) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
     Q.push({ ext: r.ext, grp: r.grp, sender: r.sender, text: r.body || "", at: r.at, photos, photoUrls: r.photos || [], retry: true, tries });
   }
