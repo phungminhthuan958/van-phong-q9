@@ -135,14 +135,25 @@ footer a{color:#fff}
 .lf.chu{border-top:3px solid var(--navy)}.lf.kh{border-top:3px solid var(--or)}
 @media (max-width:760px){.lh{grid-template-columns:1fr}.lf form{grid-template-columns:1fr}.lf{padding:16px}}
 .morebtn{font:500 15px var(--f);padding:11px 28px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}.morebtn:hover{background:var(--navy);color:#fff}
+.mnav{display:none}
+@media (max-width:900px){.mnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-top:1px solid var(--line)}.mnav::-webkit-scrollbar{display:none}.mnav a{flex:none;font-size:14px;font-weight:500;color:#344054;padding:10px 10px;white-space:nowrap}.mnav a[data-pop]{color:var(--navy);font-weight:600}}
+.hcta{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}.hcta button{font:500 14px var(--f);padding:9px 14px;border-radius:6px;border:1px solid rgba(255,255,255,.7);background:rgba(255,255,255,.12);color:#fff;cursor:pointer}.hcta button:hover{background:rgba(255,255,255,.25)}
+.totop{position:fixed;right:16px;bottom:24px;z-index:25;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--navy);box-shadow:0 2px 10px rgba(0,0,0,.18);display:grid;place-items:center;cursor:pointer}
+@media (max-width:760px){.totop{bottom:calc(76px + env(safe-area-inset-bottom))}.zlabel{display:none}}
+dialog.pop{border:0;border-radius:10px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+.totop[hidden]{display:none}dialog.pop .lf h2{padding-right:34px}
+dialog.pop::backdrop{background:rgba(16,24,40,.55)}
+dialog.pop .lf{border:0!important;box-shadow:none!important;margin:0}
+dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;height:36px;border:0;border-radius:50%;background:#f2f4f7;font-size:24px;line-height:1;cursor:pointer;z-index:2}
 </style>
 </head>
 <body>
 <header class="hd"><div class="in">
   <a class="logo" href="can-ho-grand-park.html"><img src="logo-mtg.svg" alt="Logo Minh Thuận Group" width="36" height="36"><span><b>Minh Thuận Group</b><small>Căn hộ Vinhomes Grand Park</small></span></a>
-  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he">Ký gửi căn</a></nav>
+  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a></nav>
   <span data-lang-host></span><a class="ln" href="login.html">Đăng nhập</a><a class="call" href="tel:0933114527"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>0933 114 527</span></a>
-</div></header>
+</div>
+<nav class="mnav" aria-label="Mục chính"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a><a href="login.html">Đăng nhập</a></nav></header>
 
 <div class="hero"><div class="bgimg" id="bg"></div><button class="zlabel" id="zl" hidden></button><div class="in">
   <h1>Căn hộ Vinhomes Grand Park cho thuê và mua bán</h1>
@@ -153,7 +164,10 @@ footer a{color:#fff}
     <label><span>Phân khu</span><select id="sz"><option value="">Tất cả phân khu</option></select></label>
     <button class="go" id="sgo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Tìm kiếm</button></div>
   <div class="stats" id="stats"></div>
+  <div class="hcta"><button type="button" data-pop="khach">Gửi nhu cầu thuê / mua</button><button type="button" data-pop="chu">Chủ nhà ký gửi căn</button></div>
 </div></div>
+<button class="totop" id="totop" type="button" aria-label="Lên đầu trang" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
+<dialog class="pop" id="pop"><button class="px" type="button" aria-label="Đóng">&times;</button><div id="popBody"></div></dialog>
 
 <main class="in">
   <section id="ds">
@@ -234,7 +248,7 @@ footer a{color:#fff}
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218x";
+import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218y";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -270,6 +284,16 @@ function render(){
 }
 let ROWS = [], SHOWN = 0;
 $("#moreBtn").addEventListener("click", () => more(24));
+// Nút lên đầu trang + khung điền nổi (anh dặn 18/12: bấm là hiện form, không phải kéo trang)
+{ const tt = $("#totop"); addEventListener("scroll", () => { tt.hidden = scrollY < 700; }, { passive: true }); tt.addEventListener("click", () => scrollTo({ top: 0, behavior: "smooth" })); }
+{ const dlg = $("#pop"), body = $("#popBody"); let moved = null, home = null;
+  const back = () => { if (moved) { home.parentNode.insertBefore(moved, home); home.remove(); moved = null; } };
+  document.addEventListener("click", e => { const t = e.target.closest("[data-pop]"); if (!t) return; e.preventDefault();
+    back(); moved = document.querySelector(t.dataset.pop === "chu" ? ".lf.chu" : ".lf.kh"); home = document.createComment("lf");
+    moved.parentNode.insertBefore(home, moved); body.appendChild(moved); dlg.showModal(); body.scrollTop = 0; });
+  dlg.querySelector(".px").addEventListener("click", () => dlg.close());
+  dlg.addEventListener("click", e => { if (e.target === dlg) dlg.close(); });
+  dlg.addEventListener("close", back); }
 function more(n){
   const part = ROWS.slice(SHOWN, SHOWN + n); SHOWN += part.length;
   $("#list").insertAdjacentHTML("beforeend", part.map(card).join(""));
@@ -313,7 +337,7 @@ document.querySelectorAll(".lf form").forEach(f => f.addEventListener("submit", 
   m.hidden = false; b.disabled = false;
 }));
 $("#sort").addEventListener("change", e => { SO = e.target.value; render(); });
-document.querySelectorAll(".nav [data-go]").forEach(a => a.addEventListener("click", () => document.querySelector(`#f [data-d="${a.dataset.go}"]`)?.click()));
+document.querySelectorAll(".nav [data-go], .mnav [data-go]").forEach(a => a.addEventListener("click", () => document.querySelector(`#f [data-d="${a.dataset.go}"]`)?.click()));
 $("#f").addEventListener("click", e => { const b = e.target.closest(".chip"); if (!b) return;
   Z = "";
   if ("d" in b.dataset) { D = b.dataset.d; document.querySelectorAll("#f [data-d]").forEach(x => x.classList.toggle("on", x === b)); }
@@ -326,6 +350,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261218x"></script>
+<script type="module" src="lang.js?v=20261218y"></script>
 </body>
 </html>
