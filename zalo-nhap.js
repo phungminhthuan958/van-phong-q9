@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218k";
+import { sb } from "./supa.js?v=20261218l";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218l";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -299,6 +299,8 @@ async function onChat(c) {
       if (lid) await sb.from("zalo_chat").update({ lead_id: lid }).eq("conv", conv); } catch {}
   }
   const items = unitItems(ai.ids, ai.mo_ta), ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  // 18/12 8h anh dặn: việc trợ lý không xử lý được (hẹn xem, trả giá, cọc, phí…) thì KHÔNG trả lời, để anh — chỉ báo 🔔
+  if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
   if (ai.lienquan && (reply || items.length) && !(+ai.tu_tin >= 0.8)) { await sb.from("zalo_chat").update({ escalate: true, why: "Trợ lý chưa chắc (" + Math.round((+ai.tu_tin || 0) * 100) + "%), để anh trả lời: " + String(ai.ly_do || ai.need || "").slice(0, 150) }).eq("conv", conv); return { why: "Chưa chắc, để anh" }; }
   if (!ai.lienquan || (!reply && !items.length)) return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" };
   HOUR.push(now);
