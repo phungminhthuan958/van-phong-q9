@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218h";
+import { sb } from "./supa.js?v=20261218i";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218i";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -253,6 +253,8 @@ async function onChat(c) {
   // ghi lịch sử (chống trùng theo mã tin)
   await sb.from("zalo_chat_log").upsert(msgs.map(m => ({ conv, at: m.at || new Date().toISOString(), dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), ext: String(m.id || "") || null })), { onConflict: "conv,ext", ignoreDuplicates: true });
   const base = { conv, name: c.name || row?.name || null, last_in: lastIn?.text?.slice(0, 500) || row?.last_in || null, last_in_at: lastIn?.at || row?.last_in_at || null, updated_at: new Date().toISOString() };
+  // 18/12: tên hội thoại kiểu nhóm làm việc ("Thuê S1.0304.13", "Nhóm…") → không bao giờ tự trả lời
+  if (/^(thuê|bán|nhóm|group|hđ|hợp đồng|bàn giao|cọc)\b/i.test(String(c.name || "").normalize("NFC").trim()) || /\b[A-Z]{1,2}\d{1,2}[.\d]{3,}/.test(c.name || "")) { await sb.from("zalo_chat").upsert({ ...base, status: "stop", why: "Nhóm/hội thoại làm việc: trợ lý không trả lời" }); return { why: "Nhóm, không trả lời" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
   if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert(base); return { why: "Tin cuối là của mình" }; }
   // giới hạn: 1 người tối đa 1 tin / 45 giây, cả máy tối đa 40 tin / giờ (Zalo dễ khoá nếu gửi dồn)

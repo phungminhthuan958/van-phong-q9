@@ -152,6 +152,14 @@
       .filter(c => c.name && !SKIPNAME.test(c.name));
   }
   const isOut = m => !!m.querySelector("[data-id^='div_Sent'], [data-id^='div_LastSent']") || /\bme\b/.test(m.closest(".chat-item")?.className || "");
+  // 1.2.4 (18/12 anh báo trợ lý trả lời trong nhóm "Thuê S1.0304.13"): nhóm KHÔNG có id group-item → nhận nhóm bằng dòng "N thành viên" ở đầu khung chat, hoặc tin có tên người gửi
+  function isGroupChat() {
+    if (curGroup() || document.querySelector(".conv-item.selected[id^='group-item-']")) return true;
+    const t = document.querySelector(".threadChat__title"); let h = t; for (let i = 0; i < 4 && h?.parentElement; i++) h = h.parentElement;
+    if (/\d+\s*(thành viên|members?)\b/i.test(h?.innerText || "")) return true;
+    if (document.querySelector("#chatViewContainer .message-sender-name, #chatViewContainer [class*='sender-name'], #chatViewContainer [class*='senderName']")) return true;
+    return false;
+  }
   function readChat() {
     return [...document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")].slice(-20).map(m => {
       const id = m.id.replace("bb_msg_id_", ""), ts = +id.split("_")[0];
@@ -255,7 +263,7 @@
     const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && vis(e) && key(e.innerText) === "dong"); close?.click(); inp.blur();
     await sleep(2000);
     const title = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
-    if (!title || curGroup() || document.querySelector(".conv-item.selected[id^='group-item-']")) return { err: "mở không đúng hội thoại (" + title.slice(0, 30) + ")", dbg };
+    if (!title || isGroupChat() || document.querySelector(".conv-item.selected[id^='group-item-']")) return { err: "mở không đúng hội thoại (" + title.slice(0, 30) + ")", dbg };
     if (nm && key(title) !== key(nm)) return { err: `mở ra "${title.slice(0, 30)}" khác kết quả tìm "${nm.slice(0, 30)}"`, dbg };
     return { title };
   }
@@ -288,7 +296,9 @@
       L.filter(c => /^Bạn\s*:/i.test(c.prev)).forEach(c => S.hs[c.id] = c.prev);
       if (!todo.length || !idle) return;
       const c = todo[0];
+      if ((S.grpConv || {})[c.id]) { S.hs[c.id] = c.prev; return; }
       if (!(await openConv(c))) { S.hs[c.id] = c.prev; return; }
+      if (isGroupChat()) { S.grpConv = { ...(S.grpConv || {}), [c.id]: 1 }; S.hs[c.id] = c.prev; save(); S.msg = "💬 Bỏ qua nhóm " + c.name; return; }   // KHÔNG BAO GIỜ trả lời trong nhóm
       const msgs = readChat(); S.hs[c.id] = c.prev; save();
       if (!msgs.length || msgs[msgs.length - 1].dir === "out") return;
       S.msg = "💬 Đang soạn trả lời " + c.name; paint();
@@ -297,7 +307,7 @@
       await sleep(r.wait || 8000);
       // kiểm lại: vẫn đúng người, không có tin mới chen, anh không đang gõ
       const now = readChat();
-      if (key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) !== key(c.name) || now[now.length - 1]?.id !== msgs[msgs.length - 1].id || Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) {
+      if (isGroupChat() || key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) !== key(c.name) || now[now.length - 1]?.id !== msgs[msgs.length - 1].id || Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) {
         S.hs[c.id] = "";   // lượt sau đọc lại
         S.msg = "💬 Hoãn trả lời " + c.name + " (có thay đổi)"; return;
       }
