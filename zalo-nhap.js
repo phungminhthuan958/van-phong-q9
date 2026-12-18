@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261219a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219a";
+import { sb } from "./supa.js?v=20261219b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -279,6 +279,11 @@ async function onChat(c) {
   // 18/12 8h anh dặn: việc trợ lý không xử lý được thì ĐỂ ANH. Người nhà MTG (nhân viên/sales của anh) → không tự trả lời
   if (!c.group && /\bMTG\b/i.test(String(c.name || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Người của MTG: để anh trả lời" }); return { why: "Người MTG, để anh" }; }
   if (!c.group && /^(thuê|bán|nhóm|group|hđ|hợp đồng|bàn giao|cọc)\b/i.test(String(c.name || "").normalize("NFC").trim())) { await sb.from("zalo_chat").upsert({ ...base, status: "stop", why: "Nhóm/hội thoại làm việc: trợ lý không trả lời" }); return { why: "Nhóm, không trả lời" }; }
+  // 18/12 13h anh dặn: trợ lý trả lời trong nhóm thuê (có cả chủ + khách) gọi chủ như khách, hứa "liên hệ chủ nhà" → NHÓM KHÔNG BAO GIỜ tự trả lời.
+  // Có người nhắc tới anh trong nhóm thì chỉ 🔔 báo anh.
+  if (c.group) { await sb.from("zalo_chat").upsert({ ...base, escalate: true, why: "Nhóm có người nhắc tới anh: để anh trả lời" }); return { why: "Nhóm: để anh trả lời" }; }
+  // Việc không phải của mình (tạm trú, VNeID, giấy tờ khách thuê, công an khu vực…) → bỏ qua, không trả lời, không báo
+  if (/t[ạa]m\s*tr[úu]|vneid|c[ưu]\s*tr[úu]|khai b[áa]o|c[ôo]ng an|gi[ấa]y t[ờo]|h[ộo] kh[ẩa]u|c[aă]n c[ưu][ớo]c|cccd/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Việc giấy tờ/tạm trú: không phải việc mình, bỏ qua" }); return { why: "Không phải việc mình" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
   if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert(base); return { why: "Tin cuối là của mình" }; }
   // 18/12 8h44 anh dặn: hội thoại ANH đang tự nói chuyện thì trợ lý KHÔNG chen vào (trước đó trợ lý bịa "khách đang thuê", "chủ vẫn gửi bán")
