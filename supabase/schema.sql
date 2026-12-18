@@ -3054,3 +3054,14 @@ create policy zalo_out_admin on public.zalo_out for all to authenticated using (
 revoke all on public.zalo_out from anon;
 grant select, insert, update, delete on public.zalo_out to authenticated;
 select 'ok 73' as ket_qua;
+
+-- 74. (18/12) public_hot_units: bỏ "order by deal" + limit 100 (cũ: 80 căn bán chiếm hết, căn thuê không hiện); xếp mới nhất trước, tối đa 400.
+create or replace function public.public_hot_units(p_limit int default 60) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
+             'furnish', u.furnish, 'price', u.price, 'deal', u.deal,
+             'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.hot and u.status = 'ok' and coalesce(u.pending, false) = false
+    order by u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 400)) t
+$$;

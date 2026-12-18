@@ -255,7 +255,7 @@ $("#f").addEventListener("click", e => { const b = e.target.closest(".chip"); if
   render(); });
 try {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  const { data, error } = await sb.rpc("public_hot_units", { p_limit: 80 });
+  const { data, error } = await sb.rpc("public_hot_units", { p_limit: 300 });
   if (error) throw error; ALL = data || [];
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
