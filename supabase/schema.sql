@@ -3099,11 +3099,11 @@ begin
   step := case when who = 'chu' then 'Nhắn Zalo khai thác căn chủ gửi từ web (mã căn, giá, nội thất, ảnh)' else 'Nhắn Zalo hỏi nhu cầu khách để lại trên web, gửi căn hợp (giá tốt trước)' end;
   if lid is null then
     insert into leads(phone, name, who, dept, source, need, status, next_step, due_at, created_by)
-    values (ph, left(nullif(trim(p->>'name'),''), 80), who, 'zalo', 'Web trang ngoài', left(concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget','')), 300), 'moi', step, now(), null)
+    values (ph, left(nullif(trim(p->>'name'),''), 80), who, 'zalo', 'Web trang ngoài', left(case when who = 'chu' then concat_ws(' · ', 'Chủ ' || coalesce(nullif(p->>'deal',''),'gửi căn'), nullif(p->>'code',''), nullif(p->>'type',''), nullif(p->>'price',''), nullif(p->>'note','')) else concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget',''), nullif(p->>'note','')) end, 300), 'moi', step, now(), null)
     returning id into lid;
   else
     update leads set name = coalesce(name, left(nullif(trim(p->>'name'),''), 80)), next_step = step, due_at = now(),
-      need = coalesce(nullif(left(concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget','')), 300), ''), need),
+      need = coalesce(nullif(left(case when who = 'chu' then concat_ws(' · ', 'Chủ ' || coalesce(nullif(p->>'deal',''),'gửi căn'), nullif(p->>'code',''), nullif(p->>'type',''), nullif(p->>'price',''), nullif(p->>'note','')) else concat_ws(' · ', nullif(p->>'deal',''), nullif(p->>'type',''), nullif(p->>'zone',''), nullif(p->>'budget',''), nullif(p->>'note','')) end, 300), ''), need),
       status = case when status in ('khong_nhu_cau','da_chot') then 'moi' else status end where id = lid;
   end if;
   insert into lead_msgs(lead_id, dir, channel, body, by) values (lid, 'in', 'web', body, null);
