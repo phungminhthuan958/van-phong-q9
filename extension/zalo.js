@@ -173,7 +173,8 @@
     c.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false);
     // 1.2.0: dán cả đoạn (giữ xuống dòng — Zalo bỏ xuống dòng khi gõ insertLineBreak); không ăn thì gõ từng dòng như cũ
     try { const dt = new DataTransfer(); dt.setData("text/plain", text); c.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); } catch {}
-    await sleep(400);
+    // 1.2.2: Zalo nhận dán hơi chậm → chờ tới 2,5s mới gõ tay (1.2.1 gõ tay luôn nên tin bị lặp 2 lần)
+    for (let i = 0; i < 10 && !(c.innerText || "").trim(); i++) await sleep(250);
     if (!(c.innerText || "").trim()) {
       const L = text.split("\n");
       for (let i = 0; i < L.length; i++) {
@@ -183,6 +184,11 @@
       }
     }
     await sleep(900);
+    { const k = t => String(t || "").replace(/\s+/g, ""), have = k(composer()?.innerText), want = k(text);
+      if (want && have.length > want.length * 1.4 && have.indexOf(want) !== have.lastIndexOf(want)) {   // lỡ dán + gõ cả 2 → xoá, dán lại 1 lần
+        const cc = composer(); cc.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); await sleep(200);
+        const L = text.split("\n"); for (let i = 0; i < L.length; i++) { if (i) document.execCommand("insertLineBreak", false); if (L[i]) document.execCommand("insertText", false, L[i]); }
+        await sleep(500); } }
     const before = document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length;
     const b = sendBtn();
     if (b) clickEl(b); else ["keydown", "keypress", "keyup"].forEach(t => c.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));

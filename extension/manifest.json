@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Q9 Trợ lý Zalo",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "description": "Trợ lý web Q9: đọc tin 3 nhóm Zalo An Tín Gia để tự nhập hàng, và trực tin riêng 24/24 (trả lời tin về căn hộ).",
   "permissions": ["storage", "tabs", "idle"],
   "host_permissions": ["https://chat.zalo.me/*", "https://mtgroupq9.com/*"],

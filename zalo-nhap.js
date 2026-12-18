@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261218g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218g";
+import { sb } from "./supa.js?v=20261218h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261218h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -234,11 +234,14 @@ async function unitsForAI() {
 }
 // 18/12 (anh dặn): gửi khách TỪNG CĂN + ẢNH, rồi 1 câu hỏi khơi gợi nhu cầu
 let PHOTOS = {};
-function unitItems(ids) {
-  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(Boolean).map(u => ({
-    text: [`🏢 ${u.phan_khu} · Căn ${u.ma}${u.mt ? " (" + u.mt + ")" : ""}`, `${u.loai_gd} · ${u.loai} · ${u.dt}${u.huong ? " · BC " + u.huong : ""}${u.view ? " · View " + u.view : ""}`,
-      u.noi_that && `🛋️ ${u.noi_that}`, `💰 ${u.gia}${u.gia_tot ? " (Giá tốt)" : ""}`, `🔗 Xem thêm ảnh: ${u.link}`].filter(Boolean).join("\n"),
-    photos: PHOTOS[u.id] || [] }));
+// 18/12 7h anh dặn: tin gửi căn đừng như AI → mỗi căn 1–2 câu theo giọng anh (AI viết "mo_ta"), mở đầu ☘️, link ngắn
+function unitItems(ids, mota) {
+  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(Boolean).map(u => {
+    let t = String(mota?.[u.id] || "").replace(/https?:\/\/\S+/g, "").trim();
+    if (t.length < 25) t = `${u.ma} ${u.phan_khu}, ${u.loai} ${u.dt}${u.huong ? ", BC " + u.huong : ""}${u.view ? ", view " + u.view.toLowerCase() : ""}${u.noi_that ? ", " + u.noi_that.toLowerCase() : ""}, giá ${u.gia}${u.gia_tot ? " đang là giá tốt" : ""} nha`;
+    t = "☘️ " + t.replace(/^[\s☘️🍀]+/u, "");
+    return { text: t + "\n👉 Ảnh + thông tin căn: https://mtgroupq9.com/can.html?id=" + u.id, photos: PHOTOS[u.id] || [] };
+  });
 }
 async function onChat(c) {
   ZCHAT.n++;
@@ -290,7 +293,7 @@ async function onChat(c) {
       call_me: !!ai.escalate, msgs: msgs.slice(-6).map(m => ({ dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), at: m.at, ext: "z:" + (m.id || "") })) } });
       if (lid) await sb.from("zalo_chat").update({ lead_id: lid }).eq("conv", conv); } catch {}
   }
-  const items = unitItems(ai.ids), ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  const items = unitItems(ai.ids, ai.mo_ta), ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   if (!ai.lienquan || (!reply && !items.length)) return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" };
   HOUR.push(now);
   return { send: reply, items, ask: ask2, wait: 6000 + Math.round(Math.random() * 14000) };
@@ -383,7 +386,7 @@ async function onOut() {
   } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }
   const text = String(ai.send || "").trim().slice(0, 1800);
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
-  const items = it.kind === "cham" ? unitItems(ai.ids).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  const items = it.kind === "cham" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask2].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", it.id);
   return { id: it.id, phone: it.phone, name: it.name, text, items, ask: ask2, kind: it.kind };
 }
