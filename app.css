@@ -66,7 +66,8 @@ details.dd[open]>summary{border-color:var(--brass)}
 :root{
   --ink:#f4f4f5; --panel:#ffffff; --line:#e6e6e9; --text:#1b1b1f; --muted:#6b6b76; --brass:#e0461f;
   --navy:#e03c31; --navy2:#c42e24; --ok:#16935f; --hold:#c98a0b; --sold:#c4473a;
-  --display:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Lexend","Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
   color-scheme:light;
 }
 body{background:var(--ink)}
@@ -84,3 +85,15 @@ input:focus,select:focus,textarea:focus{border-color:var(--navy2);box-shadow:0 0
 .dd-menu{background:#fff;box-shadow:0 12px 32px rgba(15,35,65,.16)}
 .panel,.dcard{box-shadow:0 1px 2px rgba(15,35,65,.05),0 4px 14px rgba(15,35,65,.05)}
 .toast{background:var(--navy);color:#fff}
+
+/* 18/12 anh duyệt đề xuất: phông Lexend cho tiêu đề + giá, Be Vietnam Pro cho nội dung; 3 cỡ chữ rõ (tiêu đề / giá / nội dung) */
+h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:-.005em}
+.price,.mp,.u-price,.pr{font-family:var(--display)!important;font-weight:700!important;color:var(--navy)!important;letter-spacing:-.01em}
+.price small,.mp small,.u-price small{font-family:var(--body);font-weight:500!important;color:var(--muted)!important;letter-spacing:0}
+.btn{border-radius:9px}
+.btn.primary{font-weight:600}
+.st{border-radius:6px;font-weight:600;border:none;padding:3px 8px;background:rgba(0,0,0,.05)}
+.st.ok,.st.approved{background:#e7f6ef;color:#11734a}
+.st.hold,.st.pending{background:#fdf3dc;color:#8a5d00}
+.st.sold,.st.rented,.st.blocked{background:#fdeceb;color:#a3352a}
+#units td.actc .btn{white-space:nowrap}

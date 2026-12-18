@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261218n">
+<link rel="stylesheet" href="app.css?v=20261218o">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -282,6 +282,25 @@ dialog.view::backdrop{background:rgba(0,0,0,.6)}
 .wkb{height:90px;display:flex;align-items:flex-end;justify-content:center;gap:2px;border-bottom:1px solid var(--line,#ddd)}.wkb i,i.lg{display:inline-block;width:9px;background:#2f8f5b;border-radius:3px 3px 0 0;min-height:2px}.wkb i.l,i.lg.l{background:#c9932b}i.lg{height:9px;border-radius:2px;margin:0 2px 0 6px}
 .kpi small{display:block;font-size:11px}
 .wktop{list-style:none;margin:0;padding:0;display:grid;gap:6px}.wktop li{border:1px solid var(--line);border-radius:10px;padding:8px 12px;background:var(--panel)}.wktop small{color:var(--muted,#999)}
+
+/* 18/12 anh duyệt đề xuất: giỏ hàng quản lý KIỂU B (thẻ ngang gọn như Chợ Tốt) + bảng máy tính rõ chữ */
+#units .mhot{position:absolute;left:5px;top:5px;z-index:2;background:var(--navy);color:#fff;font-style:normal;font-size:9.5px;font-weight:700;letter-spacing:.03em;padding:2px 6px;border-radius:5px}
+#units td.price.dk{font-family:var(--display);font-size:15.5px}
+#units .uc b{font-family:var(--display);font-weight:600;font-size:14.5px}
+.tablewrap{background:#fff;border-radius:14px;box-shadow:0 1px 3px rgba(20,20,30,.06)}
+thead th{font-size:11.5px;letter-spacing:.05em;color:var(--muted);font-weight:600;background:#fafafb}
+@media (max-width:760px){
+  .tablewrap{background:none;box-shadow:none}
+  #units tr[data-id]{background:#fff;border:none;border-radius:14px;box-shadow:0 1px 3px rgba(20,20,30,.07);grid-template-columns:34% minmax(0,1fr)}
+  #units .mpic img,#units .mpic .none{border-radius:10px}
+  #units .mpic .none{background:linear-gradient(160deg,#eef0f3,#e3e6ea);border:none}
+  #units tr[data-id]>td.minfo{gap:1px}
+  #units .minfo .mt{font-weight:600;font-size:13px;color:var(--text)}
+  #units .minfo .mp{font-size:18px;line-height:1.25}
+  #units .mspec{display:flex;flex-wrap:wrap;gap:2px 10px;font-size:12.5px;color:#3b3b44}
+  #units .mspec span{white-space:nowrap}
+  #units tr[data-id]>td.ucode .uc b{font-size:14px}
+}
 </style>
 </head>
 <body>
@@ -547,9 +566,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218n";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261218o";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218n";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261218o";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -746,7 +765,7 @@ const go = k => {
     if (k === "act") loadActivity();
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
-    if (k === "vault") import("./vault.js?v=20261218n").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "vault") import("./vault.js?v=20261218o").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : ($("#zinF").value === "chat" || $("#zinF").value === "out" ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -887,7 +906,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218n").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261218o").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
@@ -1126,9 +1145,9 @@ function renderUnits(){
     $("#seed")?.addEventListener("click", seed); return;
   }
   $("#units").innerHTML = rows.map(u=>`<tr data-id="${esc(u.id)}">
-    <td class="mpic">${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
+    <td class="mpic">${(u.hot||u.tier==="tot")&&!isDone(u.status)?`<i class="mhot">★ GIÁ TỐT</i>`:""}${u.photos?.length?`<img src="${esc(u.photos[0])}" alt="Ảnh căn ${esc(shownCode(u))}" loading="lazy">${u.photos.length>1?`<span>📷 ${u.photos.length}</span>`:""}`:`<div class="none">Chưa có ảnh</div>`}</td>
     <td class="ucode">${refOf(u)?`<span class="refc" title="Mã tin của căn">${refOf(u)}</span>`:""}${u.photos?.length?`<img class="thumb" src="${esc(u.photos[0])}" alt="" loading="lazy" decoding="async" width="56" height="56">`:`<span class="thumb nophoto">🏠</span>`}<div class="uc"><b>${esc(shownCode(u))}</b><div class="dloc muted">${esc(zoneOf(u.zone).name)} · ${esc(u.tower)}${u.floor!=null?` · Tầng ${u.floor}`:""}</div><div class="tags">${u.deal==="thue"?`<span class="st hold">Cho thuê</span>`:""}${u.has_pass?`<span class="st ok" title="Có pass, dễ dẫn khách xem nhà">🔑 Pass</span>`:""}${u.pending?`<span class="st hold" title="Căn Sales/CTV mới đăng, chờ Admin duyệt mới hiện cho người khác">⏳ Chờ duyệt</span>`:""}${DEALP.has(u.id)?`<span class="st hold" title="Đã có người báo chốt, chờ Admin xác nhận">🤝 Báo chốt</span>`:""}${missChip(u)}</div></div></td>
-    <td class="minfo"><div class="muted">${esc(zoneOf(u.zone).name)} · Toà ${esc(u.tower)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div><b>${esc(u.type)}</b> · <b>${u.area}</b> m²${u.floor!=null?` · Tầng <b>${u.floor}</b>`:""}</div>${u.dir||u.view?`<div class="muted">${u.dir?`BC <b>${esc(u.dir)}</b>`:""}${u.dir&&u.view?" · ":""}${u.view?`View <b>${esc(u.view)}</b>`:""}</div>`:""}<div class="muted">🛋 ${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div></td>
+    <td class="minfo"><div class="mt">${esc(u.type)} · ${esc(zoneOf(u.zone).name)}</div><div class="mp">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div><div class="mspec"><span>📐 ${u.area} m²</span>${u.dir?`<span>🧭 ${esc(u.dir)}</span>`:""}${u.floor!=null?`<span>🏢 T${u.floor}</span>`:""}</div><div class="muted">${u.view?`View ${esc(u.view)} · `:""}${esc(u.furnish||FURN[furnLevel(u.furnish)])}</div></td>
     <td class="dk"><b>${esc(u.type)}</b> · ${u.area} m²<div class="muted" style="font-size:12px">${esc(u.dir||"-")} · ${esc(u.view||"-")}</div></td>
     <td class="price dk">${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small class="muted" style="font-weight:400">≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}<div class="muted" style="font-size:12px;font-weight:400">${u.tier?esc(TIERS[u.tier]||"")+" · ":""}${esc(FURN[furnLevel(u.furnish)])}</div></td>
     ${isAdmin?`<td class="src">${srcCell(u)}</td>`:""}
