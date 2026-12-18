@@ -7,7 +7,7 @@
 <meta name="description" content="Văn phòng 3D và giỏ hàng căn hộ Grand Park Q9 của Minh Thuận Group (môi giới độc lập, không phải trang chính thức của chủ đầu tư).">
 <!-- XÁC MINH GOOGLE SEARCH CONSOLE: dán thẻ meta google-site-verification ngay dưới dòng này -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
 <style>
 [hidden]{display:none!important}
 html,body{margin:0}
@@ -26,7 +26,7 @@ html,body{margin:0}
   color-scheme:dark;
 }
 /* 18/12 anh dặn: giao diện chuyên nghiệp — nền TRẮNG, đỏ cam chủ đạo (anh chọn) (3D giữ nguyên). Muốn quay lại tối: xoá khối này. */
-:root{--ink:#f5f6f7;--panel:#ffffff;--line:#e5e7eb;--text:#1f2328;--muted:#6b7280;--brass:#e8692c;--navy:#16325c;--navy2:#0f2444;--ok:#16935f;--hold:#c98a0b;--sold:#c4473a;--display:"Lexend","Be Vietnam Pro",system-ui,sans-serif;color-scheme:light}
+:root{--ink:#f5f6f7;--panel:#ffffff;--line:#e5e7eb;--text:#1f2328;--muted:#6b7280;--brass:#e8692c;--navy:#16325c;--navy2:#0f2444;--ok:#16935f;--hold:#c98a0b;--sold:#c4473a;--display:"Roboto",system-ui,Arial,sans-serif;--body:"Roboto",system-ui,Arial,sans-serif;color-scheme:light}
 html,body{height:100%}
 body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:14px;overflow:hidden;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
 .app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
@@ -263,7 +263,8 @@ html{-webkit-text-size-adjust:100%;text-size-adjust:100%;touch-action:manipulati
 .u-zone{font-size:12px!important}
 .u-info .u-price{font-size:20px!important;margin:3px 0 2px!important}
 .u-spec{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;color:#3b3b44;margin:1px 0 2px}
-.u-spec span{white-space:nowrap}
+.u-spec span{white-space:nowrap}.u-spec span+span:before{content:"·";margin-right:8px;color:#9aa3af}
+.unit{border-radius:8px}.u-hot{border-radius:4px}.u-ref{border-radius:4px}
 .u-line{font-size:12.5px!important}
 .u-why{padding:0 13px}
 .u-act{padding:9px 13px 11px;border-top:1px solid var(--line);margin-top:8px}
@@ -336,8 +337,8 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218q";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218q";
+import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218r";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218r";
 const me = await requireApproved();
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
@@ -582,9 +583,9 @@ const escA=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;
 // Thẻ căn: ảnh 1 bên, thông tin 1 bên (anh dặn 3/12 10h10: dễ xem, dễ nhận diện)
 function photoSide(u){
   const p=(u.photos||[]).filter(Boolean);
-  const hot=(u.hot||u.tier==="tot")&&!isDone(u.status)?`<span class="u-hot">★ GIÁ TỐT</span>`:"";
+  const hot=(u.hot||u.tier==="tot")&&!isDone(u.status)?`<span class="u-hot">GIÁ TỐT</span>`:"";
   if(!p.length) return `<div class="u-pic none">${hot}Chưa có ảnh</div>`;
-  return `<div class="u-pic" data-photos="${escA(u.code)}">${hot}<img src="${escA(p[0])}" alt="Ảnh căn ${escA(shownCode(u))}" loading="lazy" decoding="async">${p.length>1?`<span class="more">📷 ${p.length}</span>`:""}</div>`;
+  return `<div class="u-pic" data-photos="${escA(u.code)}">${hot}<img src="${escA(p[0])}" alt="Ảnh căn ${escA(shownCode(u))}" loading="lazy" decoding="async">${p.length>1?`<span class="more">${p.length} ảnh</span>`:""}</div>`;
 }
 function photosHtml(u){
   const p=u.photos||[]; if(!p.length) return "";
@@ -624,14 +625,14 @@ function cardHtml(u,sg){return `
       <div class="u-body">${photoSide(u)}<div class="u-info">
         <div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div>
         <div class="u-price">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div>
-        <div class="u-spec"><span>🛏 ${u.type}</span><span>📐 ${u.area} m²</span>${u.dir?`<span>🧭 ${u.dir}</span>`:""}${u.floor!=null?`<span>🏢 Tầng ${u.floor}</span>`:""}</div>
-        ${u.view||u.furnish?`<div class="u-line">${u.view?`View <b>${escA(u.view)}</b>`:""}${u.view&&u.furnish?" · ":""}${u.furnish?`🛋 ${escA(u.furnish)}`:""}</div>`:""}
+        <div class="u-spec"><span>${u.type}</span><span>${u.area} m²</span>${u.dir?`<span>Hướng ${u.dir}</span>`:""}${u.floor!=null?`<span>Tầng ${u.floor}</span>`:""}</div>
+        ${u.view||u.furnish?`<div class="u-line">${u.view?`View <b>${escA(u.view)}</b>`:""}${u.view&&u.furnish?" · ":""}${u.furnish?escA(u.furnish):""}</div>`:""}
         ${detailsHtml(u,escA,STAFF)}
       </div></div>
       ${sg?`<div class="u-why">${sg.why.map(w=>`<span>✓ ${escA(w)}</span>`).join("")}${sg.miss.map(w=>`<span class="m">△ ${escA(w)}</span>`).join("")}</div>`:""}
       <div class="u-act">
         <span class="st ${u.status}">${stOf(u.status,u.deal)}</span>${u.has_pass?`<span class="st ok" title="Có pass, xem nhà dễ dàng">🔑 Có pass</span>`:""}<span class="sp"></span>
-        ${isDone(u.status)?"":`<details class="dd"><summary class="btn zalo">💬 Liên hệ</summary><div class="dd-menu">
+        ${isDone(u.status)?"":`<details class="dd"><summary class="btn zalo">Liên hệ</summary><div class="dd-menu">
           <a href="https://zalo.me/${VIEW_CONTACT.phone}" target="_blank" rel="noopener" data-copy="${u.code}"><i>💬</i>Nhắn Zalo ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
           <a href="${VIEW_CONTACT.facebook}" target="_blank" rel="noopener" data-copy="${u.code}"><i>✉️</i>Nhắn Messenger</a>
           <a href="tel:${VIEW_CONTACT.phone}"><i>📞</i>Gọi ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone}</a>
@@ -1902,6 +1903,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261218q"></script>
+<script type="module" src="lang.js?v=20261218r"></script>
 </body>
 </html>

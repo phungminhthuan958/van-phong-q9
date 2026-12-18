@@ -66,8 +66,8 @@ details.dd[open]>summary{border-color:var(--brass)}
 :root{
   --ink:#f5f6f7; --panel:#ffffff; --line:#e5e7eb; --text:#1f2328; --muted:#6b7280; --brass:#e8692c;
   --navy:#16325c; --navy2:#0f2444; --ok:#16935f; --hold:#c98a0b; --sold:#c4473a;
-  --display:"Lexend","Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
-  --body:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --display:"Roboto",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  --body:"Roboto",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
   color-scheme:light;
 }
 body{background:var(--ink)}
@@ -97,3 +97,11 @@ h1,h2,h3{font-family:var(--display);font-weight:600;letter-spacing:-.005em}
 .st.hold,.st.pending{background:#fdf3dc;color:#8a5d00}
 .st.sold,.st.rented,.st.blocked{background:#fdeceb;color:#a3352a}
 #units td.actc .btn{white-space:nowrap}
+
+/* 18/12 11h48 anh chê "giống AI": phông Roboto như các sàn BĐS, bo góc nhỏ, bớt viên tròn */
+body{font-size:14px;letter-spacing:0}
+h1,h2,h3{font-weight:700;letter-spacing:0}
+.price,.mp,.u-price,.pr{letter-spacing:0}
+.btn{border-radius:6px}
+input,select,textarea{border-radius:6px}
+.st{border-radius:4px}
