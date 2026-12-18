@@ -141,8 +141,8 @@ footer a{color:#fff}
 
 <main class="in">
   <section id="ds">
-    <div class="lhead"><div><h2>Căn hộ giá tốt đang có</h2><p class="h2s" id="dsSub" style="margin:0">Bấm vào căn để xem ảnh và thông tin chi tiết.</p></div>
-      <select class="sort" id="sort" aria-label="Sắp xếp"><option value="">Có ảnh trước</option><option value="p">Giá thấp đến cao</option><option value="-p">Giá cao đến thấp</option><option value="a">Diện tích nhỏ đến lớn</option></select></div>
+    <div class="lhead"><div><h2>Căn hộ đang có</h2><p class="h2s" id="dsSub" style="margin:0">Căn giá tốt xếp trước. Bấm vào căn để xem ảnh và thông tin chi tiết.</p></div>
+      <select class="sort" id="sort" aria-label="Sắp xếp"><option value="">Giá tốt trước</option><option value="p">Giá thấp đến cao</option><option value="-p">Giá cao đến thấp</option><option value="a">Diện tích nhỏ đến lớn</option></select></div>
     <div class="filters" id="f">
       <button class="chip on" data-d="">Tất cả</button><button class="chip" data-d="thue">Cho thuê</button><button class="chip" data-d="ban">Mua bán</button>
       <span class="sep"></span>
@@ -193,7 +193,7 @@ footer a{color:#fff}
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218s";
+import { zoneOf, FURN, furnLevel } from "./data.js?v=20261218t";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -213,21 +213,21 @@ function card(u){
   return `<a class="card" href="can.html?id=${esc(u.id)}">
     <div class="ph">${u.photo ? `<img src="${esc(u.photo)}" alt="${esc(alt)}" loading="lazy">`
       : `<div class="noimg" style="background:linear-gradient(135deg,${c},#16325c)"><div>${esc(u.type || "Căn hộ")}<small>${esc(zn)}</small></div></div>`}
-      <span class="badge">${thue ? "Cho thuê" : "Mua bán"}</span><span class="hotb">Giá tốt</span>${np > 1 ? `<span class="np">${np} ảnh</span>` : ""}</div>
+      <span class="badge">${thue ? "Cho thuê" : "Mua bán"}</span>${u.hot ? `<span class="hotb">Giá tốt</span>` : ""}${np > 1 ? `<span class="np">${np} ảnh</span>` : ""}</div>
     <div class="cb"><h3>${thue ? "Cho thuê" : "Bán"} căn ${esc(u.type || "hộ")} ${esc(zn)}${u.view ? `, view ${esc(String(u.view).toLowerCase())}` : ""}${u.furnish ? `, ${esc(FURN[furnLevel(u.furnish)].toLowerCase())}` : ""}</h3>
       <div class="pl"><span class="price">${pr}</span>${u.area ? `<i>·</i>${esc(num(u.area))} m²` : ""}${ppm}</div>
       <div class="zn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(zn)}, Toà ${esc(u.tower || "")}${u.dir ? ` · Hướng ${esc(u.dir)}` : ""}</div>
       <div class="cf"><span>${u.ref ? "Mã tin " + esc(u.ref) : "Vinhomes Grand Park"}</span><b>Xem chi tiết</b></div></div></a>`;
 }
 function render(){
-  const rows = ALL.filter(u => (!D || u.deal === D) && (!Z || u.zone === Z) && typeOk(u)).sort((a, b) => SO === "p" ? a.price - b.price : SO === "-p" ? b.price - a.price : SO === "a" ? a.area - b.area : !!b.photo - !!a.photo);
-  $("#dsSub").textContent = Z ? `Đang xem phân khu ${zoneOf(Z).name}. Bấm "Tất cả" để xem mọi phân khu.` : "Bấm vào căn để xem ảnh và thông tin chi tiết.";
+  const rows = ALL.filter(u => (!D || u.deal === D) && (!Z || u.zone === Z) && typeOk(u)).sort((a, b) => SO === "p" ? a.price - b.price : SO === "-p" ? b.price - a.price : SO === "a" ? a.area - b.area : (!!b.hot - !!a.hot) || (!!b.photo - !!a.photo));
+  $("#dsSub").textContent = Z ? `Đang xem phân khu ${zoneOf(Z).name}. Bấm "Tất cả" để xem mọi phân khu.` : `${rows.length} căn · căn giá tốt xếp trước. Bấm vào căn để xem ảnh và chi tiết.`;
   $("#list").innerHTML = rows.length ? rows.map(card).join("") : `<div class="empty">Hiện chưa có căn ở mục này. Nhắn Zalo 0933 114 527 để được gửi căn phù hợp.</div>`;
 }
 function hero(){
   const t = ALL.filter(u => u.deal === "thue" && u.price), b = ALL.filter(u => u.deal === "ban" && u.price);
   const min = a => Math.min(...a.map(u => +u.price));
-  $("#stats").innerHTML = [`<span class="stat"><b>${ALL.length}</b> căn giá tốt</span>`,
+  $("#stats").innerHTML = [`<span class="stat"><b>${ALL.length}</b> căn đang có</span>`, `<span class="stat"><b>${ALL.filter(u => u.hot).length}</b> căn giá tốt</span>`,
     t.length ? `<span class="stat">Thuê từ <b>${num(min(t))} triệu/tháng</b></span>` : "",
     b.length ? `<span class="stat">Mua từ <b>${ty(min(b))} tỷ</b></span>` : ""].join("");
   const zsel = $("#sz"); [...new Set(ALL.map(u => u.zone))].forEach(id => zsel.insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(zoneOf(id).name)}</option>`));
@@ -255,11 +255,11 @@ $("#f").addEventListener("click", e => { const b = e.target.closest(".chip"); if
   render(); });
 try {
   const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { auth: { persistSession: false } });
-  const { data, error } = await sb.rpc("public_hot_units", { p_limit: 300 });
+  const { data, error } = await sb.rpc("public_units", { p_limit: 600 });
   if (error) throw error; ALL = data || [];
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261218s"></script>
+<script type="module" src="lang.js?v=20261218t"></script>
 </body>
 </html>

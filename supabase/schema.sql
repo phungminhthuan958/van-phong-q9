@@ -3065,3 +3065,15 @@ language sql stable security definer set search_path = public as $$
     from units u where u.hot and u.status = 'ok' and coalesce(u.pending, false) = false
     order by u.created_at desc limit least(greatest(coalesce(p_limit, 60), 1), 400)) t
 $$;
+
+-- 75. (18/12, anh chọn) Trang ngoài hiện TẤT CẢ căn còn hàng (không chỉ Giá tốt), Giá tốt xếp trước + cờ hot. Vẫn không mã căn/tầng/chủ.
+create or replace function public.public_units(p_limit int default 400) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
+             'furnish', u.furnish, 'price', u.price, 'deal', u.deal, 'hot', coalesce(u.hot,false),
+             'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.status = 'ok' and coalesce(u.pending, false) = false
+    order by coalesce(u.hot,false) desc, u.created_at desc limit least(greatest(coalesce(p_limit, 400), 1), 600)) t
+$$;
+grant execute on function public.public_units(int) to anon, authenticated;
