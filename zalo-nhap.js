@@ -4,8 +4,8 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261219d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219d";
+import { sb } from "./supa.js?v=20261219e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -20,6 +20,8 @@ const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/
 const typeOf = t => { const s = String(t || "").toUpperCase().replace(/\s/g, "").replace("PLUS", "+"); return TYPES.find(x => x.toUpperCase() === s) || (/STU/.test(s) ? "Studio" : ""); };
 const dirOf = d => DIRS.find(x => x.toLowerCase() === String(d || "").trim().toLowerCase()) || "";
 
+// Cạnh dài của ảnh (px). Zalo gửi ảnh album dạng ảnh thu nhỏ ~300px → mờ khi xem lớn.
+const side = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(Math.max(i.naturalWidth, i.naturalHeight)); i.onerror = () => ok(0); i.src = src; setTimeout(() => ok(0), 8000); });
 async function upPhotos(list) {
   const out = [];
   for (const d of list) {
@@ -118,6 +120,7 @@ async function applyUnit(x, post, photoUrls, local) {
     else if (price > +ex.price && same) { patch.price = price; said.push(`chủ tăng giá ${ex.price} → ${price}`); }
     if (photoUrls.length && !(ex.photos || []).length) { patch.photos = photoUrls; said.push(`thêm ${photoUrls.length} ảnh`); }
     else if (photoUrls.length >= 2 && same && (photoUrls.length > (ex.photos || []).length || /(ảnh|hình)\s*(mới|cập nhật)|(cập nhật|thay)\s*(ảnh|hình)/i.test(post.text || ""))) { patch.photos = photoUrls; said.push(`thay ${photoUrls.length} ảnh mới`); }
+    else if (photoUrls.length && (post._side || 0) >= 900 && (await side(ex.photos[0])) < 600) { patch.photos = photoUrls; said.push(`thay ảnh rõ nét hơn (${photoUrls.length})`); }
     if (same) {
       const fu = String(x.furnish || "").trim(); if (fu && ex.furnish && fu !== ex.furnish) { patch.furnish = fu; said.push("đổi nội thất"); }
       const k = x.khai || {}, nk = Object.fromEntries(["phaply", "vay", "hientrang", "coc", "pass", "ghichu", "phi"].map(f => [f, String(k[f] || "").trim()]).filter(([, v]) => v));
@@ -199,6 +202,8 @@ async function handle(post) {
   const ok = new Set((ai.photos_ok || []).map(Number));
   const goodPhotos = (post.photos || []).filter((_, i) => ok.has(i));
   if (ai.loai === "khac" || !(ai.units || []).length) return fin("skip", "khac", ai.ghichu || "Không phải tin căn", { result: { ai: ai.ghichu || "" } });
+  if (goodPhotos.length) { const ss = await Promise.all(goodPhotos.slice(0, 4).map(side)); post._side = Math.max(...ss); }
+  const smallNote = post._side && post._side < 600 ? ` · ⚠ ảnh Zalo nhỏ ${post._side}px (mờ), nên xin ảnh gốc` : "";
   const local = parseOne(text);
   let photoUrls = null; const res = [], waits = [], ids = [];
   for (const x of ai.units.slice(0, 6)) {
@@ -215,7 +220,7 @@ async function handle(post) {
     return fin("wait", res[0]?.act || null, [...res.map(r => r.note), ...waits].join(" · "), { result, unit_ids: ids, photos: photoUrls || [] });
   }
   if (res.some(r => ["moi", "gia", "het"].includes(r.act))) sb.rpc("recompute_tiers").then(() => {}, () => {});
-  return fin("done", res.map(r => r.act).join(","), res.map(r => r.note).join(" · "), { result, unit_ids: ids });
+  return fin("done", res.map(r => r.act).join(","), res.map(r => r.note).join(" · ") + smallNote, { result, unit_ids: ids });
 }
 
 // Bài lỗi (Gemini hết lượt) → đọc lại sau 10 phút, tối đa 4 lần

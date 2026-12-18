@@ -36,9 +36,10 @@ export async function currentProfile() {
 
 // Trang cần đăng nhập: chưa đăng nhập hoặc chưa được duyệt thì chuyển về trang đăng nhập.
 // Khi chưa nối Supabase (đang chạy thử) thì cho xem với dữ liệu mẫu.
-export async function requireApproved() {
+export async function requireApproved(guest = "") {   // guest: trang cho người chưa đăng nhập (18/12 anh dặn: vào mtgroupq9.com thì hiện trang căn hộ, không hiện trang đăng nhập)
   if (!configured) return { demo: true, full_name: "Chế độ xem thử", kind: "nhanvien", role: "admin", status: "approved" };
   const p = await currentProfile();
+  if (!p && guest && !location.hash) { location.replace(guest); return new Promise(() => {}); }
   if (!p || p.status !== "approved") { try { if (location.hash) sessionStorage.setItem("afterLogin", (location.pathname.split("/").pop() || "index.html") + location.hash); } catch {} location.replace("login.html"); return new Promise(() => {}); }
   if (p.kind === "chunha") p.kind = "khach";   // 13/12 anh gộp Chủ nhà vào Khách hàng: 1 loại tài khoản "Khách / Chủ nhà"
   const as = viewAs();

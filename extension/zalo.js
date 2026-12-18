@@ -44,9 +44,19 @@
   const curGroup = () => { const t = key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]); return GROUPS.find(g => key(g) === t) || ""; };
   const JUNK = /^(\/-\w+|:>|:o|:-\(\(|:-h|\d{1,2}|\d{1,2}:\d{2}|Đã nhận|Đã gửi|Đã xem|Trả lời|Chia sẻ)$/;
   const clean = s => String(s || "").split("\n").map(x => x.trim()).filter(x => x && !JUNK.test(x)).join("\n");
+  // 1.3.2: ghi mẫu ảnh nhỏ (album Zalo thu nhỏ ~300px → ảnh mờ trên web) để tìm cách lấy ảnh gốc
+  const IMGS = [];
+  function noteImg(img) {
+    try {
+      if (Math.max(img.naturalWidth, img.naturalHeight) >= 700 || IMGS.length >= 4) return;
+      const at = el => el ? [...el.attributes].filter(a => a.name !== "style").map(a => a.name + "=" + String(a.value).replace(/^blob:.*/, "blob").replace(/[?#].*/, "").slice(-70)).join(" ").slice(0, 300) : "";
+      IMGS.push({ w: img.naturalWidth, h: img.naturalHeight, img: at(img), p1: at(img.parentElement), p2: at(img.parentElement?.parentElement), p3: String(img.parentElement?.parentElement?.parentElement?.className || "").slice(0, 80) });
+    } catch {}
+  }
   function shot(img) {
     try {
       if (!img.complete || img.naturalWidth < 160) return null;
+      noteImg(img);
       const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
       const c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.82);
@@ -355,7 +365,7 @@
       around: (() => { const r = c?.closest("[class*='chat-input']")?.parentElement?.parentElement?.parentElement; return r ? [...r.querySelectorAll("[icon], [data-translate-inner], [data-id], button")].slice(0, 40).map(e => [e.tagName, e.getAttribute("icon"), e.getAttribute("data-translate-inner"), e.getAttribute("data-id"), String(e.className).slice(0, 40)].filter(Boolean).join("|")) : []; })(),
       sendBtn: (() => { const b = sendBtn(); return b ? [b.tagName, b.getAttribute("data-id"), String(b.className).slice(0, 60)].join("|") : null; })(),
       chatItemCls: [...new Set([...document.querySelectorAll(".chat-item")].map(e => String(e.className).replace(/\s+/g, " ").slice(0, 90)))].slice(0, 6),
-      sentIds: [...new Set([...document.querySelectorAll("[data-id^='div_Sent'], [data-id^='div_LastSent']")].map(e => e.getAttribute("data-id")))].slice(0, 8) };
+      imgs: IMGS.splice(0), sentIds: [...new Set([...document.querySelectorAll("[data-id^='div_Sent'], [data-id^='div_LastSent']")].map(e => e.getAttribute("data-id")))].slice(0, 8) };
     ask("diag", { d });
   }
   let running = false;
