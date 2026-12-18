@@ -216,15 +216,17 @@
     const b = sendBtn(); if (b) { clickEl(b); for (let i = 0; i < 10; i++) { await sleep(500); if (nMsgs() > before) return files.length + " ảnh (bấm gửi)"; } }
     return "ảnh chưa gửi được";
   }
+  // 1.2.2 (anh dặn giống người): chờ như đang gõ phím — tin dài chờ lâu hơn (~12 chữ/giây, 1,5–10 giây)
+  const typing = t => sleep(Math.min(10000, 1500 + String(t || "").length * 80) * (0.8 + Math.random() * 0.5));
   async function sendSeq(r) {
     const how = [];
-    if ((r.send || r.text || "").trim()) how.push(await typeSend(r.send || r.text));
+    if ((r.send || r.text || "").trim()) { await typing(r.send || r.text); how.push(await typeSend(r.send || r.text)); }
     for (const it of r.items || []) {
       await sleep(2500 + Math.random() * 2500);
       if (it.photos?.length) how.push(await sendPhotos(it.photos)), await sleep(1500);
-      how.push(await typeSend(it.text));
+      await typing(it.text); how.push(await typeSend(it.text));
     }
-    if ((r.ask || "").trim()) { await sleep(3000 + Math.random() * 3000); how.push(await typeSend(r.ask)); }
+    if ((r.ask || "").trim()) { await sleep(2000 + Math.random() * 3000); await typing(r.ask); how.push(await typeSend(r.ask)); }
     return how.join(", ");
   }
   // ===== NHẮN CHỦ ĐỘNG (18/12, anh chọn): web lập danh sách + soạn tin, tiện ích mở người đó bằng SĐT rồi gửi =====

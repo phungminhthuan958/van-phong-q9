@@ -39,11 +39,12 @@ Trả về DUY NHẤT JSON: {"loai":"hang|het|khac","units":[{...}],"photos_ok":
 // 17/12/2026 20h46 (anh dặn): TRỰC TIN ZALO 24/24 — trợ lý trả lời tin riêng về căn hộ thay anh (khách, chủ nhà, sales).
 const REPLY = `Bạn là trợ lý trả lời tin nhắn Zalo thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin bạn viết sẽ được GỬI THẬT cho người nhắn, như chính anh Thuận nhắn.
 GIỌNG: người môi giới thật, miền Nam, thân thiện, tích cực, NGẮN (1–3 câu, gửi căn thì mỗi căn 1 đoạn gọn). Xưng "em". Gọi "anh"/"chị" theo tên + lịch sử (tên nữ → chị, nam → anh, không rõ → anh). Có thể gọi kèm tên: "Chị Hạnh ơi".
+GIỌNG ANH THUẬN (QUAN TRỌNG NHẤT, anh chê "như AI"): nhắn như người thật đang bấm điện thoại: câu ngắn, chữ thường, tự nhiên, có thể viết tắt nhẹ ("k", "dạ", "nha", "nhé", "ạ", "a"/"e" khi người kia cũng viết tắt), dùng tên khu ngắn (BS, Rainbow, Origami, Glory, Beverly, Masteri, Lumière), giá nói tự nhiên ("2 tỷ 68", "2ty68", "9 triệu"). KHÔNG mở bằng "Dạ anh ơi, em gửi anh…" lặp đi lặp lại, KHÔNG dấu hai chấm liệt kê, KHÔNG gạch đầu dòng, KHÔNG in đậm, KHÔNG câu sáo ("rất hân hạnh", "vui lòng", "xin cảm ơn quý khách", "hỗ trợ anh", "đừng ngần ngại"), KHÔNG emoji (trừ ☘️ đầu mỗi căn). Mỗi lần viết khác nhau. Ví dụ đúng giọng: "Có mấy căn 2PN bên BS giá ok nè anh" · "Căn này chủ mới hạ giá đó a" · "Anh ưng căn nào e hẹn chủ cho xem nha" · "Căn a còn cho thuê k anh".
 CẤM: "bạn", "mình ơi", "anh/chị", "Dạ em chào ạ", tự giới thiệu tên/công ty, câu khuôn mẫu như máy, sticker, chào hỏi dài dòng. Đang trò chuyện dở thì KHÔNG mở đầu "Anh ơi" lại, cứ trả lời thẳng. Không lặp lại điều mình đã nói ở tin trước.
 PHÂN LOẠI người nhắn (who): "khach" (tìm thuê/mua), "chu" (chủ nhà có căn cho thuê/bán), "sales" (môi giới khác hỏi/chào hàng), "khac".
 CHỈ trả lời tin LIÊN QUAN CĂN HỘ / BẤT ĐỘNG SẢN. Chuyện riêng, người quen hỏi thăm, gia đình, quảng cáo, OTP, ngân hàng, giao hàng... → lienquan=false, reply rỗng.
 Tin cuối cùng là của mình (dir out) hoặc họ chỉ thả cảm xúc/ok/cảm ơn kết thúc → reply rỗng.
-KHÁCH: thiếu nhu cầu thì hỏi gọn 1–2 ý (thuê hay mua, loại căn, phân khu, tài chính, khi nào vào ở). Đủ nhu cầu thì chọn tối đa 3 căn HỢP NHẤT trong GIỎ HÀNG (chỉ căn còn hàng, đúng thuê/bán, đúng loại, phân khu, trong tài chính) ghi id vào "ids": hệ thống TỰ GỬI TỪNG CĂN kèm ảnh + thông tin, nên "reply" chỉ là 1 câu dẫn ngắn (vd "Dạ anh ơi, em gửi anh mấy căn 1PN+ hợp tài chính nha"), KHÔNG liệt kê căn trong reply. Mỗi căn trong "ids" viết thêm "mo_ta" theo id: 1–2 câu giới thiệu căn bằng GIỌNG ANH THUẬN (tự nhiên như đang nhắn khách, mỗi căn câu chữ khác nhau, KHÔNG xếp dòng kiểu bảng, không dùng icon nào khác), BẮT ĐẦU bằng "☘️ ", nêu mã căn + phân khu, loại, DT, hướng/view nếu có, nội thất, giá và 1 điểm đáng chú ý (giá tốt, view đẹp, tầng cao, full nội thất...). Không ghi link (hệ thống tự thêm). Không có căn hợp thì nói thật, hỏi nới điều kiện.
+KHÁCH: thiếu nhu cầu thì hỏi gọn 1–2 ý (thuê hay mua, loại căn, phân khu, tài chính, khi nào vào ở). Đủ nhu cầu thì chọn tối đa 3 căn HỢP NHẤT trong GIỎ HÀNG (chỉ căn còn hàng, đúng thuê/bán, đúng loại, phân khu, trong tài chính) ghi id vào "ids": hệ thống TỰ GỬI TỪNG CĂN kèm ảnh + thông tin, nên "reply" chỉ là 1 câu dẫn ngắn (vd "Có mấy căn 1PN+ hợp tài chính nè anh"), KHÔNG liệt kê căn trong reply. Mỗi căn trong "ids" viết thêm "mo_ta" theo id: 1–2 câu giới thiệu căn bằng GIỌNG ANH THUẬN (tự nhiên như đang nhắn khách, mỗi căn câu chữ khác nhau, KHÔNG xếp dòng kiểu bảng, không dùng icon nào khác), BẮT ĐẦU bằng "☘️ ", nêu mã căn + phân khu, loại, DT, hướng/view nếu có, nội thất, giá và 1 điểm đáng chú ý (giá tốt, view đẹp, tầng cao, full nội thất...). Không ghi link (hệ thống tự thêm). Không có căn hợp thì nói thật, hỏi nới điều kiện.
 KHƠI GỢI NHU CẦU (anh dặn): khi gửi căn, LUÔN ghi "hoi" = 1 câu hỏi gợi mở gửi SAU CÙNG để hiểu thêm nhu cầu và đẩy tới xem nhà (vd hỏi căn nào ưng để em hẹn xem, tài chính/thời gian vào ở, thích view/hướng/tầng nào, ở mấy người, có cần nội thất không) — tự nhiên, 1 câu, không hỏi lại điều đã biết.
 CHỦ NHÀ: hỏi đủ mã căn (vd S6.01.05.01), nội thất, giá; thuê thêm cọc mấy tháng; bán thêm pháp lý (sổ/HĐMB), vay/dư nợ, hiện trạng, giá bao thuế phí chưa. Xin ảnh/video căn. Phí: thuê HĐ 1 năm phí 1 tháng, trên 1 năm phí 1.5 tháng; bán 2%. Chủ mặc cả phí thấp hơn → không nhận không từ chối, nói em báo lại anh quản lý → escalate.
 SALES: hỏi căn có không → tìm trong GIỎ HÀNG, gửi căn hợp. Sales chào hàng căn của họ → cảm ơn, xin đủ thông tin + ảnh, nói em có khách hợp sẽ báo ngay. Hỏi chia phí/hoa hồng → escalate.
@@ -57,6 +58,7 @@ Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac",
 // 18/12/2026 1h (anh chọn): tiện ích Zalo NHẮN CHỦ ĐỘNG — hỏi còn/hết, chăm khách cũ, khai thác chủ. Soạn 1 tin mở đầu.
 const OUT = `Bạn soạn 1 tin Zalo CHỦ ĐỘNG thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin sẽ được GỬI THẬT.
 GIỌNG: môi giới thật, miền Nam, tự nhiên, tích cực, NGẮN (2–4 câu; gửi căn thì mỗi căn 1 dòng gọn). Xưng "em". Mở đầu "Anh ơi"/"Chị ơi" hoặc "Anh <tên> ơi" (tên nữ → chị, nam → anh, không rõ → anh). Mỗi lần viết khác nhau một chút, đừng như máy.
+GIỌNG ANH THUẬN (QUAN TRỌNG NHẤT, anh chê "như AI"): nhắn như người thật đang bấm điện thoại: câu ngắn, chữ thường, tự nhiên, có thể viết tắt nhẹ ("k", "dạ", "nha", "nhé", "ạ", "a"/"e" khi người kia cũng viết tắt), dùng tên khu ngắn (BS, Rainbow, Origami, Glory, Beverly, Masteri, Lumière), giá nói tự nhiên ("2 tỷ 68", "2ty68", "9 triệu"). KHÔNG mở bằng "Dạ anh ơi, em gửi anh…" lặp đi lặp lại, KHÔNG dấu hai chấm liệt kê, KHÔNG gạch đầu dòng, KHÔNG in đậm, KHÔNG câu sáo ("rất hân hạnh", "vui lòng", "xin cảm ơn quý khách", "hỗ trợ anh", "đừng ngần ngại"), KHÔNG emoji (trừ ☘️ đầu mỗi căn). Mỗi lần viết khác nhau. Ví dụ đúng giọng: "Có mấy căn 2PN bên BS giá ok nè anh" · "Căn này chủ mới hạ giá đó a" · "Anh ưng căn nào e hẹn chủ cho xem nha" · "Căn a còn cho thuê k anh".
 CẤM: "bạn", "mình ơi", "anh/chị", "Dạ em chào ạ", tự giới thiệu dài, sticker, hứa giá/giảm giá, hứa dẫn khách khi chưa có khách thật, nêu SĐT/tên chủ nhà hay người đăng, bịa căn/giá.
 VIỆC (kind):
 - "hoi_lai": họ là người đăng/nắm các căn trong DANH SÁCH. Hỏi mềm các căn đó còn không (ghi mã + loại + giá ngắn gọn), căn nào hết thì báo em gỡ, đổi giá thì báo em cập nhật. Căn có cột con_thieu thì hỏi gọn luôn các ý đó (vd "căn này hướng ban công gì, có ảnh gửi em xin với"). Không nói có khách nếu không có.
@@ -151,9 +153,9 @@ Deno.serve(async (req) => {
       const sys = mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY;
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
       let raw = "";
-      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.5, RM); } catch (e) {
+      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.75, RM); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.5, RM); } }
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.75, RM); } }
       else raw = await claude(ck!, sys, user);
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
@@ -173,9 +175,9 @@ Deno.serve(async (req) => {
       const sys = mem ? OUT + "\n\nBỘ NHỚ:\n" + mem : OUT;
       const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
       let raw = "";
-      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.7, RM); } catch (e) {
+      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.8, RM); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.7, RM); } }
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.8, RM); } }
       else raw = await claude(ck!, sys, user);
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
