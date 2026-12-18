@@ -9,7 +9,7 @@
 <meta property="og:title" content="Ảnh và thông tin căn hộ Grand Park Q9">
 <meta property="og:description" content="Bấm để xem ảnh và đầy đủ thông tin căn.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261218v">
+<link rel="stylesheet" href="app.css?v=20261218w">
 <style>
 body{background:var(--ink)}
 .wrap{max-width:760px;margin:0 auto;padding:12px 16px 110px}
@@ -55,8 +55,8 @@ h2{font-size:16px;margin:22px 0 10px}
 .wrap{padding-top:0}
 .top{position:sticky;top:0;z-index:6;background:#fff;margin:0 -16px 12px;padding:10px 16px;border-bottom:1px solid var(--line)}
 .top .lg{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--text)}
-.top .lg i{width:32px;height:32px;border-radius:9px;background:var(--navy);color:#fff;display:grid;place-items:center;font-style:normal;font-family:var(--display);font-weight:700;font-size:12.5px}
-.top .lg b{letter-spacing:0;color:var(--text);font-size:14.5px;font-family:var(--display);font-weight:600;line-height:1.15}
+.top .lg img{width:32px;height:32px;border-radius:6px;display:block}
+.top .lg b{letter-spacing:0;color:var(--navy);font-size:14.5px;font-family:var(--display);font-weight:600;line-height:1.15}
 .top .lg small{display:block;font-size:11px;color:var(--muted);font-weight:400;font-family:var(--body)}
 .galw{position:relative}
 .gal img{border-radius:14px;max-height:480px}
@@ -86,7 +86,7 @@ h1{font-size:21px;line-height:1.3;margin:4px 0 0}
 </head>
 <body>
 <div class="wrap">
-  <div class="top"><a class="lg" href="https://mtgroupq9.com/"><i>MT</i><b>Minh Thuận Group<small>Căn hộ Vinhomes Grand Park Q9</small></b></a></div>
+  <div class="top"><a class="lg" href="can-ho-grand-park.html"><img src="logo-mtg.svg" alt="" width="32" height="32"><b>Minh Thuận Group<small>Căn hộ Vinhomes Grand Park Q9</small></b></a></div>
   <main id="main"><div class="load">Đang tải thông tin căn…</div></main>
   <p class="note">Trang của Minh Thuận Group, không phải trang chính thức của chủ đầu tư. Giá và tình trạng có thể thay đổi, vui lòng liên hệ để xác nhận.</p>
 </div>
@@ -100,7 +100,7 @@ h1{font-size:21px;line-height:1.3;margin:4px 0 0}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261218v";
+import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261218w";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -208,7 +208,7 @@ addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "E
 
 load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
 </script>
-<script type="module" src="lang.js?v=20261218v"></script>
-<script src="footer.js?v=20261218v" defer></script>
+<script type="module" src="lang.js?v=20261218w"></script>
+<script src="footer.js?v=20261218w" defer></script>
 </body>
 </html>

@@ -32,7 +32,8 @@ body{background:var(--ink);color:var(--text);font-family:var(--body);font-size:1
 .app{height:100%;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:auto minmax(0,1fr)}
 header{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding-block:7px;
   padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));border-bottom:1px solid var(--line)}
-.brand{font-family:var(--display);font-weight:600;font-size:16px;letter-spacing:.01em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.brand{display:flex;align-items:center;gap:9px;color:var(--navy);font-family:var(--display);font-weight:700;font-size:16px;letter-spacing:.01em;white-space:nowrap;min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.brand .mlogo{width:32px;height:32px;border-radius:6px;flex:none}.brand .bt{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .brand small{display:block;font-family:var(--body);font-weight:400;font-size:11.5px;color:var(--muted);letter-spacing:0}
 .brand small a{color:inherit;text-decoration:none}
 .views{margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;min-width:0;flex:none;max-width:100%}
@@ -274,13 +275,14 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 /* 18/12 anh: màu bớt nổi, dễ nhìn — đỏ trầm chỉ ở giá + nút chính, nút phụ trắng xám */
 .chip[aria-pressed="true"]{background:#fff!important;color:var(--navy)!important;border-color:var(--navy)!important}
 .u-hot{background:var(--brass)}
+.u-hot{left:auto;right:8px}.u-deal{position:absolute;left:8px;top:8px;z-index:2;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:500;padding:2px 7px;border-radius:3px}.u-pic.none .u-deal{background:rgba(0,0,0,.45)}
 </style>
 </head>
 <body>
 <div class="app">
   <header>
-    <div class="brand"><span class="b-long">Văn phòng 3D · </span>Giỏ hàng Grand Park Q9
-      <small><a id="hdrContact" href="tel:0933114527">📞 Admin 0933114527 · gọi/Zalo</a></small></div>
+    <div class="brand"><img class="mlogo" src="logo-mtg.svg" alt="" width="32" height="32"><span class="bt">Minh Thuận Group
+      <small><span class="b-long">Văn phòng 3D · </span><a id="hdrContact" href="tel:0933114527">Admin 0933114527 · gọi/Zalo</a></small></span></div>
     <nav class="views" aria-label="Góc nhìn" data-lang-host>
       <button class="chip cartChip" id="cartChip" type="button" title="Mở Giỏ hàng">🛒 Giỏ hàng</button>
       <button class="chip" id="liteBtn" type="button" hidden>🏢 Xem 3D</button>
@@ -337,9 +339,11 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218v";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218v";
+import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261218w";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261218w";
 const me = await requireApproved();
+// 18/12 anh bỏ tài khoản Khách/Chủ nhà: khách chỉ dùng trang ngoài (xem căn, để lại Zalo), web trong chỉ cho Admin/Sales/CTV
+if (["khach","chunha"].includes(me.kind) && me.role !== "admin" && !me.demo) { location.replace("can-ho-grand-park.html"); await new Promise(() => {}); }
 if (sb && !me.demo && me.role !== "admin") sb.rpc("log_visit", { p_page: "3d" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
 /* Sales: hạn giữ quyền Sales còn bao nhiêu ngày (mỗi lần cập nhật / sửa hàng tự gia hạn lại 15 ngày) */
@@ -385,7 +389,7 @@ const digits=v=>String(v||"").replace(/[^0-9]/g,"");
 const IS_SELLER = me.role!=="admin" && ["sales","ctv","nhanvien"].includes(me.kind);
 const SHARE_CONTACT = IS_SELLER ? { phone: digits(me.phone), facebook: CONTACT.facebook, label: "" } : { ...CONTACT, label: "Admin" };
 const VIEW_CONTACT = (me.kind==="khach" && digits(me.sales_phone)) ? { phone: digits(me.sales_phone), facebook: CONTACT.facebook, label: "Sales" + (me.sales_ref ? " " + me.sales_ref : "") } : { ...CONTACT, label: "Admin" };
-{const h=document.querySelector("#hdrContact");if(h){h.textContent=`📞 ${VIEW_CONTACT.label} ${VIEW_CONTACT.phone} · gọi/Zalo`;h.href="tel:"+VIEW_CONTACT.phone}}
+{const h=document.querySelector("#hdrContact");if(h){h.textContent=`${VIEW_CONTACT.label} ${VIEW_CONTACT.phone} · gọi/Zalo`;h.href="tel:"+VIEW_CONTACT.phone}}
 
 if(!me.demo&&(["sales","ctv","nhanvien"].includes(me.kind)||me.role==="admin"))setShareRef(me.id);
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // giữ chỗ quá 30 phút → Còn hàng
@@ -583,7 +587,7 @@ const escA=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;
 // Thẻ căn: ảnh 1 bên, thông tin 1 bên (anh dặn 3/12 10h10: dễ xem, dễ nhận diện)
 function photoSide(u){
   const p=(u.photos||[]).filter(Boolean);
-  const hot=(u.hot||u.tier==="tot")&&!isDone(u.status)?`<span class="u-hot">GIÁ TỐT</span>`:"";
+  const hot=`<span class="u-deal">${u.deal==="thue"?"Cho thuê":"Mua bán"}</span>`+((u.hot||u.tier==="tot")&&!isDone(u.status)?`<span class="u-hot">GIÁ TỐT</span>`:"");
   if(!p.length) return `<div class="u-pic none">${hot}Chưa có ảnh</div>`;
   return `<div class="u-pic" data-photos="${escA(u.code)}">${hot}<img src="${escA(p[0])}" alt="Ảnh căn ${escA(shownCode(u))}" loading="lazy" decoding="async">${p.length>1?`<span class="more">${p.length} ảnh</span>`:""}</div>`;
 }
@@ -624,7 +628,7 @@ function cardHtml(u,sg){return `
     <article class="unit ${isDone(u.status)?"sold-out":""} ${state.active===u.code?"active":""}" data-code="${u.code}">${refOf(u)?`<span class="u-ref" title="Mã tin của căn: hỏi căn này thì đọc mã này">${refOf(u)}</span>`:""}
       <div class="u-body">${photoSide(u)}<div class="u-info">
         <div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div>
-        <div class="u-price">${u.deal==="thue"?"Thuê · ":""}${fmtPrice(u.price,u.deal)}${u.deal==="thue"?"":` <small>≈${Math.round(u.price*1000/u.area)} tr/m²</small>`}</div>
+        <div class="u-price">${fmtPrice(u.price,u.deal)}${u.deal==="thue"||!u.area?"":` <small>· ${(u.price*1000/u.area).toFixed(1).replace(".",",").replace(",0","")} tr/m²</small>`}</div>
         <div class="u-spec"><span>${u.type}</span><span>${u.area} m²</span>${u.dir?`<span>Hướng ${u.dir}</span>`:""}${u.floor!=null?`<span>Tầng ${u.floor}</span>`:""}</div>
         ${u.view||u.furnish?`<div class="u-line">${u.view?`View <b>${escA(u.view)}</b>`:""}${u.view&&u.furnish?" · ":""}${u.furnish?escA(u.furnish):""}</div>`:""}
         ${detailsHtml(u,escA,STAFF)}
@@ -1903,6 +1907,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261218v"></script>
+<script type="module" src="lang.js?v=20261218w"></script>
 </body>
 </html>
