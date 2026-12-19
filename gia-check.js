@@ -32,7 +32,10 @@ export function moneyIn(text, deal) {
   }
   // "Giá bán: 2,58" không ghi đơn vị
   for (const m of t.matchAll(/(giá[^\n:]{0,20}[:\s])\s*(\d+(?:[.,]\d+)?)(?![.,]?\d)(?!\s*(?:tỷ|tỉ|ty|tr|triệu|m|%|pn|wc))/gi)) {
-    push(parseFloat(m[2].replace(",", ".")), m.index + m[1].length);
+    let v = parseFloat(m[2].replace(",", "."));
+    if (deal === "ban" && v >= 300 && v < 40000) v /= 1000; // "Update giá 2350" = 2,35 tỷ
+    if (deal === "thue" && v >= 1000 && v < 200000) v /= 1000; // "giá 7500" = 7,5 triệu
+    push(v, m.index + m[1].length);
   }
   return out;
 }
