@@ -4,8 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261219i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219i";
+import { sb } from "./supa.js?v=20261219j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261219j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -107,6 +108,11 @@ async function applyUnit(x, post, photoUrls, local) {
   if (deal === "ban" && (price < 0.5 || price > 40)) return { wait: `${code}: giá bán ${price} tỷ lạ, anh xem` };
   if (deal === "thue" && (price < 2 || price > 150)) return { wait: `${code}: giá thuê ${price} triệu lạ, anh xem` };
   if ((+x.chac || 0) < 0.7) return { wait: `${code}: trợ lý đọc chưa chắc (${Math.round((+x.chac || 0) * 100)}%)` };
+  // 19/12 anh dặn: nhập ĐÚNG căn, ĐÚNG giá, ĐÚNG vay. Kiểm lại bằng chữ trong tin, sai thì để anh xem chứ không tự nhập.
+  if (!codeInText(post.text, code) && !codeInText(post.text, x.code)) return { wait: `${code}: mã căn không thấy trong tin, anh xem` };
+  const cp = checkPrice(post.text, price, deal); if (!cp.ok) return { wait: `${code}: ${cp.why}, anh xem` };
+  const cv = checkVay(x.khai?.vay, price, deal); if (!cv.ok) return { wait: `${code}: ${cv.why}, anh xem` };
+  if (x.khai && /^\s*không\s*vay\s*$/i.test(x.khai.vay || "") && !/kh[oô]ng\s*vay|ko\s*vay|k\s*vay|chưa\s*vay/i.test(post.text || "")) x.khai.vay = "";
   // Căn đang có trên giỏ.
   // 18/12 (anh dặn "thiếu chỗ nào điền chỗ đó", Quản lý tổng báo S1.03.14.19 chủ tăng 2,55→2,58 không cập nhật):
   //  - CÙNG NGƯỜI ĐĂNG (hoặc căn chưa ghi người đăng): tin mới là thông tin mới nhất → cập nhật giá cả tăng lẫn giảm, ghi đè nội thất, ảnh, khai thác (phí, pass, cọc…).

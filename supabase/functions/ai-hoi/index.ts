@@ -32,6 +32,8 @@ Với mỗi căn: code (mã chuẩn, KHÔNG đoán: tin không ghi mã thì đ�
 khai: {phaply, vay, hientrang, coc, pass ("Có pass thẻ" nếu có pass), ghichu, phi} chỉ ghi ý có trong tin,
 poster_name (tên người đăng, bỏ SĐT), poster_phone (SĐT người đăng/liên hệ trong tin hoặc trong tên, dạng 0xxxxxxxxx), chac (0–1: mức chắc chắn đọc đúng mã + giá + loại), thieu (các ý tin không có).
 KHÔNG bịa: ý nào tin không ghi thì để "" hoặc null. Giá ghi 2.9 hay 2,9 là 2.9.
+GIÁ (19/12 anh dặn, hay nhầm nhất): price CHỈ lấy số đứng sau chữ "Giá bán"/"Giá thuê"/"Giá"/"bán"/"cho thuê"/"giảm còn"/"tăng lên"/"update giá". TUYỆT ĐỐI KHÔNG lấy số tiền vay, dư nợ, đã thanh toán, tất toán, cọc, phí, hoa hồng, tiền nội thất, thuế. Tin có "giá cũ --> giá mới" thì lấy giá MỚI. Có cả "Giá bán" và "Giá chốt/giá thương lượng" thì price = Giá bán, giá chốt ghi vào khai.ghichu. Đọc đúng: "3 tỷ 950" = 3.95, "2ty68" = 2.68, "4tỷ6" = 4.6, "2680tr" = 2.68 tỷ, "7tr5" = 7.5, "7.500.000" = 7.5 triệu. Không chắc giá nào là giá bán/thuê thì chac <= 0.5.
+VAY: khai.vay chép ĐÚNG ý trong tin về vay/dư nợ: ngân hàng + số tiền + tất toán (vd "Vay Tech 2,2 tỷ, nhờ khách tất toán"); tin ghi "không vay" thì "Không vay"; tin KHÔNG nói gì về vay thì để "" (KHÔNG tự ghi "Không vay"). Số tiền vay KHÔNG BAO GIỜ là price.
 Ảnh (nếu có, đánh số từ 0 theo thứ tự gửi): photos_ok = các ảnh CĂN HỘ dùng được (phòng, bếp, view, ban công). BỎ ảnh sổ hồng, hợp đồng, giấy tờ, bảng giá, chụp màn hình, ảnh có số điện thoại, ảnh người, ảnh nhạy cảm.
 BỘ NHỚ (nếu có) có bài mẫu Admin đã sửa: làm theo.
 Trả về DUY NHẤT JSON: {"loai":"hang|het|khac","units":[{...}],"photos_ok":[0,1],"ghichu":"1 câu tóm tắt tin"}`;
