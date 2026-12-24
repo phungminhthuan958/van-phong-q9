@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224p";
+import { sb } from "./supa.js?v=20261224q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -188,9 +188,17 @@ async function handle(post) {
     await sb.from("zalo_inbox").update({ status, action, note, updated_at: new Date().toISOString(), ...extra }).eq("id", rid);
     if (status === "done") ZIN.done++; if (status === "wait") ZIN.wait++; ZIN.last = { status, note, at: Date.now() }; onChange();
   };
-  const text = String(post.text || "").trim();
+  let text = String(post.text || "").trim();
   if (text.length < 8 && !(post.photos || []).length) return fin("skip", "khac", "Tin ngắn");
   // 24/12 19h44: tin CHỈ có ảnh, không có chữ (thường là ảnh gửi tách khỏi bài) → không biết căn nào, tự bỏ qua thay vì báo lỗi EMPTY
+  // Thông minh hơn: tìm bài CHỮ cùng người đăng trong ±15 phút → đọc lại bài đó kèm ảnh này (trợ lý lọc ảnh nhạy cảm, thêm/thay ảnh cho đúng căn)
+  if (!text.trim() && (post.photos || []).length && post.sender) {
+    const t0 = new Date(post.at || Date.now()).getTime();
+    const { data: sib } = await sb.from("zalo_inbox").select("body,at").eq("sender", post.sender).neq("grp", "diag").neq("ext", post.ext)
+      .gte("at", new Date(t0 - 15 * 60e3).toISOString()).lte("at", new Date(t0 + 15 * 60e3).toISOString()).not("body", "is", null).limit(10);
+    const best = (sib || []).filter(x => String(x.body || "").trim().length >= 20).sort((a, b) => Math.abs(new Date(a.at) - t0) - Math.abs(new Date(b.at) - t0))[0];
+    if (best) { text = String(best.body).trim(); post.text = text; post._sib = 1; }
+  }
   if (!text.trim()) return fin("skip", "khac", "Tin chỉ có ảnh, không có chữ: không biết căn nào nên trợ lý bỏ qua. Cần thì bấm Nhập căn.", { photos: post.retry ? post.photoUrls || [] : await upPhotos((post.photos || []).slice(0, 20)) });
   let ai;
   try {
@@ -244,7 +252,7 @@ async function retryErr() {
   for (const r of data || []) {
     const tries = +(r.result?.tries || 1);
     if (r.status === "wait" && (tries >= 4 || /thiếu loại/.test(r.note || ""))) { await sb.from("zalo_inbox").update({ status: "skip", note: "🤖 Tự bỏ qua: " + (r.note || ""), updated_at: new Date().toISOString() }).eq("id", r.id); continue; }
-    if (r.status === "err" && (/EMPTY/.test(r.note || "") || !String(r.body || "").trim() || tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4))) {
+    if (r.status === "err" && tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4)) {
       await sb.from("zalo_inbox").update({ status: "skip", note: "🤖 Tự bỏ qua: " + (String(r.body || "").trim() ? "trợ lý đọc mãi không được" : "tin chỉ có ảnh, không có chữ"), updated_at: new Date().toISOString() }).eq("id", r.id); continue; }
     if (tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4)) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
