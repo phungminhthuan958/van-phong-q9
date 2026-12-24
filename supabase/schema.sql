@@ -3362,3 +3362,61 @@ revoke all on function public.advisor_feedback_add(jsonb) from public;
 grant execute on function public.advisor_feedback_add(jsonb) to anon, authenticated;
 select 'ok 80';
 -- ROLLBACK 80: drop function public.advisor_feedback_add(jsonb), public.advisor_ctx(text); drop table public.advisor_feedback;
+
+-- ============ 81. (24/12/2026, spec mục 6) CHẤM ĐIỂM A-B-C-D CĂN: chỉ HIỆN NHÃN cho Admin, chưa tự hành động ============
+-- Trọng số là ĐỀ XUẤT (app_settings 'abcd_w', confirmed=false) chờ anh chốt; đổi số ở đây hoặc trong bảng app_settings.
+-- Giá 40 (Giá tốt 40 / thị trường 24 / cao 8) · Pháp lý 25 (sổ 25 / HĐMB 15 / chưa ghi 5; căn thuê: có pass + nội thất 0–25)
+-- Độc quyền 15 (chủ nhà gửi thẳng cho anh, không qua sales) · Độ mới 20 (hỏi lại/đăng ≤3 ngày 20, ≤7 15, ≤14 8).
+-- Chống nhấp nháy: lên/xuống hạng phải vượt ngưỡng thêm 5 điểm VÀ giữ hạng cũ ít nhất 24 giờ.
+insert into public.app_settings(key, value) values ('abcd_w', '{"gia":40,"phaply":25,"docquyen":15,"moi":20,"A":80,"B":60,"C":40,"hys":5,"hold_h":24,"confirmed":false}') on conflict do nothing;
+create table if not exists public.unit_scores (
+  unit_id uuid primary key references public.units(id) on delete cascade,
+  score numeric(5,1) not null, grade char(1) not null check (grade in ('A','B','C','D')),
+  grade_since timestamptz not null default now(), parts jsonb, updated_at timestamptz not null default now()
+);
+alter table public.unit_scores enable row level security;
+drop policy if exists unit_scores_admin on public.unit_scores;
+create policy unit_scores_admin on public.unit_scores for select using (public.is_admin());
+
+create or replace function public.score_units() returns int
+language plpgsql security definer set search_path = public as $$
+declare w jsonb; n int := 0; r record; raw char(1); g char(1); edge numeric; up boolean;
+begin
+  if auth.uid() is not null and not public.is_admin() then return 0; end if;
+  if not public.job_lock('score.units', 'score_units', 300) then return -1; end if;
+  select value into w from app_settings where key = 'abcd_w';
+  for r in
+    select u.id, s.grade old_g, s.grade_since,
+      round(( (w->>'gia')::numeric * case u.tier when 'tot' then 1 when 'thitruong' then .6 when 'cao' then .2 else .4 end
+        + (w->>'phaply')::numeric * case when u.deal = 'thue' then (case when u.has_pass then .5 else 0 end) + (case when coalesce(u.furnish,'') <> '' then .5 else .2 end)
+               when u.details ~* 'Pháp lý:[^\n]*sổ' then 1 when u.details ~* 'Pháp lý:[^\n]*(HĐMB|hợp đồng)' then .6 else .2 end
+        + (w->>'docquyen')::numeric * case when coalesce(p.poster_phone,'') = '' and coalesce(p.owner_phone,'') <> '' then 1 else 0 end
+        + (w->>'moi')::numeric * case when now() - greatest(coalesce(u.checked_at, u.posted_at), u.posted_at) <= interval '3 days' then 1
+               when now() - greatest(coalesce(u.checked_at, u.posted_at), u.posted_at) <= interval '7 days' then .75
+               when now() - greatest(coalesce(u.checked_at, u.posted_at), u.posted_at) <= interval '14 days' then .4 else 0 end)::numeric, 1) sc
+    from units u left join unit_private p on p.unit_id = u.id left join unit_scores s on s.unit_id = u.id
+    where u.status in ('ok','hold') and coalesce(u.pending,false) = false
+  loop
+    raw := case when r.sc >= (w->>'A')::numeric then 'A' when r.sc >= (w->>'B')::numeric then 'B' when r.sc >= (w->>'C')::numeric then 'C' else 'D' end;
+    g := coalesce(r.old_g, raw);
+    if r.old_g is not null and raw <> r.old_g and now() - r.grade_since >= make_interval(hours => (w->>'hold_h')::int) then
+      up := position(raw in 'DCBA') > position(r.old_g in 'DCBA');
+      edge := case when up then (w->>raw)::numeric + (w->>'hys')::numeric else (w->>r.old_g)::numeric - (w->>'hys')::numeric end;
+      if (up and r.sc >= edge) or (not up and r.sc < edge) then g := raw; end if;
+    end if;
+    insert into unit_scores(unit_id, score, grade, grade_since, parts, updated_at) values (r.id, r.sc, g, now(), jsonb_build_object('raw', raw), now())
+    on conflict (unit_id) do update set score = excluded.score, parts = excluded.parts, updated_at = now(),
+      grade = excluded.grade, grade_since = case when unit_scores.grade = excluded.grade then unit_scores.grade_since else now() end;
+    n := n + 1;
+  end loop;
+  delete from unit_scores s using units u where u.id = s.unit_id and u.status not in ('ok','hold');
+  perform public.job_unlock('score.units', 'score_units', 'ok');
+  return n;
+end $$;
+revoke all on function public.score_units() from public, anon;
+grant execute on function public.score_units() to authenticated;
+update public.job_runs set window_from = '00:00', window_to = '23:59:59' where job = 'score.units';   -- chấm điểm nội bộ, không nhắn ai
+select cron.unschedule('q9-score-units') where exists (select 1 from cron.job where jobname = 'q9-score-units');
+select cron.schedule('q9-score-units', '*/30 * * * *', 'select public.score_units()');
+select public.score_units() as so_can_da_cham;
+-- ROLLBACK 81: select cron.unschedule('q9-score-units'); drop function public.score_units(); drop table public.unit_scores; delete from public.app_settings where key='abcd_w';

@@ -434,6 +434,14 @@ function sendPanel(u, text, ok, toast) {
     }
     if (ev.target.closest("[data-dl]")) {
       const files = await prepareSend(u);
+      // 24/12 (mục 14): nhiều ảnh thì gộp 1 file .zip (ảnh đã có dấu mã tin MT, đã lọc ảnh nhạy cảm), tải 1 lần
+      if (files.length > 3) try {
+        if (!window.JSZip) await new Promise((ok, no) => { const s = document.createElement("script"); s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+        const z = new window.JSZip(); files.forEach(f => z.file(f.name, f)); z.file("bai-dang.txt", text);
+        const blob = await z.generateAsync({ type: "blob" }), a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = (refOf(u) || "can") + "-anh.zip"; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+        return toast("Đã tải 1 file .zip gồm " + files.length + " ảnh + bài đăng");
+      } catch {}
       files.forEach((f, i) => setTimeout(() => { const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, i * 350));
     }
   });
@@ -595,6 +603,24 @@ export function findByCode(raw, units, codeOf = u => u.code) {
   const k = codeKey(raw); if (!k || k.length < 4) return [];
   const exact = units.filter(u => codeKey(codeOf(u)) === k);
   return exact.length ? exact : units.filter(u => (codeKey(codeOf(u)) || "").startsWith(k));
+}
+/* Mục 5 (24/12): nút nói ngay cạnh ô Trợ lý (cùng cụm với 📷 ảnh). Dùng nhận giọng nói của trình duyệt (Chrome, Edge, Safari),
+   tiếng Việt; nói xong tự điền vào ô và gửi. Trình duyệt không hỗ trợ thì không hiện nút. */
+export function attachVoice(input, before, onDone) {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR || !input || !before || before.parentNode.querySelector(".q9mic")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = before.className + " q9mic"; b.title = "Bấm rồi nói (tiếng Việt)"; b.textContent = "🎤";
+  before.parentNode.insertBefore(b, before);
+  let rec = null;
+  b.addEventListener("click", () => {
+    if (rec) { rec.stop(); return; }
+    rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.maxAlternatives = 1;
+    const old = input.value; b.textContent = "⏺"; b.style.color = "#e8692c";
+    rec.onresult = e => { input.value = [...e.results].map(r => r[0].transcript).join(" ").trim(); };
+    rec.onerror = () => { input.value = old; };
+    rec.onend = () => { rec = null; b.textContent = "🎤"; b.style.color = ""; if (input.value.trim() && input.value !== old) onDone?.(input.value); };
+    try { rec.start(); } catch { rec = null; b.textContent = "🎤"; }
+  });
 }
 export function makeSearch(q, codeOf = u => u.code){
   const raw = deaccent(q).replace(/\s+/g, " ").trim();
@@ -832,7 +858,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261224b";
+export const APP_VER = "20261224c";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
