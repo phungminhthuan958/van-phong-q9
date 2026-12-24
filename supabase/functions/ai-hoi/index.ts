@@ -284,7 +284,7 @@ Deno.serve(async (req) => {
       const bad = /\d[\d.,]*\s*(tỷ|ty|tr|triệu|trieu)|0[35789]\d{8}|tầng\s*\d+/i;
       const bai = (Array.isArray(out.bai) ? out.bai : []).map((x: Record<string, unknown>) => ({ ...x,
         ids: (Array.isArray(x.ids) ? x.ids : []).map(String).filter(id => pool.has(id)).slice(0, 4),   // chống bịa: chỉ id có trong giỏ
-        mo: bad.test(String(x.mo || "")) ? "" : String(x.mo || "").replace(/\s*anh\s*\/?\s*chị\b/gi, "").slice(0, 300), nhan: bad.test(String(x.nhan || "")) ? "" : String(x.nhan || "").slice(0, 500) }));
+        mo: bad.test(String(x.mo || "")) ? "" : String(x.mo || "").replace(/\s*anh\s*\/?\s*chị\b/gi, "").slice(0, 300), nhan: bad.test(String(x.nhan || "")) ? "" : String(x.nhan || "").replace(/\s*anh\s*\/?\s*chị\b/gi, "").slice(0, 500) }));
       return J({ bai, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
     }
     if (b?.mode === "parse") {   // chỉ Admin (tab web của anh nhận tin nhóm Zalo)
