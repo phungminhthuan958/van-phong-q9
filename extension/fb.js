@@ -174,7 +174,10 @@
     await bgsleep(rnd(2000, 4000));
     await humanScroll(sp.short ? rnd(20e3, 40e3) : rnd(45e3, 90e3));
     const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
-    if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài"; return; }
+    if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài";
+      // tìm kiếm FB 2 lần không đọc được bài → đổi ngay sang săn bài mới cho hết giờ này
+      if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
+      return; }
     const res = await ask("fb", { grp, posts });
     let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment }));
     let did = "";

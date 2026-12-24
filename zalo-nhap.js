@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224zc";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zc";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zc";
+import { sb } from "./supa.js?v=20261224zd";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zd";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zd";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -630,7 +630,9 @@ async function onFbStrat(c) {
   const hk = String(c.hk || "").slice(0, 13); if (!/^\d{4}-\d\d-\d\dT\d\d$/.test(hk)) return { strat: "deu" };
   const { data: H } = await sb.from("fb_hours").select("*").order("id", { ascending: false }).limit(40);
   for (const h of (H || []).filter(h => !h.done && h.hk < hk)) { const r = await fbScore(h); Object.assign(h, r, { done: true }); await sb.from("fb_hours").update({ ...r, done: true }).eq("id", h.id); }
-  const cur = (H || []).find(h => h.hk === hk); if (cur) return { strat: cur.strat };
+  const cur = (H || []).find(h => h.hk === hk);
+  if (cur && c.set && FB_STRATS[c.set]) { await sb.from("fb_hours").update({ strat: c.set }).eq("id", cur.id); return { strat: c.set }; }   // giữa giờ đổi cách (cách cũ không chạy được)
+  if (cur) return { strat: cur.strat };
   const done = (H || []).filter(h => h.done), keys = Object.keys(FB_STRATS);
   const avg = s => { const L = done.filter(h => h.strat === s).slice(0, 6); return L.length ? L.reduce((a, h) => a + +h.score, 0) / L.length : -1; };
   let strat = keys.find(s => done.filter(h => h.strat === s).length < 2);   // mỗi cách thử ít nhất 2 giờ
