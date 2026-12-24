@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224q";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224q";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224q";
+import { sb } from "./supa.js?v=20261224r";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224r";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224r";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -198,6 +198,15 @@ async function handle(post) {
       .gte("at", new Date(t0 - 15 * 60e3).toISOString()).lte("at", new Date(t0 + 15 * 60e3).toISOString()).not("body", "is", null).limit(10);
     const best = (sib || []).filter(x => String(x.body || "").trim().length >= 20).sort((a, b) => Math.abs(new Date(a.at) - t0) - Math.abs(new Date(b.at) - t0))[0];
     if (best) { text = String(best.body).trim(); post.text = text; post._sib = 1; }
+  }
+  // 24/12 19h46 anh dặn đọc HIỂU HẾT Ý: tin ngắn không ghi mã (vd "Giá chốt 2T450", "đã cọc", "ngưng bán") → gắn ngữ cảnh bài gần nhất (≤48h) của cùng người đăng có đúng 1 căn
+  if (text.trim() && text.length < 260 && post.sender && !/↪/.test(text) && !/[a-z]{1,3}\d{0,2}[.\-\s]\d{1,2}[.\-\s]?\d{2}/i.test(text)) {
+    const t0 = new Date(post.at || Date.now()).getTime();
+    const { data: prev } = await sb.from("zalo_inbox").select("unit_ids,at").eq("sender", post.sender).eq("status", "done").neq("ext", post.ext)
+      .gte("at", new Date(t0 - 48 * 3600e3).toISOString()).lte("at", new Date(t0).toISOString()).not("unit_ids", "is", null).order("at", { ascending: false }).limit(5);
+    const one = (prev || []).find(x => (x.unit_ids || []).length === 1);
+    if (one) { const { data: pu } = await sb.from("units").select("code,deal,type").eq("id", one.unit_ids[0]).maybeSingle();
+      if (pu?.code) { text = `[Bài trước của cùng người đăng: căn ${pu.code} (${pu.deal === "thue" ? "cho thuê" : "bán"} ${pu.type}). Tin dưới đây là cập nhật cho căn này nếu không ghi mã khác]\n` + text; post.text = text; } }
   }
   if (!text.trim()) return fin("skip", "khac", "Tin chỉ có ảnh, không có chữ: không biết căn nào nên trợ lý bỏ qua. Cần thì bấm Nhập căn.", { photos: post.retry ? post.photoUrls || [] : await upPhotos((post.photos || []).slice(0, 20)) });
   let ai;
