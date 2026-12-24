@@ -43,8 +43,16 @@ chrome.action.onClicked.addListener(async () => {
 let prevTab = null;
 // 1.6.0 (24/12 20h27 anh dặn): máy rảnh thì Zalo và FB THAY PHIÊN: Zalo xong 1 việc → đưa tab FB lên làm 1 việc → về Zalo…
 // đỡ bị 2 bên để ý. Phiên Zalo tối thiểu 60 giây; phiên nào quá 5 phút chưa báo xong thì tự chuyển.
-const getTurn = async () => (await chrome.storage.local.get("q9turn")).q9turn || { turn: "zalo", at: 0 };
-const setTurn = t => chrome.storage.local.set({ q9turn: { turn: t, at: Date.now() } });
+// 1.8.0 (24/12 21h06 ANH CHỐT): 8h–22h Zalo và FB thay phiên MỖI 1 TIẾNG theo đồng hồ; hôm nay (24/12) 8h Zalo, 9h FB…;
+// ngày sau đảo lại (8h FB). Ngoài 8h–22h: "off", cả hai nghỉ (sáng Zalo đọc bù tin đêm).
+const D0 = Math.floor((Date.UTC(2026, 11, 24) + 0) / 864e5);
+function clockTurn(t = Date.now()) {
+  const v = new Date(t + 7 * 3600e3), h = v.getUTCHours(), d = Math.floor(v.getTime() / 864e5);
+  if (h < 8 || h >= 22) return "off";
+  return ((h - 8) + (d - D0)) % 2 === 0 ? "zalo" : "fb";
+}
+const getTurn = async () => ({ turn: clockTurn(), at: 0 });
+const setTurn = async () => {};
 async function fbTab() { const { q9fbA } = await chrome.storage.local.get("q9fbA"); if (!q9fbA?.on || !q9fbA.tab) return null; return await chrome.tabs.get(q9fbA.tab).catch(() => null); }
 async function raise(t) {
   if (!t) return; const w = await chrome.windows.get(t.windowId);
@@ -61,13 +69,14 @@ async function switchTurn(to) {
   if (to === "fb") raise(fb); else { const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); raise(z); }
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type === "turn") { (async () => { const T = await getTurn(); if (Date.now() - T.at > 5 * 60e3) { const to = T.turn === "fb" ? "zalo" : "fb"; await switchTurn(to); return reply(to); } reply(T.turn); })(); return true; }
-  if (msg?.type === "turnDone") { (async () => { const T = await getTurn();
-    if (T.turn === msg.who && Date.now() - T.at >= (msg.who === "zalo" ? 60e3 : 0)) await switchTurn(msg.who === "zalo" ? "fb" : "zalo");
-    reply(true); })(); return true; }
+  if (msg?.type === "turn") { reply(clockTurn()); return; }
+  if (msg?.type === "turnDone") { reply(true); return; }   // phiên đổi theo giờ, không đổi theo việc nữa
 });
+// đầu mỗi giờ: máy đang rảnh thì đưa đúng tab của phiên lên màn hình
+let lastTurn = clockTurn();
+setInterval(async () => { const t = clockTurn(); if (t === lastTurn) return; lastTurn = t; if (t !== "off") await switchTurn(t); }, 30e3);
 async function showZalo() {
-  const T = await getTurn(); if (T.turn === "fb") { const fb = await fbTab(); if (fb) return raise(fb); }
+  const T = await getTurn(); if (T.turn === "off") return; if (T.turn === "fb") { const fb = await fbTab(); if (fb) return raise(fb); }
   const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); if (!z) return;
   const w = await chrome.windows.get(z.windowId);
   if (z.active && w.state !== "minimized" && w.focused) return;

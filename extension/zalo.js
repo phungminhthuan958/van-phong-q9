@@ -3,7 +3,7 @@
 // Khi anh không dùng Zalo (≥ 90 giây không bấm/gõ), tiện ích tự mở lần lượt 3 nhóm để đọc tin mới.
 (() => {
   if (window.__q9z) return; window.__q9z = 1;
-  const GROUPS = ["Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia"];
+  const GROUPS = ["Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia", "MTGroup TTM Cty"];   // 1.8.0: + nhóm MTGroup để khai thác chủ
   const DONE_MS = 90e3, IDLE_MS = 90e3, ROTATE_MS = 3 * 60e3, SCAN_MS = 20e3;
   const S = { on: false, since: 0, sent: [], n: 0, lastScan: 0, msg: "", gi: 0, lastRotate: 0, rep: true, hs: {}, hsInit: 0, rn: 0, out: true, on2: 0 };
   let lastAct = Date.now();
@@ -416,9 +416,10 @@
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
       // 1.6.0: tới phiên FB (máy rảnh, Zalo/FB thay phiên) thì Zalo chỉ đọc, không chuyển nhóm / gửi tin
       const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
-      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now() || (turn === "fb" && Date.now() - lastAct > IDLE_MS);
+      // 1.8.0 (anh chốt 24/12 21h): phiên đổi MỖI 1 TIẾNG theo giờ; giờ FB hoặc ngoài 8h–22h thì Zalo nghỉ (chỉ đọc nhóm đang mở)
+      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now() || turn !== "zalo";
       const draft = [...document.querySelectorAll("#richInput, [contenteditable='true']")].some(e => (e.innerText || "").trim());
-      S.msg = pause ? (turn === "fb" ? "⏸ Tới phiên Facebook, xong 1 việc sẽ quay lại Zalo" : "⏸ Đang nhường Zalo cho lịch chăm khách") : S.msg.startsWith("⏸") ? "" : S.msg;
+      S.msg = pause ? (turn === "fb" ? "⏸ Giờ này là giờ Facebook, đầu giờ sau quay lại Zalo" : turn === "off" ? "⏸ Ngoài giờ 8h–22h, Zalo nghỉ" : "⏸ Đang nhường Zalo cho lịch chăm khách") : S.msg.startsWith("⏸") ? "" : S.msg;
       if (!pause && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
         if (curGroup() !== GROUPS[S.gi]) { const ok = await openGroup(GROUPS[S.gi]); S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) await scan(); }
@@ -426,7 +427,6 @@
       await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
       if (!chatBusy) await outTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
       diag();
-      if (turn !== "fb" && Date.now() - lastAct > IDLE_MS) chrome.runtime.sendMessage({ type: "turnDone", who: "zalo" }, () => void chrome.runtime.lastError);
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     running = false; paint();
   }

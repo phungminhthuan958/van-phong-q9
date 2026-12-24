@@ -213,29 +213,36 @@
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
-        if (sp.k === "post") { const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
+        if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
-      const h = +new Date().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", hour12: false });
-      if (h < 8 || h >= 22) { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }
-      const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
-      if (idle === "active") { A.msg = "Chờ anh rời máy 2 phút…"; await store(A); return; }
+      // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
       const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
-      if (turn !== "fb") { A.msg = "Đang tới phiên Zalo, Zalo xong 1 việc sẽ chuyển qua FB"; await store(A); return; }
+      if (turn === "off") { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }
+      if (turn !== "fb") { A.msg = "Giờ này là giờ Zalo, đầu giờ sau tới FB"; await store(A); return; }
+      const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
+      if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
       const go = async (step, url) => { A.step = step; await store(A); location.href = url; };
       if (!A.groups.length || Date.now() - A.gAt > 3 * 864e5) return go({ k: "groups" }, "https://www.facebook.com/groups/joins/?nav_source=tab");
+      // đầu mỗi giờ FB: 1 căn thuê + 1 căn bán chưa đăng, danh sách nhóm dạo trước (nhóm anh chỉ định + nhóm tương tác mạnh)
+      const hk = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 13);
+      if (A.hk !== hk) { A.hk = hk; A.hp = {}; const t = await ask("fbtop", { groups: A.groups }); A.pri = (t?.ids || []).slice(); }
       A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
-      if (A.planDone && A.planDone !== new Date().toDateString()) A.planDone = "";
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
-      if (canAct && A.cq.length && (A.kind !== "cmt" || A.planDone)) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
-      if (canAct && !A.planDone) {
-        const p = await ask("fbplan", { groups: A.groups });
-        if (p.gid) return go({ k: "post", unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
-        A.planDone = new Date().toDateString(); A.msg = p.why || "Hôm nay đăng xong";
+      if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      for (const deal of ["thue", "ban"]) {
+        if (!canAct || A.hp[deal]) continue;
+        const p = await ask("fbplan", { groups: A.groups, deal });
+        if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
+        A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
       }
       if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
-      if (Date.now() - A.lastRead >= READ_GAP) { const g = A.groups[A.gi++ % A.groups.length]; return go({ k: "read", gid: g.id }, "https://www.facebook.com/groups/" + encodeURIComponent(g.id) + "/?sorting_setting=CHRONOLOGICAL"); }
-      await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError);   // không có việc → trả phiên cho Zalo
+      if (Date.now() - A.lastRead >= READ_GAP) {
+        // dạo nhóm: nhóm ưu tiên trước, sau đó lần lượt hết các nhóm (nối tiếp qua các giờ FB, phủ đủ)
+        const gid = (A.pri || []).length ? A.pri.shift() : A.groups[A.gi++ % A.groups.length].id;
+        return go({ k: "read", gid }, "https://www.facebook.com/groups/" + encodeURIComponent(gid) + "/?sorting_setting=CHRONOLOGICAL");
+      }
+      await store(A);
     } catch (e) { A.msg = "Lỗi tự chạy: " + String(e.message || e).slice(0, 80); await store(A); }
     finally { BUSY = false; }
   }
