@@ -127,6 +127,7 @@ Mỗi bài, xác định:
 - ids: với khach_tim / sales_tim: tối đa 4 id căn trong GIỎ HÀNG đúng nhu cầu (đúng thuê/bán, đúng loại căn; giá chênh tối đa 15% so với ngân sách), ưu tiên căn "Giá tốt". Không có căn hợp thì [].
 - mo: 1 câu mở đầu bình luận theo giọng anh Thuận (ngắn, tự nhiên, viết tắt nhẹ, không emoji, không câu sáo, không "bạn/mình"; với khach_tim/sales_tim kiểu "Em có mấy căn đúng nhu cầu nè"; chu_dang kiểu "Em đang có khách tìm căn kiểu này, chị/anh ib em thông tin căn nhé"). TUYỆT ĐỐI không ghi giá, mã căn, tầng, số điện thoại trong câu này.
 - nhan: chỉ với khach_tim và chu_dang: 1 tin nhắn riêng ngắn (khách: hỏi thêm nhu cầu, thời gian vào ở; chủ: xin mã căn, giá, nội thất, ảnh). sales_tim và loại khác để "".
+XƯNG HÔ: tên người đăng rõ nam/nữ thì gọi "anh"/"chị", không rõ thì không gọi ai cả. CẤM "anh chị", "anh/chị", "bạn", "mình", "ạ ạ". Không nói "khách đang gấp", không hứa dẫn khách.
 Không bịa thông tin ngoài bài và giỏ hàng. Chỉ trả JSON: {"bai":[{"i":0,"loai":"...","can":"...","sdt":"","ids":[],"mo":"","nhan":""}]}`;
 const ADV_SYS = `Em là trợ lý tư vấn căn hộ Vinhomes Grand Park (TP Thủ Đức, Q9 cũ) của Minh Thuận Group, MÔI GIỚI ĐỘC LẬP (không phải Vinhomes, không phải chủ đầu tư).
 Nói như anh Thuận: câu ngắn, tự nhiên, thân thiện, xưng "em"; gọi khách theo cách khách xưng (anh/chị), chưa rõ thì "anh/chị" chỉ một lần đầu rồi thôi. Không emoji, không liệt kê dài, không câu sáo, không chào hỏi rườm rà.
@@ -265,7 +266,7 @@ Deno.serve(async (req) => {
     }
     if (b?.mode === "fb") {   // dạo nhóm FB (chỉ Admin): phân loại bài + chọn căn
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
-      const posts = (Array.isArray(b?.posts) ? b.posts : []).slice(0, 15).map((p: { text?: string }, i: number) => `#${i}: ${String(p?.text || "").replace(/\s+/g, " ").slice(0, 1200)}`).join("\n\n");
+      const posts = (Array.isArray(b?.posts) ? b.posts : []).slice(0, 15).map((p: { text?: string; author?: string }, i: number) => `#${i} (người đăng: ${String(p?.author || "?").slice(0, 60)}): ${String(p?.text || "").replace(/\s+/g, " ").slice(0, 1200)}`).join("\n\n");
       if (!posts) return J({ error: "EMPTY" });
       const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
@@ -283,7 +284,7 @@ Deno.serve(async (req) => {
       const bad = /\d[\d.,]*\s*(tỷ|ty|tr|triệu|trieu)|0[35789]\d{8}|tầng\s*\d+/i;
       const bai = (Array.isArray(out.bai) ? out.bai : []).map((x: Record<string, unknown>) => ({ ...x,
         ids: (Array.isArray(x.ids) ? x.ids : []).map(String).filter(id => pool.has(id)).slice(0, 4),   // chống bịa: chỉ id có trong giỏ
-        mo: bad.test(String(x.mo || "")) ? "" : String(x.mo || "").slice(0, 300), nhan: bad.test(String(x.nhan || "")) ? "" : String(x.nhan || "").slice(0, 500) }));
+        mo: bad.test(String(x.mo || "")) ? "" : String(x.mo || "").replace(/\s*anh\s*\/?\s*chị\b/gi, "").slice(0, 300), nhan: bad.test(String(x.nhan || "")) ? "" : String(x.nhan || "").slice(0, 500) }));
       return J({ bai, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
     }
     if (b?.mode === "parse") {   // chỉ Admin (tab web của anh nhận tin nhóm Zalo)

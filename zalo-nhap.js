@@ -529,7 +529,7 @@ async function onFb(c) {
   for (let i = 0; i < rel.length; i += 12) {
     const part = rel.slice(i, i + 12);
     const units = U.map(u => ({ id: u.id, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text })), units } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text, author: p.author })), units } });
     const L = !error && Array.isArray(data?.bai) ? data.bai : [];
     const rows = part.map((p, k) => {
       const r = L.find(x => +x.i === k);
