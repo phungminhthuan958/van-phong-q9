@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261224m">
+<link rel="stylesheet" href="app.css?v=20261224n">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -596,9 +596,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261224m";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261224n";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261224m";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261224n";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -692,13 +692,22 @@ async function loadJobs(){
   const ag = d => { const m = (Date.now() - new Date(d)) / 6e4; return m < 60 ? Math.max(1, Math.round(m)) + " phút trước" : m < 1440 ? Math.round(m / 60) + " giờ trước" : Math.round(m / 1440) + " ngày trước"; };
   const t = d => d ? new Date(d).toLocaleString("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " (" + ag(d) + ")" : "chưa có";
   const ok = (d, h) => d && Date.now() - new Date(d) < h * 36e5;
-  const J = Object.fromEntries(jr.map(x => [x.job, x]));
-  const R = [["Tiện ích Chrome trên máy anh", diag.t, `bản ${esc(diag.v || "?")}${diag.hidden ? " · tab Zalo đang bị ẩn" : ""}`, ok(diag.t, 1.5)],
-    ["Đọc 3 nhóm Zalo nhập hàng", zin, `${zinN} tin hôm nay`, ok(zin, 6)], ["Trực tin Zalo (trợ lý trả lời)", rep, `${repN} tin hôm nay`, null],
-    ["Nhắn chủ động (8h–20h)", outT, `${outN} tin hôm nay`, null], ["Đọc bài nhóm FB (anh bấm)", fbT, `${fbN} bài hôm nay`, null],
-    ["Chấm hạng căn A-B-C-D (30 phút/lần)", J["score.units"]?.last_end || J["score.units"]?.last_start, J["score.units"] ? `${J["score.units"].runs} lần · ${esc(J["score.units"].last_status || "")}${J["score.units"].last_error ? " · lỗi: " + esc(J["score.units"].last_error) : ""}` : "", ok(J["score.units"]?.last_end || J["score.units"]?.last_start, 1)]];
-  box.innerHTML = `<p class="muted" style="font-size:12.5px;margin:0 0 8px">Chỉ để xem. Lịch Claude đang tạm ngưng theo lời anh. Việc tự động nội bộ chạy 8h–22h, tin nhắn ra ngoài 8h–20h.</p>
-    <table class="tbl" style="width:100%;font-size:13px;border-collapse:collapse">${R.map(([n, d, x, g]) => `<tr style="border-top:1px solid var(--line)"><td style="padding:7px 4px">${g === true ? "🟢" : g === false ? "🔴" : "⚪"} <b>${n}</b></td><td style="padding:7px 4px">${t(d)}</td><td class="muted" style="padding:7px 4px">${x}</td></tr>`).join("")}</table>
+  const J = Object.fromEntries(jr.map(x => [x.job, x])), sj = J["score.units"] || {};
+  // 24/12 19h38 anh hỏi "mấy này là sao": mỗi dòng ghi rõ bằng chữ đang chạy hay đang dừng, vì sao, anh cần làm gì
+  const hr = +new Date().toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh", hour: "numeric", hour12: false });
+  const extOk = ok(diag.t, 1.5), hid = !!diag.hidden;
+  const R = [
+    ["Tiện ích Chrome trên máy anh", diag.t, !extOk ? ["bad", "Đã tắt hoặc máy ngủ. Mở Chrome có tab Zalo Web lên."] : hid ? ["warn", `Bản ${esc(diag.v || "?")}. Tab Zalo đang bị che nên Zalo ngừng đọc nhóm và trả lời. Bấm sang tab Zalo cho hiện lên (rời máy 2 phút tiện ích tự đưa lên).`] : ["ok", `Bản ${esc(diag.v || "?")}, đang chạy.`]],
+    ["Đọc 3 nhóm Zalo nhập hàng", zin, hid && !ok(zin, 1) ? ["warn", `Tạm dừng vì tab Zalo bị che. Hôm nay đã đọc ${zinN} tin, hiện tab lên là đọc bù.`] : ["ok", `Hôm nay đã đọc ${zinN} tin.`]],
+    ["Trực tin Zalo (trợ lý trả lời tin riêng)", rep, hid ? ["warn", `Tạm dừng vì tab Zalo bị che. Hôm nay đã trả lời ${repN} tin.`] : ["ok", `Hôm nay đã trả lời ${repN} tin. Có tin riêng mới mới chạy.`]],
+    ["Nhắn chủ động (hỏi còn/hết, chăm khách)", outT, hr >= 20 || hr < 8 ? ["idle", `Ngoài giờ nhắn (chỉ 8h–20h). Hôm nay đã nhắn ${outN} tin.`] : hid ? ["warn", `Tạm dừng vì tab Zalo bị che. Hôm nay đã nhắn ${outN} tin.`] : ["ok", `Hôm nay đã nhắn ${outN} tin.`]],
+    ["Đọc bài nhóm FB", fbT, ["idle", fbN ? `Hôm nay đã đọc ${fbN} bài.` : "Chỉ chạy khi anh mở 1 nhóm FB và bấm \"Đọc bài nhóm này\" ở góc trái dưới."]],
+    ["Chấm hạng căn A-B-C-D", sj.last_end || sj.last_start, sj.last_error ? ["bad", "Lỗi: " + esc(sj.last_error)] : ["ok", "Tự chạy 30 phút/lần (8h–22h)."]]];
+  const IC = { ok: ["#12b76a", "Đang chạy"], warn: ["#f79009", "Cần anh"], bad: ["#d92d20", "Đang dừng"], idle: ["#98a2b3", "Chờ việc"] };
+  const nWarn = R.filter(r => ["warn", "bad"].includes(r[2][0])).length;
+  box.innerHTML = `<p style="font-size:14px;margin:0 0 10px">${nWarn ? `<b style="color:#b54708">Có ${nWarn} việc cần anh xem.</b> Làm theo dòng màu cam/đỏ là trợ lý chạy lại ngay.` : `<b style="color:#027a48">Mọi việc đang chạy bình thường.</b>`}</p>
+    <div style="display:grid;gap:6px">${R.map(([n, d, [k, x]]) => `<div style="display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:start;border:1px solid var(--line);border-left:4px solid ${IC[k][0]};border-radius:6px;padding:8px 10px">
+      <span style="font-size:12px;font-weight:600;color:${IC[k][0]};white-space:nowrap;padding-top:2px">${IC[k][1]}</span><div><b style="font-size:14px">${n}</b><div style="font-size:13px">${x}</div><div class="muted" style="font-size:12px">Lần gần nhất: ${t(d)}</div></div></div>`).join("")}</div>
     <details style="margin-top:10px"><summary class="muted" style="cursor:pointer;font-size:12.5px">Nhật ký 30 lần gần nhất</summary><div style="font-size:12px;display:grid;gap:2px;margin-top:6px">${jl.map(l => `<div>${t(l.at)} · ${esc(JOBN[l.job] || l.job)} · ${esc(l.status || "")}${l.info?.why ? " · " + esc(l.info.why) : ""}</div>`).join("") || "Chưa có"}</div></details>`;
 }
 $("#jobsRe")?.addEventListener("click", loadJobs);
@@ -869,7 +878,7 @@ const go = k => {
     if (k === "week") loadWeek();
     if (k === "aimem") loadAimem();
     if (k === "jobs") loadJobs();
-    if (k === "vault") import("./vault.js?v=20261224m").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "vault") import("./vault.js?v=20261224n").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout" || k === "zfb") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : k === "zfb" ? "fb" : (["chat", "out", "fb"].includes($("#zinF").value) ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -1010,7 +1019,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261224m").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261224n").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
