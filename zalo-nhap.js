@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224zd";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zd";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zd";
+import { sb } from "./supa.js?v=20261224ze";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224ze";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224ze";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -559,7 +559,9 @@ function fbComment(r, U) {
     if (!us.length) return "";
     // 24/12 20h50 anh dặn: bình luận NGẮN GỌN nhưng đủ ý (loại, DT, khu, giá, nội thất), không link
     const mo = String(r.mo || "").split(/(?<=[.!?])\s/)[0].slice(0, 70) || "Em có căn hợp nè";
-    return [mo, ...us.map(u => `☘️ ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}`), "Zalo 0933114527 em gửi ảnh + hẹn xem nha"].join("\n");
+    const L = [mo, ...us.map(u => `☘️ ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}`), "Zalo 0933114527 em gửi ảnh + hẹn xem nha"];
+    if (r.moi) L.push(r.moi);   // 24/12 21h51 anh dặn: thêm câu mời vào web (luật cũ 29/11: 3–5 bình luận có link/ngày)
+    return L.join("\n");
   }
   if (r.loai === "chu_dang") return r.mo || "Em đang có khách tìm căn kiểu này, ib em thông tin căn nhé";
   return "";
@@ -577,11 +579,13 @@ async function onFb(c) {
   for (let i = 0; i < rel.length; i += 12) {
     const part = rel.slice(i, i + 12);
     const units = U.map(u => ({ id: u.id, hang: u.hang, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
+    const MOI_NEXT = []; { const m = await moiWeb(); if (m) MOI_NEXT.push(m); }   // mỗi lượt đọc tối đa 1 câu mời
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text, author: p.author })), units } });
     const L = !error && Array.isArray(data?.bai) ? data.bai : [];
     const rows = part.map((p, k) => {
       const r = L.find(x => +x.i === k);
       if (!r) return { url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, status: "err", note: error ? String(error.message).slice(0, 200) : (data?.error || "Trợ lý không trả lời bài này") };
+      if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
       return { url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
         phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
@@ -699,6 +703,23 @@ async function onFbPosted(c) {
 async function onFbCmt(c) {
   const { error } = await sb.from("fb_posts").update({ status: c.ok ? "done" : "err", note: c.ok ? "🤖 Tiện ích tự bình luận" : "Tự bình luận lỗi: " + String(c.note || "").slice(0, 200), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
   onChange(); return error ? { why: error.message } : { ok: true };
+}
+// Câu mời vào web (mẫu anh duyệt 29/11, Facebook/cau-them-link-binh-luan.txt): chỉ bình luận gửi căn cho người đang TÌM căn, tối đa 5/ngày, câu xoay vòng không lặp
+const WEB_LINK = "mtgroupq9.com/can-ho-grand-park.html";
+const MOI = [
+  `Xem thêm các căn giá tốt khác ở đây nhé: ${WEB_LINK}`,
+  `Bên em cập nhật giỏ hàng mỗi ngày tại ${WEB_LINK}`,
+  `Ngoài mấy căn này còn nhiều căn cùng tầm giá, lướt thử: ${WEB_LINK}`,
+  `Kho căn Grand Park bên em đang có: ${WEB_LINK}`,
+  `Hình và giá các căn tương tự em để ở ${WEB_LINK}`,
+  `Danh sách căn tốt hôm nay: ${WEB_LINK}`,
+  `Giỏ hàng đầy đủ thuê và bán em để ở đây: ${WEB_LINK}`,
+  `Nếu chưa hợp thì chọn thêm tại ${WEB_LINK} nha`];
+async function moiWeb() {
+  const { data } = await sb.from("fb_posts").select("comment").like("comment", "%mtgroupq9.com%").gte("created_at", vnDay0()).limit(20);
+  const n = (data || []).length; if (n >= 5) return "";
+  const used = new Set((data || []).map(r => MOI.find(m => r.comment.includes(m)) || ""));
+  return MOI.find(m => !used.has(m)) || "";
 }
 // Gọi 1 lần trong app.html khi tài khoản là Admin
 export function startZaloInbox({ changed } = {}) {

@@ -82,7 +82,7 @@
   const ask = (kind, payload) => new Promise(r => chrome.runtime.sendMessage({ type: "ask", kind, payload }, res => r(chrome.runtime.lastError ? { why: "Mất kết nối tiện ích" } : (res || { why: "Web chưa trả lời" }))));
   const bgsleep = ms => new Promise(r => chrome.runtime.sendMessage({ type: "sleep", ms }, () => { void chrome.runtime.lastError; r(); }));   // tab ẩn Chrome vẫn hẹn đúng giờ
   const wait = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 400) { const v = fn(); if (v) return v; await bgsleep(400); } return null; };
-  const KEY = "q9fbA", HOUR_MAX = 12, GAP = () => (3 + Math.random() * 3) * 60e3, READ_GAP = 2 * 60e3;
+  const KEY = "q9fbA", HOUR_MAX = 12, GAP = () => (3 + Math.random() * 3) * 60e3, READ_GAP = 60e3;
   const load = () => new Promise(r => chrome.storage.local.get(KEY, o => r(Object.assign({ on: false, tab: 0, groups: [], gAt: 0, gi: 0, cq: [], acts: [], next: 0, lastRead: 0, step: null, msg: "", nC: 0, nP: 0, kind: "" }, o[KEY] || {}))));
   const store = A => new Promise(r => chrome.storage.local.set({ [KEY]: A }, r));
   let MY = 0, BUSY = false;
@@ -123,7 +123,7 @@
       if (!b) return { ok: false, note: "Không thấy nút Bình luận" }; b.click();
       ed = await wait(() => $$('[role="textbox"][contenteditable="true"]', art).find(vis) || $$('div[role="dialog"] [role="textbox"][contenteditable="true"]').find(e => vis(e) && /bình luận|comment/i.test(e.getAttribute("aria-label") || "")), 8000); }
     if (!ed) return { ok: false, note: "Không mở được ô bình luận" };
-    ed.focus(); await bgsleep(Math.min(9000, 1500 + text.length * 45));   // như đang gõ
+    ed.focus(); await bgsleep(Math.min(5000, 1000 + text.length * 25));   // như đang gõ
     paste(ed, text); await bgsleep(rnd(1200, 2500));
     if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ" };
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
@@ -164,7 +164,7 @@
     c.el.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2000, 4000)); b.click();
     const ed = await wait(() => { const L = $$('[role="textbox"][contenteditable="true"]').filter(vis); return L.find(e => document.activeElement === e) || L.find(e => /phản hồi|reply/i.test(e.getAttribute("aria-label") || "")); }, 6000);
     if (!ed) return { ok: false, note: "Không mở được ô phản hồi" };
-    ed.focus(); await bgsleep(Math.min(9000, 1500 + text.length * 45)); paste(ed, text); await bgsleep(rnd(1200, 2500));
+    ed.focus(); await bgsleep(Math.min(5000, 1000 + text.length * 25)); paste(ed, text); await bgsleep(rnd(1200, 2500));
     if (!(ed.innerText || "").replace(/^\S+\s/, "").trim()) return { ok: false, note: "Không dán được chữ" };
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
@@ -172,7 +172,7 @@
   const TIM = ["cần thuê căn hộ vinhomes grand park", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
-    await humanScroll(sp.short ? rnd(20e3, 40e3) : rnd(45e3, 90e3));
+    await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
     const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài";
       // tìm kiếm FB 2 lần không đọc được bài → đổi ngay sang săn bài mới cho hết giờ này
