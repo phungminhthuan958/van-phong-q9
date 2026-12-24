@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261224zm">
+<link rel="stylesheet" href="app.css?v=20261224zn">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -597,9 +597,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261224zm";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261224zn";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261224zm";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261224zn";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -733,8 +733,8 @@ async function loadJobs(){
 $("#jobsRe")?.addEventListener("click", loadJobs);
 $("#anhRe")?.addEventListener("click", () => go("anh"));
 $("#paneAnh")?.addEventListener("click", e => { const k = e.target.closest("[data-ago]")?.dataset.ago; if (k) return go(k);
-  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261224zm").then(m => m.danHandle(e, $("#anhBox"), toast)); });
-if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261224zm").then(m => m.startAssist()).catch(() => {});
+  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261224zn").then(m => m.danHandle(e, $("#anhBox"), toast)); });
+if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261224zn").then(m => m.startAssist()).catch(() => {});
 async function loadAdvFb(){
   const box = $("#advFb"); if (!box || me.demo) return;
   const { data } = await sb.from("advisor_feedback").select("*").eq("verdict", "down").eq("handled", false).order("at", { ascending:false }).limit(20);
@@ -764,32 +764,40 @@ const ZIN_ACT = { moi:"🆕 Nhập mới", gia:"💲 Đổi giá", anh:"🖼 Th�
 // 24/12 spec mục 16: bài nhóm FB tiện ích đọc được → nháp bình luận/tin nhắn. Anh chép rồi tự đăng (không tự đăng).
 const FBK = { khach_tim: "Khách tìm căn", sales_tim: "Sales tìm căn", chu_dang: "Chủ đăng căn", sales_dang: "Sales đăng căn", khac: "Khác" };
 async function loadFbp(box){
-  const { data, error } = await sb.from("fb_posts").select("*").in("status", ["draft", "err"]).order("created_at", { ascending: false }).limit(60);
+  const { data: d0, error } = await sb.from("fb_posts").select("*").not("kind", "is", null).neq("status", "skip").order("created_at", { ascending: false }).limit(120);
   if (error) { box.textContent = error.message; return; }
-  const { count } = await sb.from("fb_posts").select("id", { count: "exact", head: true }).eq("status", "done");
-  box.innerHTML = `<p class="muted" style="font-size:12.5px;margin:6px 0">Mở 1 nhóm FB trên máy có tiện ích, bấm "Đọc bài nhóm này" ở góc trái dưới. Trợ lý chỉ soạn nháp, anh chép rồi tự đăng. Đã đăng: ${count || 0} bài.</p>` +
+  // 24/12 anh dặn việc cần anh lên đầu: tin nhắn riêng người lạ (trợ lý không tự gửi), bài khách/chủ có SĐT, bài lỗi chưa bình luận
+  const need = r => !String(r.note || "").startsWith("✓ Anh") && (!!r.inbox || r.status === "draft" || r.status === "err" || (!!r.phone && ["khach_tim", "chu_dang"].includes(r.kind)));
+  const data = (d0 || []).filter(r => r.kind !== "khac").sort((a, b) => (need(b) ? 1 : 0) - (need(a) ? 1 : 0)); const nN = data.filter(need).length;
+  box.innerHTML = (nN ? `<div style="font-weight:600;color:var(--brass);margin:6px 0">🔔 ${nN} bài cần anh (trên đầu): nhắn riêng người đăng, gọi SĐT khách/chủ, hoặc bình luận tay bài lỗi</div>` : `<div class="muted" style="margin:6px 0">Không có bài nào cần anh.</div>`) +
     ((data || []).map(r => `<div class="panel" data-fbp="${r.id}" style="padding:10px;margin:8px 0;display:grid;gap:6px">
       <div style="font-size:12.5px"><b>${esc(FBK[r.kind] || "Lỗi đọc")}</b> · ${esc(r.grp || "")} · ${esc(r.author || "")}${r.phone ? ` · SĐT trong bài: <b>${esc(r.phone)}</b>` : ""}${r.need ? `<div class="muted">${esc(r.need)}</div>` : ""}</div>
       <details><summary class="muted" style="font-size:12.5px;cursor:pointer">Bài gốc</summary><div style="white-space:pre-wrap;font-size:12.5px">${esc(r.body || "")}</div></details>
       ${r.comment ? `<div style="white-space:pre-wrap;font-size:13px;background:#f6f7f9;padding:8px;border-radius:4px">${esc(r.comment)}</div>` : ""}
       ${r.inbox ? `<div style="font-size:12.5px">Tin nhắn riêng: ${esc(r.inbox)}</div>` : ""}${r.status === "err" ? `<div class="muted" style="font-size:12px">${esc(r.note || "")}</div>` : ""}
-      <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Mở bài</a>${r.comment ? `<button class="btn sm" type="button" data-fbcc>Chép bình luận</button>` : ""}${r.inbox ? `<button class="btn sm" type="button" data-fbci>Chép tin nhắn</button>` : ""}<button class="btn sm" type="button" data-fbok>Đã đăng</button><button class="btn sm ghost" type="button" data-fbx>Bỏ</button></div></div>`).join("") || `<p class="muted">Chưa có nháp nào.</p>`);
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><a class="btn sm" href="${esc(r.url)}" target="_blank" rel="noopener">Mở bài</a>${r.comment ? `<button class="btn sm" type="button" data-fbcc>Chép bình luận</button>` : ""}${r.inbox ? `<button class="btn sm" type="button" data-fbci>Chép tin nhắn</button>` : ""}${need(r) ? `<button class="btn sm" type="button" data-fbok>✓ Anh đã xử lý</button><button class="btn sm ghost" type="button" data-fbx>Bỏ</button>` : `<span class="muted" style="font-size:12px">${r.status === "done" ? "🤖 Trợ lý đã bình luận" : ""}</span>`}</div></div>`).join("") || `<p class="muted">Chưa có bài nào.</p>`);
   box.onclick = async e => { const el = e.target.closest("[data-fbp]"); if (!el) return; const r = data.find(x => x.id === +el.dataset.fbp);
     if (e.target.closest("[data-fbcc]")) { await copyText(r.comment); return toast("Đã chép bình luận"); }
     if (e.target.closest("[data-fbci]")) { await copyText(r.inbox); return toast("Đã chép tin nhắn"); }
     const st = e.target.closest("[data-fbok]") ? "done" : e.target.closest("[data-fbx]") ? "skip" : ""; if (!st) return;
-    const { error } = await sb.from("fb_posts").update({ status: st, updated_at: new Date().toISOString() }).eq("id", r.id); if (error) return toast(error.message); el.remove(); };
+    const { error } = await sb.from("fb_posts").update({ status: st, note: st === "done" ? "✓ Anh đã xử lý" : r.note, updated_at: new Date().toISOString() }).eq("id", r.id); if (error) return toast(error.message); el.remove(); };
 }
 async function loadZin(){
   const box = $("#zinList"); if (me.demo) { box.textContent = "Bản thử không có tin Zalo."; return; }
   $("#zinExt").textContent = ZIN_MOD?.ZIN.ext ? "🟢 Tiện ích đang nối" + (ZIN_MOD.zinQueue() ? ` · đang đọc ${ZIN_MOD.zinQueue()} tin` : "") : "⚪ Tiện ích chưa nối (mở tab Zalo Web có cài tiện ích)";
   const f = $("#zinF").value;
+  // 24/12 23h26 anh dặn: rõ ràng từng mục, việc cần anh đưa lên đầu
+  const ZT = { chat: ["💬 Trực tin Zalo", "Tin riêng khách/chủ/sales nhắn tới. Trợ lý tự trả lời người quen; người lạ soạn sẵn chờ anh bấm Gửi. Việc cần anh nằm trên đầu."],
+    out: ["📤 Nhắn chủ động Zalo", "Trợ lý tự nhắn hỏi còn/hết, chăm khách, khai thác chủ (8h–20h). Tin chưa nhắn được nằm trên đầu."],
+    fb: ["📘 Facebook", "Bài trợ lý đọc trong nhóm FB, bình luận đã gửi. Bài cần anh (tin nhắn riêng người lạ, SĐT khách/chủ, lỗi) nằm trên đầu."] }[f] || ["📥 Tin nhóm Zalo", "Tin 4 nhóm Zalo nhập hàng. Trợ lý tự nhập căn mới, cập nhật giá, gỡ căn hết. Tin trợ lý chưa chắc nằm ở \"Chờ anh xem\"."];
+  const hz = document.querySelector("#paneZin h3"); if (hz) hz.textContent = ZT[0]; const dz = document.querySelector("#paneZin .muted[style*='margin:6px 0 10px']"); if (dz) dz.textContent = ZT[1];
+  document.querySelectorAll("#zinF option").forEach(o => o.hidden = f === "chat" || f === "out" || f === "fb" ? o.value !== f : ["chat", "out", "fb"].includes(o.value));
   if (f === "chat") return loadZchat(box);
   if (f === "out") return loadZout(box);
   if (f === "fb") return loadFbp(box);
   let q = sb.from("zalo_inbox").select("*").order("at", { ascending:false }).limit(80);
   q = f === "wait" ? q.in("status", ["wait","err","new"]) : f === "all" ? q : q.eq("status", f);
-  const { data, error } = await q; if (error) { box.textContent = /zalo_inbox/.test(error.message) ? "Chưa chạy SQL 69." : "Chưa tải được: " + error.message; return; }
+  const { data: d0, error } = await q; const data = (d0 || []).sort((a, b) => (["wait","err","new"].includes(b.status) ? 1 : 0) - (["wait","err","new"].includes(a.status) ? 1 : 0)); if (error) { box.textContent = /zalo_inbox/.test(error.message) ? "Chưa chạy SQL 69." : "Chưa tải được: " + error.message; return; }
   box.classList.remove("muted");
   box.innerHTML = data.length ? data.map(r => `<div class="panel" data-zin="${r.id}" style="padding:10px;margin:0 0 8px;display:grid;gap:6px">
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px"><b>${esc(r.sender || "?")}</b><span class="muted">· ${esc(r.grp || "")} · ${new Date(r.at).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})}${r.n_photos ? " · " + r.n_photos + " ảnh" : ""}</span>
@@ -808,7 +816,8 @@ async function loadZout(box){
   if (error) { box.textContent = /zalo_out/.test(error.message) ? "Chưa chạy SQL 73." : "Chưa tải được: " + error.message; return; }
   const K = { hoi_lai:"Hỏi còn/hết", cham:"Chăm khách/chủ", khai_thac:"Khai thác chủ" }, ST = { queued:"⏳ Chờ tới lượt", sending:"✍️ Đang soạn/gửi", sent:"✅ Đã nhắn", fail:"⚠ Chưa nhắn được", skip:"Bỏ qua" };
   const n = s => (data||[]).filter(x => x.status === s).length;
-  box.innerHTML = `<div class="muted" style="font-size:12.5px;margin:6px 0">Tiện ích tự nhắn 8h–20h, tối đa 12 tin/giờ, cách nhau 3–6 phút. Việc tới hẹn làm trước. Hôm nay: ${n("sent")} đã nhắn · ${n("queued")} chờ · ${n("fail")} lỗi · ${n("skip")} bỏ qua.</div>` +
+  const OR = { fail: 0, sending: 1, queued: 2, sent: 3, skip: 4 }; (data || []).sort((a, b) => (OR[a.status] ?? 5) - (OR[b.status] ?? 5) || a.id - b.id);
+  box.innerHTML = `<div class="muted" style="font-size:12.5px;margin:6px 0">Hôm nay: ${n("sent")} đã nhắn · ${n("queued")} chờ · ${n("fail")} chưa nhắn được · ${n("skip")} bỏ qua.</div>` + (n("fail") ? `<div style="font-weight:600;color:var(--brass);margin:8px 0 2px">🔔 Cần anh: ${n("fail")} tin trợ lý không mở đúng người, anh nhắn tay hoặc sửa tên danh bạ</div>` : "") +
     ((data||[]).map(x => `<div class="zin-r" style="border-top:1px solid var(--line);padding:8px 0"><b>${esc(x.name || x.phone)}</b> <span class="muted">· ${esc(x.phone)} · ${K[x.kind]||x.kind}${x.ref?.hen?" · ⏰ tới hẹn":""}</span> <span style="float:right">${ST[x.status]||x.status}${x.sent_at?" "+new Date(x.sent_at).toLocaleTimeString("vi-VN",{timeZone:"Asia/Ho_Chi_Minh",hour:"2-digit",minute:"2-digit"}):""}</span>
       ${x.body?`<div style="white-space:pre-line;font-size:13px;margin-top:4px">${esc(x.body)}</div>`:""}${x.err?`<div class="muted" style="font-size:12px">${esc(x.err)}</div>`:""}</div>`).join("") || `<div class="muted">Hôm nay chưa có việc nhắn. Danh sách tự lập khi tiện ích hỏi lần đầu sau 8h.</div>`);
 }
@@ -818,14 +827,15 @@ async function loadZchat(box){
   const ids = data.map(r => r.conv); const logs = {};
   if (ids.length) { const { data: L } = await sb.from("zalo_chat_log").select("conv,at,dir,body").in("conv", ids).order("at", { ascending:false }).limit(400); (L||[]).forEach(l => (logs[l.conv] = logs[l.conv] || []).push(l)); }
   box.classList.remove("muted");
-  box.innerHTML = data.length ? data.map(r => `<div class="panel" data-zc="${esc(r.conv)}" style="padding:10px;margin:0 0 8px;display:grid;gap:6px;${r.escalate ? "border-color:var(--brass)" : ""}">
+  data.sort((a, b) => (b.escalate ? 1 : 0) - (a.escalate ? 1 : 0)); const nEsc = data.filter(r => r.escalate).length;
+  box.innerHTML = (nEsc ? `<div style="font-weight:600;color:var(--brass);margin:4px 0 8px">🔔 ${nEsc} hội thoại cần anh (trên đầu)</div>` : `<div class="muted" style="margin:4px 0 8px">Không có tin nào cần anh.</div>`) + (data.length ? data.map(r => `<div class="panel" data-zc="${esc(r.conv)}" style="padding:10px;margin:0 0 8px;display:grid;gap:6px;${r.escalate ? "border-color:var(--brass)" : ""}">
     <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px"><b>${esc(r.name || "?")}</b><span>${ZWHO[r.who] || ""}</span>${r.phone ? `<span class="muted">${esc(r.phone)}</span>` : ""}<span class="muted" style="margin-left:auto">${r.n_reply} tin trợ lý · ${new Date(r.updated_at).toLocaleString("vi-VN",{hour:"2-digit",minute:"2-digit",day:"2-digit",month:"2-digit"})}</span></div>
     ${r.need ? `<div style="font-size:13px">📝 ${esc(r.need)}</div>` : ""}
     ${r.escalate ? `<div style="font-size:13.5px;color:var(--brass)">🔔 Cần anh: ${esc(r.why || "")}</div>` : ""}
     ${r.draft && ["draft","approved"].includes(r.draft.status) ? `<div style="border:1px dashed var(--line);border-radius:6px;padding:8px;font-size:13px;white-space:pre-line">${esc([r.draft.send, ...(r.draft.items||[]).map(x => x.text + ((x.photos||[]).length ? " [+" + x.photos.length + " ảnh]" : "")), r.draft.ask].filter(Boolean).join("\n\n"))}</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap">${r.draft.status === "approved" ? `<span class="muted" style="font-size:12.5px">Đã duyệt, tiện ích Zalo đang gửi (cần bật 📤 Nhắn chủ động)</span>` : `<button class="btn" data-zcsend>📨 Gửi tin này</button><button class="btn ghost" data-zcdrop>✕ Bỏ, anh tự trả lời</button>`}</div>` : ""}
     <details><summary class="muted" style="font-size:12.5px">Trò chuyện</summary><div style="display:grid;gap:4px;margin-top:6px;font-size:13px">${(logs[r.conv]||[]).slice(0,14).reverse().map(l => `<div style="white-space:pre-wrap;${l.dir === "out" ? "text-align:right;color:var(--brass)" : l.dir === "fail" ? "color:#e06a6a" : ""}">${l.dir === "out" ? "🤖 " : l.dir === "fail" ? "⚠ " : ""}${esc(l.body)}</div>`).join("")}</div></details>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">${r.escalate ? `<button class="btn" data-zcok>✓ Anh đã xử lý</button>` : ""}<button class="btn ghost" data-zcst>${r.status === "stop" ? "▶ Bật trả lời người này" : "⏸ Không trả lời người này"}</button></div></div>`).join("") : `<div class="muted">Chưa có tin riêng nào. Bật "💬 Trả lời tin" trong ô góc trái dưới Zalo Web.</div>`;
+    <div style="display:flex;gap:6px;flex-wrap:wrap">${r.escalate ? `<button class="btn" data-zcok>✓ Anh đã xử lý</button>` : ""}<button class="btn ghost" data-zcst>${r.status === "stop" ? "▶ Bật trả lời người này" : "⏸ Không trả lời người này"}</button></div></div>`).join("") : `<div class="muted">Chưa có tin riêng nào. Bật "💬 Trả lời tin" trong ô góc trái dưới Zalo Web.</div>`);
 }
 $("#zinList")?.addEventListener("click", async e => { const el = e.target.closest("[data-zc]"); if (!el) return; const conv = el.dataset.zc;
   if (e.target.closest("[data-zcsend],[data-zcdrop]")) {   // 24/12: tin người lạ trợ lý soạn sẵn, anh duyệt 1 chạm
@@ -904,8 +914,8 @@ const go = k => {
     if (k === "aimem") loadAimem();
     if (k === "jobs") loadJobs();
     if (k === "anh") loadJobs();
-    if (k === "anh") import("./tro-ly-anh.js?v=20261224zm").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
-    if (k === "vault") import("./vault.js?v=20261224zm").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "anh") import("./tro-ly-anh.js?v=20261224zn").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
+    if (k === "vault") import("./vault.js?v=20261224zn").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout" || k === "zfb") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : k === "zfb" ? "fb" : (["chat", "out", "fb"].includes($("#zinF").value) ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -1046,7 +1056,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261224zm").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261224zn").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
