@@ -414,9 +414,11 @@
       if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
       await scan(); S.lastScan = Date.now();
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
-      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now();
+      // 1.6.0: tới phiên FB (máy rảnh, Zalo/FB thay phiên) thì Zalo chỉ đọc, không chuyển nhóm / gửi tin
+      const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
+      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now() || (turn === "fb" && Date.now() - lastAct > IDLE_MS);
       const draft = [...document.querySelectorAll("#richInput, [contenteditable='true']")].some(e => (e.innerText || "").trim());
-      S.msg = pause ? "⏸ Đang nhường Zalo cho lịch chăm khách" : S.msg.startsWith("⏸") ? "" : S.msg;
+      S.msg = pause ? (turn === "fb" ? "⏸ Tới phiên Facebook, xong 1 việc sẽ quay lại Zalo" : "⏸ Đang nhường Zalo cho lịch chăm khách") : S.msg.startsWith("⏸") ? "" : S.msg;
       if (!pause && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
         if (curGroup() !== GROUPS[S.gi]) { const ok = await openGroup(GROUPS[S.gi]); S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) await scan(); }
@@ -424,6 +426,7 @@
       await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
       if (!chatBusy) await outTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
       diag();
+      if (turn !== "fb" && Date.now() - lastAct > IDLE_MS) chrome.runtime.sendMessage({ type: "turnDone", who: "zalo" }, () => void chrome.runtime.lastError);
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     running = false; paint();
   }

@@ -41,7 +41,33 @@ chrome.action.onClicked.addListener(async () => {
 // 1.1.7: máy anh không ai đụng ≥2 phút (chrome.idle) mà tab Zalo đang khuất → tự đưa tab Zalo lên màn hình cho tiện ích chạy.
 // Anh quay lại dùng máy thì trả về đúng tab anh đang xem trước đó (nếu Zalo vẫn là tab đang mở).
 let prevTab = null;
+// 1.6.0 (24/12 20h27 anh dặn): máy rảnh thì Zalo và FB THAY PHIÊN: Zalo xong 1 việc → đưa tab FB lên làm 1 việc → về Zalo…
+// đỡ bị 2 bên để ý. Phiên Zalo tối thiểu 60 giây; phiên nào quá 5 phút chưa báo xong thì tự chuyển.
+const getTurn = async () => (await chrome.storage.local.get("q9turn")).q9turn || { turn: "zalo", at: 0 };
+const setTurn = t => chrome.storage.local.set({ q9turn: { turn: t, at: Date.now() } });
+async function fbTab() { const { q9fbA } = await chrome.storage.local.get("q9fbA"); if (!q9fbA?.on || !q9fbA.tab) return null; return await chrome.tabs.get(q9fbA.tab).catch(() => null); }
+async function raise(t) {
+  if (!t) return; const w = await chrome.windows.get(t.windowId);
+  if (t.active && w.state !== "minimized" && w.focused) return;
+  if (!t.active && !prevTab) { const [cur] = await chrome.tabs.query({ active: true, windowId: t.windowId }); prevTab = cur ? { id: cur.id, z: t.id } : null; }
+  else if (prevTab) prevTab.z = t.id;
+  await chrome.tabs.update(t.id, { active: true }).catch(() => {});
+  await chrome.windows.update(t.windowId, w.state === "minimized" ? { state: "normal", focused: true } : { focused: true }).catch(() => {});
+}
+async function switchTurn(to) {
+  const fb = await fbTab(); if (to === "fb" && !fb) to = "zalo";
+  await setTurn(to);
+  const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return;
+  if (to === "fb") raise(fb); else { const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); raise(z); }
+}
+chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "turn") { (async () => { const T = await getTurn(); if (Date.now() - T.at > 5 * 60e3) { const to = T.turn === "fb" ? "zalo" : "fb"; await switchTurn(to); return reply(to); } reply(T.turn); })(); return true; }
+  if (msg?.type === "turnDone") { (async () => { const T = await getTurn();
+    if (T.turn === msg.who && Date.now() - T.at >= (msg.who === "zalo" ? 60e3 : 0)) await switchTurn(msg.who === "zalo" ? "fb" : "zalo");
+    reply(true); })(); return true; }
+});
 async function showZalo() {
+  const T = await getTurn(); if (T.turn === "fb") { const fb = await fbTab(); if (fb) return raise(fb); }
   const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); if (!z) return;
   const w = await chrome.windows.get(z.windowId);
   if (z.active && w.state !== "minimized" && w.focused) return;
