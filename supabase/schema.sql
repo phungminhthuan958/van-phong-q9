@@ -3465,3 +3465,29 @@ grant execute on function public.set_my_lang(text) to authenticated;
 select 'ok 82';
 -- ROLLBACK 82: drop trigger units_archive on public.units; drop function public.units_archive(), public.restore_unit(uuid,int);
 --   (archived_at giữ lại vô hại; chỉ mục có thể giữ)
+
+-- ============ 83. (24/12/2026, spec mục 16) DẠO NHÓM FB: bài đã đọc + bản nháp bình luận/tin nhắn ============
+-- Tiện ích Chrome đọc bài trong nhóm FB anh đang mở → web phân loại + chọn căn → Draft. KHÔNG tự đăng: anh bấm chép + mở bài.
+create table if not exists public.fb_posts (
+  id bigint generated always as identity primary key,
+  url text not null unique,               -- link bài (chống đọc trùng)
+  grp text, author text, body text, posted_at text,
+  kind text check (kind in ('khach_tim','sales_tim','chu_dang','sales_dang','khac')),
+  need text, phone text, units uuid[] not null default '{}',
+  comment text, inbox text,
+  status text not null default 'new' check (status in ('new','draft','done','skip','err')),
+  note text, created_at timestamptz not null default now(), updated_at timestamptz not null default now());
+create index if not exists fb_posts_status on public.fb_posts (status, created_at desc);
+alter table public.fb_posts enable row level security;
+drop policy if exists fb_posts_admin on public.fb_posts;
+create policy fb_posts_admin on public.fb_posts for all using (public.is_admin()) with check (public.is_admin());
+create or replace function public.fb_posts_audit() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'done' and old.status is distinct from 'done' then
+    perform public.audit_add('fb.comment', new.url, jsonb_build_object('status', old.status), jsonb_build_object('status', new.status, 'kind', new.kind), 'fb:' || new.id || ':' || extract(epoch from now())::bigint); end if;
+  return new;
+end $$;
+drop trigger if exists fb_posts_audit on public.fb_posts;
+create trigger fb_posts_audit after update of status on public.fb_posts for each row execute function public.fb_posts_audit();
+select 'ok 83';
+-- ROLLBACK 83: drop table public.fb_posts; drop function public.fb_posts_audit();

@@ -118,6 +118,16 @@ async function claude(key: string, sys: string, user: string, img: Img | Img[] =
 // ===== Mục 15 (24/12): TRỢ LÝ TƯ VẤN TRANG ĐẦU cho khách (không đăng nhập) =====
 // Chống bịa: chỉ dùng căn + tri thức máy chủ trả (đã che mã căn/tầng/SĐT/phí); giá trong câu trả lời phải khớp đúng giá căn được nêu.
 // Chống prompt injection: câu khách gõ chỉ là dữ liệu trong <tin_khach>.
+// 24/12 spec mục 16: dạo nhóm FB. Chỉ PHÂN LOẠI bài + chọn căn + 1 câu mở đầu. Web tự ghép dòng căn từ giỏ hàng (không để AI viết giá).
+const FBC = `Bạn đọc các bài đăng trong nhóm Facebook về căn hộ Vinhomes Grand Park Q9 cho anh Thuận (Minh Thuận Group, môi giới độc lập).
+Mỗi bài, xác định:
+- loai: "khach_tim" (người cần thuê/mua tự đăng), "sales_tim" (môi giới/sales đăng tìm căn cho khách), "chu_dang" (chủ nhà tự đăng cho thuê/bán căn của mình), "sales_dang" (môi giới đăng căn), "khac" (không liên quan căn hộ Grand Park, quảng cáo, tuyển dụng...).
+- can: tóm tắt nhu cầu ngắn (vd "thuê 2PN Rainbow ≤ 12tr, nội thất").
+- sdt: số điện thoại/Zalo có trong bài (chỉ khi viết rõ trong bài), không có thì "".
+- ids: với khach_tim / sales_tim: tối đa 4 id căn trong GIỎ HÀNG đúng nhu cầu (đúng thuê/bán, đúng loại căn; giá chênh tối đa 15% so với ngân sách), ưu tiên căn "Giá tốt". Không có căn hợp thì [].
+- mo: 1 câu mở đầu bình luận theo giọng anh Thuận (ngắn, tự nhiên, viết tắt nhẹ, không emoji, không câu sáo, không "bạn/mình"; với khach_tim/sales_tim kiểu "Em có mấy căn đúng nhu cầu nè"; chu_dang kiểu "Em đang có khách tìm căn kiểu này, chị/anh ib em thông tin căn nhé"). TUYỆT ĐỐI không ghi giá, mã căn, tầng, số điện thoại trong câu này.
+- nhan: chỉ với khach_tim và chu_dang: 1 tin nhắn riêng ngắn (khách: hỏi thêm nhu cầu, thời gian vào ở; chủ: xin mã căn, giá, nội thất, ảnh). sales_tim và loại khác để "".
+Không bịa thông tin ngoài bài và giỏ hàng. Chỉ trả JSON: {"bai":[{"i":0,"loai":"...","can":"...","sdt":"","ids":[],"mo":"","nhan":""}]}`;
 const ADV_SYS = `Em là trợ lý tư vấn căn hộ Vinhomes Grand Park (TP Thủ Đức, Q9 cũ) của Minh Thuận Group, MÔI GIỚI ĐỘC LẬP (không phải Vinhomes, không phải chủ đầu tư).
 Nói như anh Thuận: câu ngắn, tự nhiên, thân thiện, xưng "em"; gọi khách theo cách khách xưng (anh/chị), chưa rõ thì "anh/chị" chỉ một lần đầu rồi thôi. Không emoji, không liệt kê dài, không câu sáo, không chào hỏi rườm rà.
 CHỈ dùng dữ liệu trong <can> và <tri_thuc>. Giá, tình trạng, pháp lý, vay, nội thất: chép ĐÚNG như dữ liệu, không làm tròn, không đoán.
@@ -252,6 +262,29 @@ Deno.serve(async (req) => {
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
+    }
+    if (b?.mode === "fb") {   // dạo nhóm FB (chỉ Admin): phân loại bài + chọn căn
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const posts = (Array.isArray(b?.posts) ? b.posts : []).slice(0, 15).map((p: { text?: string }, i: number) => `#${i}: ${String(p?.text || "").replace(/\s+/g, " ").slice(0, 1200)}`).join("\n\n");
+      if (!posts) return J({ error: "EMPTY" });
+      const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
+      const head = units[0] ? Object.keys(units[0]).join("|") : "";
+      const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 120)).join("|")).join("\n");
+      const user = `Nhóm: ${String(b?.grp || "").slice(0, 120)}\nGIỎ HÀNG (${units.length} căn, cột: ${head}):\n${list}\n\nCÁC BÀI:\n${posts}`;
+      TRACE = [];
+      let raw = "";
+      if (gk) { try { raw = await gemini(gk, FBC, user, null, 0.3); } catch (e) {
+        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, FBC, user, null, 0.3); } }
+      else raw = await claude(ck!, FBC, user);
+      let out: { bai?: unknown[] } = {};
+      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      const pool = new Set(units.map((u: Record<string, unknown>) => String(u.id)));
+      const bad = /\d[\d.,]*\s*(tỷ|ty|tr|triệu|trieu)|0[35789]\d{8}|tầng\s*\d+/i;
+      const bai = (Array.isArray(out.bai) ? out.bai : []).map((x: Record<string, unknown>) => ({ ...x,
+        ids: (Array.isArray(x.ids) ? x.ids : []).map(String).filter(id => pool.has(id)).slice(0, 4),   // chống bịa: chỉ id có trong giỏ
+        mo: bad.test(String(x.mo || "")) ? "" : String(x.mo || "").slice(0, 300), nhan: bad.test(String(x.nhan || "")) ? "" : String(x.nhan || "").slice(0, 500) }));
+      return J({ bai, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
     }
     if (b?.mode === "parse") {   // chỉ Admin (tab web của anh nhận tin nhóm Zalo)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);

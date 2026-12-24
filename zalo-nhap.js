@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224d";
+import { sb } from "./supa.js?v=20261224e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -261,7 +261,7 @@ async function unitsForAI() {
   const { data } = await sb.from("units").select("id,code,ref,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
   UCACHE = (data || []).map(u => ({ id: u.id, ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
-    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u) }));
+    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true }), plink: unitLink(u, true) }));
   PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
   UCACHE_AT = Date.now(); return UCACHE;
 }
@@ -504,6 +504,53 @@ async function onDiag(c) {
   await sb.from("zalo_inbox").upsert({ ext: "diag-" + new Date().toISOString().slice(0, 13), grp: "diag", sender: "tiện ích", body: JSON.stringify({ ...(c.d || {}), t: new Date().toISOString() }).slice(0, 20000), status: "skip", action: "khac", note: "Chẩn đoán Zalo Web" }, { onConflict: "ext" });
   return {};
 }
+// 24/12 spec mục 16: tiện ích đọc bài nhóm FB anh đang mở → phân loại + chọn căn → Draft bình luận/tin nhắn (fb_posts).
+// KHÔNG tự đăng: anh bấm "Chép + mở bài" ở tiện ích hoặc ☰ Trợ lý Zalo > 📘 Bài nhóm FB.
+const FB_REL = /(vinhome|grand\s*park|vhgp|rainbow|origami|beverly|glory|lumi[eè]re|masteri|\bs\d{1,2}\.\d|\b[123]\s*pn|studio|căn\s*hộ|can\s*ho|cho thuê|cần thuê|can thue|cần mua|cần bán|sang nhượng)/i;
+function fbComment(r, U) {
+  const us = (r.ids || []).map(id => U.find(u => u.id === id)).filter(Boolean);
+  if (r.loai === "khach_tim" || r.loai === "sales_tim") {
+    if (!us.length) return "";
+    return [r.mo || "Em có mấy căn đúng nhu cầu nè", ...us.map(u => `☘️ ${u.pub} · ${u.loai} ${u.dt}${u.noi_that ? " · " + u.noi_that : ""}\n${u.plink}`), "Ib em xem ảnh + hẹn xem nhé, Thuận 0933114527"].join("\n");
+  }
+  if (r.loai === "chu_dang") return r.mo || "Em đang có khách tìm căn kiểu này, ib em thông tin căn nhé";
+  return "";
+}
+async function onFb(c) {
+  const posts = (Array.isArray(c.posts) ? c.posts : []).filter(p => p && /^https:\/\/(www|m|web)\.facebook\.com\//.test(p.url || "") && String(p.text || "").trim().length > 15).slice(0, 30);
+  if (!posts.length) return { n: 0, drafts: [] };
+  const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status").in("url", posts.map(p => p.url));
+  const seen = new Map((old || []).map(r => [r.url, r]));
+  const fresh = posts.filter(p => !seen.has(p.url));
+  const rel = fresh.filter(p => FB_REL.test(p.text)), skip = fresh.filter(p => !FB_REL.test(p.text));
+  if (skip.length) await sb.from("fb_posts").upsert(skip.map(p => ({ url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: "khac", status: "skip", note: "Không nói về căn hộ" })), { onConflict: "url", ignoreDuplicates: true });
+  const out = [];
+  const U = await unitsForAI();
+  for (let i = 0; i < rel.length; i += 12) {
+    const part = rel.slice(i, i + 12);
+    const units = U.map(u => ({ id: u.id, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text })), units } });
+    const L = !error && Array.isArray(data?.bai) ? data.bai : [];
+    const rows = part.map((p, k) => {
+      const r = L.find(x => +x.i === k);
+      if (!r) return { url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, status: "err", note: error ? String(error.message).slice(0, 200) : (data?.error || "Trợ lý không trả lời bài này") };
+      const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
+      return { url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
+        phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
+        status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : "Không có việc (bài sales đăng căn / không có căn hợp)" };
+    });
+    await sb.from("fb_posts").upsert(rows, { onConflict: "url", ignoreDuplicates: true });
+    out.push(...rows);
+  }
+  onChange();
+  const drafts = [...out.filter(r => r.status === "draft"), ...(old || []).filter(r => r.status === "draft")].map(r => ({ url: r.url, kind: r.kind, comment: r.comment || "", inbox: r.inbox || "" }));
+  return { n: posts.length, fresh: fresh.length, drafts };
+}
+async function onFbDone(c) {
+  if (!["done", "skip"].includes(c.status)) return {};
+  const { error } = await sb.from("fb_posts").update({ status: c.status, updated_at: new Date().toISOString() }).eq("url", String(c.url || "")); onChange();
+  return error ? { why: error.message } : { ok: true };
+}
 // Gọi 1 lần trong app.html khi tài khoản là Admin
 export function startZaloInbox({ changed } = {}) {
   if (changed) onChange = changed;
@@ -512,7 +559,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }
