@@ -180,6 +180,6 @@
   setInterval(autoTick, 15000); setTimeout(autoTick, 4000);
   box.addEventListener("click", e => { if (e.target.closest("[data-go]")) run(); if (e.target.closest("[data-tg]")) ls.hidden = !ls.hidden || !ls.children.length; });
   // FB chuyển trang không tải lại → thanh Q9 hiện trong nhóm, hoặc mọi trang khi tab này đang tự chạy
-  const tick = async () => { const A = await load(); const g = /^\/groups\/[^/]+/.test(location.pathname) || (A.on && A.tab === MY); if (g && !box.isConnected && document.body) document.body.appendChild(box); box.style.display = g ? "" : "none"; };
+  const tick = async () => { const A = await load(); const g = top === window && !!document.body; /* 1.5.1: hiện ở MỌI trang FB để anh bấm "Tự chạy" được */ if (g && !box.isConnected && document.body) document.body.appendChild(box); box.style.display = g ? "" : "none"; };
   setInterval(tick, 2000); tick();
 })();

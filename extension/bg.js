@@ -9,7 +9,7 @@ let fixAt = 0;
 function fixTab(t) { if (Date.now() - fixAt < 120e3) return; fixAt = Date.now(); chrome.tabs.reload(t.id).catch(() => {}); }
 // Cài/cập nhật tiện ích: tải lại tab web + tab Zalo để nối lại ngay, anh khỏi F5
 chrome.runtime.onInstalled.addListener(async () => {
-  for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/app.html*", "https://chat.zalo.me/*"] })) chrome.tabs.reload(t.id).catch(() => {});
+  for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/app.html*", "https://chat.zalo.me/*", "https://www.facebook.com/*", "https://web.facebook.com/*"] })) chrome.tabs.reload(t.id).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "me") { reply({ tab: sender.tab?.id || 0 }); return; }   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
