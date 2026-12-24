@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText } from "./data.js?v=20261224w";
+import { sb } from "./supa.js?v=20261224x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText } from "./data.js?v=20261224x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -585,9 +585,9 @@ async function onFbDone(c) {
   return error ? { why: error.message } : { ok: true };
 }
 /* 24/12 20h15 ANH DẶN "tự đăng tự duyệt như zalo": tiện ích tự đăng căn Giá tốt vào nhóm FB + tự bình luận bài khách/sales/chủ.
-   Theo luật FB anh đã chốt: mỗi lượt/ngày 5 căn thuê + 5 căn bán GIÁ TỐT (có ảnh), mỗi căn đăng 6 nhóm (trong khoảng 5–9 anh duyệt),
+   Theo luật FB anh đã chốt: mỗi lượt/ngày 5 căn thuê + 5 căn bán GIÁ TỐT (có ảnh), mỗi căn 1 nhóm chính + 6 nhóm (3 nhóm top tương tác),
    phủ hết nhóm trước (nhóm lâu chưa đăng nhất đi trước), không đăng lại 1 căn vào cùng nhóm trong 7 ngày. Bài không ghi mã căn/toà/tầng. */
-const FB_PER_UNIT = 6, FB_DAY = { thue: 5, ban: 5 };
+const FB_PER_UNIT = 7, FB_MAIN = "vinhomegrandparktpthuduc", FB_DAY = { thue: 5, ban: 5 };
 const vnDay0 = () => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCHours(0, 0, 0, 0); return new Date(d.getTime() - 7 * 3600e3).toISOString(); };
 async function onFbPlan(c) {
   const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id).slice(0, 400);
@@ -609,7 +609,13 @@ async function onFbPlan(c) {
   }
   const used7 = new Set((recent || []).filter(r => r.unit_id === unit.id && Date.now() - new Date(r.at) < 7 * 864e5).map(r => r.grp));
   const gLast = {}; (recent || []).forEach(r => { if (!gLast[r.grp]) gLast[r.grp] = r.at; });
-  const g = groups.filter(x => !used7.has(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
+  // Luật FB 18/12: mỗi căn 1 nhóm chính + 5–9 nhóm (ở đây 6), trong đó 3 nhóm top tương tác (nhóm có nhiều bài khách/sales/chủ nhất 14 ngày qua)
+  const { data: rel } = await sb.from("fb_posts").select("grp").neq("kind", "khac").gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(3000);
+  const k = x => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim(), byName = {};
+  (rel || []).forEach(r => byName[k(r.grp)] = (byName[k(r.grp)] || 0) + 1);
+  const top3 = groups.filter(x => x.id !== FB_MAIN && byName[k(x.name)]).sort((a, b) => byName[k(b.name)] - byName[k(a.name)]).slice(0, 3).map(x => x.id);
+  const free = groups.filter(x => !used7.has(x.id));
+  const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   return { unit_id: unit.id, gid: g.id, gname: g.name || "" };
 }
