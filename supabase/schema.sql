@@ -3521,3 +3521,8 @@ end $$;
 select 'ok 85 ' || case when position('case when showc then u.tower' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'pu' else 'NO-pu' end
   || ' / tower in public_units: ' || (select count(*) from jsonb_array_elements(public.public_units(600)) e where e ? 'tower');
 -- ROLLBACK 85: chạy lại khối public_units ở mục 78 và đổi 2 chỗ "case when showc then u/s.tower end" về u.tower / s.tower.
+
+-- ============ 86. (24/12/2026 19h33, anh dặn) ANH TỰ CHỈNH HẠNG KHÁCH ============
+alter table public.leads add column if not exists grade text check (grade in ('A','B','C','D'));   -- null = tự động theo điểm
+select 'ok 86';
+-- ROLLBACK 86: alter table public.leads drop column grade;
