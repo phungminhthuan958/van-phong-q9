@@ -258,7 +258,7 @@ const HOUR = [];
 let UCACHE = null, UCACHE_AT = 0;
 async function unitsForAI() {
   if (UCACHE && Date.now() - UCACHE_AT < 5 * 60e3) return UCACHE;
-  const { data } = await sb.from("units").select("id,code,ref,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
+  const { data } = await sb.from("units").select("id,code,ref,tower,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
   UCACHE = (data || []).map(u => ({ id: u.id, ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
     chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true }), plink: unitLink(u, true) }));
@@ -511,7 +511,7 @@ function fbComment(r, U) {
   const us = (r.ids || []).map(id => U.find(u => u.id === id)).filter(Boolean);
   if (r.loai === "khach_tim" || r.loai === "sales_tim") {
     if (!us.length) return "";
-    return [r.mo || "Em có mấy căn đúng nhu cầu nè", ...us.map(u => `☘️ ${u.pub} · ${u.loai} ${u.dt}${u.noi_that ? " · " + u.noi_that : ""}\n${u.plink}`), "Ib em xem ảnh + hẹn xem nhé, Thuận 0933114527"].join("\n");
+    return [r.mo || "Em có mấy căn đúng nhu cầu nè", ...us.map(u => `☘️ ${u.pub} · ${u.loai} ${u.dt}\n${u.plink}`), "Ib em xem ảnh + hẹn xem nhé, Thuận 0933114527"].join("\n");
   }
   if (r.loai === "chu_dang") return r.mo || "Em đang có khách tìm căn kiểu này, ib em thông tin căn nhé";
   return "";
