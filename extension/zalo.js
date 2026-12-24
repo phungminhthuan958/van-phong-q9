@@ -62,6 +62,33 @@
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.82);
     } catch { return null; }
   }
+  // 1.4.1 (24/12 anh chê ảnh nhập vào mờ): album Zalo chỉ hiện ảnh thu nhỏ ~225x300 → lúc anh không dùng Zalo, bấm mở từng ảnh
+  // trong khung xem ảnh của Zalo, chụp ảnh gốc (to) rồi đóng khung. Không mở được thì dùng ảnh nhỏ như cũ.
+  const bigImgs = () => [...document.querySelectorAll("img")].filter(i => i.complete && Math.max(i.naturalWidth, i.naturalHeight) >= 700 && !i.closest("#chatViewContainer .chat-message"));
+  async function closeViewer(big) {
+    for (let k = 0; k < 3; k++) {
+      if (!bigImgs().length) return true;
+      if (k === 0) ["keydown", "keyup"].forEach(t => document.dispatchEvent(new KeyboardEvent(t, { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true })));
+      else { let box = big; for (let i = 0; i < 8 && box; i++) { const c = box.querySelector?.("[class*='close' i], [aria-label*='Đóng'], [aria-label*='Close' i], [title*='Đóng'], [data-translate-title*='CLOSE' i]"); if (c) { c.click(); break; } box = box.parentElement; } }
+      await sleep(600);
+    }
+    return !bigImgs().length;
+  }
+  async function hiShot(img) {
+    try {
+      if (S.hd === false || Math.max(img.naturalWidth, img.naturalHeight) >= 700 || Date.now() - lastAct < IDLE_MS || bigImgs().length) return shot(img);
+      ["mousedown", "mouseup", "click"].forEach(t => img.dispatchEvent(new MouseEvent(t, { bubbles: true })));
+      let big = null; for (let i = 0; i < 20 && !big; i++) { await sleep(200); big = bigImgs().sort((a, b) => b.naturalWidth - a.naturalWidth)[0] || null; }
+      if (!big) { S.hdDbg = "không thấy khung xem ảnh"; return shot(img); }
+      await sleep(400); big = bigImgs().sort((a, b) => b.naturalWidth - a.naturalWidth)[0] || big;
+      const r = shot(big);
+      let anc = [], e = big; for (let i = 0; i < 5 && e; i++) { anc.push(String(e.className || e.tagName).slice(0, 40)); e = e.parentElement; }
+      const closed = await closeViewer(big);
+      S.hdDbg = `ok ${big.naturalWidth}x${big.naturalHeight} closed:${closed} ${anc.join(" < ")}`.slice(0, 300);
+      if (!closed) S.hd = false;   // không đóng được khung xem ảnh → tắt cách này, khỏi kẹt Zalo
+      return r || shot(img);
+    } catch (e) { S.hdDbg = "lỗi " + String(e.message || e).slice(0, 80); return shot(img); }
+  }
   function readMsgs() {
     const out = []; let who = "";
     for (const m of document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")) {
@@ -101,7 +128,10 @@
       const sc = document.querySelector("#chatViewContainer .message-view__scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
     P = P.filter(p => !(p.ph.length && !p.imgs.some(i => i.complete && i.naturalWidth >= 160)) || Date.now() - p.last > 30 * 60e3);
     if (!P.length) return 0;
-    const out = P.slice(0, 8).map(p => ({ ext: p.ext, grp: p.grp, sender: p.sender, at: p.at, text: p.text.slice(0, 6000), photos: p.imgs.slice(0, 20).map(shot).filter(Boolean) }));
+    const out = [];
+    for (const p of P.slice(0, 8)) { const photos = [];
+      for (const im of p.imgs.slice(0, 20)) { if (!im.isConnected) continue; const d = idle ? await hiShot(im) : shot(im); if (d) photos.push(d); }
+      out.push({ ext: p.ext, grp: p.grp, sender: p.sender, at: p.at, text: p.text.slice(0, 6000), photos }); }
     const r = await chrome.runtime.sendMessage({ type: "posts", posts: out }).catch(e => ({ ok: false, why: String(e.message || e) }));
     if (r?.ok) { S.sent.push(...(r.ids || [])); S.n += (r.ids || []).length; S.msg = ""; save(); return r.ids.length; }
     S.msg = "⚠ " + (r?.why || "Chưa gửi được về web"); return 0;
@@ -365,7 +395,7 @@
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
