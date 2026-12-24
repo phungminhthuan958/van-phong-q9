@@ -113,6 +113,7 @@ label.f{display:grid;gap:3px;font-size:11px;text-transform:uppercase;letter-spac
 .u-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
 .u-top>div:first-child{min-width:0}
 .u-code{font-family:var(--display);font-weight:600;font-size:14.5px}
+.u-hp{font-weight:500;font-size:12.5px;color:var(--muted,#5b6470)}
 .unit{position:relative}
 .u-ref{position:absolute;top:5px;right:7px;font-size:10px;font-weight:600;color:var(--muted);opacity:.8;letter-spacing:.02em;pointer-events:none}
 .u-zone{font-size:11.5px;color:var(--muted)}
@@ -344,8 +345,8 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261219k";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261219k";
+import { askAI, aiClear, imageForAI, refOf, headTail, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261224a";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261224a";
 const me = await requireApproved("can-ho-grand-park.html");
 // 18/12 anh bỏ tài khoản Khách/Chủ nhà: khách chỉ dùng trang ngoài (xem căn, để lại Zalo), web trong chỉ cho Admin/Sales/CTV
 if (["khach","chunha"].includes(me.kind) && me.role !== "admin" && !me.demo) { location.replace("can-ho-grand-park.html"); await new Promise(() => {}); }
@@ -632,7 +633,7 @@ function msgFor(u){return HIDE_CODE?`Chào anh/chị, em có khách quan tâm c�
 function cardHtml(u,sg){return `
     <article class="unit ${isDone(u.status)?"sold-out":""} ${state.active===u.code?"active":""}" data-code="${u.code}">${refOf(u)?`<span class="u-ref" title="Mã tin của căn: hỏi căn này thì đọc mã này">${refOf(u)}</span>`:""}
       <div class="u-body">${photoSide(u)}<div class="u-info">
-        <div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}</div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div>
+        <div class="u-code">${sg?`<span class="u-rank">${sg.rank}</span>`:""}${shownCode(u)}<span class="u-hp"> - ${escA(headTail(u))}</span></div><div class="u-zone">${zoneOf(u.zone).name} · Toà ${u.tower}</div>
         <div class="u-price">${fmtPrice(u.price,u.deal)}${u.deal==="thue"||!u.area?"":` <small>· ${(u.price*1000/u.area).toFixed(1).replace(".",",").replace(",0","")} tr/m²</small>`}</div>
         <div class="u-spec"><span>${u.type}</span><span>${u.area} m²</span>${u.dir?`<span>Hướng ${u.dir}</span>`:""}${u.floor!=null?`<span>Tầng ${u.floor}</span>`:""}</div>
         ${u.view||u.furnish?`<div class="u-line">${u.view?`View <b>${escA(u.view)}</b>`:""}${u.view&&u.furnish?" · ":""}${u.furnish?escA(u.furnish):""}</div>`:""}
@@ -1914,6 +1915,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261219k"></script>
+<script type="module" src="lang.js?v=20261224a"></script>
 </body>
 </html>

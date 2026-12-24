@@ -91,6 +91,16 @@ export const zoneOf = id => ZONES.find(z => z.id === id) || { name:id, color:0x8
 export const fmtPrice = (v, deal) => deal === "thue"
   ? Number(v).toLocaleString("vi-VN", { maximumFractionDigits:1 }) + " tr/tháng"
   : Number(v).toLocaleString("vi-VN", { minimumFractionDigits:2, maximumFractionDigits:2 }) + " tỷ";
+/* Chuẩn dòng đầu (spec 24/12, anh "ok"): [Mã căn] - [Giá] - [Pháp lý]. Ai không được xem mã (CTV, khách, trang ngoài) → "Toà X · MT<số>".
+   tower=true (dạo nhóm FB, gợi ý nhanh) → [Mã toà] - [Giá] - [Pháp lý]. Căn thuê không có pháp lý → ghi nội thất. */
+export const legalOf = u => (String(u?.details || "").match(/^\s*Pháp lý\s*:\s*(.+)$/mi)?.[1] || u?.phaply || "").trim();
+export function unitHead(u, { hide = false, tower = false } = {}) {
+  const mt = u?.ref ? (String(u.ref).startsWith("MT") ? String(u.ref) : "MT" + u.ref) : "";
+  const code = tower ? "Toà " + u.tower : (hide || !u.code || /^Toà /.test(u.code)) ? ["Toà " + u.tower, mt].filter(Boolean).join(" · ") : u.code;
+  const third = legalOf(u) || (u.deal === "thue" ? (u.furnish || "Nội thất chưa ghi") : "Pháp lý chưa xác nhận");
+  return `${code} - ${u.price != null ? fmtPrice(u.price, u.deal) : "Giá liên hệ"} - ${third}`;
+}
+export const headTail = u => unitHead(u).split(" - ").slice(1).join(" - ");   // Giá - Pháp lý (thẻ đã có mã ở trên)
 export const DEALS = { ban:"Bán", thue:"Cho thuê" };
 export const TIERS = { tot:"Giá tốt", thitruong:"Giá thị trường", cao:"Giá cao" };
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -124,7 +134,8 @@ export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị t
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
 export function postText(u, contact, hide = false) {
   return [
-    HIDE_UNIT_CODE || hide ? `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower} · Căn ${u.code}`,
+    `🏠 ${unitHead(u, { hide: HIDE_UNIT_CODE || hide })}`,
+    `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}`,
     refOf(u) ? `🔖 Mã tin: ${refOf(u)}` : "",
     hide ? `📐 ${u.type} · ${u.area} m²` : `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,   // chia sẻ ra ngoài: không ghi tầng
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
@@ -132,7 +143,7 @@ export function postText(u, contact, hide = false) {
     u.deal === "thue" ? `💰 Giá thuê: ${fmtPrice(u.price, u.deal)}` : `💰 Giá: ${fmtPrice(u.price)} (~${Math.round(u.price * 1000 / u.area)} tr/m²)`,
     `📌 Tình trạng: ${stOf(u.status,u.deal)}`,
     u.has_pass ? "🔑 Có pass, xem nhà dễ dàng bất cứ lúc nào" : "",
-    detailsText(u),
+    detailsText(u).split("\n").filter(x => !/^📋 Pháp lý\s*:/i.test(x)).join("\n"),
     contact.phone ? `📞 Liên hệ${contact.label ? " " + contact.label : ""}: ${contact.phone} (Zalo)` : "",
   ].filter(Boolean).join("\n") + "\n\n" + hashTags(u);
 }
@@ -806,7 +817,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261219k";
+export const APP_VER = "20261224a";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

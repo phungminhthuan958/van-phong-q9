@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261219k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261219k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice } from "./data.js?v=20261219k";
+import { sb } from "./supa.js?v=20261224a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -261,7 +261,7 @@ async function unitsForAI() {
   const { data } = await sb.from("units").select("id,code,ref,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
   UCACHE = (data || []).map(u => ({ id: u.id, ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
-    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u) }));
+    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u) }));
   PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
   UCACHE_AT = Date.now(); return UCACHE;
 }
@@ -272,7 +272,7 @@ function unitItems(ids, mota) {
   return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(Boolean).sort((a, b) => (b.gia_tot ? 1 : 0) - (a.gia_tot ? 1 : 0)).map(u => {
     let t = String(mota?.[u.id] || "").replace(/https?:\/\/\S+/g, "").trim();
     if (t.length < 25) t = `${u.ma} ${u.phan_khu}, ${u.loai} ${u.dt}${u.huong ? ", BC " + u.huong : ""}${u.view ? ", view " + u.view.toLowerCase() : ""}${u.noi_that ? ", " + u.noi_that.toLowerCase() : ""}, giá ${u.gia}${u.gia_tot ? " đang là giá tốt" : ""} nha`;
-    t = "☘️ " + t.replace(/^[\s☘️🍀]+/u, "");
+    t = "🏠 " + u.head + "\n☘️ " + t.replace(/^[\s☘️🍀]+/u, "");   // 24/12: dòng đầu chuẩn Mã căn - Giá - Pháp lý
     return { text: t + "\n👉 Ảnh + thông tin căn: https://mtgroupq9.com/can.html?id=" + u.id, photos: PHOTOS[u.id] || [] };
   });
 }

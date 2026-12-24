@@ -3112,3 +3112,189 @@ end $$;
 revoke all on function public.public_lead(jsonb) from public;
 grant execute on function public.public_lead(jsonb) to anon, authenticated;
 select 'ok 76';
+
+-- ============ 77. (24/12/2026, anh duyệt "ok" spec P0) AUDIT LOG, CHỐNG GỬI TRÙNG, GIỚI HẠN TẦN SUẤT, KHOÁ JOB, HÀNG ĐỢI TIN ============
+-- Chỉ THÊM bảng/hàm mới, không đổi cột cũ → web bản trước vẫn chạy. Rollback ở cuối mục.
+create table if not exists public.audit_logs (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  actor uuid default auth.uid(),
+  actor_kind text not null default 'user' check (actor_kind in ('user','job','ext','ai')),
+  action text not null,                    -- unit.price, unit.status, unit.insert, unit.delete, msg.send, fb.post, zalo.connect...
+  target text not null,                    -- 'unit:<id>', 'lead:<id>', 'outbox:<id>'
+  before jsonb, after jsonb, idem_key text
+);
+create index if not exists audit_logs_target on public.audit_logs (target, at desc);
+create index if not exists audit_logs_at on public.audit_logs (at desc);
+create table if not exists public.idem_keys (key text primary key, at timestamptz not null default now(), result jsonb);
+create table if not exists public.rate_limits (bucket text not null, win_start timestamptz not null, n int not null default 0, primary key (bucket, win_start));
+create table if not exists public.job_runs (
+  job text primary key,
+  locked_by text, locked_until timestamptz,
+  last_start timestamptz, last_end timestamptz,
+  last_status text check (last_status in ('ok','error','skipped','running')),
+  last_error text, runs int not null default 0,
+  window_from time not null default '08:00', window_to time not null default '22:00'
+);
+create table if not exists public.job_log (id bigserial primary key, job text not null, at timestamptz not null default now(), status text, info jsonb);
+create index if not exists job_log_job on public.job_log (job, at desc);
+create table if not exists public.outbox (
+  id bigserial primary key,
+  idem_key text unique not null,
+  channel text not null check (channel in ('zalo','fb_comment','fb_msg','fb_post')),
+  to_ref text not null,
+  lead_id uuid, unit_ids uuid[] not null default '{}',
+  body text not null, photos text[] not null default '{}',
+  mode text not null default 'draft' check (mode in ('draft','auto')),
+  template text,
+  status text not null default 'draft' check (status in ('draft','approved','sending','sent','failed','cancelled')),
+  approved_by uuid, approved_at timestamptz,
+  send_after timestamptz not null default now(), sent_at timestamptz, error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists outbox_status on public.outbox (status, send_after);
+alter table public.audit_logs enable row level security;
+alter table public.idem_keys enable row level security;
+alter table public.rate_limits enable row level security;
+alter table public.job_runs enable row level security;
+alter table public.job_log enable row level security;
+alter table public.outbox enable row level security;
+drop policy if exists audit_admin on public.audit_logs;  create policy audit_admin on public.audit_logs for select using (public.is_admin());
+drop policy if exists jobruns_admin on public.job_runs; create policy jobruns_admin on public.job_runs for select using (public.is_admin());
+drop policy if exists joblog_admin on public.job_log;   create policy joblog_admin on public.job_log for select using (public.is_admin());
+drop policy if exists outbox_admin on public.outbox;    create policy outbox_admin on public.outbox for all using (public.is_admin()) with check (public.is_admin());
+-- idem_keys, rate_limits: không policy nào → chỉ hàm security definer đụng được.
+
+-- Ghi audit dùng chung (trigger + RPC). Người gọi từ web không ghi thẳng được bảng.
+create or replace function public.audit_add(p_action text, p_target text, p_before jsonb, p_after jsonb, p_idem text default null)
+returns void language sql security definer set search_path = public as $$
+  insert into audit_logs(actor, actor_kind, action, target, before, after, idem_key)
+  values (auth.uid(), coalesce(nullif(current_setting('q9.actor_kind', true), ''), case when auth.uid() is null then 'job' else 'user' end),
+          p_action, p_target, p_before, p_after, p_idem);
+$$;
+revoke all on function public.audit_add(text,text,jsonb,jsonb,text) from public, anon, authenticated;
+
+-- Giới hạn tần suất: true = còn lượt (và đã tính 1 lượt), false = vượt trần.
+create or replace function public.rate_hit(p_bucket text, p_max int, p_window_s int) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare w timestamptz := to_timestamp(floor(extract(epoch from now()) / p_window_s) * p_window_s); n int;
+begin
+  insert into rate_limits(bucket, win_start, n) values (p_bucket, w, 1)
+  on conflict (bucket, win_start) do update set n = rate_limits.n + 1 returning rate_limits.n into n;
+  delete from rate_limits where win_start < now() - interval '2 days';
+  return n <= p_max;
+end $$;
+revoke all on function public.rate_hit(text,int,int) from public, anon;
+grant execute on function public.rate_hit(text,int,int) to authenticated;
+
+-- Khoá job có thời hạn (lease): job chết giữa chừng thì khoá tự hết hạn. Ngoài khung giờ job → false + log skipped.
+create or replace function public.job_lock(p_job text, p_owner text, p_ttl int default 900) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare ok boolean; w record; t time := (now() at time zone 'Asia/Ho_Chi_Minh')::time;
+begin
+  if auth.uid() is not null and not public.is_admin() then return false; end if;
+  select window_from, window_to into w from job_runs where job = p_job;
+  if w is not null and not (t between w.window_from and w.window_to) then
+    insert into job_log(job, status, info) values (p_job, 'skipped', jsonb_build_object('why', 'ngoai_gio', 'by', p_owner)); return false;
+  end if;
+  insert into job_runs(job, locked_by, locked_until, last_start, last_status, runs)
+  values (p_job, p_owner, now() + make_interval(secs => greatest(p_ttl, 30)), now(), 'running', 1)
+  on conflict (job) do update set locked_by = excluded.locked_by, locked_until = excluded.locked_until,
+    last_start = now(), last_status = 'running', runs = job_runs.runs + 1
+  where job_runs.locked_until is null or job_runs.locked_until < now()
+  returning true into ok;
+  insert into job_log(job, status, info) values (p_job, case when ok then 'start' else 'busy' end, jsonb_build_object('by', p_owner));
+  return coalesce(ok, false);
+end $$;
+create or replace function public.job_unlock(p_job text, p_owner text, p_status text, p_err text default null) returns void
+language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is not null and not public.is_admin() then return; end if;
+  update job_runs set locked_until = null, last_end = now(), last_status = p_status, last_error = left(p_err, 1000)
+  where job = p_job and locked_by = p_owner;
+  insert into job_log(job, status, info) values (p_job, p_status, jsonb_build_object('by', p_owner, 'err', left(p_err, 500)));
+  delete from job_log where at < now() - interval '30 days';
+end $$;
+revoke all on function public.job_lock(text,text,int) from public, anon;
+revoke all on function public.job_unlock(text,text,text,text) from public, anon;
+grant execute on function public.job_lock(text,text,int) to authenticated;
+grant execute on function public.job_unlock(text,text,text,text) to authenticated;
+
+-- Hàng đợi tin: cùng idem_key chỉ 1 dòng (gửi lại không bao giờ ra 2 tin). Mặc định Draft chờ duyệt.
+create or replace function public.outbox_add(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare r outbox;
+begin
+  if not public.is_admin() then return jsonb_build_object('ok', false, 'err', 'Chỉ Admin'); end if;
+  insert into outbox(idem_key, channel, to_ref, lead_id, unit_ids, body, photos, mode, template, send_after)
+  values (p->>'idem_key', p->>'channel', p->>'to_ref', nullif(p->>'lead_id','')::uuid,
+          coalesce((select array_agg(x::uuid) from jsonb_array_elements_text(p->'unit_ids') x), '{}'),
+          p->>'body', coalesce((select array_agg(x) from jsonb_array_elements_text(p->'photos') x), '{}'),
+          coalesce(p->>'mode', 'draft'), p->>'template', coalesce((p->>'send_after')::timestamptz, now()))
+  on conflict (idem_key) do nothing returning * into r;
+  if r.id is null then return jsonb_build_object('ok', true, 'dup', true); end if;
+  perform audit_add('outbox.add', 'outbox:' || r.id, null, to_jsonb(r) - 'body' || jsonb_build_object('len', length(r.body)), r.idem_key);
+  return jsonb_build_object('ok', true, 'id', r.id);
+end $$;
+create or replace function public.outbox_set(p_id bigint, p_status text, p_err text default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare b outbox; a outbox;
+begin
+  if not public.is_admin() then return jsonb_build_object('ok', false, 'err', 'Chỉ Admin'); end if;
+  select * into b from outbox where id = p_id for update;
+  if b.id is null then return jsonb_build_object('ok', false, 'err', 'Không có'); end if;
+  if b.status = 'sent' then return jsonb_build_object('ok', true, 'dup', true); end if;   -- đã gửi thì không gửi lại
+  update outbox set status = p_status, error = p_err,
+    approved_by = case when p_status = 'approved' then auth.uid() else approved_by end,
+    approved_at = case when p_status = 'approved' then now() else approved_at end,
+    sent_at = case when p_status = 'sent' then now() else sent_at end
+  where id = p_id returning * into a;
+  perform audit_add('outbox.' || p_status, 'outbox:' || p_id, jsonb_build_object('status', b.status), jsonb_build_object('status', a.status, 'err', p_err), b.idem_key);
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.outbox_add(jsonb) from public, anon;
+revoke all on function public.outbox_set(bigint,text,text) from public, anon;
+grant execute on function public.outbox_add(jsonb) to authenticated;
+grant execute on function public.outbox_set(bigint,text,text) to authenticated;
+insert into public.job_runs(job) values ('zalo.read_groups'),('zalo.reply'),('zalo.out'),('fb.post'),('fb.crawl'),('score.units')
+on conflict do nothing;
+update public.job_runs set window_from = '00:00', window_to = '23:59:59' where job in ('zalo.read_groups','zalo.reply');   -- 2 việc này anh cho chạy 24/24 (17/12)
+select 'ok 77';
+-- ROLLBACK 77:
+-- drop function if exists public.outbox_set(bigint,text,text), public.outbox_add(jsonb), public.job_unlock(text,text,text,text),
+--   public.job_lock(text,text,int), public.rate_hit(text,int,int), public.audit_add(text,text,jsonb,jsonb,text);
+-- drop table if exists public.outbox, public.job_log, public.job_runs, public.rate_limits, public.idem_keys, public.audit_logs;
+
+-- ============ 78. (24/12/2026) AUDIT TRƯỚC/SAU KHI ĐỔI CĂN + TRANG NGOÀI CÓ PHÁP LÝ, MÃ TIN CHO DÒNG ĐẦU ============
+create or replace function public.units_audit() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare k text[] := array['price','status','deal','details','pending','area','type','dir','code']; b jsonb; a jsonb;   -- tier/hot do máy tự xếp nên không ghi
+begin
+  if tg_op = 'INSERT' then perform audit_add('unit.insert', 'unit:' || new.id, null, jsonb_build_object('code', new.code, 'price', new.price, 'status', new.status, 'deal', new.deal)); return new; end if;
+  if tg_op = 'DELETE' then perform audit_add('unit.delete', 'unit:' || old.id, jsonb_build_object('code', old.code, 'price', old.price, 'status', old.status), null); return old; end if;
+  select jsonb_object_agg(x, to_jsonb(old) -> x), jsonb_object_agg(x, to_jsonb(new) -> x) into b, a
+  from unnest(k) x where (to_jsonb(old) -> x) is distinct from (to_jsonb(new) -> x);
+  if b is not null then
+    perform audit_add(case when b ? 'price' then 'unit.price' when b ? 'status' then 'unit.status' else 'unit.edit' end,
+                      'unit:' || new.id, b || jsonb_build_object('code', old.code), a);
+  end if;
+  return new;
+end $$;
+drop trigger if exists units_audit on public.units;
+create trigger units_audit after insert or update or delete on public.units for each row execute function public.units_audit();
+
+-- Trang ngoài: thêm ref (mã tin MT) + phaply (dòng Pháp lý đã che mã/tầng/SĐT) cho dòng đầu [Toà · MT] - [Giá] - [Pháp lý]
+create or replace function public.public_units(p_limit int default 400) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'ref', u.ref, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
+             'furnish', u.furnish, 'price', u.price, 'deal', u.deal, 'hot', coalesce(u.hot,false),
+             'phaply', public.mask_unit_text(substring(u.details from '(?im)^\s*Pháp lý\s*:\s*([^\n]+)'), u.code),
+             'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.status = 'ok' and coalesce(u.pending, false) = false
+    order by coalesce(u.hot,false) desc, u.created_at desc limit least(greatest(coalesce(p_limit, 400), 1), 600)) t
+$$;
+grant execute on function public.public_units(int) to anon, authenticated;
+select 'ok 78';
+-- ROLLBACK 78: drop trigger if exists units_audit on public.units; drop function if exists public.units_audit();
+--   rồi chạy lại khối public_units ở mục 75.

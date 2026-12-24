@@ -87,6 +87,7 @@ h2{font:700 22px/1.3 var(--f);margin:0 0 4px}
 .badge{position:absolute;top:8px;left:8px;z-index:1;font:500 12px var(--f);padding:2px 7px;border-radius:3px;background:rgba(0,0,0,.6);color:#fff}
 .hotb{position:absolute;top:8px;left:auto;right:8px;z-index:1;font:700 11.5px var(--f);padding:2px 7px;border-radius:3px;background:var(--or);color:#fff;text-transform:uppercase;letter-spacing:.02em}
 .cb{padding:10px 12px 12px;display:flex;flex-direction:column;gap:4px;flex:1}
+.uhead{font-size:12.5px;font-weight:600;color:#16325c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cb h3{margin:0;font:700 15px/1.4 var(--f);color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:42px}
 .pl{display:flex;gap:6px;align-items:baseline;flex-wrap:wrap;font-size:14px;color:#475467}
 .price{font:700 17px var(--f);color:var(--or)}
@@ -253,7 +254,7 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel } from "./data.js?v=20261219k";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224a";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -274,7 +275,7 @@ function card(u){
     <div class="ph">${u.photo ? `<img src="${esc(u.photo)}" alt="${esc(alt)}" loading="lazy">`
       : `<div class="noimg" style="background:linear-gradient(135deg,${c},#16325c)"><div>${esc(u.type || "Căn hộ")}<small>${esc(zn)}</small></div></div>`}
       <span class="badge">${thue ? "Cho thuê" : "Mua bán"}</span>${u.hot ? `<span class="hotb">Giá tốt</span>` : ""}${np > 1 ? `<span class="np">${np} ảnh</span>` : ""}</div>
-    <div class="cb"><h3>${thue ? "Cho thuê" : "Bán"} căn ${esc(u.type || "hộ")} ${esc(zn)}${u.view ? `, view ${esc(String(u.view).toLowerCase())}` : ""}${u.furnish ? `, ${esc(FURN[furnLevel(u.furnish)].toLowerCase())}` : ""}</h3>
+    <div class="cb"><div class="uhead">${esc(unitHead(u, { hide: true }))}</div><h3>${thue ? "Cho thuê" : "Bán"} căn ${esc(u.type || "hộ")} ${esc(zn)}${u.view ? `, view ${esc(String(u.view).toLowerCase())}` : ""}${u.furnish ? `, ${esc(FURN[furnLevel(u.furnish)].toLowerCase())}` : ""}</h3>
       <div class="pl"><span class="price">${pr}</span>${u.area ? `<i>·</i>${esc(num(u.area))} m²` : ""}${ppm}</div>
       <div class="zn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(zn)}, Toà ${esc(u.tower || "")}${u.dir ? ` · Hướng ${esc(u.dir)}` : ""}</div>
       <div class="cf"><span>${u.ref ? "Mã tin " + esc(u.ref) : "Vinhomes Grand Park"}</span><b>Xem chi tiết</b></div></div></a>`;
@@ -355,6 +356,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261219k"></script>
+<script type="module" src="lang.js?v=20261224a"></script>
 </body>
 </html>

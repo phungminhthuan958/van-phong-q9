@@ -14,7 +14,7 @@
 <meta property="og:title" content="Ảnh và thông tin căn hộ Grand Park Q9">
 <meta property="og:description" content="Bấm để xem ảnh và đầy đủ thông tin căn.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261219k">
+<link rel="stylesheet" href="app.css?v=20261224a">
 <style>
 body{background:var(--ink)}
 .wrap{max-width:760px;margin:0 auto;padding:12px 16px 110px}
@@ -70,6 +70,7 @@ h2{font-size:16px;margin:22px 0 10px}
 .gcnt{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:7px;pointer-events:none}
 .ghot{position:absolute;left:10px;top:10px;background:var(--brass);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:4px 9px;border-radius:7px;pointer-events:none}
 .crumb{font-size:12px;color:var(--muted);margin-top:14px}
+.uhead{margin-top:6px;font-weight:600;font-size:14px;color:#16325c}
 h1{font-size:21px;line-height:1.3;margin:4px 0 0}
 .kpi{display:flex;gap:0;margin:12px 0 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .kpi div{flex:1;padding:10px 0;font-size:12px;color:var(--muted)}
@@ -106,7 +107,7 @@ h1{font-size:21px;line-height:1.3;margin:4px 0 0}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261219k";
+import { zoneOf, fmtPrice, unitHead, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261224a";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -144,6 +145,7 @@ function render(d){
       : `<div class="noimg">Căn này chưa có ảnh trên web.<br>Nhắn ${esc(who)} để nhận ảnh và video thực tế.</div>`}</div>${(u.hot || u.tier === "tot") && !isDone(u.status) ? `<span class="ghot">GIÁ TỐT</span>` : ""}${photos.length > 1 ? `<span class="gcnt" id="gcnt">1/${photos.length}</span>` : ""}</div>
     ${photos.length > 1 ? `<div class="dots" id="dots">${photos.map((_, i) => `<i${i ? "" : ` class="on"`}></i>`).join("")}</div>` : ""}
     <div class="crumb">${esc(crumb)}</div>
+    <div class="uhead">${esc(unitHead(u, { hide: !u.code }))}</div>
     <h1>${esc(title)}</h1>
     <div class="kpi"><div>${u.deal === "thue" ? "Giá thuê" : "Giá bán"}<b class="pv">${fmtPrice(u.price, u.deal)}</b></div><div>Diện tích<b>${esc(u.area)} m²</b></div>${u.deal !== "thue" && u.area ? `<div>Đơn giá<b>${Math.round(u.price * 1000 / u.area)} tr/m²</b></div>` : `<div>Loại căn<b>${esc(u.type)}</b></div>`}</div>
     ${isDone(u.status) ? `<div class="done">Căn này <b>${esc(stOf(u.status))}</b>. Nhắn ${esc(who)} để được gửi căn tương tự đang còn.</div>` : ""}
@@ -214,7 +216,7 @@ addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "E
 
 load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
 </script>
-<script type="module" src="lang.js?v=20261219k"></script>
-<script src="footer.js?v=20261219k" defer></script>
+<script type="module" src="lang.js?v=20261224a"></script>
+<script src="footer.js?v=20261224a" defer></script>
 </body>
 </html>
