@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224zo";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zo";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zo";
+import { sb } from "./supa.js?v=20261224zp";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zp";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zp";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -705,6 +705,45 @@ async function onFbCmt(c) {
   onChange(); return error ? { why: error.message } : { ok: true };
 }
 // Câu mời vào web (mẫu anh duyệt 29/11, Facebook/cau-them-link-binh-luan.txt): chỉ bình luận gửi căn cho người đang TÌM căn, tối đa 5/ngày, câu xoay vòng không lặp
+/* ===== TÌM NGUỒN CĂN (24/12 23h46 anh dặn) =====
+   Căn chưa rõ nguồn (chưa có SĐT sales / chủ) → tiện ích tìm trong Zalo "[toà].[mã căn]" (S1.03.04.13 → "S103.0413").
+   Tên Zalo anh lưu: "Sales Tên 09…" hoặc "CN S103.0413 1PN+ 09…" → điền đúng ô Sales hoặc Chủ nhà. Không chắc (0 hoặc nhiều người) → để trống, KHÔNG đoán. */
+export const srcKey = code => { const p = String(code || "").trim().split("."); if (p.length < 3) return ""; return p.slice(0, -2).join("") + "." + String(p.at(-2)).padStart(2, "0") + p.at(-1); };
+const ANH_PHONE = "0933114527";
+const phoneIn = t => { const m = String(t || "").match(/(?:^|\D)(0\d{2}[\s.]?\d{3}[\s.]?\d{4})(?!\d)/); return m ? m[1].replace(/\D/g, "") : ""; };
+async function onSrcNext() {
+  const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};
+  const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "src").gte("at", new Date(Date.now() - 3600e3).toISOString());
+  if ((count || 0) >= 10) return {};   // Zalo cảnh báo khi tìm quá nhiều (28/11: ~45 lần/15 phút) → tối đa 10 lần/giờ
+  const { data: U } = await sb.from("units").select("id,code").in("status", ["ok", "hold"]).is("archived_at", null).not("code", "is", null).order("created_at", { ascending: false }).limit(600);
+  const { data: P } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone,holder");
+  const has = new Set((P || []).filter(x => x.poster_phone || x.owner_phone || String(x.holder || "").replace(/\D/g, "").length >= 9).map(x => x.unit_id));
+  const { data: T } = await sb.from("assist_log").select("ref").eq("kind", "src").gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).limit(2000);
+  const tried = new Set((T || []).map(x => x.ref?.unit));
+  const u = (U || []).find(x => !has.has(x.id) && !tried.has(x.id) && srcKey(x.code));
+  return u ? { id: u.id, q: srcKey(u.code) } : {};
+}
+async function onSrcDone(c) {
+  const id = String(c.id || ""), q = String(c.q || ""); if (!id || !q) return {};
+  const K = q.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const items = (Array.isArray(c.items) ? c.items : []).filter(x => x && !x.group).slice(0, 30);
+  const own = new Map(), sal = new Map();
+  for (const x of items) {
+    const nm = String(x.name || "").normalize("NFC").trim(), ph = phoneIn(nm); if (!ph || ph === ANH_PHONE) continue;
+    if (/^(cn|chủ|chu)\b/i.test(nm) && nm.toLowerCase().replace(/[^a-z0-9]/g, "").includes(K)) own.set(ph, nm);
+    else if (/^(sales?|sale|sl)\b/i.test(nm)) sal.set(ph, nm);
+  }
+  let found = null;
+  const { data: pv } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone").eq("unit_id", id).maybeSingle();
+  if (own.size === 1) { const [ph, nm] = [...own][0]; found = { who: "chu", ph, nm };
+    if (!pv?.owner_phone) await sb.from("unit_private").upsert({ unit_id: id, owner_name: nm, owner_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
+  else if (!own.size && sal.size === 1) { const [ph, nm] = [...sal][0]; found = { who: "sales", ph, nm };
+    if (!pv?.poster_phone) await sb.from("unit_private").upsert({ unit_id: id, poster_name: nm, poster_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
+  const why = found ? "" : own.size + sal.size ? `nhiều người (${own.size} chủ, ${sal.size} sales), để trống` : "không thấy ai tên dạng Sales/CN";
+  await sb.from("assist_log").insert({ kind: "src", body: `Tìm nguồn ${q}: ${found ? (found.who === "chu" ? "Chủ nhà " : "Sales ") + found.nm : why}`, ref: { unit: id, q, n: items.length, found, sample: items.slice(0, 8).map(x => x.name) } });
+  if (found) await sb.from("assist_log").insert({ kind: "lam", body: `Điền nguồn căn ${q}: ${found.who === "chu" ? "Chủ nhà" : "Sales"} "${found.nm}" (tìm trong Zalo)` });
+  return { ok: 1 };
+}
 const WEB_LINK = "mtgroupq9.com/can-ho-grand-park.html";
 const MOI = [
   `Xem thêm các căn giá tốt khác ở đây nhé: ${WEB_LINK}`,
@@ -729,7 +768,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

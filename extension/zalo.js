@@ -335,6 +335,28 @@
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     finally { outBusy = false; paint(); }
   }
+  // 1.9.3 (24/12 23h46 anh dặn): căn chưa rõ nguồn (chủ hay sales) → tìm trong Zalo bằng "[toà].[mã căn]" (vd S103.0413),
+  // tên Zalo người anh làm việc có dạng "Sales Tên 09…" hoặc "CN S103.0413 1PN+ 09…" → gửi về web điền ô tương ứng. Không ra thì thôi, không đoán.
+  let srcBusy = false, srcAt = 0;
+  async function srcTick(idle) {
+    if (srcBusy || !idle || Date.now() - srcAt < 4 * 60e3) return; srcBusy = true; srcAt = Date.now();
+    try {
+      const r = await ask("srcnext", {}); if (!r?.id || !r.q) return;
+      S.msg = "🔎 Tìm nguồn căn " + r.q; paint();
+      const inp = document.querySelector("#contact-search-input"); if (!inp) return;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+      inp.focus(); set.call(inp, r.q); inp.dispatchEvent(new Event("input", { bubbles: true }));
+      await sleep(3500);
+      const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item, [class*='search'] [class*='item'], [class*='msg-item'], [class*='message-item']")]
+        .filter(e => vis(e) && !e.closest("#q9z") && (e.innerText || "").trim());
+      const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));
+      const items = top.slice(0, 30).map(e => ({ group: /^group-item-/.test(e.id || "") || /thành viên/i.test(e.innerText || ""), name: (e.innerText || "").split("\n")[0].trim().slice(0, 80), text: (e.innerText || "").replace(/\s+/g, " ").slice(0, 160) }));
+      await clearSearch();
+      await ask("srcdone", { id: r.id, q: r.q, items });
+      S.msg = "🔎 Nguồn " + r.q + ": " + items.length + " kết quả";
+    } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
+    finally { srcBusy = false; paint(); }
+  }
   let chatBusy = false;
   // 1.3.0 (18/12 7h anh dặn): tin tới → CHỜ 7–10 phút, anh chưa trả lời thì trợ lý mới trả lời; anh trả lời rồi thì trợ lý HỌC cách anh trả lời.
   // Nhóm: chỉ trả lời khi có người NHẮC TỚI anh (@Minh Thuận / @Thuận).
@@ -426,6 +448,7 @@
       }
       await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
       if (!chatBusy) await outTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
+      if (!chatBusy && !outBusy) await srcTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
       diag();
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     running = false; paint();
