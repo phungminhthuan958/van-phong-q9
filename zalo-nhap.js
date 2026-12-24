@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224o";
+import { sb } from "./supa.js?v=20261224p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -190,6 +190,8 @@ async function handle(post) {
   };
   const text = String(post.text || "").trim();
   if (text.length < 8 && !(post.photos || []).length) return fin("skip", "khac", "Tin ngắn");
+  // 24/12 19h44: tin CHỈ có ảnh, không có chữ (thường là ảnh gửi tách khỏi bài) → không biết căn nào, tự bỏ qua thay vì báo lỗi EMPTY
+  if (!text.trim()) return fin("skip", "khac", "Tin chỉ có ảnh, không có chữ: không biết căn nào nên trợ lý bỏ qua. Cần thì bấm Nhập căn.", { photos: post.retry ? post.photoUrls || [] : await upPhotos((post.photos || []).slice(0, 20)) });
   let ai;
   try {
     // 18/12: AI thỉnh thoảng trả JSON hỏng (PARSE_FAIL) hoặc quá tải → thử lại ngay tối đa 3 lần (cách 3s, 8s) trước khi để chờ
@@ -242,6 +244,8 @@ async function retryErr() {
   for (const r of data || []) {
     const tries = +(r.result?.tries || 1);
     if (r.status === "wait" && (tries >= 4 || /thiếu loại/.test(r.note || ""))) { await sb.from("zalo_inbox").update({ status: "skip", note: "🤖 Tự bỏ qua: " + (r.note || ""), updated_at: new Date().toISOString() }).eq("id", r.id); continue; }
+    if (r.status === "err" && (/EMPTY/.test(r.note || "") || !String(r.body || "").trim() || tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4))) {
+      await sb.from("zalo_inbox").update({ status: "skip", note: "🤖 Tự bỏ qua: " + (String(r.body || "").trim() ? "trợ lý đọc mãi không được" : "tin chỉ có ảnh, không có chữ"), updated_at: new Date().toISOString() }).eq("id", r.id); continue; }
     if (tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4)) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
     Q.push({ ext: r.ext, grp: r.grp, sender: r.sender, text: r.body || "", at: r.at, photos, photoUrls: r.photos || [], retry: true, tries });
