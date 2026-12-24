@@ -14,7 +14,7 @@
 <meta property="og:title" content="Ảnh và thông tin căn hộ Grand Park Q9">
 <meta property="og:description" content="Bấm để xem ảnh và đầy đủ thông tin căn.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261224i">
+<link rel="stylesheet" href="app.css?v=20261224j">
 <style>
 body{background:var(--ink)}
 .wrap{max-width:760px;margin:0 auto;padding:12px 16px 110px}
@@ -107,7 +107,7 @@ h1{font-size:21px;line-height:1.3;margin:4px 0 0}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, unitHead, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261224i";
+import { zoneOf, fmtPrice, unitHead, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20261224j";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -136,7 +136,7 @@ function render(d){
   const u = d.unit, c = d.contact && digits(d.contact.phone) ? { ...d.contact, phone: vnPhone(d.contact.phone) } : { name: "Admin", phone: CONTACT.phone, admin: true };
   const who = c.admin ? `Admin ${c.phone}` : c.name, zn = zoneOf(u.zone).name, photos = (u.photos || []).filter(Boolean);
   const title = `${u.deal === "thue" ? "Cho thuê" : "Bán"} căn ${u.type} ${zn}${u.view ? ", view " + String(u.view).toLowerCase() : ""}, ${u.area} m²`;
-  const crumb = `Grand Park Q9 › ${zn} › Toà ${u.tower}${u.code ? " › " + u.code : ""}${u.ref ? " · Mã tin " + u.ref : ""}`;
+  const crumb = `Grand Park Q9 › ${zn}${u.tower ? " › Toà " + u.tower : ""}${u.code ? " › " + u.code : ""}${u.ref ? " · Mã tin " + u.ref : ""}`;
   document.title = `${u.type} ${u.area}m² · ${zn} · ${fmtPrice(u.price, u.deal)}`;
   const ppm = u.deal !== "thue" && u.area ? `<small>~${Math.round(u.price * 1000 / u.area)} tr/m²</small>` : "";
   const cell = (l, v) => v ? `<div><span>${l}</span><b>${esc(v)}</b></div>` : "";
@@ -145,7 +145,7 @@ function render(d){
       : `<div class="noimg">Căn này chưa có ảnh trên web.<br>Nhắn ${esc(who)} để nhận ảnh và video thực tế.</div>`}</div>${(u.hot || u.tier === "tot") && !isDone(u.status) ? `<span class="ghot">GIÁ TỐT</span>` : ""}${photos.length > 1 ? `<span class="gcnt" id="gcnt">1/${photos.length}</span>` : ""}</div>
     ${photos.length > 1 ? `<div class="dots" id="dots">${photos.map((_, i) => `<i${i ? "" : ` class="on"`}></i>`).join("")}</div>` : ""}
     <div class="crumb">${esc(crumb)}</div>
-    <div class="uhead">${esc(unitHead(u, { hide: !u.code }))}</div>
+    <div class="uhead">${esc(unitHead(u, { hide: !u.code, zone: !u.code }))}</div>
     <h1>${esc(title)}</h1>
     <div class="kpi"><div>${u.deal === "thue" ? "Giá thuê" : "Giá bán"}<b class="pv">${fmtPrice(u.price, u.deal)}</b></div><div>Diện tích<b>${esc(u.area)} m²</b></div>${u.deal !== "thue" && u.area ? `<div>Đơn giá<b>${Math.round(u.price * 1000 / u.area)} tr/m²</b></div>` : `<div>Loại căn<b>${esc(u.type)}</b></div>`}</div>
     ${isDone(u.status) ? `<div class="done">Căn này <b>${esc(stOf(u.status))}</b>. Nhắn ${esc(who)} để được gửi căn tương tự đang còn.</div>` : ""}
@@ -159,11 +159,11 @@ function render(d){
     <div class="contact"><div class="who"><span>Liên hệ tư vấn căn này</span><b>${esc(c.admin ? "Admin" : c.name)}</b> · ${esc(c.phone)}</div>
       <div class="acts"><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a></div></div>
     ${d.similar?.length ? `<h2 id="tuong-tu">Căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span></h2><div class="sims">${d.similar.map(s => `<a class="sim" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "_" + encodeURIComponent(REF) : ""}_h` : "#"}" style="color:inherit;text-decoration:none">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
-      <div class="m"><b>${esc(zoneOf(s.zone).name)} · Toà ${esc(s.tower)}${s.ref ? " · " + esc(s.ref) : ""}</b>${esc(s.type)} · ${esc(s.area)}m²${s.dir ? " · BC " + esc(s.dir) : ""}<div class="p">${s.deal === "thue" ? "Thuê " : ""}${fmtPrice(s.price, s.deal)}</div></div>
+      <div class="m"><b>${esc(zoneOf(s.zone).name)}${s.tower ? " · Toà " + esc(s.tower) : ""}${s.ref ? " · " + esc(s.ref) : ""}</b>${esc(s.type)} · ${esc(s.area)}m²${s.dir ? " · BC " + esc(s.dir) : ""}<div class="p">${s.deal === "thue" ? "Thuê " : ""}${fmtPrice(s.price, s.deal)}</div></div>
       <span class="btn sm">Xem căn ›</span></a>`).join("")}</div>` : ""}
     <h2 style="font-size:14px;font-weight:500;color:var(--muted)">Cần xem thêm căn khác? Nhắn ${esc(who)} để được gửi đúng căn theo nhu cầu.</h2>`;
   contactBar(c, u);
-  const msg = `Chào ${c.admin ? "anh" : c.name}, em quan tâm căn ${u.code || "Toà " + u.tower} (${zn}, ${u.type} ${u.area}m², ${fmtPrice(u.price, u.deal)}). Link: ${location.href}`;
+  const msg = `Chào ${c.admin ? "anh" : c.name}, em quan tâm căn ${u.code || (u.tower ? "Toà " + u.tower : "MT" + (u.ref || ""))} (${zn}, ${u.type} ${u.area}m², ${fmtPrice(u.price, u.deal)}). Link: ${location.href}`;
   document.addEventListener("click", async e => {
     const a = e.target.closest("[data-zalo],[data-ask]"); if (!a) return;
     const t = a.dataset.ask ? `Chào ${c.admin ? "anh" : c.name}, em muốn hỏi căn ${a.dataset.ask}.` : msg;
@@ -216,7 +216,7 @@ addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "E
 
 load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
 </script>
-<script type="module" src="lang.js?v=20261224i"></script>
-<script src="footer.js?v=20261224i" defer></script>
+<script type="module" src="lang.js?v=20261224j"></script>
+<script src="footer.js?v=20261224j" defer></script>
 </body>
 </html>

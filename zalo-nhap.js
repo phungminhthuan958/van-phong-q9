@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224i";
+import { sb } from "./supa.js?v=20261224j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -262,7 +262,7 @@ async function unitsForAI() {
   const { data: SCR } = await sb.from("unit_scores").select("unit_id,grade"); const GR = Object.fromEntries((SCR || []).map(x => [x.unit_id, x.grade]));
   UCACHE = (data || []).map(u => ({ id: u.id, hang: GR[u.id] || "", ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
-    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true }), plink: unitLink(u, true) }));
+    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true, zone: true }), plink: unitLink(u, true) }));
   PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
   UCACHE_AT = Date.now(); return UCACHE;
 }

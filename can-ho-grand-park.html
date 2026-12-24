@@ -255,8 +255,8 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224i";
-import { mountAdvisor } from "./advisor.js?v=20261224i";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224j";
+import { mountAdvisor } from "./advisor.js?v=20261224j";
 mountAdvisor(document.querySelector("#tu-van"));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -278,9 +278,9 @@ function card(u){
     <div class="ph">${u.photo ? `<img src="${esc(u.photo)}" alt="${esc(alt)}" loading="lazy">`
       : `<div class="noimg" style="background:linear-gradient(135deg,${c},#16325c)"><div>${esc(u.type || "Căn hộ")}<small>${esc(zn)}</small></div></div>`}
       <span class="badge">${thue ? "Cho thuê" : "Mua bán"}</span>${u.hot ? `<span class="hotb">Giá tốt</span>` : ""}${np > 1 ? `<span class="np">${np} ảnh</span>` : ""}</div>
-    <div class="cb"><div class="uhead">${esc(unitHead(u, { hide: true }))}</div><h3>${thue ? "Cho thuê" : "Bán"} căn ${esc(u.type || "hộ")} ${esc(zn)}${u.view ? `, view ${esc(String(u.view).toLowerCase())}` : ""}${u.furnish ? `, ${esc(FURN[furnLevel(u.furnish)].toLowerCase())}` : ""}</h3>
+    <div class="cb"><div class="uhead">${esc(unitHead(u, { hide: true, zone: true }))}</div><h3>${thue ? "Cho thuê" : "Bán"} căn ${esc(u.type || "hộ")} ${esc(zn)}${u.view ? `, view ${esc(String(u.view).toLowerCase())}` : ""}${u.furnish ? `, ${esc(FURN[furnLevel(u.furnish)].toLowerCase())}` : ""}</h3>
       <div class="pl"><span class="price">${pr}</span>${u.area ? `<i>·</i>${esc(num(u.area))} m²` : ""}${ppm}</div>
-      <div class="zn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(zn)}, Toà ${esc(u.tower || "")}${u.dir ? ` · Hướng ${esc(u.dir)}` : ""}</div>
+      <div class="zn"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.1-7-11a7 7 0 0 1 14 0c0 4.9-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>${esc(zn)}${u.dir ? ` · Hướng ${esc(u.dir)}` : ""}</div>
       <div class="cf"><span>${u.ref ? "Mã tin " + esc(u.ref) : "Vinhomes Grand Park"}</span><b>Xem chi tiết</b></div></div></a>`;
 }
 function render(){
@@ -359,6 +359,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261224i"></script>
+<script type="module" src="lang.js?v=20261224j"></script>
 </body>
 </html>

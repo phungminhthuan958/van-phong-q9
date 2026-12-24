@@ -3498,3 +3498,26 @@ select 'ok 83';
 update public.app_settings set value = value || '{"confirmed":true,"k_gap":35,"k_ns":25,"k_ph":20,"k_khop":20}'::jsonb where key = 'abcd_w';
 select 'ok 84 ' || (select value::text from public.app_settings where key = 'abcd_w');
 -- ROLLBACK 84: update public.app_settings set value = value || '{"confirmed":false}' where key = 'abcd_w';
+
+-- ============ 85. (24/12/2026 19h28, anh dặn) TRANG NGOÀI CHỈ HIỆN PHÂN KHU, KHÔNG HIỆN TOÀ ============
+-- public_units (trang chủ) bỏ hẳn toà; public_unit (trang xem căn) chỉ trả toà khi link Sales/Admin không ẩn mã (showc).
+create or replace function public.public_units(p_limit int default 400) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'ref', u.ref, 'zone', u.zone, 'type', u.type, 'area', u.area, 'dir', u.dir, 'view', u.view,
+             'furnish', u.furnish, 'price', u.price, 'deal', u.deal, 'hot', coalesce(u.hot,false),
+             'phaply', public.mask_unit_text(substring(u.details from '(?im)^\s*Pháp lý\s*:\s*([^\n]+)'), u.code),
+             'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.status = 'ok' and coalesce(u.pending, false) = false
+    order by coalesce(u.hot,false) desc, u.created_at desc limit least(greatest(coalesce(p_limit, 400), 1), 600)) t
+$$;
+grant execute on function public.public_units(int) to anon, authenticated;
+do $$ declare src text; begin
+  src := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  src := replace(src, '''tower'', u.tower,', '''tower'', case when showc then u.tower end,');
+  src := replace(src, '''tower'', s.tower,', '''tower'', case when showc then s.tower end,');
+  execute src;
+end $$;
+select 'ok 85 ' || case when position('case when showc then u.tower' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'pu' else 'NO-pu' end
+  || ' / tower in public_units: ' || (select count(*) from jsonb_array_elements(public.public_units(600)) e where e ? 'tower');
+-- ROLLBACK 85: chạy lại khối public_units ở mục 78 và đổi 2 chỗ "case when showc then u/s.tower end" về u.tower / s.tower.

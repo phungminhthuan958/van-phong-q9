@@ -94,9 +94,11 @@ export const fmtPrice = (v, deal) => deal === "thue"
 /* Chuẩn dòng đầu (spec 24/12, anh "ok"): [Mã căn] - [Giá] - [Pháp lý]. Ai không được xem mã (CTV, khách, trang ngoài) → "Toà X · MT<số>".
    tower=true (dạo nhóm FB, gợi ý nhanh) → [Mã toà] - [Giá] - [Pháp lý]. Căn thuê không có pháp lý → ghi nội thất. */
 export const legalOf = u => (String(u?.details || "").match(/^\s*Pháp lý\s*:\s*(.+)$/mi)?.[1] || u?.phaply || "").trim();
-export function unitHead(u, { hide = false, tower = false } = {}) {
+export function unitHead(u, { hide = false, tower = false, zone = false } = {}) {
   const mt = u?.ref ? (String(u.ref).startsWith("MT") ? String(u.ref) : "MT" + u.ref) : "";
-  const code = tower ? "Toà " + u.tower : (hide || !u.code || /^Toà /.test(u.code)) ? ["Toà " + u.tower, mt].filter(Boolean).join(" · ") : u.code;
+  // 24/12 19h28 anh dặn: trang ngoài / bài ra ngoài chỉ hiện PHÂN KHU, không hiện toà (zone=true, hoặc dữ liệu không có toà)
+  const place = zone || !u.tower ? zoneOf(u.zone)?.name || "Grand Park" : "Toà " + u.tower;
+  const code = tower ? place : (hide || !u.code || /^Toà /.test(u.code)) ? [place, mt].filter(Boolean).join(" · ") : u.code;
   const third = legalOf(u) || (u.deal === "thue" ? (u.furnish || "Nội thất chưa ghi") : "Pháp lý chưa xác nhận");
   return `${code} - ${u.price != null ? fmtPrice(u.price, u.deal) : "Giá liên hệ"} - ${third}`;
 }
@@ -134,8 +136,8 @@ export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị t
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
 export function postText(u, contact, hide = false) {
   return [
-    `🏠 ${unitHead(u, { hide: HIDE_UNIT_CODE || hide })}`,
-    `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}`,
+    `🏠 ${unitHead(u, { hide: HIDE_UNIT_CODE || hide, zone: hide })}`,
+    hide || HIDE_UNIT_CODE ? `🏢 ${zoneOf(u.zone).name}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}`,
     refOf(u) ? `🔖 Mã tin: ${refOf(u)}` : "",
     hide ? `📐 ${u.type} · ${u.area} m²` : `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,   // chia sẻ ra ngoài: không ghi tầng
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
@@ -858,7 +860,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261224i";
+export const APP_VER = "20261224j";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
