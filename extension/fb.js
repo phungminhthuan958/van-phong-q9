@@ -87,11 +87,15 @@
   const paste = (ed, text) => { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); const dt = new DataTransfer(); dt.setData("text/plain", text); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); };
   const vis = e => e && e.offsetParent !== null;
   async function collectGroups(A) {
-    for (let i = 0; i < 10; i++) { scrollBy(0, 4000); await bgsleep(1300); }
+    // 1.6.1: cuộn tới khi danh sách nhóm hết dài thêm (tab bị che thì FB tải chậm → lần đầu chỉ ra 32 nhóm)
+    const cnt = () => new Set($$('a[href*="/groups/"]').map(a => a.href.split("?")[0])).size;
+    for (let i = 0, last = 0, same = 0; i < 40 && same < 4; i++) { scrollTo(0, document.body.scrollHeight); window.dispatchEvent(new Event("scroll")); await bgsleep(1500); const c = cnt(); same = c === last ? same + 1 : 0; last = c; }
     const m = new Map();
     for (const a of $$('a[href*="/groups/"]')) { const x = a.href.match(/\/groups\/([^/?#]+)\/?(?:[?#]|$)/); if (!x || /^(joins|feed|discover|create|notifications|search)$/.test(x[1])) continue;
       const t = (a.innerText || "").trim().split("\n")[0]; if (!m.has(x[1]) || (t && !/^Xem nhóm$/i.test(t) && !m.get(x[1]))) m.set(x[1], /^Xem nhóm$/i.test(t) ? (m.get(x[1]) || "") : t.slice(0, 120)); }
-    A.groups = [...m].map(([id, name]) => ({ id, name })); A.gAt = Date.now(); A.msg = `Đã lấy ${A.groups.length} nhóm anh tham gia`;
+    const old = A.groups || [], got = [...m].map(([id, name]) => ({ id, name }));
+    A.groups = got.length >= old.length * 0.8 ? [...got, ...old.filter(o => !m.has(o.id))] : [...old, ...got.filter(g => !old.some(o => o.id === g.id))];
+    A.gAt = A.groups.length < 120 ? Date.now() - 3 * 864e5 + 3600e3 : Date.now();   // ít nhóm quá (FB tải thiếu) → 1 tiếng sau lấy lại A.msg = `Đã lấy ${A.groups.length} nhóm anh tham gia, bắt đầu đọc nhóm`;
   }
   async function doRead(A) {
     await bgsleep(2500);
