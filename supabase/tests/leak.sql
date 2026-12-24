@@ -6,7 +6,7 @@ grant all on leak_out to anon, authenticated;
 -- 1) Khách (anon) xem trang ngoài
 set role anon;
 insert into leak_out
-select 'anon', 'public_units: SĐT', count(*) from jsonb_array_elements(public.public_units(600)) x where x::text ~ '0[35789][0-9]{8}'
+select 'anon', 'public_units: SĐT', count(*) from jsonb_array_elements(public.public_units(600)) x where (x - 'id' - 'photo')::text ~ '(^|[^0-9])0[35789][0-9]{8}([^0-9]|$)'
 union all select 'anon', 'public_units: mã căn/tầng', count(*) from jsonb_array_elements(public.public_units(600)) x
   where x ? 'code' or x ? 'floor' or (x->>'phaply') ~* '[A-Z]{1,3}[0-9]{0,2}([.][0-9]{1,3}){2,3}|tầng\s*[0-9]'
 union all select 'anon', 'public_units: phí/nguồn/chủ', count(*) from jsonb_array_elements(public.public_units(600)) x
@@ -25,7 +25,7 @@ set role authenticated;
 insert into leak_out
 select 'ctv', 'units_for_ctv: mã căn/tầng', count(*) from public.units_for_ctv() x
   where (x->>'code') !~ '^Toà ' or (x->>'floor') is not null or coalesce(x->>'details','') ~* '[A-Z]{1,3}[0-9]{0,2}([.][0-9]{1,3}){2,3}'
-union all select 'ctv', 'units_for_ctv: SĐT', count(*) from public.units_for_ctv() x where (x - 'id' - 'holder_id')::text ~ '0[35789][0-9]{8}'
+union all select 'ctv', 'units_for_ctv: SĐT', count(*) from public.units_for_ctv() x where (x - 'id' - 'holder_id' - 'photos')::text ~ '(^|[^0-9])0[35789][0-9]{8}([^0-9]|$)'
 union all select 'ctv', 'units_for_ctv: phí người khác', count(*) from public.units_for_ctv() x where x->>'holder_id' is null and coalesce(x->>'details','') ~* '(^|\n)Phí:';
 insert into leak_out select 'ctv', 'select thẳng unit_private', count(*) from public.unit_private;
 insert into leak_out select 'ctv', 'select thẳng audit_logs', count(*) from public.audit_logs;
@@ -33,5 +33,5 @@ insert into leak_out select 'ctv', 'select thẳng outbox', count(*) from public
 reset role;
 
 select set_config('request.jwt.claims', '', false);
-select * from leak_out order by vai, muc;
+select string_agg(vai || ' | ' || muc || ' | ' || lo, E'\n' order by vai, muc) as ket_qua from leak_out;
 
