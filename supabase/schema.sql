@@ -3452,10 +3452,7 @@ grant execute on function public.restore_unit(uuid, int) to authenticated;
 create index if not exists units_status_deal on public.units (status, deal);
 create index if not exists units_zone_type on public.units (zone, type) where status = 'ok';
 create index if not exists units_hot_created on public.units (hot desc, created_at desc) where status = 'ok' and pending = false;
-create index if not exists unit_checks_unit_at on public.unit_checks (unit_id, at desc);
 create index if not exists leads_due on public.leads (due_at) where status not in ('da_chot','khong_nhu_cau');
-create index if not exists lead_msgs_lead_at on public.lead_msgs (lead_id, at desc);
-create index if not exists zalo_chat_log_conv_at on public.zalo_chat_log (conv, at desc);
 create index if not exists zalo_out_day_status on public.zalo_out (day, status);
 -- Mục 4: ngôn ngữ theo tài khoản
 alter table public.profiles add column if not exists lang text;
