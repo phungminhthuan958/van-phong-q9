@@ -82,7 +82,7 @@
   const ask = (kind, payload) => new Promise(r => chrome.runtime.sendMessage({ type: "ask", kind, payload }, res => r(chrome.runtime.lastError ? { why: "Mất kết nối tiện ích" } : (res || { why: "Web chưa trả lời" }))));
   const bgsleep = ms => new Promise(r => chrome.runtime.sendMessage({ type: "sleep", ms }, () => { void chrome.runtime.lastError; r(); }));   // tab ẩn Chrome vẫn hẹn đúng giờ
   const wait = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 400) { const v = fn(); if (v) return v; await bgsleep(400); } return null; };
-  const KEY = "q9fbA", HOUR_MAX = 12, GAP = () => (3 + Math.random() * 3) * 60e3, READ_GAP = 60e3;
+  const KEY = "q9fbA", HOUR_MAX = 18, GAP = () => (2 + Math.random() * 2) * 60e3, READ_GAP = 60e3;
   const load = () => new Promise(r => chrome.storage.local.get(KEY, o => r(Object.assign({ on: false, tab: 0, groups: [], gAt: 0, gi: 0, cq: [], acts: [], next: 0, lastRead: 0, step: null, msg: "", nC: 0, nP: 0, kind: "" }, o[KEY] || {}))));
   const store = A => new Promise(r => chrome.storage.local.set({ [KEY]: A }, r));
   let MY = 0, BUSY = false;
