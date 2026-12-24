@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224g";
+import { sb } from "./supa.js?v=20261224h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -259,7 +259,8 @@ let UCACHE = null, UCACHE_AT = 0;
 async function unitsForAI() {
   if (UCACHE && Date.now() - UCACHE_AT < 5 * 60e3) return UCACHE;
   const { data } = await sb.from("units").select("id,code,ref,tower,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
-  UCACHE = (data || []).map(u => ({ id: u.id, ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
+  const { data: SCR } = await sb.from("unit_scores").select("unit_id,grade"); const GR = Object.fromEntries((SCR || []).map(x => [x.unit_id, x.grade]));
+  UCACHE = (data || []).map(u => ({ id: u.id, hang: GR[u.id] || "", ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
     chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true }), plink: unitLink(u, true) }));
   PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
@@ -406,6 +407,9 @@ async function buildOut() {
   const day = vnDay(), rows = [], now = Date.now();
   // 1. Hỏi còn/hết: căn tới hạn, chưa nhắn lượt này, có SĐT người nắm
   const { data: F } = await sb.rpc("follow_list");
+  // 24/12 anh chốt trọng số A-B-C-D: căn hạng A hỏi lại trước
+  const { data: SCR } = await sb.from("unit_scores").select("unit_id,grade"); const GR = Object.fromEntries((SCR || []).map(x => [x.unit_id, x.grade]));
+  (F || []).sort((a, b) => (GR[a.id] || "E").localeCompare(GR[b.id] || "E"));
   const G = new Map();
   for (const f of F || []) {
     if (new Date(f.due_at) > now) continue;
@@ -528,7 +532,7 @@ async function onFb(c) {
   const U = await unitsForAI();
   for (let i = 0; i < rel.length; i += 12) {
     const part = rel.slice(i, i + 12);
-    const units = U.map(u => ({ id: u.id, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
+    const units = U.map(u => ({ id: u.id, hang: u.hang, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text, author: p.author })), units } });
     const L = !error && Array.isArray(data?.bai) ? data.bai : [];
     const rows = part.map((p, k) => {

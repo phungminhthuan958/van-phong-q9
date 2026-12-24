@@ -3491,3 +3491,10 @@ drop trigger if exists fb_posts_audit on public.fb_posts;
 create trigger fb_posts_audit after update of status on public.fb_posts for each row execute function public.fb_posts_audit();
 select 'ok 83';
 -- ROLLBACK 83: drop table public.fb_posts; drop function public.fb_posts_audit();
+
+-- ============ 84. (24/12/2026) ANH CHỐT TRỌNG SỐ A-B-C-D (thẻ quyết định 19h15) ============
+-- Căn: giá 40, pháp lý 25, độc quyền 15, độ mới 20. Khách: gấp 35, ngân sách 25, mới liên hệ 20, khớp căn 20. A≥80, B≥60, C≥40.
+-- Dùng để xếp ưu tiên: hỏi lại căn hạng A trước, gợi ý căn (Giá tốt rồi hạng A, B), sổ khách hạng A trước trong cùng nhóm việc.
+update public.app_settings set value = value || '{"confirmed":true,"k_gap":35,"k_ns":25,"k_ph":20,"k_khop":20}'::jsonb where key = 'abcd_w';
+select 'ok 84 ' || (select value::text from public.app_settings where key = 'abcd_w');
+-- ROLLBACK 84: update public.app_settings set value = value || '{"confirmed":false}' where key = 'abcd_w';
