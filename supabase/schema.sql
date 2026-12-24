@@ -3558,3 +3558,20 @@ drop policy if exists fb_hours_admin on public.fb_hours;
 create policy fb_hours_admin on public.fb_hours for all using (public.is_admin()) with check (public.is_admin());
 select 'ok 88', (select count(*) from public.fb_hours);
 -- ROLLBACK 88: drop table public.fb_hours;
+
+-- ============ 89. (24/12/2026 23h, anh chọn trên thẻ) TRỢ LÝ CỦA ANH: bám lịch Zalo-FB + sổ khách, tự xử lý, ghi lại việc đã làm ============
+create table if not exists public.assist_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  kind text not null,            -- tick (1 lượt kiểm) | lam (trợ lý đã tự làm) | anh (việc chờ anh) | canh_bao
+  body text,
+  ref jsonb,
+  done boolean not null default false
+);
+create index if not exists assist_log_at on public.assist_log (at desc);
+alter table public.assist_log enable row level security;
+drop policy if exists assist_admin on public.assist_log;
+create policy assist_admin on public.assist_log for all using (public.is_admin()) with check (public.is_admin());
+insert into public.job_runs(job, window_from, window_to) values ('assist.anh', '07:30', '22:30') on conflict (job) do nothing;
+select 'ok 89' as ket_qua, (select count(*) from public.assist_log) as so_dong;
+-- ROLLBACK 89: drop table public.assist_log; delete from public.job_runs where job = 'assist.anh';

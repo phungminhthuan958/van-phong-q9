@@ -296,6 +296,27 @@ Deno.serve(async (req) => {
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
     }
+    if (b?.mode === "lead") {   // 24/12 23h anh chọn "Trợ lý của anh": đọc hội thoại, tự cập nhật sổ Khách & chủ nhà như anh (chỉ Admin)
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-16).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "MÌNH" : m.dir === "note" ? "GHI CHÚ" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 500)}`).join("\n");
+      const sys = `Bạn là trợ lý của anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9) giữ SỔ KHÁCH & CHỦ NHÀ. Đọc hội thoại, cập nhật dòng sổ đúng như anh Thuận tự ghi. KHÔNG bịa: chỉ ghi điều họ nói ra.
+Trạng thái: moi (chưa nói chuyện) | da_nhan (mình đã nhắn, họ chưa trả lời) | dang_cham (đang trao đổi, chưa rõ nhu cầu) | co_nhu_cau (đã rõ nhu cầu: loại căn, khu, tài chính, thời gian) | hen_xem (đã hẹn ngày xem nhà) | da_chot (đã cọc/ký) | khong_nhu_cau (họ nói đã thuê/mua rồi, không cần, hoặc từ chối).
+Chỉ chuyển sang hen_xem/da_chot khi họ nói rõ. Không tự hạ co_nhu_cau xuống dang_cham.
+need: nhu cầu ngắn gọn bằng chữ của họ (vd "Thuê 2PN Origami ~12tr, ở từ 1/1"); chủ nhà: căn + giá họ đưa. Không ghi SĐT.
+next_step: việc tiếp theo mình phải làm, 1 câu (vd "Gửi thêm 2 căn 2PN dưới 12tr", "Hỏi lại sau Tết"). due_days: mấy ngày nữa làm việc đó (0 = hôm nay, tối đa 30).
+call_me: true khi cần anh Thuận tự xử lý: trả giá, cọc, hẹn xem, phí/hoa hồng, khiếu nại, khách nóng muốn chốt.
+Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":false,"ly_do":"1 câu vì sao"}`;
+      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nLà: ${String(b?.who || "?")} · Tên: ${String(b?.name || "").slice(0, 80)}\nSổ hiện ghi: trạng thái ${String(b?.status || "")}; nhu cầu "${String(b?.need || "").slice(0, 300)}"; việc tiếp "${String(b?.next_step || "").slice(0, 300)}"\n\nHỘI THOẠI (cũ → mới):\n${msgs || "(chưa có)"}`;
+      TRACE = [];
+      let raw = "";
+      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.2, Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen"); } catch (e) {
+        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.2); } }
+      else raw = await claude(ck!, sys, user);
+      let out: Record<string, unknown> = {};
+      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500) }); }
+      return J({ ...out, model: gk ? usedModel : "claude" });
+    }
     if (b?.mode === "fb") {   // dạo nhóm FB (chỉ Admin): phân loại bài + chọn căn
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const posts = (Array.isArray(b?.posts) ? b.posts : []).slice(0, 15).map((p: { text?: string; author?: string }, i: number) => `#${i} (người đăng: ${String(p?.author || "?").slice(0, 60)}): ${String(p?.text || "").replace(/\s+/g, " ").slice(0, 1200)}`).join("\n\n");
