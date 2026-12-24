@@ -132,14 +132,17 @@
     return ok ? { ok: true } : { ok: false, note: "Gửi bình luận không ăn" };
   }
   // 1.8.1 (24/12 21h15 anh dặn): bài nhiều bình luận → mở xem bình luận, khách/chủ hay xuất hiện ở đó → trợ lý đọc từng bình luận
-  const nCmt = a => { const t = $$('[role="button"], span', a).map(x => (x.innerText || "").trim()).find(x => /^[\d.,]+\s*[KkN]?\s*(bình luận|comments?)$/i.test(x)); if (!t) return 0;
-    const n = parseFloat(t.replace(",", ".")); return /[Kk]|N\b/.test(t) ? n * 1000 : n; };
+  // FB 12/2026: số bình luận nằm ở aria-label nút "Bình luận về bài viết của X, 12 bình luận"
+  const cmtBtn = a => $$('[role="button"][aria-label]', a).find(x => /[,·]\s*[\d.,]+\s*[KkN]?\s*(bình luận|comments?)$/i.test(x.getAttribute("aria-label")));
+  const nCmt = a => { const t = (cmtBtn(a)?.getAttribute("aria-label") || "").match(/([\d.,]+)\s*([KkN]?)\s*(bình luận|comments?)$/i); if (!t) return 0;
+    const n = parseFloat(t[1].replace(",", ".")); return t[2] ? n * 1000 : n; };
   async function openCmts(art) {
     art.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2500, 5000));
-    const b = $$('[role="button"], span', art).find(x => /^[\d.,]+\s*[KkN]?\s*(bình luận|comments?)$/i.test((x.innerText || "").trim()));
-    if (!b) return null; const before = $$('div[role="dialog"]').length; b.click();
-    const dlg = await wait(() => $$('div[role="dialog"]').length > before && $$('div[role="dialog"]').pop().querySelector('[role="article"]') ? $$('div[role="dialog"]').pop() : null, 9000);
-    const box = dlg || art;
+    const b = cmtBtn(art); if (!b) return null;
+    const before = $$('div[role="dialog"]').length, href0 = location.href; b.click(); await bgsleep(3000);
+    const dlg = await wait(() => { const D = $$('div[role="dialog"]'); return D.length > before && D[D.length - 1].querySelector('[role="article"]') ? D[D.length - 1] : null; }, 6000);
+    const nav = location.href !== href0;   // FB có khi mở hẳn trang bài viết
+    const box = dlg || (nav ? $('[role="main"]') || document.body : art);
     for (let k = 0; k < 5; k++) {   // đọc dần như người: cuộn, mở thêm bình luận/phản hồi
       const more = $$('[role="button"]', box).filter(x => /^(Xem thêm bình luận|Xem bình luận trước|Xem thêm \d+ bình luận|Xem tất cả \d+ phản hồi|Xem \d+ phản hồi|\d+ phản hồi|View more comments|View \d+ repl)/i.test((x.innerText || "").trim())).slice(0, 3);
       more.forEach(x => x.click()); await bgsleep(rnd(1800, 3500));
@@ -154,7 +157,7 @@
       const author = (x.querySelector('a[role="link"] span, a span')?.innerText || (x.getAttribute("aria-label") || "").replace(/^(Bình luận|Phản hồi) của\s*/i, "")).trim().slice(0, 80);
       return { el: x, cid, text, author };
     }).filter(c => c.cid && c.text.length >= 12);
-    return { dlg, box, C };
+    return { dlg, box, C, nav };
   }
   async function replyCmt(c, text) {
     const b = $$('[role="button"]', c.el).find(x => /^(Phản hồi|Trả lời|Reply)$/i.test((x.innerText || "").trim())); if (!b) return { ok: false, note: "Không thấy nút Phản hồi" };
@@ -183,7 +186,7 @@
     let nRead = 0, nHit = 0;
     for (const h of hot) {
       A.deep.push({ u: h.p.url, t: Date.now() });
-      const o = await openCmts(h.a); if (!o) continue;
+      const o = await openCmts(artOf(h.p.url) || h.a); if (!o) continue;
       const items = o.C.slice(0, 30).map(c => ({ url: h.p.url.split("?")[0] + "?comment_id=" + c.cid, author: c.author, at: "",
         text: `[Bình luận dưới bài của ${h.p.author || "?"}: «${h.p.text.slice(0, 220)}»]\n${c.text}`.slice(0, 2000), c }));
       nRead += items.length;
@@ -197,6 +200,7 @@
           if (!A.cq.some(q => q.url === d.url)) add.push({ url: d.url, comment: d.comment });
         }
       }
+      if (o.nav) { await bgsleep(rnd(1500, 3000)); history.back(); await bgsleep(4000); if (/permalink|\/posts\//.test(location.pathname)) break; continue; }
       if (o.dlg) { await bgsleep(rnd(1500, 3000)); o.dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click() || document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await bgsleep(1500); }
     }
     A.deep = A.deep.slice(-300);
