@@ -72,7 +72,7 @@ export function mountAdvisor(host) {
 /* 24/12 19h36 anh dặn: gọn lại như thanh chat "Cần tư vấn" góc phải dưới, bấm mới mở khung hỏi đáp. */
 export function mountAdvisorFloat() {
   const st = document.createElement("style");
-  st.textContent = `.advfab{position:fixed;right:16px;bottom:80px;z-index:40;display:flex;align-items:center;gap:8px;background:#e8692c;color:#fff;border:0;border-radius:24px;padding:11px 16px 11px 13px;font:600 15px Roboto,system-ui,sans-serif;box-shadow:0 6px 18px rgba(232,105,44,.38);cursor:pointer}
+  st.textContent = `.advfab{position:fixed;right:16px;bottom:80px;z-index:40;display:flex;align-items:center;gap:8px;background:#e8692c;color:#fff;border:0;border-radius:6px;padding:10px 14px 10px 12px;font:500 14.5px Roboto,system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
 .advfab:hover{background:#d65c22}.advfab[aria-expanded=true]{display:none}
 .advbox{position:fixed;right:16px;bottom:16px;z-index:41;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 32px));display:flex;flex-direction:column;background:#fff;border:1px solid #e4e7ec;border-radius:10px;box-shadow:0 16px 44px rgba(15,36,68,.22);overflow:hidden}
 .advbox[hidden]{display:none}.advbox .hd{display:flex;align-items:center;gap:8px;background:#16325c;color:#fff;padding:10px 12px}.advbox .hd b{font-size:15px;flex:1}.advbox .hd small{display:block;font-weight:400;font-size:12px;opacity:.85}
