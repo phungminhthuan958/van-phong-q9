@@ -15,5 +15,5 @@ const it = [INFO.ten, INFO.mst && "MST: " + INFO.mst, INFO.diachi && "Địa ch�
   `Gọi/Zalo <a href="tel:${INFO.phone}" style="color:inherit">${INFO.phone.replace(/(\d{4})(\d{3})(\d{3})/, "$1 $2 $3")}</a>`,
   `<a href="chinh-sach.html" style="color:inherit">Chính sách</a>`].filter(Boolean);
 f.innerHTML = it.join(" · ") + `<div style="margin-top:4px">Web không phải trang chính thức của chủ đầu tư Vinhomes.</div>` +
-  (INFO.bct ? `<a href="${INFO.bct}" target="_blank" rel="noopener"><span style="display:inline-block;margin-top:8px;padding:6px 10px;border:1px solid #c8102e;border-radius:4px;color:#c8102e;font-weight:600;font-size:12.5px">✓ Đã thông báo Bộ Công Thương</span></a>` : "");
+  (INFO.bct ? `<a href="${INFO.bct}" target="_blank" rel="noopener"><img src="bct.png" alt="Đã đăng ký Bộ Công Thương" style="height:44px;margin-top:8px"></a>` : "");
 document.body.appendChild(f);
