@@ -43,25 +43,24 @@ svg{flex:none}
 .hd [data-lang-host]{display:flex}.hd .ln{font-size:14px;font-weight:500;color:#344054;white-space:nowrap}
 .hd .ln:hover{color:var(--navy)}
 .hd .call{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:6px;padding:8px 12px;font-weight:700;font-size:14px;white-space:nowrap;color:var(--navy)}
-.hero{position:relative;isolation:isolate;background:#c9d2dc}
-.hero .bgimg{position:absolute;inset:0;background:center/cover no-repeat;z-index:-2;transition:opacity .8s;opacity:0}
+.hero{background:#fff;border-bottom:1px solid var(--line)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:48px;align-items:center;padding-top:44px;padding-bottom:44px}
+.eyebrow{font-size:13px;font-weight:500;color:var(--or);letter-spacing:.2px;margin:0 0 10px}
+.hpic{position:relative;aspect-ratio:4/3;border-radius:8px;overflow:hidden;background:#e9edf2}
+.hero .bgimg{position:absolute;inset:0;background:center/cover no-repeat;transition:opacity .8s;opacity:0}
 .hero .bgimg.on{opacity:1}
-.hero:after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(0,0,0,.18),rgba(0,0,0,0) 55%)}
-.hero .in{padding-top:40px;padding-bottom:40px;min-height:420px;display:flex;align-items:center}
-.hbox{background:#fff;border-radius:6px;padding:22px 22px 18px;width:100%;max-width:440px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
-.tabs{display:flex;border-bottom:1px solid var(--line);margin:14px 0 12px}.tabs button{flex:1;border:0;background:none;font:500 15px var(--f);color:var(--muted);padding:9px 0;border-bottom:2px solid transparent;margin-bottom:-1px;cursor:pointer}.tabs button.on{color:var(--navy);border-color:var(--or);font-weight:700}
-.zlabel{position:absolute;right:16px;bottom:14px;z-index:2;border:0;background:rgba(0,0,0,.45);color:#fff;border-radius:4px;padding:5px 9px;font:500 12px var(--f);cursor:pointer;transition:opacity .5s}
+.tabs{display:flex;gap:4px;margin:22px 0 0}.tabs button{border:1px solid var(--line);border-bottom:0;background:#f5f6f8;font:500 14.5px var(--f);color:var(--muted);padding:9px 20px;border-radius:6px 6px 0 0;cursor:pointer}.tabs button.on{background:#fff;color:var(--navy);font-weight:700;box-shadow:inset 0 2px 0 var(--or)}
+.zlabel{position:absolute;left:12px;bottom:12px;z-index:2;border:0;background:rgba(255,255,255,.92);color:var(--text);border-radius:4px;padding:6px 10px;font:500 12.5px var(--f);cursor:pointer;transition:opacity .5s}
 .zlabel b{font-weight:700}.zdots{display:none}
-h1{font:700 22px/1.3 var(--f);margin:0;color:var(--text)}
-.sub{font-size:13.5px;color:var(--muted);margin:4px 0 0}
-.sbox{display:flex;flex-direction:column;gap:10px}
-.sbox label{display:flex;flex-direction:column;padding:6px 10px;border:1px solid var(--line);border-radius:4px}
+h1{font:700 clamp(26px,3vw,38px)/1.22 var(--f);margin:0;color:var(--text);letter-spacing:-.3px}
+.sub{font-size:15.5px;color:#475467;margin:12px 0 0;max-width:520px;line-height:1.55}
+.sbox{display:flex;align-items:stretch;border:1px solid var(--line);border-radius:0 6px 6px 6px;padding:6px;background:#fff;box-shadow:0 1px 2px rgba(16,24,40,.06)}
+.sbox label{flex:1;display:flex;flex-direction:column;justify-content:center;padding:4px 12px;border-right:1px solid var(--line);min-width:0}
 .sbox label span{font-size:12px;color:var(--muted)}
 .sbox select{border:0;background:none;font:500 15px var(--f);color:var(--text);padding:2px 0;outline:none;width:100%;cursor:pointer;-webkit-appearance:none;appearance:none}
-.sbox .go{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--or);color:#fff;border:0;border-radius:4px;padding:12px;font:700 15px var(--f);cursor:pointer}
+.sbox .go{display:flex;align-items:center;justify-content:center;gap:8px;background:var(--or);color:#fff;border:0;border-radius:4px;padding:0 24px;margin-left:6px;font:700 15px var(--f);cursor:pointer}
 .sbox .go:hover{background:var(--or2)}
-.stats{margin:10px 0 0;font-size:13px;color:var(--muted)}
-.stat b{font-weight:700;color:var(--text)}
+.stats{display:flex;gap:28px;margin:22px 0 0;padding:0;list-style:none}.stats li{font-size:13px;color:var(--muted)}.stats b{display:block;font:700 20px var(--f);color:var(--navy)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;border-radius:6px;padding:11px 18px;font:700 15px var(--f);cursor:pointer}
 .btn.gold{background:#fff;color:var(--navy);border-color:#d0d5dd}
 .btn.zalo{background:var(--or);color:#fff}
@@ -124,8 +123,8 @@ footer a{color:#fff}
 .bar{position:fixed;left:0;right:0;bottom:0;z-index:30;display:none;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:#fff;border-top:1px solid var(--line)}
 .bar .btn{flex:1;padding:11px 10px}
 @media (max-width:900px){.nav{display:none}.hd .ln{margin-left:auto}}
-@media (max-width:760px){.bar{display:flex}.hd .in{height:56px;gap:12px}.logo small{display:none}.hd .call span{display:none}.hd .q9-lang{max-width:104px;font-size:12px}.hd .ln{display:none}.hero .in{padding-top:150px;padding-bottom:0;min-height:0}.hbox{max-width:none;border-radius:6px 6px 0 0;box-shadow:none;padding:16px}
- .sbox{flex-direction:row;flex-wrap:wrap;gap:8px}.sbox label{flex:1 1 40%}.sbox .go{flex:1 1 100%}
+@media (max-width:760px){.bar{display:flex}.hd .in{height:56px;gap:12px}.logo small{display:none}.hd .call span{display:none}.hd .q9-lang{max-width:104px;font-size:12px}.hd .ln{display:none}.hero .in{grid-template-columns:1fr;gap:18px;padding-top:16px;padding-bottom:22px}.hpic{order:-1;aspect-ratio:16/9}.tabs button{flex:1;padding:9px 0}.stats{gap:18px}.stats b{font-size:17px}
+ .sbox{flex-wrap:wrap;padding:4px}.sbox label{flex:1 1 40%;border-right:0;padding:8px 10px}.sbox label+label{border-left:1px solid var(--line)}.sbox .go{flex:1 1 100%;margin:4px 0 0;padding:12px}
  .why div{border-right:0;border-bottom:1px solid var(--line)}.why div:last-child{border-bottom:0}.chip{padding:9px 10px;font-size:14px;white-space:nowrap}.sep{display:none}.filters{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.lhead .sort{width:100%}footer{padding-bottom:90px}}
 .lh{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .lf{background:#fff;border:1px solid var(--line);border-radius:8px;padding:20px 22px}
@@ -145,9 +144,9 @@ footer a{color:#fff}
 .morebtn{font:500 15px var(--f);padding:11px 28px;border-radius:6px;border:1px solid var(--navy);background:#fff;color:var(--navy);cursor:pointer}.morebtn:hover{background:var(--navy);color:#fff}
 .mnav{display:none}
 @media (max-width:900px){.mnav{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding:0 12px;border-top:1px solid var(--line)}.mnav::-webkit-scrollbar{display:none}.mnav a{flex:none;font-size:14px;font-weight:500;color:#344054;padding:10px 10px;white-space:nowrap}.mnav a[data-pop]{color:var(--navy);font-weight:600}}
-.hcta{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted)}.hcta button{font:500 13.5px var(--f);border:0;background:none;color:var(--navy);text-decoration:underline;cursor:pointer;padding:0}
+.hcta{margin-top:14px;font-size:14px;color:var(--muted)}.hcta button{font:500 14px var(--f);border:0;background:none;color:var(--navy);text-decoration:underline;text-underline-offset:3px;cursor:pointer;padding:0}
 .totop{position:fixed;right:16px;bottom:24px;z-index:25;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:#fff;color:var(--navy);box-shadow:0 2px 10px rgba(0,0,0,.18);display:grid;place-items:center;cursor:pointer}
-@media (max-width:760px){.totop{bottom:calc(76px + env(safe-area-inset-bottom))}.zlabel{display:none}}
+@media (max-width:760px){.totop{bottom:calc(76px + env(safe-area-inset-bottom))}}
 dialog.pop{border:0;border-radius:10px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;box-shadow:0 10px 40px rgba(0,0,0,.3)}
 .totop[hidden]{display:none}dialog.pop .lf h2{padding-right:34px}
 dialog.pop::backdrop{background:rgba(16,24,40,.55)}
@@ -163,17 +162,22 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 </div>
 <nav class="mnav" aria-label="Mục chính"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#tu-van">Hỏi trợ lý</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a><a href="login.html">Đăng nhập</a></nav></header>
 
-<div class="hero"><div class="bgimg" id="bg"></div><button class="zlabel" id="zl" hidden></button><div class="in"><div class="hbox">
-  <h1>Tìm căn hộ Vinhomes Grand Park</h1>
-  <p class="sub" id="stats"></p>
-  <div class="tabs" id="tabs"><button type="button" class="on" data-v="">Tất cả</button><button type="button" data-v="thue">Thuê</button><button type="button" data-v="ban">Mua</button></div>
+<div class="hero"><div class="in">
+ <div class="hl">
+  <p class="eyebrow">Minh Thuận Group · môi giới căn hộ Vinhomes Grand Park</p>
+  <h1>Thuê và mua căn hộ Vinhomes Grand Park</h1>
+  <p class="sub">Căn chủ gửi mỗi ngày ở Rainbow, Origami, Glory Heights, Beverly, Masteri và Lumière. Xem ảnh thật, giá rõ ràng, ưng căn nào nhắn Zalo hẹn xem nhà.</p>
+  <div class="tabs" id="tabs"><button type="button" class="on" data-v="">Tất cả</button><button type="button" data-v="thue">Cho thuê</button><button type="button" data-v="ban">Mua bán</button></div>
   <div class="sbox" id="sbox">
     <select id="sd" hidden><option value="">Thuê và mua</option><option value="thue">Cho thuê</option><option value="ban">Mua bán</option></select>
     <label><span>Loại căn</span><select id="st"><option value="">Tất cả loại căn</option><option>Studio</option><option>1PN</option><option>2PN</option><option>3PN</option></select></label>
     <label><span>Phân khu</span><select id="sz"><option value="">Tất cả phân khu</option></select></label>
     <button class="go" id="sgo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Tìm căn</button></div>
-  <div class="hcta">Chưa thấy căn ưng? <button type="button" data-pop="khach">Để lại nhu cầu</button>, em gửi căn hợp qua Zalo. Chủ nhà: <button type="button" data-pop="chu">ký gửi căn</button></div>
-</div></div></div>
+  <ul class="stats" id="stats"></ul>
+  <div class="hcta">Chưa thấy căn ưng? <button type="button" data-pop="khach">Để lại nhu cầu</button> · Chủ nhà <button type="button" data-pop="chu">ký gửi căn</button></div>
+ </div>
+ <div class="hpic"><div class="bgimg" id="bg"></div><button class="zlabel" id="zl" hidden></button></div>
+</div></div>
 <button class="totop" id="totop" type="button" aria-label="Lên đầu trang" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
 <dialog class="pop" id="pop"><button class="px" type="button" aria-label="Đóng">&times;</button><div id="popBody"></div></dialog>
 
@@ -257,8 +261,8 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224s";
-import { mountAdvisorFloat } from "./advisor.js?v=20261224s";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224t";
+import { mountAdvisorFloat } from "./advisor.js?v=20261224t";
 const ADV = mountAdvisorFloat();
 document.querySelectorAll('a[href="#tu-van"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); ADV.open(true); }));
 const $ = s => document.querySelector(s);
@@ -315,7 +319,7 @@ function more(n){
 function hero(){
   const t = ALL.filter(u => u.deal === "thue" && u.price), b = ALL.filter(u => u.deal === "ban" && u.price);
   const min = a => Math.min(...a.map(u => +u.price));
-  $("#stats").innerHTML = `<span class="stat"><b>${ALL.length}</b> căn đang có</span>` + (t.length ? ` · thuê từ <b>${num(min(t))} triệu</b>` : "") + (b.length ? ` · mua từ <b>${ty(min(b))} tỷ</b>` : "");
+  $("#stats").innerHTML = `<li><b>${ALL.length}</b>căn đang có</li>` + (t.length ? `<li><b>${num(min(t))} triệu</b>thuê từ</li>` : "") + (b.length ? `<li><b>${ty(min(b))} tỷ</b>mua từ</li>` : "");
   document.querySelectorAll("#tabs button").forEach(x => x.onclick = () => { document.querySelectorAll("#tabs button").forEach(y => y.classList.toggle("on", y === x)); $("#sd").value = x.dataset.v; });
   const zsel = $("#sz"); [...new Set(ALL.map(u => u.zone))].forEach(id => zsel.insertAdjacentHTML("beforeend", `<option value="${esc(id)}">${esc(zoneOf(id).name)}</option>`));
   // Ảnh nền đổi theo TỪNG PHÂN KHU (anh dặn 4/12): ưu tiên ảnh chủ đề anh/phan-khu/<id>.jpg (PK), chưa có thì lấy ảnh 1 căn của phân khu đó.
@@ -361,6 +365,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261224s"></script>
+<script type="module" src="lang.js?v=20261224t"></script>
 </body>
 </html>
