@@ -41,7 +41,8 @@ export async function requireApproved(guest = "") {   // guest: trang cho ngư�
   const p = await currentProfile();
   if (!p && guest && !location.hash) { location.replace(guest); return new Promise(() => {}); }
   if (!p || p.status !== "approved") { try { if (location.hash) sessionStorage.setItem("afterLogin", (location.pathname.split("/").pop() || "index.html") + location.hash); } catch {} location.replace("login.html"); return new Promise(() => {}); }
-  if (p.kind === "chunha") p.kind = "khach";   // 13/12 anh gộp Chủ nhà vào Khách hàng: 1 loại tài khoản "Khách / Chủ nhà"
+  if (p.kind === "chunha") p.kind = "khach";
+  syncLang(p);   // 13/12 anh gộp Chủ nhà vào Khách hàng: 1 loại tài khoản "Khách / Chủ nhà"
   const as = viewAs();
   if (p.role === "admin" && AS_KINDS[as]) { guardViewAs(as); return { ...p, kind: as, role: "member", sales_ref: "", view_as: as }; }
   return p;
@@ -110,4 +111,15 @@ export async function initNotices(units, onOpen) {
 export async function sendNotice(body, newCount) {
   if (!sb) return { error: { message: "Chế độ xem thử" } };
   return sb.from("notices").insert({ body, new_count: newCount ?? null });
+}
+
+/* 24/12 spec mục 4: ngôn ngữ theo tài khoản (profiles.lang). Đăng nhập máy khác → tự áp; chọn ở máy này → lưu lên tài khoản. */
+function syncLang(p) {
+  try {
+    window.q9LangSave = code => sb.rpc("set_my_lang", { p_lang: code });
+    if (!window.q9Lang) { if (!syncLang.w) { syncLang.w = 1; addEventListener("load", () => window.q9Lang && syncLang(p), { once: true }); } return; }   // app.html không có ô chọn ngôn ngữ
+    const c = window.q9Lang.cur();
+    if (p.lang && p.lang !== c) { if (sessionStorage.getItem("q9LangSync") !== p.lang) { sessionStorage.setItem("q9LangSync", p.lang); window.q9Lang.set(p.lang); } }
+    else if (!p.lang && c !== "vi") window.q9LangSave(c);
+  } catch {}
 }

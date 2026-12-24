@@ -4,11 +4,14 @@ const LANGS = [["vi", "🇻🇳 Tiếng Việt"], ["en", "🇬🇧 English"], ["
 const cur = () => { const m = document.cookie.match(/(?:^|;\s*)googtrans=\/vi\/([^;]+)/); return m ? decodeURIComponent(m[1]) : "vi"; };
 const setCookie = v => { const host = location.hostname, base = host.split(".").slice(-2).join(".");
   for (const d of ["", host, "." + base]) document.cookie = `googtrans=${v}; path=/${d ? "; domain=" + d : ""}${v ? "" : "; expires=Thu, 01 Jan 1970 00:00:00 GMT"}`; };
-function pick(code){
+async function pick(code, save = true){
   try { localStorage.setItem("q9Lang", code); } catch {}
   if (code === "vi") setCookie(""); else setCookie("/vi/" + code);
+  // 24/12 spec mục 4: đã đăng nhập thì lưu ngôn ngữ vào tài khoản, máy khác đăng nhập tự theo
+  if (save && window.q9LangSave) { try { await Promise.race([window.q9LangSave(code), new Promise(r => setTimeout(r, 2500))]); } catch {} }
   location.reload();
 }
+window.q9Lang = { cur, set: code => pick(code, false) };
 const lang = cur();
 document.head.insertAdjacentHTML("beforeend", `<style id="q9LangCss">
 .q9-lang{font:600 13px/1 system-ui,sans-serif;height:32px;padding:0 6px;border-radius:6px;border:1px solid var(--line,#d0d5dd);background:var(--panel,#fff);color:var(--text,#1d2939);cursor:pointer;max-width:130px}

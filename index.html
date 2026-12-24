@@ -282,6 +282,15 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 .chip[aria-pressed="true"]{background:#fff!important;color:var(--navy)!important;border-color:var(--navy)!important}
 .u-hot{background:var(--brass)}
 .u-hot{left:auto;right:8px}.u-deal{position:absolute;left:8px;top:8px;z-index:2;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:500;padding:2px 7px;border-radius:3px}.u-pic.none .u-deal{background:rgba(0,0,0,.45)}
+
+/* 24/12 spec mục 3: chữ/menu nổi trên 3D đọc rõ: nền kính mờ (blur), viền, chữ đậm tương phản ≥4.5:1 */
+.legend,.hint{background:rgba(255,255,255,.86);color:#1f2328;border:1px solid rgba(22,50,92,.18);box-shadow:0 4px 14px rgba(15,36,68,.14);-webkit-backdrop-filter:blur(10px) saturate(1.2);backdrop-filter:blur(10px) saturate(1.2)}
+.legend{font-weight:500}.hint{font-weight:500;color:#334155}
+.tip{background:#16325c;color:#fff;box-shadow:0 4px 12px rgba(0,0,0,.25)}
+.stage .chip,.stage .dd>summary{background:rgba(255,255,255,.9);color:#1f2328;border:1px solid rgba(22,50,92,.22);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.dd-menu{background:rgba(255,255,255,.96);color:#1f2328;border:1px solid rgba(22,50,92,.18);-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+.dd-menu button:hover,.dd-menu a:hover{background:rgba(22,50,92,.08)}
+.q9-scrim{-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
 </style>
 </head>
 <body>
@@ -345,8 +354,8 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, headTail, attachVoice, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261224c";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261224c";
+import { askAI, aiClear, imageForAI, refOf, headTail, attachVoice, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261224d";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261224d";
 const me = await requireApproved("can-ho-grand-park.html");
 // 18/12 anh bỏ tài khoản Khách/Chủ nhà: khách chỉ dùng trang ngoài (xem căn, để lại Zalo), web trong chỉ cho Admin/Sales/CTV
 if (["khach","chunha"].includes(me.kind) && me.role !== "admin" && !me.demo) { location.replace("can-ho-grand-park.html"); await new Promise(() => {}); }
@@ -489,7 +498,7 @@ async function ownerList(){
   else{const {data,error}=await sb.rpc("owner_units");if(error)return toast("Chưa tải được danh sách: "+error.message);rows=data||[]}
   const st=u=>u.pending&&!isDone(u.status)?"⏳ Chờ Admin duyệt":isDone(u.status)?ST[u.status]:u.hot?"★ Giá tốt · đang hiện cho khách":"Còn hàng · chưa vào nhóm Giá tốt";
   const d=dlg("ownList",`<div class="bd"><h3>🏠 Căn tôi đã gửi <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
-  ${rows.length?rows.map(u=>`<div class="ou">${u.photos?.[0]?`<img src="${escH(u.photos[0])}" alt="">`:""}<div style="flex:1;min-width:0"><b>${escH(u.code)}</b> · ${escH(u.type)} · ${+u.area} m²<small>${u.deal==="thue"?"Cho thuê":"Bán"} ${escH(fmtPrice(+u.price,u.deal))} · gửi ${new Date(u.created_at).toLocaleDateString("vi-VN")}</small></div><span class="tag">${escH(st(u))}</span></div>`).join(""):`<p class="hint">Bạn chưa gửi căn nào.</p>`}
+  ${rows.length?rows.map(u=>`<div class="ou">${u.photos?.[0]?`<img src="${escH(u.photos[0])}" alt="" loading="lazy" decoding="async">`:""}<div style="flex:1;min-width:0"><b>${escH(u.code)}</b> · ${escH(u.type)} · ${+u.area} m²<small>${u.deal==="thue"?"Cho thuê":"Bán"} ${escH(fmtPrice(+u.price,u.deal))} · gửi ${new Date(u.created_at).toLocaleDateString("vi-VN")}</small></div><span class="tag">${escH(st(u))}</span></div>`).join(""):`<p class="hint">Bạn chưa gửi căn nào.</p>`}
   <p class="hint">Giá tốt do web tự so với căn cùng phân khu, cùng loại, cùng nội thất. Căn chưa vào nhóm Giá tốt vẫn có trên Giỏ hàng cho Sales tìm khách. Muốn đổi giá hoặc báo đã bán/thuê, bạn gọi Admin ${escH(CONTACT.phone)}.</p>
   <div class="row"><button type="button" class="btn primary" id="ownMore">📤 Gửi thêm căn</button></div></div>`);
   d.querySelector("#ownMore").onclick=()=>{d.close();ownerForm()};
@@ -613,7 +622,7 @@ function openAlbum(u,i=0){
   LB.el.innerHTML=`<div class="lb-top"><div><b>${escA(shownCode(u))}</b> <span class="u-zone" id="lbN"></span></div><button class="btn" id="lbX">Đóng</button></div>
     <div class="lb-img"><img id="lbImg" alt=""></div>
     ${p.length>1?`<button class="lb-nav lb-prev" aria-label="Ảnh trước">‹</button><button class="lb-nav lb-next" aria-label="Ảnh sau">›</button>`:""}
-    <div class="lb-dots">${p.length>1?p.map((x,k)=>`<img src="${escA(x)}" data-k="${k}" alt="">`).join(""):""}</div>`;
+    <div class="lb-dots">${p.length>1?p.map((x,k)=>`<img src="${escA(x)}" data-k="${k}" alt="" loading="lazy">`).join(""):""}</div>`;
   document.body.appendChild(LB.el); document.body.style.overflow="hidden";
   LB.el.addEventListener("click",e=>{
     if(e.target.id==="lbX"||e.target===LB.el) return closeAlbum();
@@ -1916,6 +1925,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261224c"></script>
+<script type="module" src="lang.js?v=20261224d"></script>
 </body>
 </html>

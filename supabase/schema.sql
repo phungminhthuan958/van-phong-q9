@@ -3420,3 +3420,51 @@ select cron.unschedule('q9-score-units') where exists (select 1 from cron.job wh
 select cron.schedule('q9-score-units', '*/30 * * * *', 'select public.score_units()');
 select public.score_units() as so_can_da_cham;
 -- ROLLBACK 81: select cron.unschedule('q9-score-units'); drop function public.score_units(); drop table public.unit_scores; delete from public.app_settings where key='abcd_w';
+
+-- ============ 82. (24/12/2026, spec mục 12 + 9) LƯU TRỮ CĂN HẾT + CHỈ MỤC TĂNG TỐC ============
+-- Căn đã bán/cho thuê: tự ghi archived_at, web gom vào ☰ Lưu trữ căn hết; follow_list (hỏi còn/hết) và trang ngoài/FB vốn chỉ lấy căn còn hàng.
+alter table public.units add column if not exists archived_at timestamptz;
+create or replace function public.units_archive() returns trigger language plpgsql as $$
+begin
+  if new.status in ('sold','rented') and (tg_op = 'INSERT' or old.status not in ('sold','rented')) then new.archived_at := now();
+  elsif new.status not in ('sold','rented') then new.archived_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists units_archive on public.units;
+create trigger units_archive before insert or update of status on public.units for each row execute function public.units_archive();
+update public.units set archived_at = coalesce(archived_at, updated_at) where status in ('sold','rented') and archived_at is null;
+-- Khôi phục: phải chọn lại mốc hỏi còn/hết (p_days ngày nữa tới hạn). Admin hoặc người nhập căn.
+create or replace function public.restore_unit(p_id uuid, p_days int) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare u units;
+begin
+  select * into u from units where id = p_id; if u.id is null then return jsonb_build_object('ok', false, 'err', 'Không có căn'); end if;
+  if not (public.is_admin() or u.holder_id = auth.uid()) then return jsonb_build_object('ok', false, 'err', 'Chỉ Admin hoặc người nhập căn'); end if;
+  if u.status not in ('sold','rented') then return jsonb_build_object('ok', true, 'dup', true); end if;
+  update units set status = 'ok', updated_at = now(),
+    checked_at = now() - make_interval(days => greatest(public.unit_due_days(u.deal, u.tier) - greatest(least(coalesce(p_days,0), 90), 0), 0))
+  where id = p_id;
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.restore_unit(uuid, int) from public, anon;
+grant execute on function public.restore_unit(uuid, int) to authenticated;
+-- Chỉ mục cho các truy vấn hay dùng (giỏ hàng, trang ngoài, hỏi lại, sổ khách, trực tin)
+create index if not exists units_status_deal on public.units (status, deal);
+create index if not exists units_zone_type on public.units (zone, type) where status = 'ok';
+create index if not exists units_hot_created on public.units (hot desc, created_at desc) where status = 'ok' and pending = false;
+create index if not exists unit_checks_unit_at on public.unit_checks (unit_id, at desc);
+create index if not exists leads_due on public.leads (due_at) where status not in ('da_chot','khong_nhu_cau');
+create index if not exists lead_msgs_lead_at on public.lead_msgs (lead_id, at desc);
+create index if not exists zalo_chat_log_conv_at on public.zalo_chat_log (conv, at desc);
+create index if not exists zalo_out_day_status on public.zalo_out (day, status);
+-- Mục 4: ngôn ngữ theo tài khoản
+alter table public.profiles add column if not exists lang text;
+create or replace function public.set_my_lang(p_lang text) returns void
+language sql security definer set search_path = public as $$
+  update profiles set lang = case when p_lang in ('vi','en','zh-CN','ko','ja','ru','fr','th') then p_lang end where id = auth.uid();
+$$;
+revoke all on function public.set_my_lang(text) from public, anon;
+grant execute on function public.set_my_lang(text) to authenticated;
+select 'ok 82';
+-- ROLLBACK 82: drop trigger units_archive on public.units; drop function public.units_archive(), public.restore_unit(uuid,int);
+--   (archived_at giữ lại vô hại; chỉ mục có thể giữ)
