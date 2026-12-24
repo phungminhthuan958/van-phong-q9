@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224y";
+import { sb } from "./supa.js?v=20261224z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -619,7 +619,11 @@ async function onFbPlan(c) {
   const free = groups.filter(x => !used7.has(x.id));
   const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
-  return { unit_id: unit.id, gid: g.id, gname: g.name || "" };
+  // 24/12 21h anh dặn: đăng 1 lần + "Thêm nhóm" của FB (tối đa 9 nhóm/bài) thay vì đăng từng nhóm → chọn thêm nhóm ngay trong khung đăng
+  const left = FB_PER_UNIT - 1 - (cnt[unit.id] || 0);
+  const named = free.filter(x => x.id !== g.id && x.name && !/^xem nhóm$/i.test(x.name));
+  const extra = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))].slice(0, Math.max(0, left));
+  return { unit_id: unit.id, gid: g.id, gname: g.name || "", extra: extra.map(x => ({ id: x.id, name: x.name })) };
 }
 async function onFbJob(c) {
   const { data: u } = await sb.from("units").select("*").eq("id", String(c.unit_id || "")).maybeSingle();
@@ -643,7 +647,9 @@ async function onFbJob(c) {
 }
 async function onFbPosted(c) {
   const st = c.ok ? "ok" : "err";
-  const { error } = await sb.from("fb_out").insert({ unit_id: c.unit_id || null, grp: String(c.gid || "?"), grp_name: String(c.gname || "").slice(0, 200), status: st, note: c.note ? String(c.note).slice(0, 300) : null });
+  const rows = [{ unit_id: c.unit_id || null, grp: String(c.gid || "?"), grp_name: String(c.gname || "").slice(0, 200), status: st, note: c.note ? String(c.note).slice(0, 300) : null },
+    ...(c.ok && Array.isArray(c.extra) ? c.extra : []).map(x => ({ unit_id: c.unit_id || null, grp: String(x.id || "?"), grp_name: String(x.name || "").slice(0, 200), status: "ok", note: "Thêm nhóm cùng bài" }))];
+  const { error } = await sb.from("fb_out").insert(rows);
   onChange(); return error ? { why: error.message } : { ok: true };
 }
 async function onFbCmt(c) {

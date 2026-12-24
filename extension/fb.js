@@ -169,6 +169,24 @@
     const d = await wait(() => $$('div[role="dialog"]').find(x => x.querySelector('[contenteditable="true"]') && x.querySelector('[aria-label="Đăng"], [aria-label="Post"]')), 12000);
     if (!d) return { ok: false, note: "Không mở được khung đăng bài" };
     paste(d.querySelector('[contenteditable="true"]'), job.text); await bgsleep(1200);
+    // 24/12 21h anh dặn: dùng "Thêm nhóm" của FB để 1 bài lên nhiều nhóm (FB cho tối đa 9)
+    const added = [];
+    if ((st0.extra || []).length) {
+      const addB = $$('[role="button"]', d).find(e => /Thêm nhóm|Add group/i.test(e.getAttribute("aria-label") || e.innerText || ""));
+      if (addB) { addB.click();
+        const q = await wait(() => $$("input").find(i => /Tìm kiếm nhóm|Search groups/i.test(i.placeholder || "")), 8000);
+        if (q) { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+          const norm = x => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+          for (const g of st0.extra) {
+            q.focus(); set.call(q, g.name.slice(0, 60)); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(rnd(1800, 2800));
+            const rows = $$("input[type=checkbox]").filter(c => c.getClientRects().length).map(c => { let r = c; for (let i = 0; i < 10 && r && !/Lần truy cập|Last visited/i.test(r.innerText || ""); i++) r = r.parentElement; return { c, name: (r?.innerText || "").split("\n")[0] }; });
+            const hit = rows.find(x => !x.c.checked && norm(x.name) === norm(g.name));
+            if (hit) { hit.c.click(); added.push(g); await bgsleep(rnd(600, 1200)); }
+            if (added.length >= 8) break;
+          }
+          set.call(q, ""); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(800); }
+        $$('[aria-label="Quay lại"], [aria-label="Back"]').at(-1)?.click(); await bgsleep(1500); }
+    }
     let inp = d.querySelector('input[type=file][accept*="image"]');
     if (!inp) { d.querySelector('[aria-label="Ảnh/video"], [aria-label="Photo/video"]')?.click(); inp = await wait(() => d.querySelector('input[type=file][accept*="image"]'), 5000); }
     if (!inp) { await closeComposer(d); return { ok: false, note: "Không gắn được ảnh" }; }
@@ -181,7 +199,7 @@
     btn.click();
     const gone = await wait(() => !d.isConnected || !d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'), 40000);
     if (!gone) { await closeComposer(d); return { ok: false, note: "Đăng không xong sau 40 giây" }; }
-    return { ok: true };
+    return { ok: true, extra: added };
   }
   async function autoTick() {
     if (BUSY) return; const A = await load(); paintAuto();
@@ -195,7 +213,7 @@
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
-        if (sp.k === "post") { const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
+        if (sp.k === "post") { const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
       const h = +new Date().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", hour12: false });
@@ -212,7 +230,7 @@
       if (canAct && A.cq.length && (A.kind !== "cmt" || A.planDone)) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       if (canAct && !A.planDone) {
         const p = await ask("fbplan", { groups: A.groups });
-        if (p.gid) return go({ k: "post", unit_id: p.unit_id, gid: p.gid, gname: p.gname }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
+        if (p.gid) return go({ k: "post", unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
         A.planDone = new Date().toDateString(); A.msg = p.why || "Hôm nay đăng xong";
       }
       if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
