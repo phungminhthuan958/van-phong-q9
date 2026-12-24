@@ -131,6 +131,41 @@
     const dlg = ed.closest('div[role="dialog"]'); if (dlg) { await bgsleep(1500); dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click(); }
     return ok ? { ok: true } : { ok: false, note: "Gửi bình luận không ăn" };
   }
+  // 1.8.1 (24/12 21h15 anh dặn): bài nhiều bình luận → mở xem bình luận, khách/chủ hay xuất hiện ở đó → trợ lý đọc từng bình luận
+  const nCmt = a => { const t = $$('[role="button"], span', a).map(x => (x.innerText || "").trim()).find(x => /^[\d.,]+\s*[KkN]?\s*(bình luận|comments?)$/i.test(x)); if (!t) return 0;
+    const n = parseFloat(t.replace(",", ".")); return /[Kk]|N\b/.test(t) ? n * 1000 : n; };
+  async function openCmts(art) {
+    art.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2500, 5000));
+    const b = $$('[role="button"], span', art).find(x => /^[\d.,]+\s*[KkN]?\s*(bình luận|comments?)$/i.test((x.innerText || "").trim()));
+    if (!b) return null; const before = $$('div[role="dialog"]').length; b.click();
+    const dlg = await wait(() => $$('div[role="dialog"]').length > before && $$('div[role="dialog"]').pop().querySelector('[role="article"]') ? $$('div[role="dialog"]').pop() : null, 9000);
+    const box = dlg || art;
+    for (let k = 0; k < 5; k++) {   // đọc dần như người: cuộn, mở thêm bình luận/phản hồi
+      const more = $$('[role="button"]', box).filter(x => /^(Xem thêm bình luận|Xem bình luận trước|Xem thêm \d+ bình luận|Xem tất cả \d+ phản hồi|Xem \d+ phản hồi|\d+ phản hồi|View more comments|View \d+ repl)/i.test((x.innerText || "").trim())).slice(0, 3);
+      more.forEach(x => x.click()); await bgsleep(rnd(1800, 3500));
+      const sc = [...box.querySelectorAll("div")].find(d => d.scrollHeight > d.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(d).overflowY));
+      if (sc) sc.scrollBy({ top: rnd(250, 600), behavior: "smooth" }); else scrollBy({ top: rnd(250, 500), behavior: "smooth" });
+      await bgsleep(rnd(1500, 3500)); if (!more.length && k >= 2) break;
+    }
+    $$('div[role="button"]', box).filter(x => /^(Xem thêm|See more)$/i.test((x.innerText || "").trim())).slice(0, 20).forEach(x => x.click()); await bgsleep(800);
+    const C = $$('[role="article"]', box).filter(x => /^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "")).map(x => {
+      const ln = $$('a[href*="comment_id"]', x)[0]; let cid = ""; try { cid = new URL(ln.href).searchParams.get("reply_comment_id") || new URL(ln.href).searchParams.get("comment_id") || ""; } catch {}
+      const text = $$('div[dir="auto"]', x).map(d => d.innerText.trim()).sort((p, q) => q.length - p.length)[0] || "";
+      const author = (x.querySelector('a[role="link"] span, a span')?.innerText || (x.getAttribute("aria-label") || "").replace(/^(Bình luận|Phản hồi) của\s*/i, "")).trim().slice(0, 80);
+      return { el: x, cid, text, author };
+    }).filter(c => c.cid && c.text.length >= 12);
+    return { dlg, box, C };
+  }
+  async function replyCmt(c, text) {
+    const b = $$('[role="button"]', c.el).find(x => /^(Phản hồi|Trả lời|Reply)$/i.test((x.innerText || "").trim())); if (!b) return { ok: false, note: "Không thấy nút Phản hồi" };
+    c.el.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2000, 4000)); b.click();
+    const ed = await wait(() => { const L = $$('[role="textbox"][contenteditable="true"]').filter(vis); return L.find(e => document.activeElement === e) || L.find(e => /phản hồi|reply/i.test(e.getAttribute("aria-label") || "")); }, 6000);
+    if (!ed) return { ok: false, note: "Không mở được ô phản hồi" };
+    ed.focus(); await bgsleep(Math.min(9000, 1500 + text.length * 45)); paste(ed, text); await bgsleep(rnd(1200, 2500));
+    if (!(ed.innerText || "").replace(/^\S+\s/, "").trim()) return { ok: false, note: "Không dán được chữ" };
+    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+    return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
+  }
   async function doRead(A, canAct) {
     await bgsleep(rnd(2000, 4000));
     await humanScroll(rnd(45e3, 90e3));
@@ -141,11 +176,39 @@
     let did = "";
     if (canAct) { const j = add.find(d => artOf(d.url));
       if (j) { const r = await cmtInFeed(artOf(j.url), j.comment); await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });
-        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; } else did = " · bình luận lỗi: " + r.note; } }
-    A.cq = [...A.cq, ...add].slice(-40); A.msg = `Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${did} · chờ bình luận ${A.cq.length}`;
+        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; } else did = " · bình luận lỗi: " + r.note; } }
+    // bài nhiều bình luận (≥5) chưa xem trong 3 ngày → vào xem bình luận (tối đa 2 bài/nhóm)
+    A.deep = (A.deep || []).filter(x => Date.now() - x.t < 3 * 864e5);
+    const hot = posts.map(p => ({ p, a: artOf(p.url) })).filter(x => x.a && !A.deep.some(d => d.u === x.p.url)).map(x => ({ ...x, n: nCmt(x.a) })).filter(x => x.n >= 5).sort((x, y) => y.n - x.n).slice(0, 2);
+    let nRead = 0, nHit = 0;
+    for (const h of hot) {
+      A.deep.push({ u: h.p.url, t: Date.now() });
+      const o = await openCmts(h.a); if (!o) continue;
+      const items = o.C.slice(0, 30).map(c => ({ url: h.p.url.split("?")[0] + "?comment_id=" + c.cid, author: c.author, at: "",
+        text: `[Bình luận dưới bài của ${h.p.author || "?"}: «${h.p.text.slice(0, 220)}»]\n${c.text}`.slice(0, 2000), c }));
+      nRead += items.length;
+      if (items.length) {
+        const r2 = await ask("fb", { grp, posts: items.map(({ c, ...x }) => x) });
+        const D = (r2.drafts || []).filter(d => d.comment && items.some(i => i.url === d.url)); nHit += D.length;
+        for (const d of D) {
+          const it = items.find(i => i.url === d.url);
+          if (canAct && it) { const r = await replyCmt(it.c, d.comment); await ask("fbcmt", { url: d.url, ok: r.ok, note: r.note });
+            if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did += " · đã trả lời 1 bình luận"; canAct = false; continue; } }
+          if (!A.cq.some(q => q.url === d.url)) add.push({ url: d.url, comment: d.comment });
+        }
+      }
+      if (o.dlg) { await bgsleep(rnd(1500, 3000)); o.dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click() || document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await bgsleep(1500); }
+    }
+    A.deep = A.deep.slice(-300);
+    A.cq = [...A.cq, ...add].slice(-40); A.msg = `Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${nRead ? ` · xem ${nRead} bình luận ở ${hot.length} bài sôi nổi (${nHit} việc)` : ""}${did} · chờ bình luận ${A.cq.length}`;
   }
   async function doCmt(A, job) {
     await bgsleep(3000);
+    const cid = (String(job.url).match(/comment_id=(\d+)/) || [])[1];
+    if (cid) {   // 1.8.1: việc từ bình luận → trả lời ngay dưới bình luận đó
+      const el = await wait(() => $$(`a[href*="${cid}"]`).map(a => a.closest('[role="article"]')).find(x => x && /^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "")), 12000);
+      if (el) return replyCmt({ el }, job.comment);
+    }
     const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /bình luận|comment/i.test(e.getAttribute("aria-label") || "")), 12000);
     if (!ed) return { ok: false, note: "Không thấy ô bình luận (bài đã xoá/khoá bình luận?)" };
     ed.scrollIntoView({ block: "center" }); await bgsleep(800);
