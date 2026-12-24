@@ -513,11 +513,10 @@ export function menuFor(me) {
   const adm = me?.role === "admin", k = me?.kind, I = (key, icon, label, sub) => ({ key, icon, label, sub }), G = (key, icon, label, kids) => ({ key, icon, label, kids });
   if (adm) return [   // 18/12 2h anh dặn: menu gọn, chỉ mục CHÍNH, bấm mục chính mới xổ mục PHỤ; bỏ "Báo hàng mới cho mọi người"
     I("today", "✅", "Hôm nay", "Việc anh cần làm, số liệu trợ lý"),
-    I("anh", "🧑‍💼", "Trợ lý của anh", "Bám lịch Zalo – FB + sổ khách, tự xử lý"),
     G("g_cart", "🛒", "Giỏ hàng", [I("cart", "🛒", "Xem giỏ hàng"), I("add", "✏️", "Nhập 1 căn"), I("follow", "🔁", "Hỏi lại còn/hết"), I("arch", "🗄", "Lưu trữ căn hết"), I("byacc", "👥", "Căn từng tài khoản"), I("trash", "🗑", "Thùng rác")]),
     G("g_lead", "📇", "Khách & chủ nhà", [I("leads", "📇", "Sổ khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận")]),
-    G("g_bot", "🤖", "Trợ lý Zalo", [I("zchat", "💬", "Trực tin", "Tin riêng, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động hôm nay"), I("zin", "📥", "Tin nhóm Zalo", "Tin chờ anh xem"), I("zfb", "📘", "Bài nhóm FB", "Nháp bình luận, anh tự đăng"), I("aimem", "🧠", "Bộ nhớ trợ lý")]),
-    G("g_adm", "⚙️", "Quản lý", [I("people", "👤", "Tài khoản"), I("act", "📈", "Ai vào web"), I("week", "📊", "Báo cáo tuần"), I("jobs", "⏱", "Lịch chạy", "Việc tự động chạy ra sao"), I("ref", "🔗", "Link giới thiệu"), I("viewas", "👁", "Xem như tài khoản khác"), I("vault", "🔐", "Kho riêng"), I("3d", "🏢", "Văn phòng 3D")]),
+    G("g_bot", "🧑‍💼", "Trợ lý Zalo – FB", [I("anh", "📊", "Tổng quan & dặn trợ lý", "Lịch chạy, việc chờ anh, kết quả từng giờ"), I("zchat", "💬", "Trực tin Zalo", "Tin riêng, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động Zalo"), I("zin", "📥", "Tin nhóm Zalo", "Nhập hàng từ nhóm"), I("zfb", "📘", "Bài nhóm FB", "Bài đã đọc, bình luận đã gửi"), I("aimem", "🧠", "Bộ nhớ trợ lý")]),
+    G("g_adm", "⚙️", "Quản lý", [I("people", "👤", "Tài khoản"), I("act", "📈", "Ai vào web"), I("week", "📊", "Báo cáo tuần"), I("ref", "🔗", "Link giới thiệu"), I("viewas", "👁", "Xem như tài khoản khác"), I("vault", "🔐", "Kho riêng"), I("3d", "🏢", "Văn phòng 3D")]),
     "-", I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
@@ -861,7 +860,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261224zl";
+export const APP_VER = "20261224zm";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
