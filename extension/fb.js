@@ -9,7 +9,7 @@
   const box = document.createElement("div");
   box.id = "q9fb";
   box.innerHTML = `<style>
-#q9fb{position:fixed;left:12px;bottom:12px;z-index:2147483000;font:13px/1.4 Roboto,Segoe UI,Arial,sans-serif;color:#1f2328}
+#q9fb{position:fixed;left:6px;bottom:6px;z-index:2147483000;font:13px/1.4 Roboto,Segoe UI,Arial,sans-serif;color:#1f2328}
 #q9fb .bar{display:flex;gap:6px;align-items:center;background:#16325c;color:#fff;border-radius:8px;padding:6px 8px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
 #q9fb button{font:inherit;border:1px solid #d0d5dd;background:#fff;color:#1f2328;border-radius:6px;padding:5px 9px;cursor:pointer}
 #q9fb .bar button{background:#e8692c;border-color:#e8692c;color:#fff;font-weight:600}
@@ -17,9 +17,16 @@
 #q9fb .ls{margin-bottom:8px;width:min(420px,92vw);max-height:60vh;overflow:auto;background:#fff;border:1px solid #d0d5dd;border-radius:8px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:8px;display:grid;gap:8px}
 #q9fb .it{border:1px solid #e4e7ec;border-radius:6px;padding:8px;display:grid;gap:6px}
 #q9fb .it b{font-size:12px;color:#16325c}#q9fb pre{white-space:pre-wrap;margin:0;font:12.5px/1.45 inherit;max-height:140px;overflow:auto;background:#f6f7f9;padding:6px;border-radius:4px}
-#q9fb .row{display:flex;gap:6px;flex-wrap:wrap}</style>
+#q9fb .row{display:flex;gap:6px;flex-wrap:wrap}
+#q9fb .pill{display:none;align-items:center;gap:5px;background:#16325c;color:#fff;border-radius:12px;padding:3px 9px 3px 7px;font-size:11.5px;font-weight:700;cursor:pointer;opacity:.75;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#q9fb .pill:hover{opacity:1}#q9fb .pill i{width:7px;height:7px;border-radius:50%;background:#98a2b3}#q9fb .pill i.on{background:#3ecf8e}
+#q9fb.min .bar,#q9fb.min .ls{display:none!important}#q9fb.min .pill{display:inline-flex}</style>
+<div class="pill" title="Q9 trợ lý FB: bấm để mở"><i></i>Q9</div>
 <div class="ls" hidden></div>
-<div class="bar"><b>Q9</b><button type="button" data-go>Đọc bài nhóm này</button><button type="button" data-auto style="background:#fff;color:#16325c;border-color:#fff">Tự chạy: TẮT</button><span class="st">Mở 1 nhóm FB rồi bấm đọc.</span><button type="button" data-tg style="background:#fff;color:#16325c;border-color:#fff">▤</button></div>`;
+<div class="bar"><b>Q9</b><button type="button" data-go>Đọc bài nhóm này</button><button type="button" data-auto style="background:#fff;color:#16325c;border-color:#fff">Tự chạy: TẮT</button><span class="st">Mở 1 nhóm FB rồi bấm đọc.</span><button type="button" data-tg style="background:#fff;color:#16325c;border-color:#fff">▤</button><button type="button" data-min title="Thu gọn" style="background:transparent;border-color:transparent;color:#fff;padding:5px 4px">✕</button></div>`;
+  // 24/12 20h50 anh dặn để chỗ hợp lý, ít đụng tới → mặc định thu gọn thành nút nhỏ "Q9" góc trái dưới
+  box.classList.toggle("min", localStorage.getItem("q9fbOpen") !== "1");
+  box.querySelector(".pill").onclick = () => { box.classList.remove("min"); localStorage.setItem("q9fbOpen", "1"); };
   const st = t => { box.querySelector(".st").textContent = t; };
   const ls = box.querySelector(".ls");
   const KIND = { khach_tim: "Khách tìm căn", sales_tim: "Sales tìm căn", chu_dang: "Chủ đăng căn" };
@@ -81,7 +88,7 @@
   let MY = 0, BUSY = false;
   chrome.runtime.sendMessage({ type: "me" }, r => { void chrome.runtime.lastError; MY = r?.tab || 0; });
   const autoBtn = box.querySelector("[data-auto]");
-  async function paintAuto() { const A = await load(); autoBtn.textContent = "Tự chạy: " + (A.on ? (A.tab === MY ? "BẬT" : "BẬT (tab khác)") : "TẮT"); if (A.on && A.msg) st(A.msg); }
+  async function paintAuto() { const A = await load(); autoBtn.textContent = "Tự chạy: " + (A.on ? (A.tab === MY ? "BẬT" : "BẬT (tab khác)") : "TẮT"); box.querySelector(".pill i").classList.toggle("on", !!A.on); box.querySelector(".pill").title = "Q9 trợ lý FB · " + (A.on ? "đang tự chạy" : "tắt") + (A.msg ? " · " + A.msg : ""); if (A.on && A.msg) st(A.msg); }
   autoBtn.onclick = async () => { const A = await load(); A.on = !(A.on && A.tab === MY); A.tab = MY; A.step = null; A.msg = A.on ? "Đã bật. Máy rảnh 2 phút là tab này tự chạy (8h–22h)." : "Đã tắt tự chạy"; await store(A); paintAuto(); };
   const blocked = () => /tạm thời bị chặn|bị hạn chế|đã chặn tính năng|temporarily blocked|you're restricted|we limit how often|hạn chế tần suất|có vẻ như bạn đang lạm dụng|xác nhận danh tính|checkpoint/i.test($$('[role="dialog"], [role="alert"], [role="alertdialog"]').map(e => e.innerText).join(" ").slice(0, 20000)) || /checkpoint/.test(location.pathname);
   const paste = (ed, text) => { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); const dt = new DataTransfer(); dt.setData("text/plain", text); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); };
@@ -97,14 +104,45 @@
     A.groups = got.length >= old.length * 0.8 ? [...got, ...old.filter(o => !m.has(o.id))] : [...old, ...got.filter(g => !old.some(o => o.id === g.id))];
     A.gAt = A.groups.length < 120 ? Date.now() - 3 * 864e5 + 3600e3 : Date.now();   // ít nhóm quá (FB tải thiếu) → 1 tiếng sau lấy lại A.msg = `Đã lấy ${A.groups.length} nhóm anh tham gia, bắt đầu đọc nhóm`;
   }
-  async function doRead(A) {
-    await bgsleep(2500);
-    for (let k = 0; k < 4; k++) { $$('div[role="button"]').filter(b => /^(Xem thêm|See more)$/i.test(b.innerText.trim())).slice(0, 20).forEach(b => b.click()); await bgsleep(700); scrollBy(0, innerHeight * 1.5); await bgsleep(1600); }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // 24/12 20h50 anh dặn: FB lướt như người thật: cuộn từng đoạn, dừng đọc, gặp bài hợp thì bình luận ngay trong nhóm
+  async function humanScroll(ms) {
+    const end = Date.now() + ms;
+    while (Date.now() < end) {
+      window.scrollBy({ top: rnd(180, 520), behavior: "smooth" }); await bgsleep(rnd(1200, 3800));
+      if (Math.random() < 0.15) await bgsleep(rnd(3000, 7000));                       // dừng đọc 1 bài
+      if (Math.random() < 0.08) { window.scrollBy({ top: -rnd(150, 350), behavior: "smooth" }); await bgsleep(rnd(1000, 2500)); }   // lướt ngược lại xíu
+      $$('div[role="button"]').filter(b => /^(Xem thêm|See more)$/i.test(b.innerText.trim()) && vis(b)).slice(0, 3).forEach(b => b.click());
+    }
+  }
+  const artOf = url => { const id = new URL(url).pathname.split("/").filter(Boolean).pop() || ""; const a = id && $$(`a[href*="${id}"]`)[0]; return a?.closest('div[aria-posinset], [role="article"]') || null; };
+  async function cmtInFeed(art, text) {
+    art.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(3000, 6000));   // đọc bài trước khi bình luận
+    let ed = $$('[role="textbox"][contenteditable="true"]', art).find(vis);
+    if (!ed) { const b = $$('[role="button"]', art).find(x => /^(Bình luận|Comment)$/i.test((x.innerText || "").trim()) || /^(Viết bình luận|Leave a comment)/i.test(x.getAttribute("aria-label") || ""));
+      if (!b) return { ok: false, note: "Không thấy nút Bình luận" }; b.click();
+      ed = await wait(() => $$('[role="textbox"][contenteditable="true"]', art).find(vis) || $$('div[role="dialog"] [role="textbox"][contenteditable="true"]').find(e => vis(e) && /bình luận|comment/i.test(e.getAttribute("aria-label") || "")), 8000); }
+    if (!ed) return { ok: false, note: "Không mở được ô bình luận" };
+    ed.focus(); await bgsleep(Math.min(9000, 1500 + text.length * 45));   // như đang gõ
+    paste(ed, text); await bgsleep(rnd(1200, 2500));
+    if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ" };
+    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+    const ok = await wait(() => !(ed.innerText || "").trim(), 7000);
+    const dlg = ed.closest('div[role="dialog"]'); if (dlg) { await bgsleep(1500); dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click(); }
+    return ok ? { ok: true } : { ok: false, note: "Gửi bình luận không ăn" };
+  }
+  async function doRead(A, canAct) {
+    await bgsleep(rnd(2000, 4000));
+    await humanScroll(rnd(45e3, 90e3));
     const posts = grab(); const grp = ($("h1")?.innerText || document.title).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài"; return; }
     const res = await ask("fb", { grp, posts });
-    const add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment }));
-    A.cq = [...A.cq, ...add].slice(-40); A.msg = `Đọc ${posts.length} bài nhóm ${grp.slice(0, 30)} · chờ bình luận ${A.cq.length}`;
+    let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment }));
+    let did = "";
+    if (canAct) { const j = add.find(d => artOf(d.url));
+      if (j) { const r = await cmtInFeed(artOf(j.url), j.comment); await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });
+        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; } else did = " · bình luận lỗi: " + r.note; } }
+    A.cq = [...A.cq, ...add].slice(-40); A.msg = `Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${did} · chờ bình luận ${A.cq.length}`;
   }
   async function doCmt(A, job) {
     await bgsleep(3000);
@@ -155,7 +193,7 @@
       if (A.step) {
         const sp = A.step; A.step = null; await store(A);
         if (sp.k === "groups") await collectGroups(A);
-        if (sp.k === "read") { await doRead(A); A.lastRead = Date.now(); }
+        if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "post") { const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
@@ -184,7 +222,7 @@
     finally { BUSY = false; }
   }
   setInterval(autoTick, 15000); setTimeout(autoTick, 4000);
-  box.addEventListener("click", e => { if (e.target.closest("[data-go]")) run(); if (e.target.closest("[data-tg]")) ls.hidden = !ls.hidden || !ls.children.length; });
+  box.addEventListener("click", e => { if (e.target.closest("[data-min]")) { box.classList.add("min"); localStorage.setItem("q9fbOpen", "0"); return; } if (e.target.closest("[data-go]")) run(); if (e.target.closest("[data-tg]")) ls.hidden = !ls.hidden || !ls.children.length; });
   // FB chuyển trang không tải lại → thanh Q9 hiện trong nhóm, hoặc mọi trang khi tab này đang tự chạy
   const tick = async () => { const A = await load(); const g = top === window && !!document.body; /* 1.5.1: hiện ở MỌI trang FB để anh bấm "Tự chạy" được */ if (g && !box.isConnected && document.body) document.body.appendChild(box); box.style.display = g ? "" : "none"; };
   setInterval(tick, 2000); tick();

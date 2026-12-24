@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224x";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224x";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText } from "./data.js?v=20261224x";
+import { sb } from "./supa.js?v=20261224y";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224y";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224y";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -544,7 +544,9 @@ function fbComment(r, U) {
   const us = (r.ids || []).map(id => U.find(u => u.id === id)).filter(Boolean);
   if (r.loai === "khach_tim" || r.loai === "sales_tim") {
     if (!us.length) return "";
-    return [r.mo || "Em có mấy căn đúng nhu cầu nè", ...us.map(u => `☘️ ${u.pub} · ${u.loai} ${u.dt}\n${u.plink}`), "Ib em xem ảnh + hẹn xem nhé, Thuận 0933114527"].join("\n");
+    // 24/12 20h50 anh dặn: bình luận NGẮN GỌN nhưng đủ ý (loại, DT, khu, giá, nội thất), không link
+    const mo = String(r.mo || "").split(/(?<=[.!?])\s/)[0].slice(0, 70) || "Em có căn hợp nè";
+    return [mo, ...us.map(u => `☘️ ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}`), "Zalo 0933114527 em gửi ảnh + hẹn xem nha"].join("\n");
   }
   if (r.loai === "chu_dang") return r.mo || "Em đang có khách tìm căn kiểu này, ib em thông tin căn nhé";
   return "";
@@ -630,8 +632,12 @@ async function onFbJob(c) {
       photos.push(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })); } catch {}
   }
   if (!photos.length) return { why: "Căn không có ảnh đăng được" };
-  const text = postText(u, { phone: "0933114527", label: "Thuận" }, true).replace(/^🔖.*\n/m, "")
-    .split("\n").filter(x => !/^📋\s*(Nguồn|Hoa hồng|Ghi chú nội bộ)/i.test(x)).join("\n")
+  // 24/12 20h50 anh dặn: bài đăng ngắn gọn nhưng đủ: loại + khu + DT, nội thất/view/hướng, giá (+ pháp lý khi bán), liên hệ, 5 hashtag
+  const legal = (String(u.details || "").match(/^\s*Pháp lý\s*:\s*(.+)$/mi)?.[1] || "").trim();
+  const text = [`${u.deal === "thue" ? "Cho thuê" : "Bán"} ${u.type} ${zoneOf(u.zone).name} · ${u.area}m²`,
+    [u.furnish, u.view ? "view " + u.view : "", u.dir ? "BC " + u.dir : ""].filter(Boolean).join(", "),
+    `Giá ${fmtPrice(u.price, u.deal)}${u.deal === "ban" && legal ? " · " + legal : ""}${u.has_pass ? " · có pass xem nhà dễ" : ""}`,
+    "Zalo/gọi Thuận 0933114527", "", hashTags(u)].filter((x, i) => x || i === 4).join("\n")
     .replace(/\b[A-Za-z]{1,3}\d{0,2}([.\-\/]\d{1,3}){2,3}\b/g, "").replace(/tầng\s*\d+/gi, "").replace(/(^|[^0-9])(0[35789]\d{8})(?!\d)/g, (m, a, ph) => a + (ph === "0933114527" ? ph : ""));
   return { text, photos };
 }
