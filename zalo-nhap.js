@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224zb";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zb";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zb";
+import { sb } from "./supa.js?v=20261224zc";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zc";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zc";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -612,11 +612,37 @@ async function fbTop(groups, n = 3) {
   const byName = {}; (rel || []).forEach(r => byName[gk(r.grp)] = (byName[gk(r.grp)] || 0) + 1);
   return groups.filter(x => x.id !== FB_MAIN && byName[gk(x.name)]).sort((a, b) => byName[gk(b.name)] - byName[gk(a.name)]).slice(0, n).map(x => x.id);
 }
+/* 24/12 21h40 ANH DẶN "VỊ TRÍ ĐO KẾT QUẢ": mỗi giờ FB thử 1 cách dạo, chấm điểm, cách kém thì đổi cách khác cho tới khi ra kết quả.
+   deu = dạo đều mọi nhóm (cách cũ) · san = săn bài MỚI ở nhóm ra khách nhiều nhất · tim = tìm bằng ô tìm kiếm FB (bài mới nhất).
+   Điểm 1 giờ = khách×3 + chủ×3 + SĐT×5 + sales tìm căn×1 + bình luận đã gửi×1. */
+export const FB_STRATS = { deu: "Dạo đều mọi nhóm", san: "Săn bài mới ở nhóm ra khách", tim: "Tìm bằng ô tìm kiếm FB" };
+async function fbScore(h) {
+  const t0 = new Date(h.hk + ":00:00+07:00").toISOString(), t1 = new Date(new Date(t0).getTime() + 3600e3).toISOString();
+  const { data: P } = await sb.from("fb_posts").select("kind,phone").gte("created_at", t0).lt("created_at", t1).limit(3000);
+  const { count: nC } = await sb.from("fb_posts").select("id", { count: "exact", head: true }).eq("status", "done").gte("updated_at", t0).lt("updated_at", t1);
+  const { count: nP } = await sb.from("fb_out").select("id", { count: "exact", head: true }).eq("status", "ok").gte("at", t0).lt("at", t1);
+  const L = P || [], k = x => L.filter(p => p.kind === x).length;
+  const r = { n_read: L.length, n_khach: k("khach_tim"), n_chu: k("chu_dang"), n_sales: k("sales_tim"), n_sdt: L.filter(p => p.phone).length, n_cmt: nC || 0, n_post: nP || 0 };
+  r.score = r.n_khach * 3 + r.n_chu * 3 + r.n_sdt * 5 + r.n_sales + r.n_cmt;
+  return r;
+}
+async function onFbStrat(c) {
+  const hk = String(c.hk || "").slice(0, 13); if (!/^\d{4}-\d\d-\d\dT\d\d$/.test(hk)) return { strat: "deu" };
+  const { data: H } = await sb.from("fb_hours").select("*").order("id", { ascending: false }).limit(40);
+  for (const h of (H || []).filter(h => !h.done && h.hk < hk)) { const r = await fbScore(h); Object.assign(h, r, { done: true }); await sb.from("fb_hours").update({ ...r, done: true }).eq("id", h.id); }
+  const cur = (H || []).find(h => h.hk === hk); if (cur) return { strat: cur.strat };
+  const done = (H || []).filter(h => h.done), keys = Object.keys(FB_STRATS);
+  const avg = s => { const L = done.filter(h => h.strat === s).slice(0, 6); return L.length ? L.reduce((a, h) => a + +h.score, 0) / L.length : -1; };
+  let strat = keys.find(s => done.filter(h => h.strat === s).length < 2);   // mỗi cách thử ít nhất 2 giờ
+  if (!strat) { const best = keys.sort((a, b) => avg(b) - avg(a))[0]; strat = Math.random() < 0.2 ? keys.filter(s => s !== best)[Math.floor(Math.random() * 2)] : best; }   // giữ cách tốt nhất, thỉnh thoảng thử lại cách khác
+  await sb.from("fb_hours").upsert({ hk, strat }, { onConflict: "hk", ignoreDuplicates: true });
+  return { strat };
+}
 async function onFbTop(c) {   // nhóm dạo trước mỗi giờ FB: nhóm anh chỉ định + nhóm tương tác mạnh nhất
   const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id);
   const pri = groups.filter(g => FB_PRI.some(n => gk(n) === gk(g.name))).map(g => g.id);
-  const top = await fbTop(groups, 5);
-  return { ids: [...new Set([...pri, ...top])].slice(0, 6) };
+  const n = Math.min(20, +c.n || 5), top = await fbTop(groups, n);
+  return { ids: [...new Set([...pri, ...top])].slice(0, n + 1) };
 }
 async function onFbPlan(c) {
   const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id).slice(0, 400);
@@ -680,7 +706,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

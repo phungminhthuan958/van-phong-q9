@@ -3543,3 +3543,18 @@ drop policy if exists fb_out_admin on public.fb_out;
 create policy fb_out_admin on public.fb_out for all using (public.is_admin()) with check (public.is_admin());
 select 'ok 87', (select count(*) from public.fb_out);
 -- ROLLBACK 87: drop table public.fb_out;
+
+-- ============ 88. (24/12/2026 21h40, anh dặn) VỊ TRÍ ĐO KẾT QUẢ FB: mỗi giờ FB thử 1 cách chạy, đo kết quả, cách kém thì đổi ============
+create table if not exists public.fb_hours (
+  id bigserial primary key,
+  hk text not null unique,                 -- giờ VN dạng 2026-12-24T21
+  strat text not null,                     -- deu | san | tim
+  started_at timestamptz not null default now(),
+  n_read int, n_khach int, n_chu int, n_sales int, n_sdt int, n_cmt int, n_post int,
+  score numeric, done boolean not null default false
+);
+alter table public.fb_hours enable row level security;
+drop policy if exists fb_hours_admin on public.fb_hours;
+create policy fb_hours_admin on public.fb_hours for all using (public.is_admin()) with check (public.is_admin());
+select 'ok 88', (select count(*) from public.fb_hours);
+-- ROLLBACK 88: drop table public.fb_hours;

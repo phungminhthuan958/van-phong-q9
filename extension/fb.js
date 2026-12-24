@@ -169,10 +169,11 @@
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
   }
-  async function doRead(A, canAct) {
+  const TIM = ["cần thuê căn hộ vinhomes grand park", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
+  async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
-    await humanScroll(rnd(45e3, 90e3));
-    const posts = grab(); const grp = ($("h1")?.innerText || document.title).trim().slice(0, 120);
+    await humanScroll(sp.short ? rnd(20e3, 40e3) : rnd(45e3, 90e3));
+    const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài"; return; }
     const res = await ask("fb", { grp, posts });
     let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment }));
@@ -204,7 +205,7 @@
       if (o.dlg) { await bgsleep(rnd(1500, 3000)); o.dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click() || document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await bgsleep(1500); }
     }
     A.deep = A.deep.slice(-300);
-    A.cq = [...A.cq, ...add].slice(-40); A.msg = `Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${nRead ? ` · xem ${nRead} bình luận ở ${hot.length} bài sôi nổi (${nHit} việc)` : ""}${did} · chờ bình luận ${A.cq.length}`;
+    A.cq = [...A.cq, ...add].slice(-40); A.msg = `${{ deu: "[Dạo đều] ", san: "[Săn bài mới] ", tim: "[Tìm kiếm] " }[A.strat] || ""}Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${nRead ? ` · xem ${nRead} bình luận ở ${hot.length} bài sôi nổi (${nHit} việc)` : ""}${did} · chờ bình luận ${A.cq.length}`;
   }
   async function doCmt(A, job) {
     await bgsleep(3000);
@@ -278,7 +279,7 @@
       if (A.step) {
         const sp = A.step; A.step = null; await store(A);
         if (sp.k === "groups") await collectGroups(A);
-        if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX); A.lastRead = Date.now(); }
+        if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
@@ -293,7 +294,11 @@
       if (!A.groups.length || Date.now() - A.gAt > 3 * 864e5) return go({ k: "groups" }, "https://www.facebook.com/groups/joins/?nav_source=tab");
       // đầu mỗi giờ FB: 1 căn thuê + 1 căn bán chưa đăng, danh sách nhóm dạo trước (nhóm anh chỉ định + nhóm tương tác mạnh)
       const hk = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 13);
-      if (A.hk !== hk) { A.hk = hk; A.hp = {}; const t = await ask("fbtop", { groups: A.groups }); A.pri = (t?.ids || []).slice(); }
+      if (A.hk !== hk) { A.hk = hk; A.hp = {};
+        // 1.9.0 vị trí đo kết quả: mỗi giờ FB web chọn 1 cách dạo (cách giờ trước kém thì đổi)
+        const st = await ask("fbstrat", { hk }); A.strat = st?.strat || "deu";
+        const t = await ask("fbtop", { groups: A.groups, n: A.strat === "san" ? 12 : 5 }); A.pri = (t?.ids || []).slice();
+        A.san = A.strat === "san" ? [...A.pri, ...A.groups.map(g => g.id).filter(id => !A.pri.includes(id))].slice(0, 12) : []; A.si = 0; }
       A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
       if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
@@ -304,8 +309,17 @@
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
       }
       if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      if (A.strat === "tim" && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
+        const q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
+        const f = btoa(JSON.stringify({ "recent_posts:0": JSON.stringify({ name: "recent_posts", args: "" }) }));
+        return go({ k: "read", q, short: 1 }, "https://www.facebook.com/search/posts/?q=" + encodeURIComponent(q) + "&filters=" + encodeURIComponent(f));
+      }
+      if (A.strat === "san" && (A.san || []).length && Date.now() - A.lastRead >= 60e3) {   // săn bài mới: quay vòng 12 nhóm ra khách nhiều nhất
+        const gid = A.san[(A.si = ((A.si || 0) + 1)) % A.san.length];
+        return go({ k: "read", gid, short: 1 }, "https://www.facebook.com/groups/" + encodeURIComponent(gid) + "/?sorting_setting=CHRONOLOGICAL");
+      }
       if (Date.now() - A.lastRead >= READ_GAP) {
-        // dạo nhóm: nhóm ưu tiên trước, sau đó lần lượt hết các nhóm (nối tiếp qua các giờ FB, phủ đủ)
+        // dạo đều: nhóm ưu tiên trước, sau đó lần lượt hết các nhóm (nối tiếp qua các giờ FB, phủ đủ)
         const gid = (A.pri || []).length ? A.pri.shift() : A.groups[A.gi++ % A.groups.length].id;
         return go({ k: "read", gid }, "https://www.facebook.com/groups/" + encodeURIComponent(gid) + "/?sorting_setting=CHRONOLOGICAL");
       }
