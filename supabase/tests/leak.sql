@@ -25,8 +25,8 @@ set role authenticated;
 insert into leak_out
 select 'ctv', 'units_for_ctv: mã căn/tầng', count(*) from public.units_for_ctv() x
   where (x->>'code') !~ '^Toà ' or (x->>'floor') is not null or coalesce(x->>'details','') ~* '[A-Z]{1,3}[0-9]{0,2}([.][0-9]{1,3}){2,3}'
-union all select 'ctv', 'units_for_ctv: SĐT', count(*) from public.units_for_ctv() x where (x - 'id' - 'holder_id' - 'photos')::text ~ '(^|[^0-9])0[35789][0-9]{8}([^0-9]|$)'
-union all select 'ctv', 'units_for_ctv: phí người khác', count(*) from public.units_for_ctv() x where x->>'holder_id' is null and coalesce(x->>'details','') ~* '(^|\n)Phí:';
+union all select 'ctv', 'units_for_ctv: SĐT', count(*) from public.units_for_ctv() x where (x - 'id' - 'holder_id' - 'photos')::text ~ '(^|[^0-9])0[35789][0-9]{8}([^0-9]|$)';
+-- Dòng Phí trong details: CTV ĐƯỢC xem (anh chốt 13/12: CTV xem tất cả trừ liên hệ + mã căn). Chỉ khách/trang ngoài bị cắt.
 insert into leak_out select 'ctv', 'select thẳng unit_private', count(*) from public.unit_private;
 insert into leak_out select 'ctv', 'select thẳng audit_logs', count(*) from public.audit_logs;
 insert into leak_out select 'ctv', 'select thẳng outbox', count(*) from public.outbox;
