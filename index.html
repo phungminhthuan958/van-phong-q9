@@ -354,8 +354,8 @@ body.lite .list{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px
 <script src="lib/OrbitControls.js"></script>
 <script type="module">
 import { CONTACT } from "./config.js";
-import { askAI, aiClear, imageForAI, refOf, headTail, attachVoice, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261224zg";
-import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261224zg";
+import { askAI, aiClear, imageForAI, refOf, headTail, attachVoice, detailsHtml, khaiPub, khaiFee, furnLevel, VIEWS, deaccent, KHAI, FEE_DEFAULT, khaiText, khaiFields, normType, normDir, multiSelect, selOk, selVals, ZONES, TYPES, DEPTS, ST, zoneOf, fmtPrice, hex, sampleUnits, shareUnit, copyText, initMenus, setShareRef, refLink, setHideCode, shownCode, unitLink, stOf, isDone, staleForHot, normCode, sendToClient, watchSendButtons, mountDrawer, menuFor, isStaffUser, makeSearch, suggestUnits, staffOf, parseCode, DIRS } from "./data.js?v=20261224zh";
+import { sb, requireApproved, loadUnits, signOut, initNotices } from "./supa.js?v=20261224zh";
 const me = await requireApproved("can-ho-grand-park.html");
 // 18/12 anh bỏ tài khoản Khách/Chủ nhà: khách chỉ dùng trang ngoài (xem căn, để lại Zalo), web trong chỉ cho Admin/Sales/CTV
 if (["khach","chunha"].includes(me.kind) && me.role !== "admin" && !me.demo) { location.replace("can-ho-grand-park.html"); await new Promise(() => {}); }
@@ -450,7 +450,7 @@ function ownerForm(){
     phone:()=>`<label>SĐT (Zalo) * 🔒<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="09..."></label>`,
     zname:()=>`<label>Tên Zalo 🔒<input name="zname" autocomplete="off" placeholder="Tên hiện trên Zalo"></label>`};
   const body=dv=>ORD[dv].map(k=>F0[k]?F0[k](dv):khaiFields(dv,{},KHAI[dv].map(x=>x[0]).filter(x=>x!==k),escH).replace(/class="f khf( wide)?"/,'class="khf"')).join("");
-  const d=dlg("ownDlg",`<form novalidate><h3 id="ownTitle">📤 Gửi căn bán <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
+  const d=dlg("ownDlg",`<form novalidate><h3 id="ownTitle">📤 Gửi thông tin căn bán <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
   <p class="hint">Căn bạn gửi được Admin xem và duyệt rồi lên Giỏ hàng. Ô có dấu * cần ghi, còn lại bạn tự ghi hoặc chọn gợi ý. Ô 🔒 chỉ Admin xem.</p>
   <div class="ownDeal" role="radiogroup"><label><input type="radio" name="deal" value="ban" checked> Bán</label><label><input type="radio" name="deal" value="thue"> Cho thuê</label></div>
   <div class="g3" id="ownBody"></div>
@@ -459,7 +459,7 @@ function ownerForm(){
   <div class="phs" id="ownPh"></div>
   <label class="tgl consent" style="display:flex;gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" name="consent" style="margin-top:3px"> <span>Tôi đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ về căn hộ. Xem <a href="gioi-thieu.html#bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span></label>
   <p class="err" id="ownErr" hidden></p>
-  <div class="row"><button type="submit" class="btn primary" id="ownGo">Gửi căn</button></div></form>`);
+  <div class="row"><button type="submit" class="btn primary" id="ownGo">Gửi thông tin cho anh Thuận</button></div></form>`);
   const f=d.querySelector("form"),files=[],ob=d.querySelector("#ownBody");let where=null,KD="ban";
   const deal=()=>f.querySelector("input[name=deal]:checked").value;
   const kvals=()=>Object.fromEntries([...ob.querySelectorAll("[data-kh]")].map(i=>[i.dataset.kh,i.value]));
@@ -467,7 +467,7 @@ function ownerForm(){
   const draw=first=>{const keep={},old=KD;ob.querySelectorAll("input[name]").forEach(i=>keep[i.name]=i.type==="checkbox"?i.checked:i.value);KD=deal();
     ob.innerHTML=body(KD);ob.querySelectorAll("input[name]").forEach(i=>{const v=keep[i.name];if(v==null)return;if(i.type==="checkbox")i.checked=v;else i.value=v});
     const ph=keep.kh_phi;f.kh_phi.value=!first&&ph&&ph.trim()!==FEE_DEFAULT[old]?ph:FEE_DEFAULT[KD];if(first)f.phone.value=me.phone||"";
-    d.querySelector("#ownTitle").firstChild.textContent=KD==="thue"?"📤 Gửi căn cho thuê ":"📤 Gửi căn bán ";
+    d.querySelector("#ownTitle").firstChild.textContent=KD==="thue"?"📤 Gửi thông tin căn cho thuê ":"📤 Gửi thông tin căn bán ";
     f.code.oninput=setWhere;setWhere();f.type.onchange=()=>{f.type.value=normType(f.type.value);const t=TYPES.find(x=>x.n===f.type.value);if(t&&!f.area.value)f.area.placeholder=`VD: ${t.a[0]}`};f.dir.onchange=()=>{f.dir.value=normDir(f.dir.value)}};
   f.querySelectorAll("input[name=deal]").forEach(r=>r.onchange=()=>draw());draw(true);
   f.ph.onchange=()=>{for(const x of f.ph.files)if(files.length<20)files.push(x);f.ph.value="";d.querySelector("#ownPh").innerHTML=files.map(x=>`<img src="${URL.createObjectURL(x)}" alt="">`).join("")};
@@ -486,17 +486,17 @@ function ownerForm(){
     try{
       if(me.demo){window.__ownP=p;toast("Bản xem thử: căn chưa được gửi thật");d.close();return}
       const {data:res,error}=await sb.rpc("owner_submit_unit",{p});
-      if(error){go.disabled=false;go.textContent="Gửi căn";return bad("Chưa gửi được: "+error.message)}
+      if(error){go.disabled=false;go.textContent="Gửi thông tin cho anh Thuận";return bad("Chưa gửi được: "+error.message)}
       const id=res?.id||res,dup=!!res?.dup;
       const urls=[];let n=0;for(const x of files){go.textContent=`Đang tải ảnh ${++n}/${files.length}…`;try{const b=await ownShrink(x),path=`u/${id}/${Date.now()}-${n}.jpg`;const {error:e2}=await sb.storage.from("unit-photos").upload(path,b,{contentType:"image/jpeg",cacheControl:"31536000"});if(!e2)urls.push(sb.storage.from("unit-photos").getPublicUrl(path).data.publicUrl)}catch(x){console.error(x)}}
       if(urls.length)await sb.rpc("owner_set_photos",{p_id:id,p_photos:urls});
-      d.close();if(dup){dlg("ownDup",`<div class="bd"><h3>✅ Đã nhận căn ${escH(where.code)} <button type="button" class="btn sm" data-x>Đóng ✕</button></h3><p style="margin:0">Căn đã gửi cho sales, giá đang cập nhật căn hàng. Admin sẽ liên hệ bạn sớm.</p></div>`);return}toast(`Đã gửi căn ${where.code}, chờ Admin duyệt rồi lên Giỏ hàng${files.length&&urls.length<files.length?` (${files.length-urls.length} ảnh chưa tải được)`:""}`);ownerList();
-    }catch(x){go.disabled=false;go.textContent="Gửi căn";bad("Chưa gửi được, bạn thử lại giúp nhé")}};
+      d.close();if(dup){dlg("ownDup",`<div class="bd"><h3>✅ Đã nhận căn ${escH(where.code)} <button type="button" class="btn sm" data-x>Đóng ✕</button></h3><p style="margin:0">Anh Thuận đã nhận thông tin căn, sẽ kiểm tra và tự đăng giới thiệu căn. Anh Thuận sẽ liên hệ bạn sớm.</p></div>`);return}toast(`Anh Thuận đã nhận thông tin căn ${where.code}, kiểm tra xong anh Thuận sẽ tự đăng giới thiệu căn${files.length&&urls.length<files.length?` (${files.length-urls.length} ảnh chưa tải được)`:""}`);ownerList();
+    }catch(x){go.disabled=false;go.textContent="Gửi thông tin cho anh Thuận";bad("Chưa gửi được, bạn thử lại giúp nhé")}};
 }
 async function ownerList(){
   let rows=[];if(me.demo)rows=[{code:"S1.02.18.05",type:"2PN",area:59,deal:"thue",price:7.5,status:"ok",hot:true,photos:[],created_at:new Date().toISOString()}];
   else{const {data,error}=await sb.rpc("owner_units");if(error)return toast("Chưa tải được danh sách: "+error.message);rows=data||[]}
-  const st=u=>u.pending&&!isDone(u.status)?"⏳ Chờ Admin duyệt":isDone(u.status)?ST[u.status]:u.hot?"★ Giá tốt · đang hiện cho khách":"Còn hàng · chưa vào nhóm Giá tốt";
+  const st=u=>u.pending&&!isDone(u.status)?"⏳ Anh Thuận đang kiểm tra":isDone(u.status)?ST[u.status]:u.hot?"★ Giá tốt · đang hiện cho khách":"Còn hàng · chưa vào nhóm Giá tốt";
   const d=dlg("ownList",`<div class="bd"><h3>🏠 Căn tôi đã gửi <button type="button" class="btn sm" data-x>Đóng ✕</button></h3>
   ${rows.length?rows.map(u=>`<div class="ou">${u.photos?.[0]?`<img src="${escH(u.photos[0])}" alt="" loading="lazy" decoding="async">`:""}<div style="flex:1;min-width:0"><b>${escH(u.code)}</b> · ${escH(u.type)} · ${+u.area} m²<small>${u.deal==="thue"?"Cho thuê":"Bán"} ${escH(fmtPrice(+u.price,u.deal))} · gửi ${new Date(u.created_at).toLocaleDateString("vi-VN")}</small></div><span class="tag">${escH(st(u))}</span></div>`).join(""):`<p class="hint">Bạn chưa gửi căn nào.</p>`}
   <p class="hint">Giá tốt do web tự so với căn cùng phân khu, cùng loại, cùng nội thất. Căn chưa vào nhóm Giá tốt vẫn có trên Giỏ hàng cho Sales tìm khách. Muốn đổi giá hoặc báo đã bán/thuê, bạn gọi Admin ${escH(CONTACT.phone)}.</p>
@@ -552,7 +552,7 @@ async function loadNeed(){
     $("#needSee").onclick=()=>{state.need=true;showTab("cart");render();$("#list").scrollTop=0};sb.rpc("client_need_seen").then(()=>{},()=>{})}
 }
 { const rn=$("#roleNote");
-  if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`<div class="kref">Sales của bạn: ${escH(me.sales_ref)}</div>`:"")+`<div class="kbar"><button type="button" class="btn sm" id="needBtn" title="Báo tôi khi có căn hợp nhu cầu">🔔 Báo căn hợp</button><button type="button" class="btn sm" id="sendUnitBtn" title="Có căn bán / cho thuê? Gửi lên Giỏ hàng">📤 Gửi căn</button><button type="button" class="btn sm" id="myUnitsBtn" title="Căn tôi đã gửi">🏠 Căn đã gửi</button></div>`;rn.classList.add("kslim");rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm());$("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
+  if(me.kind==="khach"&&me.role!=="admin"){rn.innerHTML=(me.sales_ref?`<div class="kref">Sales của bạn: ${escH(me.sales_ref)}</div>`:"")+`<div class="kbar"><button type="button" class="btn sm" id="needBtn" title="Báo tôi khi có căn hợp nhu cầu">🔔 Báo căn hợp</button><button type="button" class="btn sm" id="sendUnitBtn" title="Có căn bán / cho thuê? Gửi lên Giỏ hàng">📤 Gửi thông tin căn</button><button type="button" class="btn sm" id="myUnitsBtn" title="Căn tôi đã gửi">🏠 Căn đã gửi</button></div>`;rn.classList.add("kslim");rn.hidden=false;$("#needBtn").addEventListener("click",()=>needForm());$("#sendUnitBtn").addEventListener("click",()=>ownerForm());$("#myUnitsBtn").addEventListener("click",()=>ownerList())}
   else if(me.kind==="ctv"&&me.demoted_at&&Date.now()-new Date(me.demoted_at)<7*864e5){rn.textContent="Tài khoản Sales của bạn đã chuyển thành CTV vì 15 ngày chưa cập nhật hàng (không thấy mã căn). Liên hệ Admin 0933114527 để mở lại.";rn.hidden=false} }
 /* Menu ☰ bên trái (anh duyệt 3/12 tối): 1 trang chính duy nhất.
    Admin/Sales/CTV/nhân viên: trang chính là Giỏ hàng (app.html), ở đây chỉ còn Văn phòng 3D + Phòng ban.
@@ -1925,6 +1925,6 @@ if(sb&&!me.demo)initNotices(UNITS,()=>showTab("cart"));
 </script>
 <style>.qxw{position:relative;flex:1;min-width:0;display:flex}.qxw>input{flex:1;min-width:0;padding-right:36px!important}.qxw>input::-webkit-search-cancel-button{-webkit-appearance:none;display:none}.qxb{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:26px;height:26px;border:0;border-radius:50%;background:#5a5f66;color:#fff;font-size:15px;line-height:26px;padding:0;cursor:pointer;display:none}.qxw.has .qxb{display:block}</style>
 <script>(function(){function qx(id){var i=document.getElementById(id);if(!i||i.parentNode.classList.contains("qxw"))return;var w=document.createElement("span");w.className="qxw";i.parentNode.insertBefore(w,i);w.appendChild(i);var b=document.createElement("button");b.type="button";b.className="qxb";b.setAttribute("aria-label","Xoá ô tìm");b.textContent="✕";w.appendChild(b);function s(){w.classList.toggle("has",!!i.value)}i.addEventListener("input",s);setInterval(s,500);b.addEventListener("mousedown",function(e){e.preventDefault()});b.addEventListener("click",function(){i.value="";i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));s();i.focus()});s()}qx("q");qx("fQ")})();</script>
-<script type="module" src="lang.js?v=20261224zg"></script>
+<script type="module" src="lang.js?v=20261224zh"></script>
 </body>
 </html>

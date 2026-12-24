@@ -165,10 +165,10 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <body>
 <header class="hd"><div class="in">
   <a class="logo" href="can-ho-grand-park.html"><img src="logo-mtg.svg" alt="Logo Minh Thuận Group" width="36" height="36"><span><b>Minh Thuận Group</b><small>Căn hộ Vinhomes Grand Park</small></span></a>
-  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a></nav>
+  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Gửi thông tin căn</a></nav>
   <span data-lang-host></span><a class="ln" href="login.html">Đăng nhập</a><a class="call" href="tel:0933114527"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>0933 114 527</span></a>
 </div>
-<nav class="mnav" aria-label="Mục chính"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#tu-van">Hỏi trợ lý</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a><a href="login.html">Đăng nhập</a></nav></header>
+<nav class="mnav" aria-label="Mục chính"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#tu-van">Hỏi trợ lý</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Gửi thông tin căn</a><a href="login.html">Đăng nhập</a></nav></header>
 
 <div class="hero"><div class="in">
  <div class="hl">
@@ -182,7 +182,7 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
     <label><span>Phân khu</span><select id="sz"><option value="">Tất cả phân khu</option></select></label>
     <button class="go" id="sgo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Tìm căn</button></div>
   <ul class="stats" id="stats"></ul>
-  <div class="hcta">Chưa thấy căn ưng? <button type="button" data-pop="khach">Để lại nhu cầu</button> · Chủ nhà <button type="button" data-pop="chu">ký gửi căn</button></div>
+  <div class="hcta">Chưa thấy căn ưng? <button type="button" data-pop="khach">Để lại nhu cầu</button> · Chủ nhà <button type="button" data-pop="chu">gửi thông tin căn</button></div>
  </div>
  <div class="soc" id="soc">
   <div class="soc-h"><b>Kết nối với Thuận</b><span>Xem căn mới mỗi ngày, video thật, nhắn hỏi trực tiếp</span></div>
@@ -275,8 +275,8 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224zg";
-import { mountAdvisorFloat } from "./advisor.js?v=20261224zg";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224zh";
+import { mountAdvisorFloat } from "./advisor.js?v=20261224zh";
 const ADV = mountAdvisorFloat();
 document.querySelectorAll('a[href="#tu-van"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); ADV.open(true); }));
 const $ = s => document.querySelector(s);
@@ -379,6 +379,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261224zg"></script>
+<script type="module" src="lang.js?v=20261224zh"></script>
 </body>
 </html>
