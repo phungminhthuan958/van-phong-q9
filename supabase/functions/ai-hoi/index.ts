@@ -117,6 +117,12 @@ async function gemini(key: string, sys: string, user: string, img: Img | Img[] =
   }
   throw new Error(last);
 }
+// 24/12 23h18 anh dặn: anh làm việc trực tiếp với "Trợ lý của anh" trên web → lời dặn lưu ai_memory (luat, bắt đầu "[Trợ lý của anh]"), mọi việc Zalo/FB/sổ khách đều đọc
+async function anhDan(auth: string, SU: string, AK: string) {
+  try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=eq.luat&body=like.*Tr%E1%BB%A3%20l%C3%BD%20c%E1%BB%A7a%20anh*&select=body&order=id&limit=60`, { headers: { Authorization: auth, apikey: AK } });
+    if (mr.ok) { const L = (await mr.json()).map((m: { body: string }) => "- " + m.body.replace(/^\[Trợ lý của anh\]\s*/, "")).join("\n"); return L ? "\n\nLỜI DẶN TRỰC TIẾP CỦA ANH THUẬN (ưu tiên cao nhất, làm đúng):\n" + L.slice(0, 6000) : ""; } } catch { /* bỏ qua */ }
+  return "";
+}
 async function claude(key: string, sys: string, user: string, img: Img | Img[] = null) {
   const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
     headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
@@ -305,7 +311,7 @@ Chỉ chuyển sang hen_xem/da_chot khi họ nói rõ. Không tự hạ co_nhu_c
 need: nhu cầu ngắn gọn bằng chữ của họ (vd "Thuê 2PN Origami ~12tr, ở từ 1/1"); chủ nhà: căn + giá họ đưa. Không ghi SĐT.
 next_step: việc tiếp theo mình phải làm, 1 câu (vd "Gửi thêm 2 căn 2PN dưới 12tr", "Hỏi lại sau Tết"). due_days: mấy ngày nữa làm việc đó (0 = hôm nay, tối đa 30).
 call_me: true khi cần anh Thuận tự xử lý: trả giá, cọc, hẹn xem, phí/hoa hồng, khiếu nại, khách nóng muốn chốt.
-Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":false,"ly_do":"1 câu vì sao"}`;
+Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":false,"ly_do":"1 câu vì sao"}` + await anhDan(auth, SU!, AK!);
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nLà: ${String(b?.who || "?")} · Tên: ${String(b?.name || "").slice(0, 80)}\nSổ hiện ghi: trạng thái ${String(b?.status || "")}; nhu cầu "${String(b?.need || "").slice(0, 300)}"; việc tiếp "${String(b?.next_step || "").slice(0, 300)}"\n\nHỘI THOẠI (cũ → mới):\n${msgs || "(chưa có)"}`;
       TRACE = [];
       let raw = "";
@@ -324,13 +330,14 @@ Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":f
       const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
       const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 120)).join("|")).join("\n");
+      const FBS = FBC + await anhDan(auth, SU!, AK!);
       const user = `Nhóm: ${String(b?.grp || "").slice(0, 120)}\nGIỎ HÀNG (${units.length} căn, cột: ${head}):\n${list}\n\nCÁC BÀI:\n${posts}`;
       TRACE = [];
       let raw = "";
-      if (gk) { try { raw = await gemini(gk, FBC, user, null, 0.3); } catch (e) {
+      if (gk) { try { raw = await gemini(gk, FBS, user, null, 0.3); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, FBC, user, null, 0.3); } }
-      else raw = await claude(ck!, FBC, user);
+        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, FBS, user, null, 0.3); } }
+      else raw = await claude(ck!, FBS, user);
       let out: { bai?: unknown[] } = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       const pool = new Set(units.map((u: Record<string, unknown>) => String(u.id)));
