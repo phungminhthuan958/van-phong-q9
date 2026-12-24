@@ -1,8 +1,8 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261224zr";
-import { esc } from "./data.js?v=20261224zr";
+import { sb } from "./supa.js?v=20261224zs";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261224zs";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -85,6 +85,21 @@ async function tick() {
     // D3. khách chỉ có FB (không SĐT) tới hẹn → trợ lý Zalo không nhắn được → để anh
     const { data: NP } = await sb.from("leads").select("id,name,need").is("phone", null).lte("due_at", new Date().toISOString()).not("status", "in", "(da_chot,khong_nhu_cau)").limit(10);
     for (const l of NP || []) await log("anh", `${l.name || "Khách FB"} tới hẹn nhưng chưa có SĐT/Zalo (${String(l.need || "").slice(0, 80)}). Anh nhắn Messenger xin số.`, { lead: l.id }, "nophone_" + l.id + "_" + vnDay());
+    // D4. 25/12 anh dặn: căn MỚI hợp khách chỉ có FB (chưa có SĐT Zalo) → đưa "Việc chờ anh" kèm nút 📤 Gửi khách (đủ ảnh + bài + vì sao hợp)
+    { const { data: NU } = await sb.from("units").select("id,code,zone,type,area,price,deal,status,pending,dir,view,furnish,tier").eq("status", "ok").eq("pending", false).gte("created_at", new Date(now - 2 * 864e5).toISOString()).limit(80);
+      if (NU?.length) {
+        const { data: FL } = await sb.from("leads").select("id,name,phone,need,status").eq("who", "khach").not("status", "in", "(da_chot,khong_nhu_cau)").not("need", "is", null).limit(400);
+        const { data: OLD } = await sb.from("assist_log").select("ref").eq("kind", "anh").not("ref->>fit", "is", null).gte("at", new Date(now - 30 * 864e5).toISOString()).limit(2000);
+        const seen = new Set((OLD || []).map(r => r.ref?.lead + ":" + r.ref?.unit)); let n = 0;
+        for (const l of FL || []) { if (n >= 8) break;
+          if (/^0\d{9}$/.test(String(l.phone || "").replace(/\D/g, "").replace(/^84/, "0"))) continue;   // có Zalo → trợ lý Zalo tự gửi
+          const fits = NU.filter(u => !seen.has(l.id + ":" + u.id) && needFits(u, l.need || "")); if (!fits.length) continue;
+          const best = suggestUnits(l.need || "", fits, { max: 1 })[0], u = best?.u || fits[0];
+          const why = [...(best?.why || []), ...(best?.miss || []).map(m => "chênh " + m)].join(", ");
+          const intro = `Em vừa có căn mới hợp nhu cầu mình đang tìm (${String(l.need || "").slice(0, 80)})${why ? ": " + why : ""}. Thông tin + ảnh căn bên dưới nha.`;
+          await sb.from("assist_log").insert({ kind: "anh", body: `Căn mới hợp ${l.name || "khách FB"} (chưa có Zalo): ${why || "đúng nhu cầu"}. Anh bấm 📤 Gửi khách rồi dán vào Messenger.`, ref: { fit: 1, lead: l.id, unit: u.id, intro } });
+          n++; did.push("căn mới hợp khách FB: " + (l.name || "?")); }
+      } }
     await log("tick", did.length ? did.join(", ") : "Kiểm xong, không có gì cần làm thêm", { h, phase: phaseOf(h) });
   } catch (e) { err = String(e.message || e); }
   await sb.rpc("job_unlock", { p_job: "assist.anh", p_owner: OWNER, p_status: err ? "error" : "ok", p_err: err });
@@ -125,7 +140,7 @@ export async function loadAssist(box) {
   CH.forEach(c => W.push(`💬 <b>${esc(c.name || "?")}</b>: ${esc(c.draft?.status === "draft" ? "Người lạ, trợ lý soạn sẵn, anh bấm Gửi" : c.why || "Cần anh trả lời")} <button class="btn sm" type="button" data-ago="zchat">Mở Trực tin</button>`));
   LD.filter(l => l.call_me && !["da_chot", "khong_nhu_cau"].includes(l.status)).forEach(l => W.push(`📞 <b>${esc(l.name || "?")}</b> cần anh gọi: ${esc(l.next_step || l.need || "")} <button class="btn sm" type="button" data-ago="leads">Mở sổ</button>`));
   LD.filter(l => l.status === "hen_xem" && l.due_at && new Date(l.due_at) < now + 864e5).forEach(l => W.push(`🏠 <b>${esc(l.name || "?")}</b> hẹn xem nhà ${VN(l.due_at)}: ${esc(l.need || "")}`));
-  const shown = new Set(); LG.filter(x => x.kind === "anh" && !x.done).forEach(x => { if (shown.has(x.body)) return; shown.add(x.body); W.push(`⚠ ${esc(x.body)}`); });
+  const shown = new Set(); LG.filter(x => x.kind === "anh" && !x.done).forEach(x => { if (shown.has(x.body)) return; shown.add(x.body); W.push(x.ref?.fit ? `🆕 ${esc(x.body)} <button class="btn sm primary" type="button" data-fitsend="${esc(x.ref.unit)}" data-intro="${esc(x.ref.intro || "")}">📤 Gửi khách</button> <button class="btn sm" type="button" data-fitdone="${x.id}">✓ Đã gửi</button>` : `⚠ ${esc(x.body)}`); });
   const CB = LG.filter(x => x.kind === "canh_bao" && now - new Date(x.at) < 3 * 3600e3);
   // sổ khách
   const act = LD.filter(l => !["da_chot", "khong_nhu_cau"].includes(l.status));
