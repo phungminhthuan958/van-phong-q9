@@ -581,6 +581,21 @@ const SEARCH_FILLER = new Set(("tim can mua ban thue cho can ho chung cu nha min
   "gia dinh con vo chong nguoi tam khoang tren duoi tu den so hong do san ra vay xem ngay lien pass full noi that day du ban trong tang cao thap " +
   "view huong cong bc gan dat yen tinh mat thoang gio re nhat tiet kiem tot hot dau tu loi nhuan phong ngu pn studio toa khu phan the he ong ba " +
   "dong cap doi moi cuoi mot doc than sinh vien di lam xach vali vao gia hang ok nhe a ah nha nua them hoac khong qua lai max min tr trieu ty cu m2 met").split(" "));
+/* Mục 7 (24/12): khoá so mã căn, không phân biệt hoa/thường, bỏ chấm thừa cuối, đủ 2 kiểu viết:
+   [Toà].[Mã] S103.0903 · GH2.2002 · bs5.1531 · A.1209  và  [Toà].[Tầng].[Căn] s1.02.05.12 · S10.02.09. · Gh2.22.12 · A1.22.11 · BS11.22.33
+   Tầng/căn 1 chữ số tự thêm 0 (S1.3.9.3 = S1.03.09.03). */
+export function codeKey(raw) {
+  const s = String(raw || "").normalize("NFC").toUpperCase().trim().replace(/[\s,;:!?]+$/g, "").replace(/\.+$/g, "")
+    .replace(/^(LBV|MCP|LB)[\s.-]*/, "").replace(/\s+/g, "");
+  if (!/^[A-Z]{1,3}\d{0,3}(\.\d{1,4})*$/.test(s)) return null;
+  const [head, ...parts] = s.split(".");
+  return head + parts.map(p => (p.length === 1 ? "0" + p : p)).join("");
+}
+export function findByCode(raw, units, codeOf = u => u.code) {
+  const k = codeKey(raw); if (!k || k.length < 4) return [];
+  const exact = units.filter(u => codeKey(codeOf(u)) === k);
+  return exact.length ? exact : units.filter(u => (codeKey(codeOf(u)) || "").startsWith(k));
+}
 export function makeSearch(q, codeOf = u => u.code){
   const raw = deaccent(q).replace(/\s+/g, " ").trim();
   if (!raw) { const all = () => true; all.text = ""; return all; }
@@ -590,9 +605,9 @@ export function makeSearch(q, codeOf = u => u.code){
   const compact = raw.replace(/[\s.\-_/]/g, "");
   // gõ tới đâu lọc tới đó: s → s2 → s20 → s201 → s2012403
   if ((/^[a-z]{1,3}\d{0,8}$/.test(compact) || /^\d{3,8}$/.test(compact)) && !/\d\s*(ty|tr|trieu|m2|pn)/.test(raw) && !/^(pn|tr|ty|ok|cc|ct|nt|bc|hot)$/.test(compact) && !SEARCH_FILLER.has(compact)) {
-    const dig = /^\d+$/.test(compact);
+    const dig = /^\d+$/.test(compact), ck = (codeKey(q) || "").toLowerCase();
     const byCode = u => { const c = deaccent(codeOf(u) || "").replace(/[^a-z0-9]/g, "");
-      return c.startsWith(compact) || ((compact.length >= 5 || dig) && c.includes(compact)) || (dig && String(u.ref ?? "").replace(/^MT/i, "") === compact); };
+      return c.startsWith(compact) || (ck.length >= 4 && (codeKey(codeOf(u)) || "").toLowerCase().startsWith(ck)) || ((compact.length >= 5 || dig) && c.includes(compact)) || (dig && String(u.ref ?? "").replace(/^MT/i, "") === compact); };
     byCode.text = "mã " + compact.toUpperCase(); return byCode; }
   const f = parseNeed(q);
   // mã căn / toà: bỏ giá, diện tích, loại căn trước rồi mới nhặt mã
@@ -817,7 +832,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261224a";
+export const APP_VER = "20261224b";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

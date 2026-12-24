@@ -156,10 +156,10 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <body>
 <header class="hd"><div class="in">
   <a class="logo" href="can-ho-grand-park.html"><img src="logo-mtg.svg" alt="Logo Minh Thuận Group" width="36" height="36"><span><b>Minh Thuận Group</b><small>Căn hộ Vinhomes Grand Park</small></span></a>
-  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a></nav>
+  <nav class="nav"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#tu-van">Hỏi trợ lý</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a></nav>
   <span data-lang-host></span><a class="ln" href="login.html">Đăng nhập</a><a class="call" href="tel:0933114527"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>0933 114 527</span></a>
 </div>
-<nav class="mnav" aria-label="Mục chính"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a><a href="login.html">Đăng nhập</a></nav></header>
+<nav class="mnav" aria-label="Mục chính"><a href="#ds" data-go="thue">Cho thuê</a><a href="#ds" data-go="ban">Mua bán</a><a href="#phan-khu">Phân khu</a><a href="#tu-van">Hỏi trợ lý</a><a href="#hoi-dap">Hỏi đáp</a><a href="#lien-he" data-pop="khach">Gửi nhu cầu</a><a href="#lien-he" data-pop="chu">Ký gửi căn</a><a href="login.html">Đăng nhập</a></nav></header>
 
 <div class="hero"><div class="bgimg" id="bg"></div><button class="zlabel" id="zl" hidden></button><div class="in">
   <h1>Căn hộ Vinhomes Grand Park cho thuê và mua bán</h1>
@@ -176,6 +176,7 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <dialog class="pop" id="pop"><button class="px" type="button" aria-label="Đóng">&times;</button><div id="popBody"></div></dialog>
 
 <main class="in">
+  <section id="tu-van"></section>
   <section id="ds">
     <div class="lhead"><div><h2>Căn hộ đang có</h2><p class="h2s" id="dsSub" style="margin:0">Căn giá tốt xếp trước. Bấm vào căn để xem ảnh và thông tin chi tiết.</p></div>
       <select class="sort" id="sort" aria-label="Sắp xếp"><option value="">Giá tốt trước</option><option value="p">Giá thấp đến cao</option><option value="-p">Giá cao đến thấp</option><option value="a">Diện tích nhỏ đến lớn</option></select></div>
@@ -254,7 +255,9 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224a";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261224b";
+import { mountAdvisor } from "./advisor.js?v=20261224b";
+mountAdvisor(document.querySelector("#tu-van"));
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const hex = n => "#" + (n >>> 0).toString(16).padStart(6, "0");
@@ -356,6 +359,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261224a"></script>
+<script type="module" src="lang.js?v=20261224b"></script>
 </body>
 </html>

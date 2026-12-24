@@ -3298,3 +3298,67 @@ grant execute on function public.public_units(int) to anon, authenticated;
 select 'ok 78';
 -- ROLLBACK 78: drop trigger if exists units_audit on public.units; drop function if exists public.units_audit();
 --   rồi chạy lại khối public_units ở mục 75.
+
+-- ============ 79. (24/12/2026, anh chọn thẻ quyết định) ZALO: NGƯỜI QUEN TỰ GỬI, NGƯỜI LẠ SOẠN SẴN CHỜ ANH BẤM GỬI ============
+alter table public.zalo_chat add column if not exists draft jsonb;          -- {send, items:[{text,photos}], ask, status: draft|approved|sent|dropped}
+alter table public.zalo_chat add column if not exists draft_at timestamptz;
+alter table public.zalo_out drop constraint if exists zalo_out_kind_check;
+alter table public.zalo_out add constraint zalo_out_kind_check check (kind in ('hoi_lai','cham','khai_thac','duyet'));
+-- Audit mọi tin tiện ích gửi ra ngoài (ai duyệt, lúc nào, trạng thái trước/sau). Cùng (day, kind, phone) chỉ 1 dòng = chống gửi trùng.
+create or replace function public.zalo_out_audit() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then perform audit_add('msg.queue', 'zalo_out:' || new.id, null, jsonb_build_object('kind', new.kind, 'name', new.name, 'status', new.status), new.kind || ':' || new.phone);
+  elsif new.status is distinct from old.status and new.status in ('sent','fail','skip') then
+    perform audit_add('msg.' || new.status, 'zalo_out:' || new.id, jsonb_build_object('status', old.status), jsonb_build_object('status', new.status, 'err', new.err, 'len', length(new.body)), new.kind || ':' || new.phone);
+  end if;
+  return new;
+end $$;
+drop trigger if exists zalo_out_audit on public.zalo_out;
+create trigger zalo_out_audit after insert or update on public.zalo_out for each row execute function public.zalo_out_audit();
+select 'ok 79';
+-- ROLLBACK 79: drop trigger zalo_out_audit on public.zalo_out; delete from public.zalo_out where kind='duyet';
+--   alter table public.zalo_out drop constraint zalo_out_kind_check; alter table public.zalo_out add constraint zalo_out_kind_check check (kind in ('hoi_lai','cham','khai_thac'));
+--   alter table public.zalo_chat drop column draft, drop column draft_at;
+
+-- ============ 80. (24/12/2026, spec mục 15) TRỢ LÝ TƯ VẤN TRANG ĐẦU: chỉ dữ liệu thật đã che, tri thức = ai_memory scope 'all', khách báo sai ============
+create table if not exists public.advisor_feedback (
+  id bigserial primary key, at timestamptz not null default now(), session text,
+  question text, answer text, verdict text check (verdict in ('up','down')), fix_text text,
+  handled boolean not null default false
+);
+alter table public.advisor_feedback enable row level security;
+drop policy if exists advfb_admin on public.advisor_feedback;
+create policy advfb_admin on public.advisor_feedback for all using (public.is_admin()) with check (public.is_admin());
+
+-- Ngữ cảnh cho trợ lý: KHÔNG mã căn, KHÔNG tầng, KHÔNG SĐT/chủ/nguồn/phí. Có giới hạn lượt hỏi (30/giờ/phiên, 400/giờ toàn web).
+create or replace function public.advisor_ctx(p_session text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.rate_hit('adv:' || left(coalesce(nullif(p_session,''),'?'), 64), 30, 3600) then return jsonb_build_object('ok', false, 'err', 'busy_me'); end if;
+  if not public.rate_hit('adv:all', 400, 3600) then return jsonb_build_object('ok', false, 'err', 'busy_all'); end if;
+  return jsonb_build_object('ok', true,
+    'units', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+      select jsonb_build_object('id', u.id, 'ref', u.ref, 'zone', u.zone, 'tower', u.tower, 'type', u.type, 'area', u.area,
+        'dir', u.dir, 'view', public.mask_unit_text(u.view, u.code), 'furnish', public.mask_unit_text(u.furnish, u.code),
+        'price', u.price, 'deal', u.deal, 'hot', coalesce(u.hot, false), 'has_pass', u.has_pass,
+        'details', nullif(trim(both E'\n' from regexp_replace(public.mask_unit_text(u.details, u.code), '(^|\n)(Phí|SĐT|Nguồn)[^\n]*', '', 'gi')), ''),
+        'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+      from units u where u.status = 'ok' and coalesce(u.pending, false) = false
+      order by coalesce(u.hot,false) desc, u.created_at desc limit 500) t),
+    'kb', (select coalesce(jsonb_agg(m.body order by m.kind, m.id), '[]'::jsonb) from ai_memory m where m.active and m.scope = 'all'));
+end $$;
+revoke all on function public.advisor_ctx(text) from public;
+grant execute on function public.advisor_ctx(text) to anon, authenticated;
+
+create or replace function public.advisor_feedback_add(p jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+begin
+  if not public.rate_hit('advfb:' || left(coalesce(p->>'session','?'), 64), 10, 3600) then return jsonb_build_object('ok', false); end if;
+  insert into advisor_feedback(session, question, answer, verdict, fix_text)
+  values (left(p->>'session', 64), left(p->>'question', 1000), left(p->>'answer', 3000), case when p->>'verdict' = 'up' then 'up' else 'down' end, left(p->>'fix', 1000));
+  return jsonb_build_object('ok', true);
+end $$;
+revoke all on function public.advisor_feedback_add(jsonb) from public;
+grant execute on function public.advisor_feedback_add(jsonb) to anon, authenticated;
+select 'ok 80';
+-- ROLLBACK 80: drop function public.advisor_feedback_add(jsonb), public.advisor_ctx(text); drop table public.advisor_feedback;

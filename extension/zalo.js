@@ -279,6 +279,14 @@
     if (nm && key(title) !== key(nm)) return { err: `mở ra "${title.slice(0, 30)}" khác kết quả tìm "${nm.slice(0, 30)}"`, dbg };
     return { title };
   }
+  // 1.3.4 (24/12): tin người lạ anh đã duyệt trên web → mở lại hội thoại theo tên trong danh sách (người lạ có thể chưa có SĐT)
+  async function openByName(name) {
+    const c = convs().find(x => key(x.name) === key(name));
+    if (!c) return { err: "không thấy hội thoại \"" + String(name || "").slice(0, 30) + "\" trong danh sách" };
+    if (!(await openConv(c))) return { err: "mở chưa đúng hội thoại" };
+    if (isGroupChat()) return { err: "đây là nhóm, không gửi" };
+    return { title: c.name };
+  }
   let outBusy = false, outAt = 0;
   async function outTick(idle) {
     if (!S.out || outBusy || !idle || Date.now() - outAt < 60e3) return; outBusy = true; outAt = Date.now();
@@ -286,7 +294,7 @@
       const r = await ask("out", {});
       if (!r?.id) { if (r?.why && !/Ngoài giờ|Chờ giãn|hết việc/.test(r.why)) S.msg = "📤 " + r.why; return; }
       S.msg = "📤 Đang nhắn " + (r.name || r.phone); paint();
-      const o = await openByPhone(r.phone);
+      const o = r.phone ? await openByPhone(r.phone) : await openByName(r.name);
       if (o.err) { S.outDbg = o.dbg; await ask("outdone", { id: r.id, ok: false, err: o.err + (o.dbg ? " | " + o.dbg.join(" ; ") : "") }); S.msg = "📤 " + (r.name || r.phone) + ": " + o.err; return; }
       await sleep(3000 + Math.random() * 5000);
       if (Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang dùng Zalo, hoãn" }); return; }

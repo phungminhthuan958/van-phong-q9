@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224a";
+import { sb } from "./supa.js?v=20261224b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -276,6 +276,13 @@ function unitItems(ids, mota) {
     return { text: t + "\n👉 Ảnh + thông tin căn: https://mtgroupq9.com/can.html?id=" + u.id, photos: PHOTOS[u.id] || [] };
   });
 }
+async function isStranger(conv, msgs, phone) {
+  if (msgs.some(m => m.dir === "out")) return false;
+  const { count } = await sb.from("zalo_chat_log").select("conv", { count: "exact", head: true }).eq("conv", conv).lt("at", new Date(Date.now() - 864e5).toISOString());
+  if (count) return false;
+  if (phone && /^0\d{9}$/.test(phone)) { const { count: n } = await sb.from("leads").select("id", { count: "exact", head: true }).eq("phone", phone); if (n) return false; }
+  return true;
+}
 async function onChat(c) {
   ZCHAT.n++;
   const conv = String(c.conv || "").slice(0, 200); if (!conv) return {};
@@ -346,6 +353,14 @@ async function onChat(c) {
   if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
   if (ai.lienquan && (reply || items.length) && !(+ai.tu_tin >= 0.8)) { await sb.from("zalo_chat").update({ escalate: true, why: "Trợ lý chưa chắc (" + Math.round((+ai.tu_tin || 0) * 100) + "%), để anh trả lời: " + String(ai.ly_do || ai.need || "").slice(0, 150) }).eq("conv", conv); return { why: "Chưa chắc, để anh" }; }
   if (!ai.lienquan || (!reply && !items.length)) return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" };
+  // 24/12 ANH CHỌN (thẻ quyết định): người quen tự gửi, NGƯỜI LẠ soạn sẵn chờ anh bấm Gửi.
+  // Người quen = hội thoại có tin mình gửi, hoặc có tin cũ hơn 1 ngày, hoặc đã có trong sổ Khách & chủ.
+  if (await isStranger(conv, msgs, upd.phone)) {
+    await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
+      why: "Người lạ: trợ lý đã soạn sẵn, anh bấm Gửi" }).eq("conv", conv);
+    ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: "Người lạ: chờ anh duyệt" }; onChange();
+    return { why: "Người lạ: soạn sẵn, chờ anh duyệt" };
+  }
   HOUR.push(now);
   return { send: reply, items, ask: ask2, wait: 6000 + Math.round(Math.random() * 14000) };
 }
@@ -422,6 +437,11 @@ async function buildOut() {
   if (rows.length) await sb.from("zalo_out").upsert(rows, { onConflict: "day,kind,phone", ignoreDuplicates: true });
 }
 async function onOut() {
+  { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").order("id").limit(1);
+    const it = A?.[0];
+    if (it) { await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+      const d = it.ref?.draft || {};
+      return { id: it.id, phone: "", conv: it.ref?.conv || "", name: it.name, text: d.send || "", items: d.items || [], ask: d.ask || "", kind: "duyet" }; } }
   const h = vnNow().getHours();
   if (h < 8 || h >= 20) return { why: "Ngoài giờ nhắn (8h–20h)" };
   const { data: S } = await sb.from("zalo_out").select("sent_at").eq("status", "sent").gte("sent_at", new Date(Date.now() - 3600e3).toISOString()).order("sent_at", { ascending: false });
@@ -465,6 +485,10 @@ async function onOutDone(c) {
   if (!c.ok) { ZOUT.fail++; await sb.from("zalo_out").update({ status: "fail", err: String(c.err || "").slice(0, 300) }).eq("id", id); ZOUT.last = { at: Date.now(), ok: false, name: it.name, err: c.err }; onChange(); return {}; }
   ZOUT.sent++;
   await sb.from("zalo_out").update({ status: "sent", sent_at: new Date().toISOString(), conv: String(c.conv || "").slice(0, 200) || null, err: null }).eq("id", id);
+  if (it.kind === "duyet" && it.ref?.conv) {   // tin người lạ anh đã duyệt: ghi lịch sử, tắt 🔔
+    await sb.from("zalo_chat").update({ draft: { ...(it.ref.draft || {}), status: "sent" }, escalate: false, why: null, last_reply: String(it.body || "").slice(0, 1800), last_reply_at: new Date().toISOString() }).eq("conv", it.ref.conv);
+    await sb.from("zalo_chat_log").insert({ conv: it.ref.conv, dir: "out", body: String(it.body || "").slice(0, 2000), ext: "bot:duyet:" + id }).then(() => {}, () => {});
+  }
   if (it.kind === "hoi_lai") for (const u of it.ref?.u || []) await sb.rpc("check_result", { p_id: u.id, p_result: "da_hoi", p_note: "Trợ lý Zalo đã nhắn hỏi" });
   if (it.ref?.lead_id) {
     await sb.from("lead_msgs").insert({ lead_id: it.ref.lead_id, dir: "out", channel: "zalo", body: String(it.body || "").slice(0, 2000), ext: "out:" + id });
