@@ -3526,3 +3526,20 @@ select 'ok 85 ' || case when position('case when showc then u.tower' in pg_get_f
 alter table public.leads add column if not exists grade text check (grade in ('A','B','C','D'));   -- null = tự động theo điểm
 select 'ok 86';
 -- ROLLBACK 86: alter table public.leads drop column grade;
+
+-- ============ 87. (24/12/2026 20h15, anh dặn "tự đăng tự duyệt như zalo") FB TỰ CHẠY: tiện ích tự đăng căn Giá tốt vào nhóm + tự bình luận ============
+-- Mỗi lần đăng 1 căn vào 1 nhóm ghi 1 dòng: để xoay vòng nhóm (phủ hết nhóm trước) và không đăng trùng căn vào cùng nhóm.
+create table if not exists public.fb_out (
+  id bigserial primary key,
+  unit_id uuid references public.units(id) on delete set null,
+  grp text not null, grp_name text,
+  status text not null default 'ok' check (status in ('ok','err')),
+  note text, at timestamptz not null default now()
+);
+create index if not exists fb_out_at on public.fb_out(at desc);
+create index if not exists fb_out_unit on public.fb_out(unit_id, at desc);
+alter table public.fb_out enable row level security;
+drop policy if exists fb_out_admin on public.fb_out;
+create policy fb_out_admin on public.fb_out for all using (public.is_admin()) with check (public.is_admin());
+select 'ok 87', (select count(*) from public.fb_out);
+-- ROLLBACK 87: drop table public.fb_out;

@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224v";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224v";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224v";
+import { sb } from "./supa.js?v=20261224w";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224w";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText } from "./data.js?v=20261224w";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -584,6 +584,60 @@ async function onFbDone(c) {
   const { error } = await sb.from("fb_posts").update({ status: c.status, updated_at: new Date().toISOString() }).eq("url", String(c.url || "")); onChange();
   return error ? { why: error.message } : { ok: true };
 }
+/* 24/12 20h15 ANH DẶN "tự đăng tự duyệt như zalo": tiện ích tự đăng căn Giá tốt vào nhóm FB + tự bình luận bài khách/sales/chủ.
+   Theo luật FB anh đã chốt: mỗi lượt/ngày 5 căn thuê + 5 căn bán GIÁ TỐT (có ảnh), mỗi căn đăng 6 nhóm (trong khoảng 5–9 anh duyệt),
+   phủ hết nhóm trước (nhóm lâu chưa đăng nhất đi trước), không đăng lại 1 căn vào cùng nhóm trong 7 ngày. Bài không ghi mã căn/toà/tầng. */
+const FB_PER_UNIT = 6, FB_DAY = { thue: 5, ban: 5 };
+const vnDay0 = () => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCHours(0, 0, 0, 0); return new Date(d.getTime() - 7 * 3600e3).toISOString(); };
+async function onFbPlan(c) {
+  const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id).slice(0, 400);
+  if (!groups.length) return { why: "Chưa có danh sách nhóm" };
+  const { data: today } = await sb.from("fb_out").select("unit_id,grp").gte("at", vnDay0()).eq("status", "ok");
+  const { data: recent } = await sb.from("fb_out").select("unit_id,grp,at").gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }).limit(3000);
+  const { data: units } = await sb.from("units").select("id,code,deal,photos,tier,hot,created_at").eq("status", "ok").eq("pending", false).eq("hot", true).limit(500);
+  const U = (units || []).filter(u => (u.photos || []).length);
+  const cnt = {}; (today || []).forEach(r => cnt[r.unit_id] = (cnt[r.unit_id] || 0) + 1);
+  let unit = U.find(u => cnt[u.id] && cnt[u.id] < FB_PER_UNIT);
+  if (!unit) {
+    const todayIds = new Set(Object.keys(cnt)), dealN = { thue: 0, ban: 0 };
+    U.filter(u => todayIds.has(u.id)).forEach(u => dealN[u.deal]++);
+    const lastAt = {}; (recent || []).forEach(r => { if (!lastAt[r.unit_id]) lastAt[r.unit_id] = r.at; });
+    const need = ["thue", "ban"].filter(d => dealN[d] < FB_DAY[d]);
+    if (!need.length) return { done: true, why: "Hôm nay đã đăng đủ 5 căn thuê + 5 căn bán" };
+    unit = U.filter(u => need.includes(u.deal) && !todayIds.has(u.id)).sort((a, b) => String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
+    if (!unit) return { done: true, why: "Hết căn Giá tốt có ảnh để đăng" };
+  }
+  const used7 = new Set((recent || []).filter(r => r.unit_id === unit.id && Date.now() - new Date(r.at) < 7 * 864e5).map(r => r.grp));
+  const gLast = {}; (recent || []).forEach(r => { if (!gLast[r.grp]) gLast[r.grp] = r.at; });
+  const g = groups.filter(x => !used7.has(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
+  if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
+  return { unit_id: unit.id, gid: g.id, gname: g.name || "" };
+}
+async function onFbJob(c) {
+  const { data: u } = await sb.from("units").select("*").eq("id", String(c.unit_id || "")).maybeSingle();
+  if (!u || u.status !== "ok") return { why: "Căn không còn hàng" };
+  const { data: safe, error } = await sb.rpc("safe_photos", { c: u.code, p: u.photos || [] });
+  if (error) return { why: "Không lọc được ảnh nhạy cảm: " + error.message };
+  const photos = [];
+  for (const url of (safe || []).slice(0, 8)) {
+    try { const b = await (await fetch(url)).blob(); if (!/^image\//.test(b.type) || b.size > 6e6) continue;
+      photos.push(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })); } catch {}
+  }
+  if (!photos.length) return { why: "Căn không có ảnh đăng được" };
+  const text = postText(u, { phone: "0933114527", label: "Thuận" }, true).replace(/^🔖.*\n/m, "")
+    .split("\n").filter(x => !/^📋\s*(Nguồn|Hoa hồng|Ghi chú nội bộ)/i.test(x)).join("\n")
+    .replace(/\b[A-Za-z]{1,3}\d{0,2}([.\-\/]\d{1,3}){2,3}\b/g, "").replace(/tầng\s*\d+/gi, "").replace(/(^|[^0-9])(0[35789]\d{8})(?!\d)/g, (m, a, ph) => a + (ph === "0933114527" ? ph : ""));
+  return { text, photos };
+}
+async function onFbPosted(c) {
+  const st = c.ok ? "ok" : "err";
+  const { error } = await sb.from("fb_out").insert({ unit_id: c.unit_id || null, grp: String(c.gid || "?"), grp_name: String(c.gname || "").slice(0, 200), status: st, note: c.note ? String(c.note).slice(0, 300) : null });
+  onChange(); return error ? { why: error.message } : { ok: true };
+}
+async function onFbCmt(c) {
+  const { error } = await sb.from("fb_posts").update({ status: c.ok ? "done" : "err", note: c.ok ? "🤖 Tiện ích tự bình luận" : "Tự bình luận lỗi: " + String(c.note || "").slice(0, 200), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
+  onChange(); return error ? { why: error.message } : { ok: true };
+}
 // Gọi 1 lần trong app.html khi tài khoản là Admin
 export function startZaloInbox({ changed } = {}) {
   if (changed) onChange = changed;
@@ -592,7 +646,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

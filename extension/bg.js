@@ -12,6 +12,8 @@ chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/app.html*", "https://chat.zalo.me/*"] })) chrome.tabs.reload(t.id).catch(() => {});
 });
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
+  if (msg?.type === "me") { reply({ tab: sender.tab?.id || 0 }); return; }   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
+  if (msg?.type === "idle") { chrome.idle.queryState(120, st => reply(st)); return true; }
   if (msg?.type === "sleep") { setTimeout(() => reply(true), Math.min(+msg.ms || 0, 60e3)); return true; }   // hẹn giờ cho tab Zalo đang ẩn
   if (msg?.type === "ask") {   // hỏi web (trực tin Zalo): chuyển nguyên câu hỏi, chờ web trả lời
     (async () => {

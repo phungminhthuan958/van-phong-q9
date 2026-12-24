@@ -1,5 +1,7 @@
-// 24/12 spec mục 16: đọc bài trong nhóm Facebook anh ĐANG MỞ (anh bấm nút), gửi về web phân loại + chọn căn → Draft.
-// KHÔNG tự bình luận, KHÔNG tự nhắn, KHÔNG tự vào nhóm: anh bấm "Chép" rồi tự dán + đăng. Không lưu mật khẩu/khoá nào.
+// 24/12 spec mục 16: đọc bài trong nhóm Facebook, gửi về web phân loại + chọn căn → Draft.
+// 1.5.0 (24/12 20h15 anh dặn "tự đăng tự duyệt như zalo"): nút "Tự chạy" → tab FB này tự dạo nhóm, tự bình luận bài khách/sales/chủ,
+// tự đăng căn Giá tốt vào nhóm. KHÔNG tự nhắn riêng người lạ (tin nhắn vẫn là nháp). Chỉ chạy 8h–22h, lúc máy rảnh ≥2 phút,
+// ≤12 lần đăng/bình luận mỗi giờ, cách nhau 3–6 phút. FB báo chặn/hạn chế → tự TẮT. Không lưu mật khẩu/khoá nào.
 (() => {
   if (window.__q9fb) return; window.__q9fb = 1;
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -17,7 +19,7 @@
 #q9fb .it b{font-size:12px;color:#16325c}#q9fb pre{white-space:pre-wrap;margin:0;font:12.5px/1.45 inherit;max-height:140px;overflow:auto;background:#f6f7f9;padding:6px;border-radius:4px}
 #q9fb .row{display:flex;gap:6px;flex-wrap:wrap}</style>
 <div class="ls" hidden></div>
-<div class="bar"><b>Q9</b><button type="button" data-go>Đọc bài nhóm này</button><span class="st">Mở 1 nhóm FB rồi bấm đọc. Không tự đăng gì.</span><button type="button" data-tg style="background:#fff;color:#16325c;border-color:#fff">▤</button></div>`;
+<div class="bar"><b>Q9</b><button type="button" data-go>Đọc bài nhóm này</button><button type="button" data-auto style="background:#fff;color:#16325c;border-color:#fff">Tự chạy: TẮT</button><span class="st">Mở 1 nhóm FB rồi bấm đọc.</span><button type="button" data-tg style="background:#fff;color:#16325c;border-color:#fff">▤</button></div>`;
   const st = t => { box.querySelector(".st").textContent = t; };
   const ls = box.querySelector(".ls");
   const KIND = { khach_tim: "Khách tìm căn", sales_tim: "Sales tìm căn", chu_dang: "Chủ đăng căn" };
@@ -68,8 +70,116 @@
       st(`${res.n} bài · ${res.fresh ?? 0} bài mới · ${res.drafts.length} bản nháp`); show(res.drafts || []);
     });
   }
+
+  /* ===================== 1.5.0 TỰ CHẠY ===================== */
+  const ask = (kind, payload) => new Promise(r => chrome.runtime.sendMessage({ type: "ask", kind, payload }, res => r(chrome.runtime.lastError ? { why: "Mất kết nối tiện ích" } : (res || { why: "Web chưa trả lời" }))));
+  const bgsleep = ms => new Promise(r => chrome.runtime.sendMessage({ type: "sleep", ms }, () => { void chrome.runtime.lastError; r(); }));   // tab ẩn Chrome vẫn hẹn đúng giờ
+  const wait = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 400) { const v = fn(); if (v) return v; await bgsleep(400); } return null; };
+  const KEY = "q9fbA", HOUR_MAX = 12, GAP = () => (3 + Math.random() * 3) * 60e3, READ_GAP = 2 * 60e3;
+  const load = () => new Promise(r => chrome.storage.local.get(KEY, o => r(Object.assign({ on: false, tab: 0, groups: [], gAt: 0, gi: 0, cq: [], acts: [], next: 0, lastRead: 0, step: null, msg: "", nC: 0, nP: 0, kind: "" }, o[KEY] || {}))));
+  const store = A => new Promise(r => chrome.storage.local.set({ [KEY]: A }, r));
+  let MY = 0, BUSY = false;
+  chrome.runtime.sendMessage({ type: "me" }, r => { void chrome.runtime.lastError; MY = r?.tab || 0; });
+  const autoBtn = box.querySelector("[data-auto]");
+  async function paintAuto() { const A = await load(); autoBtn.textContent = "Tự chạy: " + (A.on ? (A.tab === MY ? "BẬT" : "BẬT (tab khác)") : "TẮT"); if (A.on && A.msg) st(A.msg); }
+  autoBtn.onclick = async () => { const A = await load(); A.on = !(A.on && A.tab === MY); A.tab = MY; A.step = null; A.msg = A.on ? "Đã bật. Máy rảnh 2 phút là tab này tự chạy (8h–22h)." : "Đã tắt tự chạy"; await store(A); paintAuto(); };
+  const blocked = () => /tạm thời bị chặn|bị hạn chế|đã chặn tính năng|temporarily blocked|you're restricted|we limit how often|hạn chế tần suất|có vẻ như bạn đang lạm dụng|xác nhận danh tính|checkpoint/i.test($$('[role="dialog"], [role="alert"], [role="alertdialog"]').map(e => e.innerText).join(" ").slice(0, 20000)) || /checkpoint/.test(location.pathname);
+  const paste = (ed, text) => { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); const dt = new DataTransfer(); dt.setData("text/plain", text); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); };
+  const vis = e => e && e.offsetParent !== null;
+  async function collectGroups(A) {
+    for (let i = 0; i < 10; i++) { scrollBy(0, 4000); await bgsleep(1300); }
+    const m = new Map();
+    for (const a of $$('a[href*="/groups/"]')) { const x = a.href.match(/\/groups\/([^/?#]+)\/?(?:[?#]|$)/); if (!x || /^(joins|feed|discover|create|notifications|search)$/.test(x[1])) continue;
+      const t = (a.innerText || "").trim().split("\n")[0]; if (!m.has(x[1]) || (t && !/^Xem nhóm$/i.test(t) && !m.get(x[1]))) m.set(x[1], /^Xem nhóm$/i.test(t) ? (m.get(x[1]) || "") : t.slice(0, 120)); }
+    A.groups = [...m].map(([id, name]) => ({ id, name })); A.gAt = Date.now(); A.msg = `Đã lấy ${A.groups.length} nhóm anh tham gia`;
+  }
+  async function doRead(A) {
+    await bgsleep(2500);
+    for (let k = 0; k < 4; k++) { $$('div[role="button"]').filter(b => /^(Xem thêm|See more)$/i.test(b.innerText.trim())).slice(0, 20).forEach(b => b.click()); await bgsleep(700); scrollBy(0, innerHeight * 1.5); await bgsleep(1600); }
+    const posts = grab(); const grp = ($("h1")?.innerText || document.title).trim().slice(0, 120);
+    if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài"; return; }
+    const res = await ask("fb", { grp, posts });
+    const add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment }));
+    A.cq = [...A.cq, ...add].slice(-40); A.msg = `Đọc ${posts.length} bài nhóm ${grp.slice(0, 30)} · chờ bình luận ${A.cq.length}`;
+  }
+  async function doCmt(A, job) {
+    await bgsleep(3000);
+    const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /bình luận|comment/i.test(e.getAttribute("aria-label") || "")), 12000);
+    if (!ed) return { ok: false, note: "Không thấy ô bình luận (bài đã xoá/khoá bình luận?)" };
+    ed.scrollIntoView({ block: "center" }); await bgsleep(800);
+    paste(ed, job.comment); await bgsleep(1500);
+    if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ vào ô bình luận" };
+    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+    if (await wait(() => !(ed.innerText || "").trim(), 6000)) return { ok: true };
+    const sendB = ed.closest("form, [role='article'], div")?.parentElement?.querySelector('[aria-label="Bình luận"], [aria-label="Comment"], [aria-label="Đăng"]'); sendB?.click();
+    return (await wait(() => !(ed.innerText || "").trim(), 6000)) ? { ok: true } : { ok: false, note: "Bấm gửi bình luận không ăn" };
+  }
+  async function closeComposer(d) {
+    d?.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click(); await bgsleep(1200);
+    $$('div[role="dialog"] [role="button"]').find(b => /^(Bỏ|Bỏ qua|Thoát|Discard|Leave)$/i.test(b.innerText.trim()))?.click(); await bgsleep(800);
+  }
+  async function doPost(A, st0) {
+    await bgsleep(3000);
+    const job = await ask("fbjob", { unit_id: st0.unit_id }); if (!job.text) return { ok: false, note: job.why || "Web không soạn được bài" };
+    const opener = await wait(() => $$('div[role="button"]').find(b => /^(Bạn viết gì đi|Write something)/i.test(b.innerText.trim()) && vis(b)), 12000);
+    if (!opener) return { ok: false, note: "Nhóm không có ô đăng bài (chưa được phép đăng?)" };
+    opener.click();
+    const d = await wait(() => $$('div[role="dialog"]').find(x => x.querySelector('[contenteditable="true"]') && x.querySelector('[aria-label="Đăng"], [aria-label="Post"]')), 12000);
+    if (!d) return { ok: false, note: "Không mở được khung đăng bài" };
+    paste(d.querySelector('[contenteditable="true"]'), job.text); await bgsleep(1200);
+    let inp = d.querySelector('input[type=file][accept*="image"]');
+    if (!inp) { d.querySelector('[aria-label="Ảnh/video"], [aria-label="Photo/video"]')?.click(); inp = await wait(() => d.querySelector('input[type=file][accept*="image"]'), 5000); }
+    if (!inp) { await closeComposer(d); return { ok: false, note: "Không gắn được ảnh" }; }
+    const dt = new DataTransfer();
+    for (const [i, u] of job.photos.entries()) { const b = await (await fetch(u)).blob(); dt.items.add(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); }
+    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
+    await bgsleep(4000 + job.photos.length * 1200);
+    const btn = await wait(() => { const b = d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'); return b && b.getAttribute("aria-disabled") !== "true" ? b : null; }, 30000);
+    if (!btn) { await closeComposer(d); return { ok: false, note: "Nút Đăng không bấm được (ảnh tải chưa xong?)" }; }
+    btn.click();
+    const gone = await wait(() => !d.isConnected || !d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'), 40000);
+    if (!gone) { await closeComposer(d); return { ok: false, note: "Đăng không xong sau 40 giây" }; }
+    return { ok: true };
+  }
+  async function autoTick() {
+    if (BUSY) return; const A = await load(); paintAuto();
+    if (!A.on || !MY || A.tab !== MY) return;
+    if (blocked()) { A.on = false; A.msg = "⚠ FB báo hạn chế/xác minh → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
+    BUSY = true;
+    try {
+      // 1. Đang dở 1 bước (vừa chuyển trang) → làm nốt
+      if (A.step) {
+        const sp = A.step; A.step = null; await store(A);
+        if (sp.k === "groups") await collectGroups(A);
+        if (sp.k === "read") { await doRead(A); A.lastRead = Date.now(); }
+        if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
+        if (sp.k === "post") { const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
+        await store(A); return;
+      }
+      const h = +new Date().toLocaleString("en-GB", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", hour12: false });
+      if (h < 8 || h >= 22) { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }
+      const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
+      if (idle === "active") { A.msg = "Chờ anh rời máy 2 phút…"; await store(A); return; }
+      const go = async (step, url) => { A.step = step; await store(A); location.href = url; };
+      if (!A.groups.length || Date.now() - A.gAt > 3 * 864e5) return go({ k: "groups" }, "https://www.facebook.com/groups/joins/?nav_source=tab");
+      A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
+      if (A.planDone && A.planDone !== new Date().toDateString()) A.planDone = "";
+      const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
+      if (canAct && A.cq.length && (A.kind !== "cmt" || A.planDone)) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      if (canAct && !A.planDone) {
+        const p = await ask("fbplan", { groups: A.groups });
+        if (p.gid) return go({ k: "post", unit_id: p.unit_id, gid: p.gid, gname: p.gname }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
+        A.planDone = new Date().toDateString(); A.msg = p.why || "Hôm nay đăng xong";
+      }
+      if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      if (Date.now() - A.lastRead >= READ_GAP) { const g = A.groups[A.gi++ % A.groups.length]; return go({ k: "read", gid: g.id }, "https://www.facebook.com/groups/" + encodeURIComponent(g.id) + "/?sorting_setting=CHRONOLOGICAL"); }
+      await store(A);
+    } catch (e) { A.msg = "Lỗi tự chạy: " + String(e.message || e).slice(0, 80); await store(A); }
+    finally { BUSY = false; }
+  }
+  setInterval(autoTick, 15000); setTimeout(autoTick, 4000);
   box.addEventListener("click", e => { if (e.target.closest("[data-go]")) run(); if (e.target.closest("[data-tg]")) ls.hidden = !ls.hidden || !ls.children.length; });
-  // FB chuyển trang không tải lại → chỉ hiện thanh Q9 khi đang ở trong 1 nhóm
-  const tick = () => { const g = /^\/groups\/[^/]+/.test(location.pathname); if (g && !box.isConnected && document.body) document.body.appendChild(box); box.style.display = g ? "" : "none"; };
+  // FB chuyển trang không tải lại → thanh Q9 hiện trong nhóm, hoặc mọi trang khi tab này đang tự chạy
+  const tick = async () => { const A = await load(); const g = /^\/groups\/[^/]+/.test(location.pathname) || (A.on && A.tab === MY); if (g && !box.isConnected && document.body) document.body.appendChild(box); box.style.display = g ? "" : "none"; };
   setInterval(tick, 2000); tick();
 })();
