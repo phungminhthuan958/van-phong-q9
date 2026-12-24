@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224zp";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zp";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zp";
+import { sb } from "./supa.js?v=20261224zq";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224zq";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags } from "./data.js?v=20261224zq";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -715,16 +715,22 @@ async function onSrcNext() {
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "src").gte("at", new Date(Date.now() - 3600e3).toISOString());
   if ((count || 0) >= 10) return {};   // Zalo cảnh báo khi tìm quá nhiều (28/11: ~45 lần/15 phút) → tối đa 10 lần/giờ
-  const { data: U } = await sb.from("units").select("id,code").in("status", ["ok", "hold"]).is("archived_at", null).not("code", "is", null).order("created_at", { ascending: false }).limit(600);
+  const { data: U } = await sb.from("units").select("id,code,source").in("status", ["ok", "hold"]).is("archived_at", null).not("code", "is", null).order("created_at", { ascending: false }).limit(600);
   const { data: P } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone,holder");
   const has = new Set((P || []).filter(x => x.poster_phone || x.owner_phone || String(x.holder || "").replace(/\D/g, "").length >= 9).map(x => x.unit_id));
   const { data: T } = await sb.from("assist_log").select("ref").eq("kind", "src").gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).limit(2000);
   const tried = new Set((T || []).map(x => x.ref?.unit));
   const u = (U || []).find(x => !has.has(x.id) && !tried.has(x.id) && srcKey(x.code));
-  return u ? { id: u.id, q: srcKey(u.code) } : {};
+  // 24/12 23h52 anh dặn: căn từ 3 nhóm An Tín Gia → tìm đúng mã chấm như trong nhóm (S1.03.04.13), tên Zalo người đăng anh đã sửa "Tên + SĐT";
+  // hàng của anh (không từ nhóm) → tìm "[toà].[mã căn]" (S103.0413) ra tên "CN … SĐT" / "Sales Tên SĐT"
+  if (!u) return {};
+  const nhom = /an\s*t[ií]n\s*gia/i.test(String(u.source || "").normalize("NFC")) || /an tin gia/i.test(String(u.source || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+  return { id: u.id, q: nhom ? String(u.code).trim() : srcKey(u.code), mode: nhom ? "nhom" : "anh" };
 }
 async function onSrcDone(c) {
   const id = String(c.id || ""), q = String(c.q || ""); if (!id || !q) return {};
+  const { data: uu } = await sb.from("units").select("code,source").eq("id", id).maybeSingle();
+  const nhom = !!uu && q === String(uu.code || "").trim();
   const K = q.toLowerCase().replace(/[^a-z0-9]/g, "");
   const items = (Array.isArray(c.items) ? c.items : []).filter(x => x && !x.group).slice(0, 30);
   const own = new Map(), sal = new Map();
@@ -732,6 +738,7 @@ async function onSrcDone(c) {
     const nm = String(x.name || "").normalize("NFC").trim(), ph = phoneIn(nm); if (!ph || ph === ANH_PHONE) continue;
     if (/^(cn|chủ|chu)\b/i.test(nm) && nm.toLowerCase().replace(/[^a-z0-9]/g, "").includes(K)) own.set(ph, nm);
     else if (/^(sales?|sale|sl)\b/i.test(nm)) sal.set(ph, nm);
+    else if (nhom && !/^(cn|chủ|chu)\b/i.test(nm)) sal.set(ph, nm);   // căn từ nhóm: người đăng anh lưu "Tên + SĐT" = sales
   }
   let found = null;
   const { data: pv } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone").eq("unit_id", id).maybeSingle();
