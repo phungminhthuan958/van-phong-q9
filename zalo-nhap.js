@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261224l";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224l";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224l";
+import { sb } from "./supa.js?v=20261224m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261224m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead } from "./data.js?v=20261224m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -96,11 +96,11 @@ async function applyUnit(x, post, photoUrls, local) {
   if (["sold", "rented", "hold"].includes(st)) {
     if (!ex) return { act: "khac", note: `${code} báo ${st === "hold" ? "đã cọc" : "hết"}, căn không có trên giỏ` };
     if (["sold", "rented"].includes(ex.status)) return { act: "het", id: ex.id, note: `${code} đã hết từ trước` };
-    if (st === "hold") return { wait: `${code} báo đã cọc: anh xem có đổi Giữ chỗ không` };
+    // 24/12 19h34 anh dặn tự xử lý: nhóm báo ĐÃ CỌC → coi như hết, chuyển vào Lưu trữ (khôi phục được nếu khách bùng cọc)
     const r = (ex.deal === "thue" || st === "rented") ? "thue" : "ban";
-    const { error } = await sb.rpc("check_result", { p_id: ex.id, p_result: r, p_note: "🤖 Trợ lý: nhóm " + (post.grp || "Zalo") + " báo hết" });
+    const { error } = await sb.rpc("check_result", { p_id: ex.id, p_result: r, p_note: "🤖 Trợ lý: nhóm " + (post.grp || "Zalo") + (st === "hold" ? " báo đã cọc" : " báo hết") });
     if (error) return { err: error.message };
-    return { act: "het", id: ex.id, note: `Gỡ ${code}: ${r === "thue" ? "đã cho thuê" : "đã bán"}` };
+    return { act: "het", id: ex.id, note: st === "hold" ? `${code} đã cọc: chuyển vào Lưu trữ (khách bùng cọc thì Khôi phục)` : `Gỡ ${code}: ${r === "thue" ? "đã cho thuê" : "đã bán"}` };
   }
   if (!deal) return { wait: `${code}: không rõ bán hay cho thuê` };
   const price = num(x.price);
@@ -223,6 +223,10 @@ async function handle(post) {
   const result = { ai: ai.ghichu || "", units: ai.units, model: ai.model, tries: post.retry ? (post.tries || 1) + 1 : 1 };
   if (waits.length) {
     if (goodPhotos.length && !photoUrls) photoUrls = await upPhotos(goodPhotos.slice(0, 20));
+    // 24/12 19h34 anh dặn trợ lý TỰ XỬ LÝ, không để chờ anh: chỉ tin thiếu hướng/diện tích còn lượt đọc lại thì chờ; còn lại tự bỏ qua
+    // (KHÔNG nhập khi giá/mã/vay không khớp chữ trong tin: thà bỏ qua còn hơn nhập sai). Xem lại ở ☰ Tin nhóm Zalo > Bỏ qua.
+    const retry = waits.every(w => /thiếu (hướng|diện tích)/.test(w)) && (result.tries || 1) < 4;
+    if (!retry) return fin("skip", res[0]?.act || null, "🤖 Tự bỏ qua: " + [...res.map(r => r.note), ...waits].join(" · "), { result, unit_ids: ids, photos: photoUrls || [] });
     return fin("wait", res[0]?.act || null, [...res.map(r => r.note), ...waits].join(" · "), { result, unit_ids: ids, photos: photoUrls || [] });
   }
   if (res.some(r => ["moi", "gia", "het"].includes(r.act))) sb.rpc("recompute_tiers").then(() => {}, () => {});
@@ -236,7 +240,9 @@ async function retryErr() {
   const { data } = await sb.from("zalo_inbox").select("id,ext,grp,sender,body,at,photos,result,updated_at,status,note").or("status.eq.new,status.eq.err,and(status.eq.wait,note.ilike.*thiếu hướng*),and(status.eq.wait,note.ilike.*thiếu diện tích*)").neq("grp", "diag")
     .lt("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).order("id").limit(4);
   for (const r of data || []) {
-    const tries = +(r.result?.tries || 1); if (tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4) || (r.status === "wait" && /thiếu loại/.test(r.note || ""))) continue;
+    const tries = +(r.result?.tries || 1);
+    if (r.status === "wait" && (tries >= 4 || /thiếu loại/.test(r.note || ""))) { await sb.from("zalo_inbox").update({ status: "skip", note: "🤖 Tự bỏ qua: " + (r.note || ""), updated_at: new Date().toISOString() }).eq("id", r.id); continue; }
+    if (tries >= (/PARSE_FAIL/.test(r.note || "") ? 7 : 4)) continue;
     const photos = []; for (const u of (r.photos || []).slice(0, 12)) { try { photos.push(await toData(u)); } catch {} }
     Q.push({ ext: r.ext, grp: r.grp, sender: r.sender, text: r.body || "", at: r.at, photos, photoUrls: r.photos || [], retry: true, tries });
   }
@@ -300,16 +306,18 @@ async function onChat(c) {
   if (!c.group && /^(thuê|bán|nhóm|group|hđ|hợp đồng|bàn giao|cọc)\b/i.test(String(c.name || "").normalize("NFC").trim())) { await sb.from("zalo_chat").upsert({ ...base, status: "stop", why: "Nhóm/hội thoại làm việc: trợ lý không trả lời" }); return { why: "Nhóm, không trả lời" }; }
   // 18/12 13h anh dặn: trợ lý trả lời trong nhóm thuê (có cả chủ + khách) gọi chủ như khách, hứa "liên hệ chủ nhà" → NHÓM KHÔNG BAO GIỜ tự trả lời.
   // Có người nhắc tới anh trong nhóm thì chỉ 🔔 báo anh.
-  if (c.group) { await sb.from("zalo_chat").upsert({ ...base, escalate: true, why: "Nhóm có người nhắc tới anh: để anh trả lời" }); return { why: "Nhóm: để anh trả lời" }; }
+  // 24/12 19h34 anh dặn tự xử lý: chuyện ngoài lề trong nhóm (chúc mừng, tán gẫu) → bỏ qua, không 🔔. Chỉ 🔔 khi nhắc anh về căn/khách/chủ/giá.
+  if (c.group) { const about = /căn|thuê|bán|giá|\bpn\b|\dpn|cọc|khách|chủ|hợp đồng|\bhđ\b|phí|xem nhà|bàn giao|sổ|vay|\b[a-z]{1,3}\d{0,2}[.\s]?\d{2}[.\s]?\d{2}/i.test(String(lastIn?.text || ""));
+    await sb.from("zalo_chat").upsert({ ...base, escalate: about, why: about ? "Nhóm nhắc anh về căn/khách: để anh trả lời" : "Nhóm nhắc anh chuyện ngoài lề: bỏ qua" }); return { why: about ? "Nhóm: để anh trả lời" : "Nhóm: ngoài lề" }; }
   // Việc không phải của mình (tạm trú, VNeID, giấy tờ khách thuê, công an khu vực…) → bỏ qua, không trả lời, không báo
   if (/t[ạa]m\s*tr[úu]|vneid|c[ưu]\s*tr[úu]|khai b[áa]o|c[ôo]ng an|h[ộo] kh[ẩa]u/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Việc giấy tờ/tạm trú: không phải việc mình, bỏ qua" }); return { why: "Không phải việc mình" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
-  if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert(base); return { why: "Tin cuối là của mình" }; }
+  if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert({ ...base, escalate: false }); return { why: "Tin cuối là của mình" }; }   // anh đã trả lời → tắt 🔔
   // 18/12 8h44 anh dặn: hội thoại ANH đang tự nói chuyện thì trợ lý KHÔNG chen vào (trước đó trợ lý bịa "khách đang thuê", "chủ vẫn gửi bán")
   { const { data: bl } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(40);
     const B = (bl || []).map(x => String(x.body || "").replace(/\s+/g, " "));
     const anhOut = msgs.filter(m => m.dir === "out" && !/^\[(gửi ảnh|sticker)\]$/.test(m.text) && !B.some(b => b.includes(String(m.text).replace(/\s+/g, " ").trim())) && (!m.at || Date.now() - new Date(m.at) < 24 * 3600e3));
-    if (anhOut.length) { await sb.from("zalo_chat").upsert({ ...base, why: "Anh đang tự nói chuyện, trợ lý không chen" }); return { why: "Anh đang nói chuyện" }; } }
+    if (anhOut.length) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang tự nói chuyện, trợ lý không chen" }); return { why: "Anh đang nói chuyện" }; } }
   // giới hạn: 1 người tối đa 1 tin / 45 giây, cả máy tối đa 40 tin / giờ (Zalo dễ khoá nếu gửi dồn)
   const now = Date.now(); while (HOUR.length && now - HOUR[0] > 3600e3) HOUR.shift();
   if (HOUR.length >= 40) return { why: "Đủ 40 tin trong 1 giờ, chờ chút" };

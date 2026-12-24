@@ -70,3 +70,27 @@ export function mountAdvisor(host) {
   host.querySelector("#advQs").addEventListener("click", e => { if (e.target.tagName === "BUTTON") ask(e.target.textContent); });
   add("bot", "Anh/chị cần thuê hay mua căn, mấy phòng ngủ, tầm giá bao nhiêu? Em gợi ý căn đang có ngay.");
 }
+
+/* 24/12 19h36 anh dặn: gọn lại như thanh chat "Cần tư vấn" góc phải dưới, bấm mới mở khung hỏi đáp. */
+export function mountAdvisorFloat() {
+  const st = document.createElement("style");
+  st.textContent = `.advfab{position:fixed;right:16px;bottom:80px;z-index:40;display:flex;align-items:center;gap:8px;background:#e8692c;color:#fff;border:0;border-radius:24px;padding:11px 16px 11px 13px;font:600 15px Roboto,system-ui,sans-serif;box-shadow:0 6px 18px rgba(232,105,44,.38);cursor:pointer}
+.advfab:hover{background:#d65c22}.advfab[aria-expanded=true]{display:none}
+.advbox{position:fixed;right:16px;bottom:16px;z-index:41;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 32px));display:flex;flex-direction:column;background:#fff;border:1px solid #e4e7ec;border-radius:10px;box-shadow:0 16px 44px rgba(15,36,68,.22);overflow:hidden}
+.advbox[hidden]{display:none}.advbox .hd{display:flex;align-items:center;gap:8px;background:#16325c;color:#fff;padding:10px 12px}.advbox .hd b{font-size:15px;flex:1}.advbox .hd small{display:block;font-weight:400;font-size:12px;opacity:.85}
+.advbox .hd button{background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
+.advbox .bd{flex:1;min-height:0;overflow:auto}.advbox .adv{border:0;border-radius:0;padding:12px;height:100%;box-sizing:border-box;grid-template-rows:1fr auto auto}.advbox .adv>div:first-child{display:none}
+.advbox .adv .log{max-height:none;min-height:0;align-content:start}.advbox .adv .qs button{font-size:12.5px;padding:4px 8px}
+@media (max-width:760px){.advfab{bottom:calc(72px + env(safe-area-inset-bottom));padding:9px 14px 9px 11px;font-size:14px}.totop{bottom:calc(124px + env(safe-area-inset-bottom))!important}.advbox{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}`;
+  document.head.appendChild(st);
+  const fab = document.createElement("button"); fab.type = "button"; fab.className = "advfab"; fab.setAttribute("aria-expanded", "false");
+  fab.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Cần tư vấn?`;
+  const box = document.createElement("div"); box.className = "advbox"; box.hidden = true; box.setAttribute("role", "dialog"); box.setAttribute("aria-label", "Tư vấn căn hộ");
+  box.innerHTML = `<div class="hd"><b>Tư vấn căn hộ Grand Park<small>Trả lời theo giỏ hàng thật, không đoán giá</small></b><button type="button" aria-label="Đóng">×</button></div><div class="bd"></div>`;
+  document.body.append(fab, box);
+  let ready = false;
+  const open = v => { box.hidden = !v; fab.setAttribute("aria-expanded", String(v)); if (v && !ready) { ready = true; mountAdvisor(box.querySelector(".bd")); } if (v) setTimeout(() => box.querySelector("#advQ")?.focus(), 50); };
+  fab.addEventListener("click", () => open(true)); box.querySelector(".hd button").addEventListener("click", () => open(false));
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) open(false); });
+  return { open };
+}
