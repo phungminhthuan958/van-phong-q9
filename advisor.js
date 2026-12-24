@@ -25,8 +25,7 @@ export function mountAdvisor(host) {
   const st = document.createElement("style"); st.textContent = CSS; document.head.appendChild(st);
   host.innerHTML = `<div class="adv"><div><h2>Hỏi nhanh về căn hộ Grand Park</h2><p class="sub">Trợ lý trả lời theo giỏ hàng thật đang có. Giá chưa xác nhận thì sẽ báo rõ, không đoán.</p></div>
     <div class="log" id="advLog"></div>
-    <div class="qs" id="advQs"><button type="button">Thuê 2PN tầm 12 triệu</button><button type="button">Mua 1PN+ dưới 2,5 tỷ</button><button type="button">Phân khu nào hợp gia đình có con nhỏ?</button><button type="button">Tôi là chủ nhà, muốn cho thuê căn</button></div>
-    <form class="ask" id="advF"><input id="advQ" maxlength="600" placeholder="Ví dụ: cần thuê studio full nội thất Origami" autocomplete="off"><button class="go" type="submit">Gửi</button></form></div>`;
+    <form class="ask" id="advF"><input id="advQ" maxlength="600" placeholder="Nhập câu hỏi của anh/chị…" autocomplete="off"><button class="go" type="submit">Gửi</button></form></div>`;
   const log = host.querySelector("#advLog"), inp = host.querySelector("#advQ"), H = [];
   const add = (who, html) => { const d = document.createElement("div"); d.className = "m " + (who === "me" ? "me" : "bot"); d.innerHTML = html; log.appendChild(d); log.scrollTop = log.scrollHeight; return d; };
   async function ask(q) {
@@ -67,8 +66,7 @@ export function mountAdvisor(host) {
       catch (err) { m.textContent = (err.message || "Chưa gửi được") + ". Anh/chị nhắn Zalo 0933 114 527 giúp em."; m.hidden = false; } });
   }
   host.querySelector("#advF").addEventListener("submit", e => { e.preventDefault(); ask(inp.value); });
-  host.querySelector("#advQs").addEventListener("click", e => { if (e.target.tagName === "BUTTON") ask(e.target.textContent); });
-  add("bot", "Anh/chị cần thuê hay mua căn, mấy phòng ngủ, tầm giá bao nhiêu? Em gợi ý căn đang có ngay.");
+  add("bot", "Anh/chị cần tư vấn căn nào, cứ nhắn em, em trả lời ngay.");
 }
 
 /* 24/12 19h36 anh dặn: gọn lại như thanh chat "Cần tư vấn" góc phải dưới, bấm mới mở khung hỏi đáp. */
@@ -79,7 +77,7 @@ export function mountAdvisorFloat() {
 .advbox{position:fixed;right:16px;bottom:16px;z-index:41;width:min(380px,calc(100vw - 24px));height:min(560px,calc(100vh - 32px));display:flex;flex-direction:column;background:#fff;border:1px solid #e4e7ec;border-radius:10px;box-shadow:0 16px 44px rgba(15,36,68,.22);overflow:hidden}
 .advbox[hidden]{display:none}.advbox .hd{display:flex;align-items:center;gap:8px;background:#16325c;color:#fff;padding:10px 12px}.advbox .hd b{font-size:15px;flex:1}.advbox .hd small{display:block;font-weight:400;font-size:12px;opacity:.85}
 .advbox .hd button{background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
-.advbox .bd{flex:1;min-height:0;overflow:auto}.advbox .adv{border:0;border-radius:0;padding:12px;height:100%;box-sizing:border-box;grid-template-rows:1fr auto auto}.advbox .adv>div:first-child{display:none}
+.advbox .bd{flex:1;min-height:0;overflow:auto}.advbox .adv{border:0;border-radius:0;padding:12px;height:100%;box-sizing:border-box;grid-template-rows:1fr auto}.advbox .adv>div:first-child{display:none}
 .advbox .adv .log{max-height:none;min-height:0;align-content:start}.advbox .adv .qs button{font-size:12.5px;padding:4px 8px}
 @media (max-width:760px){.advfab{bottom:calc(72px + env(safe-area-inset-bottom));padding:9px 14px 9px 11px;font-size:14px}.totop{bottom:calc(124px + env(safe-area-inset-bottom))!important}.advbox{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}`;
   document.head.appendChild(st);
