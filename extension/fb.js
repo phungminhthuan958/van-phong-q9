@@ -304,7 +304,7 @@
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
-        if (sp.k === "ib") { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
+        if (sp.k === "ib") { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
         if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
@@ -326,6 +326,9 @@
       A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
       A.iq = (A.iq || []).slice(-30);
+      // 2.0.2 (25/12 anh: "việc chờ anh, e cài đặt cho xử lý thay anh"): căn mới hợp khách chỉ có FB → tự nhắn Messenger
+      if (canAct && A.kind !== "ib" && Date.now() - (A.fitAt || 0) > 5 * 60e3) { A.fitAt = Date.now(); const f = await ask("fbfit", {});
+        if (f?.aid && f.text) return go({ k: "ib", url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
       if (canAct && A.iq.length && A.kind !== "ib") { const j = A.iq.shift(); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); }
       if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       for (const deal of ["thue", "ban"]) {

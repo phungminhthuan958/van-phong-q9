@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261225w";
-import { choAnh } from "./cho-anh.js?v=20261225w";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261225w";
+import { sb } from "./supa.js?v=20261225x";
+import { choAnh } from "./cho-anh.js?v=20261225x";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261225x";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -24,6 +24,16 @@ async function log(kind, body, ref = null, key = null) {
   await sb.from("assist_log").insert({ kind, body: String(body).slice(0, 1000), ref });
 }
 
+// khách không có SĐT: "phone" là ID Facebook (số dài) / link FB → FB nhắn Messenger; "Zalo: Tên" → Zalo mở theo tên
+export function queueFit(l, u, why) {
+  const ph = String(l.phone || "").trim();
+  const fb = ph.match(/^(\d{12,17})$/)?.[1] || ph.match(/facebook\.com\/(?:profile\.php\?id=(\d+)|([\w.]{5,}))/)?.slice(1).find(Boolean);
+  const zn = ph.match(/^zalo\s*:\s*(.{2,60})$/i)?.[1]?.trim();
+  const ref = { lead_id: l.id, new_unit: u.id, why: why || "" };
+  if (fb) return { day: vnDay(), kind: "cham", phone: "fb:" + fb, name: l.name || "", ref: { ...ref, fb: true } };
+  if (zn) return { day: vnDay(), kind: "cham", phone: "zalo:" + zn, name: zn, ref };
+  return null;
+}
 /* ---------- 1 lượt kiểm ---------- */
 async function tick() {
   const { data: ok } = await sb.rpc("job_lock", { p_job: "assist.anh", p_owner: OWNER, p_ttl: 540 });
@@ -90,7 +100,7 @@ async function tick() {
     { const { data: NU } = await sb.from("units").select("id,code,zone,type,area,price,deal,status,pending,dir,view,furnish,tier").eq("status", "ok").eq("pending", false).gte("created_at", new Date(now - 2 * 864e5).toISOString()).limit(80);
       if (NU?.length) {
         const { data: FL } = await sb.from("leads").select("id,name,phone,need,status").eq("who", "khach").not("status", "in", "(da_chot,khong_nhu_cau)").not("need", "is", null).limit(400);
-        const { data: OLD } = await sb.from("assist_log").select("ref").eq("kind", "anh").not("ref->>fit", "is", null).gte("at", new Date(now - 30 * 864e5).toISOString()).limit(2000);
+        const { data: OLD } = await sb.from("assist_log").select("ref").in("kind", ["anh", "lam"]).not("ref->>fit", "is", null).gte("at", new Date(now - 30 * 864e5).toISOString()).limit(2000);
         const seen = new Set((OLD || []).map(r => r.ref?.lead + ":" + r.ref?.unit)); let n = 0;
         for (const l of FL || []) { if (n >= 8) break;
           if (/^0\d{9}$/.test(String(l.phone || "").replace(/\D/g, "").replace(/^84/, "0"))) continue;   // có Zalo → trợ lý Zalo tự gửi
@@ -98,7 +108,11 @@ async function tick() {
           const best = suggestUnits(l.need || "", fits, { max: 1 })[0], u = best?.u || fits[0];
           const why = [...(best?.why || []), ...(best?.miss || []).map(m => "chênh " + m)].join(", ");
           const intro = `Em vừa có căn mới hợp nhu cầu mình đang tìm (${String(l.need || "").slice(0, 80)})${why ? ": " + why : ""}. Thông tin + ảnh căn bên dưới nha.`;
-          await sb.from("assist_log").insert({ kind: "anh", body: `Căn mới hợp ${l.name || "khách FB"} (chưa có Zalo): ${why || "đúng nhu cầu"}. Anh bấm 📤 Gửi khách rồi dán vào Messenger.`, ref: { fit: 1, lead: l.id, unit: u.id, intro } });
+          // 25/12 13h05 anh: "Việc chờ anh, e cài đặt cho xử lý thay anh" → giao luôn cho bên nhắn được, không để anh bấm
+          const q = queueFit(l, u, why);
+          if (q) { await sb.from("zalo_out").upsert(q, { onConflict: "day,kind,phone", ignoreDuplicates: true });
+            await sb.from("assist_log").insert({ kind: "lam", body: `Căn mới hợp ${l.name || "khách"}: ${why || "đúng nhu cầu"} → giao ${q.ref.fb ? "FB nhắn Messenger (giờ FB)" : "Zalo nhắn theo tên Zalo (giờ Zalo)"}`, ref: { fit: 1, lead: l.id, unit: u.id } }); }
+          else await sb.from("assist_log").insert({ kind: "anh", body: `Căn mới hợp ${l.name || "khách FB"} (chưa có Zalo, không có link FB): ${why || "đúng nhu cầu"}. Anh bấm 📤 Gửi khách rồi dán vào Messenger.`, ref: { fit: 1, lead: l.id, unit: u.id, intro } });
           n++; did.push("căn mới hợp khách FB: " + (l.name || "?")); }
       } }
     await log("tick", did.length ? did.join(", ") : "Kiểm xong, không có gì cần làm thêm", { h, phase: phaseOf(h) });
