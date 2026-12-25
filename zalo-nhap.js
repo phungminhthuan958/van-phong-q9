@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226f";
+import { sb } from "./supa.js?v=20261226g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -855,11 +855,25 @@ async function onFbJob(c) {
   }
   // thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11)
   // 24/12 20h50 anh dặn: bài đăng ngắn gọn nhưng đủ: loại + khu + DT, nội thất/view/hướng, giá (+ pháp lý khi bán), liên hệ, 5 hashtag
+  // 25/12 16h21 anh chê bài "sơ sài, không ảnh, không link web, không ký hiệu căn" → bài có biểu tượng từng dòng, mã tin MT, link trang chủ web
+  // (vẫn KHÔNG ghi mã căn/toà/tầng: luật 27/11)
   const legal = (String(u.details || "").match(/^\s*Pháp lý\s*:\s*(.+)$/mi)?.[1] || "").trim();
-  const text = [`${u.deal === "thue" ? "Cho thuê" : "Bán"} ${u.type} ${zoneOf(u.zone).name} · ${u.area}m²`,
-    [u.furnish, u.view ? "view " + u.view : "", u.dir ? "BC " + u.dir : ""].filter(Boolean).join(", "),
-    `Giá ${fmtPrice(u.price, u.deal)}${u.deal === "ban" && legal ? " · " + legal : ""}${u.has_pass ? " · có pass xem nhà dễ" : ""}`,
-    "Zalo/gọi Thuận 0933114527", "", hashTags(u)].filter((x, i) => x || i === 4).join("\n")
+  const thue = u.deal === "thue", zn = zoneOf(u.zone).name, ref = refOf(u);
+  const head = thue ? `🔥 CHO THUÊ ${String(u.type || "").toUpperCase()} ${zn.toUpperCase()} – GIÁ TỐT` : `🔥 BÁN ${String(u.type || "").toUpperCase()} ${zn.toUpperCase()} – GIÁ TỐT`;
+  const fl = +u.floor > 0 ? (+u.floor >= 20 ? "Tầng cao" : +u.floor >= 8 ? "Tầng trung" : "") : "";
+  const L = [[head], [
+    `🏢 ${u.type} · ${zn} · Vinhomes Grand Park`,
+    `📐 Diện tích: ${u.area}m²${fl ? " · " + fl : ""}`,
+    u.dir ? `🧭 Ban công: ${u.dir}` : "",
+    u.view ? `🌇 View: ${u.view}` : "",
+    u.furnish ? `🛋 Nội thất: ${u.furnish}` : "",
+    `💰 Giá: ${fmtPrice(u.price, u.deal)}`,
+    !thue && legal ? `📜 Pháp lý: ${legal}` : "",
+    u.has_pass ? "🔑 Có pass, xem nhà dễ" : "",
+    ref ? `🔖 Mã tin: ${ref}` : ""],
+    ["👉 Xem thêm căn Giá tốt mỗi ngày: https://mtgroupq9.com", "📞 Zalo/gọi Thuận: 0933114527"],
+    [hashTags(u)]];
+  const text = L.map(g => g.filter(Boolean).join("\n")).filter(Boolean).join("\n\n")
     .replace(/\b[A-Za-z]{1,3}\d{0,2}([.\-\/]\d{1,3}){2,3}\b/g, "").replace(/tầng\s*\d+/gi, "").replace(/(^|[^0-9])(0[35789]\d{8})(?!\d)/g, (m, a, ph) => a + (ph === "0933114527" ? ph : ""));
   return { text, photos };
 }
