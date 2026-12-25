@@ -191,9 +191,15 @@ async function gemini(key: string, sys: string, user: string, img: Img | Img[] =
   throw new Error(last);
 }
 // 24/12 23h18 anh dặn: anh làm việc trực tiếp với "Trợ lý của anh" trên web → lời dặn lưu ai_memory (luat, bắt đầu "[Trợ lý của anh]"), mọi việc Zalo/FB/sổ khách đều đọc
-async function anhDan(auth: string, SU: string, AK: string) {
-  try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=eq.luat&body=like.*Tr%E1%BB%A3%20l%C3%BD%20c%E1%BB%A7a%20anh*&select=body&order=id&limit=60`, { headers: { Authorization: auth, apikey: AK } });
-    if (mr.ok) { const L = (await mr.json()).map((m: { body: string }) => "- " + m.body.replace(/^\[Trợ lý của anh\]\s*/, "")).join("\n"); return L ? "\n\nLỜI DẶN TRỰC TIẾP CỦA ANH THUẬN (ưu tiên cao nhất, làm đúng):\n" + L.slice(0, 6000) : ""; } } catch { /* bỏ qua */ }
+// 25/12 13h30 anh: "làm cho zalo fb web 1 bộ não" → 1 chỗ lời dặn chung: mọi bên (Zalo, FB, Web, sổ khách) đọc CÙNG lời dặn của anh
+// ([Trợ lý của anh] = cả hệ thống) + lời dặn riêng phòng/vị trí của bên đang làm ([Phòng X], [Vị trí X – …]). side "" = đọc hết.
+async function anhDan(auth: string, SU: string, AK: string, side = "") {
+  try { const nm = ({ fb: "Facebook", zalo: "Zalo", web: "Web" } as Record<string, string>)[side] || "";
+    const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=eq.luat&or=(body.like.*Tr%E1%BB%A3%20l%C3%BD%20c%E1%BB%A7a%20anh*,body.like.%5BPh%C3%B2ng*,body.like.%5BV%E1%BB%8B%20tr%C3%AD*)&select=body&order=id&limit=200`, { headers: { Authorization: auth, apikey: AK } });
+    if (mr.ok) { const all = (await mr.json()).map((m: { body: string }) => m.body);
+      const mine = (b: string) => /^\[Trợ lý của anh\]/.test(b) || !nm || b.startsWith(`[Phòng ${nm}]`) || b.startsWith(`[Vị trí ${nm} `);
+      const L = all.filter(mine).map((b: string) => "- " + b.replace(/^\[Trợ lý của anh\]\s*/, "")).join("\n");
+      return L ? "\n\nBỘ NÃO CHUNG – LỜI DẶN CỦA ANH THUẬN cho cả hệ thống Zalo + FB + Web" + (nm ? ` và riêng bên ${nm}` : "") + " (ưu tiên cao nhất, làm đúng; việc anh giao hôm nay thì làm trước):\n" + L.slice(0, 7000) : ""; } } catch { /* bỏ qua */ }
   return "";
 }
 async function claude(key: string, sys: string, user: string, img: Img | Img[] = null) {
@@ -354,7 +360,7 @@ Deno.serve(async (req) => {
 Cách trả lời: xưng "em", gọi "anh", tiếng Việt tự nhiên, NGẮN (2–5 câu), đi thẳng vào ý. Hỏi về kết quả/lỗi thì trả lời bằng ĐÚNG số trong SỐ LIỆU THẬT, nói rõ nguyên nhân nếu số liệu cho thấy (đèn đỏ, tab tắt, đang chờ anh rời máy…) và anh cần bấm gì nếu có. KHÔNG bịa số, KHÔNG hứa việc ngoài khả năng bên ${nm}. Không tự đặt con số/quy định mới; anh đưa con số mới thì làm theo anh.
 Nếu anh GIAO 1 việc cụ thể cho bên ${nm} (làm ngay/giờ tới/hôm nay) thì "nhan" = 1 câu ngắn em sẽ làm gì, khi nào. Anh chỉ HỎI (sao, bao nhiêu, thế nào…) thì "nhan" RỖNG. Việc cần anh bấm/làm trên máy (bật Tự chạy, mở tab, rời máy…) thì nói rõ anh cần làm gì, KHÔNG nhận thay. Nếu anh dặn 1 CÁCH LÀM LÂU DÀI (từ giờ, luôn luôn, mỗi khi…) thì "luu" = 1 câu em hiểu lời dặn đó (anh sẽ bấm xác nhận rồi mới lưu); không có thì để rỗng. Đụng giá/cọc/phí mới thì hỏi lại anh, không nhận.
 Trả về JSON {"reply":"...","nhan":"","luu":""}`;
-      const usr = `SỐ LIỆU THẬT (hôm nay):\n${String(b?.facts || "").slice(0, 4000)}\n\nLỜI ANH ĐÃ DẠY BÊN NÀY:\n${(Array.isArray(b?.mem) ? b.mem : []).slice(0, 30).map((x: string) => "- " + String(x).slice(0, 300)).join("\n") || "(chưa có)"}\n\nHỘI THOẠI:\n${hist}`;
+      const usr = `SỐ LIỆU THẬT (hôm nay):\n${String(b?.facts || "").slice(0, 4000)}${await anhDan(auth, SU!, AK!, String(b?.side || ""))}\n\nHỘI THOẠI:\n${hist}`;
       const raw = await gemini(gk, sys, usr, null, 0.3);
       try { const o = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); return J({ reply: String(o.reply || ""), nhan: String(o.nhan || ""), luu: String(o.luu || "") }); } catch { return J({ reply: raw.slice(0, 1200), nhan: "", luu: "" }); }
     }
@@ -386,7 +392,7 @@ Trả về JSON {"reply":"...","nhan":"","luu":""}`;
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 20000); } catch { /* bỏ qua */ }
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nGỌI HỌ: ${rgoi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}\nHỌ CẦN: ${rdeal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : rdeal === "ban" ? "MUA → chỉ gửi căn Bán" : "chưa rõ thuê hay mua (khách thì hỏi trước khi gửi căn)"}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
-      const sys = (mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY) + giongTxt(b?.giong);
+      const sys = REPLY + await anhDan(auth, SU!, AK!, "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.75, RM); } catch (e) {
@@ -417,7 +423,7 @@ Trả về JSON {"reply":"...","nhan":"","luu":""}`;
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 12000); } catch { /* bỏ qua */ }
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nVIỆC: ${String(b?.kind || "")}\nTên: ${String(b?.name || "").slice(0, 80)}${b?.zname ? "\nTên Zalo: " + String(b.zname).slice(0, 80) : ""}\nGỌI HỌ: ${goi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}${kind === "hoi_lai" ? "" : "\nHỌ CẦN: " + (deal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : deal === "ban" ? "MUA → chỉ gửi căn Bán" : "CHƯA RÕ thuê hay mua → KHÔNG gửi căn, hỏi họ thuê hay mua trước")}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 600)}\n\nLỊCH SỬ (cũ → mới):\n${msgs || "(chưa có)"}\n\n${String(b?.kind) === "hoi_lai" ? "DANH SÁCH căn cần hỏi" : "GIỎ HÀNG còn hàng"} (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
-      const sys = (mem ? OUT + "\n\nBỘ NHỚ:\n" + mem : OUT) + giongTxt(b?.giong);
+      const sys = OUT + await anhDan(auth, SU!, AK!, b?.side === "fb" ? "fb" : "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
       const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.8, RM); } catch (e) {
@@ -460,7 +466,7 @@ Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":f
       const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
       const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 120)).join("|")).join("\n");
-      const FBS = FBC + await anhDan(auth, SU!, AK!);
+      const FBS = FBC + await anhDan(auth, SU!, AK!, "fb");
       const user = `Nhóm: ${String(b?.grp || "").slice(0, 120)}\nGIỎ HÀNG (${units.length} căn, cột: ${head}):\n${list}\n\nCÁC BÀI:\n${posts}`;
       TRACE = [];
       let raw = "";
@@ -486,7 +492,7 @@ Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":f
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 16000); } catch { /* bỏ qua */ }
       const user = `Nhóm: ${String(b?.grp || "").slice(0, 80)}\nNgười đăng (tên Zalo): ${String(b?.sender || "").slice(0, 80)}\nSố ảnh kèm: ${imgs.length}\nTin:\n${text}`;
       TRACE = [];
-      const sys = mem ? PARSE + "\n\nBỘ NHỚ:\n" + mem : PARSE;
+      const sys = PARSE + await anhDan(auth, SU!, AK!, "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "");
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, imgs, 0.1); } catch (e) {
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;

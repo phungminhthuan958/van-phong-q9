@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261225y";
-import { choAnh } from "./cho-anh.js?v=20261225y";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261225y";
+import { sb } from "./supa.js?v=20261225z";
+import { choAnh } from "./cho-anh.js?v=20261225z";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261225z";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -80,20 +80,40 @@ function sideNums(id, S) {
   if (id === "web") return [["Căn còn hàng", S.uOk], ["Căn mới", S.uNew], ["Ghép căn gửi khách", S.fit], ["Khách/chủ mới có SĐT", S.newPhone]];
   return [["Tin chủ động đã gửi", S.zout && S.zout.filter(o => o.status === "sent")], ["Tự trả lời", S.zBotConv], ["Căn mới từ nhóm", S.zNew], ["Lỗi gửi", S.zout && S.zout.filter(o => o.status === "fail")]];
 }
-// chỉ tiêu FB anh duyệt 19/12: mỗi giờ FB ≥10 bài tiếp cận + ≥2 SĐT/Zalo khách/chủ
-function fbGoal(D) {
-  const h = vnH(); let g = h % 2 === 0 ? h : h - 1; if (g > 20) g = 20; if (g < 8) return "";
-  const st = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + `T${String(g).padStart(2, "0")}:00:00+07:00`), en = +st + 3600e3;
-  const P = (D.fbp || []).filter(p => +new Date(p.created_at) >= +st && +new Date(p.created_at) < en), ph = P.filter(p => p.phone && ["khach_tim", "chu_dang"].includes(p.kind)).length;
-  const ok = P.length >= 10 && ph >= 2;
-  return `<div class="hwhy ${ok ? "g" : P.length || h === g ? "y" : "r"}">Chỉ tiêu giờ FB ${g}h: ${P.length}/10 bài tiếp cận · ${ph}/2 SĐT ${ok ? "✓ đạt" : h === g ? "(đang chạy)" : "✗ chưa đạt"}</div>`;
+// CHỈ TIÊU MỖI GIỜ (anh duyệt 25/12 13h30 trên thẻ; FB 10 bài + 2 SĐT anh duyệt 19/12). Đo giờ đang chạy hoặc giờ vừa xong của bên đó.
+const inH = (d, st, en) => d && +new Date(d) >= st && +new Date(d) < en;
+function hourOf(side) { const h = vnH(); let g = side === "fb" ? (h % 2 === 0 ? h : h - 1) : (h % 2 === 1 ? h : h - 1); g = Math.min(g, side === "fb" ? 20 : 21);
+  if (g < (side === "fb" ? 8 : 9)) return null; const st = +new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + `T${String(g).padStart(2, "0")}:00:00+07:00`); return { g, st, en: st + 3600e3, live: g === h }; }
+export function goals(side, D) {
+  const H = hourOf(side); if (!H) return null; const { st, en } = H;
+  if (side === "fb") {
+    const P = (D.fbp || []).filter(p => inH(p.created_at, st, en)), O = (D.fbo || []).filter(x => x.status === "ok" && inH(x.at, st, en));
+    const bai = new Set(O.filter(x => x.note !== "Thêm nhóm cùng bài").map(x => x.unit_id)).size;
+    const cmt = (D.fbp || []).filter(p => p.comment && p.status === "done" && inH(p.updated_at || p.created_at, st, en)).length;
+    const ibDue = (D.fbp || []).filter(p => !p.phone && p.inbox && p.status === "done" && ["khach_tim", "chu_dang"].includes(p.kind) && inH(p.updated_at || p.created_at, st, en));
+    const ib = ibDue.filter(p => /Đã nhắn riêng Messenger/.test(p.note || "")).length;
+    const ph = P.filter(p => p.phone && ["khach_tim", "chu_dang"].includes(p.kind)).length;
+    return { ...H, rows: [["Đăng căn", bai, 2, "bài"], ["Dạo nhóm", P.length, 10, "bài tiếp cận"], ["Bình luận", cmt, 5, "bài"], ["Messenger", ib, ibDue.length, "người cần nhắn"], ["SĐT/Zalo khách, chủ", ph, 2, "", 1]] };
+  }
+  const Z = (D.zout || []).filter(o => o.status === "sent" && inH(o.sent_at, st, en)), k = x => Z.filter(o => o.kind === x).length;
+  const convs = new Set((D.zout || []).filter(o => o.status === "sent" && o.conv && +new Date(o.sent_at) < en).map(o => o.conv));
+  const rep = new Set((D.zlog || []).filter(m => m.dir === "in" && convs.has(m.conv) && inH(m.at, st, en)).map(m => m.conv)).size;
+  const zinQ = (D.zin || []).filter(z => inH(z.created_at, st, en)), zinWait = zinQ.filter(z => !["done", "skip"].includes(z.status)).length;
+  return { ...H, rows: [["Nhập hàng", zinQ.length - zinWait, zinQ.length, "tin nhóm xử lý"], ["Chăm khách", k("cham"), 4, "người"], ["Hỏi lại căn", k("hoi_lai"), 4, "căn"], ["Khai thác chủ", k("khai_thac"), 2, "chủ"],
+    ["Tin chủ động", Z.length, -12, "tối đa 12"], ["Người trả lời lại", rep, 1, "", 1]] };
+}
+function goalBox(side, D) {
+  const G = goals(side, D); if (!G) return "";
+  const ok = r => r[2] < 0 ? r[1] <= -r[2] : r[1] >= r[2];
+  const all = G.rows.every(ok), c = all ? "g" : G.live ? "y" : "r";
+  return `<div class="hwhy ${c}"><b>Chỉ tiêu giờ ${G.g}h ${all ? "✓ đạt" : G.live ? "(đang chạy)" : "✗ chưa đạt"}</b><div class="hgl">${G.rows.map(r => `<span class="${ok(r) ? "ok" : "no"}${r[4] ? " kq" : ""}">${esc(r[0])} ${r[1]}/${r[2] < 0 ? -r[2] : r[2]}${r[3] ? " " + esc(r[3]) : ""}</span>`).join("")}</div></div>`;
 }
 function factsFor(id, S, Lt, GIAO, D) {
   const p = PHONG.find(x => x.id === id), [c, why] = Lt[id];
   const L = [`Bây giờ ${vnH()}h, ${Lt.t === "off" ? "ngoài giờ" : "giờ " + (Lt.t === "fb" ? "Facebook" : "Zalo")}. Lịch cố định: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h.`,
     `Đèn ${DOTN[c]}: ${why}.`, "Số hôm nay: " + sideNums(id, S).map(([l, a]) => `${l} ${len(a) ?? "chưa có số"}`).join(", ") + "."];
   p.vt.forEach(v => L.push(`Vị trí ${v.name}: ` + v.today(S).map(([l, a]) => `${l} ${len(a) ?? "?"}`).join(", ") + (len(v.err(S)) ? `; lỗi ${len(v.err(S))}: ` + v.err(S).slice(0, 4).map(e => String(e.err || e.note || "").slice(0, 80)).join(" | ") : "")));
-  if (id === "fb") L.push(fbGoal(D).replace(/<[^>]+>/g, ""));
+  if (id !== "web") L.push(goalBox(id, D).replace(/<\/span>/g, "; ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
   if (id === "fb" && Lt.fd) L.push(`Tab FB báo lúc ${ago(Lt.fd.t)}: tự chạy ${Lt.fd.on ? "BẬT" : "TẮT"}, bản ${Lt.fd.v || "?"}, trạng thái “${Lt.fd.msg || ""}”. Việc FB cuối: ${ago(Lt.lastF)}.`);
   if (id === "zalo") { L.push(`Việc Zalo cuối: ${ago(Lt.lastZ)}. Đang xếp hàng chờ gửi: ${(D.zout || []).filter(o => ["queued", "sending"].includes(o.status)).length}.`); }
   const g = (GIAO || []).filter(x => x.ref?.side === id && !x.done); if (g.length) L.push("Việc anh đã giao, chưa xong: " + g.map(x => `“${String(x.body).slice(0, 160)}” (${ago(x.at)})`).join("; "));
@@ -121,7 +141,7 @@ export async function loadCenter(box, { go, toast } = {}) {
   const card = id => { const p = PHONG.find(x => x.id === id), [c, why] = Lt[id], g = GIAO.filter(x => x.ref?.side === id && !x.done);
     return `<div class="hp hs"><h4><i class="hdot" style="background:${DOT[c]}" title="${DOTN[c]}"></i>${p.icon} ${p.name}${Lt.t === id ? ' <span class="hnow">đang tới giờ</span>' : ""}</h4>
       <div class="hwhy ${c}">${esc(why)}</div>
-      ${id === "fb" ? fbGoal(D) : ""}
+      ${id !== "web" ? goalBox(id, D) : ""}
       <div class="hnums">${sideNums(id, S).map(([l, a]) => `<div><b>${len(a) ?? '<span class="na">–</span>'}</b><span>${esc(l)}</span></div>`).join("")}</div>
       ${g.length ? `<div class="hg"><b>Việc anh giao:</b>${g.map(x => `<div>• ${esc(String(x.body).slice(0, 140))} <button class="btn sm ghost" type="button" data-gdone="${x.id}">✓ Xong</button></div>`).join("")}</div>` : ""}
       <div class="hbtn"><button class="btn primary sm" type="button" data-side="${id}">💬 Giao việc</button><button class="btn sm" type="button" data-vtt="${id}">${STATE.vtOpen === id ? "Ẩn vị trí" : "4 vị trí ▾"}</button></div>
@@ -136,7 +156,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     .hdot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:0 0 auto}.hnow{font-size:11.5px;font-weight:600;color:#e8692c;margin-left:auto}
     .hwhy{font-size:12.5px;border-radius:8px;padding:5px 8px;margin-bottom:8px}.hwhy.g{background:#f0fdf4;color:#166534}.hwhy.y{background:#fefce8;color:#854d0e}.hwhy.r{background:#fef2f2;color:#991b1b;font-weight:600}
     .hnums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.hnums div{border:1px solid #eef1f5;border-radius:8px;padding:5px 8px;background:#fbfcfe}.hnums b{display:block;font-size:18px;color:#132a4f}.hnums span{font-size:11.5px;color:#5b6575}
-    .hbtn{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.hg{font-size:12.5px;margin-top:8px;border-top:1px dashed #e3e8f0;padding-top:6px}
+    .hgl{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:3px;font-weight:400}.hgl .ok{color:#166534}.hgl .no{color:#991b1b}.hgl .kq{font-weight:700}.hbtn{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.hg{font-size:12.5px;margin-top:8px;border-top:1px dashed #e3e8f0;padding-top:6px}
     .hvt{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;border:1px solid #eef1f5;border-radius:8px;padding:7px 9px;margin-top:6px;background:#fbfcfe}
     .hvt:hover,.hvt.on{border-color:#e8692c;background:#fff7f2}.hvn{display:block;font-weight:600;font-size:13.5px;color:#132a4f}.hvs{display:block;font-size:12px;color:#5b6575;margin-top:2px}
     .e{color:#b42318}.na{color:#98a1b0;font-weight:500}

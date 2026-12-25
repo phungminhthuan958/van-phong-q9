@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261225y";
-import { choAnh } from "./cho-anh.js?v=20261225y";
-import { isStale, unitHead } from "./data.js?v=20261225y";
+import { sb } from "./supa.js?v=20261225z";
+import { choAnh } from "./cho-anh.js?v=20261225z";
+import { isStale, unitHead } from "./data.js?v=20261225z";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -33,7 +33,7 @@ export async function fetchAll(from, to) {
     rows(sb.from("zalo_chat_log").select("conv,dir,at,ext").gte("at", F).lt("at", T).in("dir", ["in", "out"]).limit(5000)),
     rows(sb.from("zalo_chat").select("conv,name,why,updated_at").eq("escalate", true).order("updated_at", { ascending: false }).limit(200)),
     rows(sb.from("zalo_inbox").select("id,grp,sender,status,action,note,created_at").not("grp", "in", "(diag,diag-fb)").gte("created_at", F).lt("created_at", T).limit(3000)),
-    rows(sb.from("fb_posts").select("id,url,grp,author,kind,phone,comment,inbox,status,note,created_at").gte("created_at", F).lt("created_at", T).limit(3000)),
+    rows(sb.from("fb_posts").select("id,url,grp,author,kind,phone,comment,inbox,status,note,created_at,updated_at").gte("created_at", F).lt("created_at", T).limit(3000)),
     rows(sb.from("fb_out").select("id,unit_id,grp_name,status,note,at").gte("at", F).lt("at", T).limit(2000)),
     rows(sb.from("units").select("id,code,ref,zone,tower,type,area,price,deal,status,tier,photos,created_at,updated_at,checked_at,posted_at,pending,details,furnish").limit(3000)),
     (async () => { try { const { data, error } = await sb.rpc("deals_list"); return error ? NA : data || []; } catch { return NA; } })(),
