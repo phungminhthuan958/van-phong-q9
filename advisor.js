@@ -79,7 +79,7 @@ export function mountAdvisorFloat() {
 .advbox .hd button{background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:2px 6px}
 .advbox .bd{flex:1;min-height:0;overflow:auto}.advbox .adv{border:0;border-radius:0;padding:12px;height:100%;box-sizing:border-box;grid-template-rows:1fr auto}.advbox .adv>div:first-child{display:none}
 .advbox .adv .log{max-height:none;min-height:0;align-content:start}.advbox .adv .qs button{font-size:12.5px;padding:4px 8px}
-@media (max-width:760px){.advfab{bottom:calc(72px + env(safe-area-inset-bottom));padding:9px 14px 9px 11px;font-size:14px}.totop{bottom:calc(124px + env(safe-area-inset-bottom))!important}.advbox{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}`;
+@media (max-width:760px){.advfab:not(.inbar){display:none!important}.advfab{bottom:calc(72px + env(safe-area-inset-bottom));padding:9px 14px 9px 11px;font-size:14px}.totop{bottom:calc(124px + env(safe-area-inset-bottom))!important}.advbox{right:0;bottom:0;width:100vw;height:100dvh;border-radius:0}}`;
   document.head.appendChild(st);
   const fab = document.createElement("button"); fab.type = "button"; fab.className = "advfab"; fab.setAttribute("aria-expanded", "false");
   fab.innerHTML = `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Cần tư vấn?`;

@@ -197,6 +197,7 @@ aside.qc .qh{color:#fff;font:700 14px var(--f);margin:0 0 2px}
 aside.qc a{padding:6px 10px 6px 6px;font-size:13px}
 aside.qc a.qz{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.2);font-weight:500}
 @media (max-width:900px){.hero .in{grid-template-columns:1fr;gap:14px}aside.qc{grid-template-columns:repeat(4,auto);justify-content:start;padding:0;border:0;background:none}aside.qc .qh{display:none}aside.qc a span{display:none}aside.qc a{padding:6px}}
+@media (max-width:760px){.totop{display:none!important}.bar .btn{flex:1;padding:11px 6px;font-size:14px}body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
 </style>
 </head>
 <body>
@@ -302,13 +303,13 @@ aside.qc a.qz{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,
   <p class="note">Minh Thuận Group là đơn vị môi giới độc lập, không phải trang chính thức của chủ đầu tư Vinhomes hay Vingroup. Giá và tình trạng căn có thể thay đổi, vui lòng liên hệ để kiểm tra căn còn trống.</p>
 </main>
 <footer><div class="in">© Minh Thuận Group · Môi giới căn hộ Vinhomes Grand Park · Chủ sở hữu website: Phùng Minh Thuận · MST: 075096022867 · Địa chỉ: 339A, Tổ 4, KP1, Tân Hạnh, TP. Biên Hòa, Đồng Nai · Email: <a href="mailto:phungminhthuan958@gmail.com">phungminhthuan958@gmail.com</a> · Gọi/Zalo <a href="tel:0933114527">0933 114 527</a> · <a href="chinh-sach.html">Chính sách</a> · Web không phải trang chính thức của chủ đầu tư Vinhomes<br><a href="https://online.gov.vn/nen-tang/900d279a-5ef7-4bf1-b642-472c6d3ae47c" target="_blank" rel="noopener" style="display:inline-block"><span style="display:inline-block;margin-top:8px;padding:6px 10px;border:1px solid #1f5fbf;border-radius:4px;background:#fff;color:#1f5fbf;font-weight:600;font-size:12.5px">✓ Đã thông báo Bộ Công Thương</span></a></div></footer>
-<div class="bar"><a class="btn ghost" href="tel:0933114527"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>Gọi ngay</a><a class="btn zalo" href="https://zalo.me/0933114527" rel="nofollow">Nhắn Zalo</a></div>
+<div class="bar"><a class="btn ghost" href="tel:0933114527"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>Gọi ngay</a><button class="btn ghost" type="button" id="barAdv" onclick="document.querySelector('.advfab')?.click()"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>Tư vấn</button><a class="btn zalo" href="https://zalo.me/0933114527" rel="nofollow">Nhắn Zalo</a></div>
 
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261225h";
-import { mountAdvisorFloat } from "./advisor.js?v=20261225h";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261225i";
+import { mountAdvisorFloat } from "./advisor.js?v=20261225i";
 const ADV = mountAdvisorFloat();
 document.querySelectorAll('a[href="#tu-van"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); ADV.open(true); }));
 const $ = s => document.querySelector(s);
@@ -411,6 +412,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261225h"></script>
+<script type="module" src="lang.js?v=20261225i"></script>
 </body>
 </html>
