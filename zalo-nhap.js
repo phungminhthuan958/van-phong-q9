@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261226y";
-import { sb } from "./supa.js?v=20261226y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226y";
+import { chotChan } from "./chot-chan.js?v=20261226z";
+import { sb } from "./supa.js?v=20261226z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -750,8 +750,8 @@ async function onFb(c) {
   if (skip.length) await sb.from("fb_posts").upsert(skip.map(p => ({ url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: "khac", status: "skip", note: "Không nói về căn hộ" })), { onConflict: "url", ignoreDuplicates: true });
   const out = [];
   const U = await unitsForAI();
-  for (let i = 0; i < rel.length; i += 12) {
-    const part = rel.slice(i, i + 12);
+  for (let i = 0; i < rel.length; i += 6) {   // 25/12 giờ FB 18h: gói 12 bài AI bỏ sót 11 bài ("Trợ lý không trả lời bài này") → gói 6
+    const part = rel.slice(i, i + 6);
     const units = U.map(u => ({ id: u.id, hang: u.hang, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
     const MOI_NEXT = []; { const m = await moiWeb(); if (m) MOI_NEXT.push(m); }   // mỗi lượt đọc tối đa 1 câu mời
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text, author: p.author })), units } });
