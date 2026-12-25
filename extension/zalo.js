@@ -366,7 +366,9 @@
       const inp = document.querySelector("#contact-search-input"); if (!inp) return;
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
       inp.focus(); set.call(inp, r.q); inp.dispatchEvent(new Event("input", { bubbles: true }));
-      await sleep(3500);
+      // 2.0.12 (25/12 anh: 28 căn "chưa rõ người nắm" → web phải tự biết xử lý): chờ kết quả tới 8 giây, có tab "Tin nhắn" thì bấm để ra tin trong nhóm (tên người đăng + SĐT)
+      for (let i = 0; i < 8; i++) { await sleep(1000); const tab = [...document.querySelectorAll("[role='tab'], .tab-item, [class*='tab'] span, [class*='tab'] div")].find(e => vis(e) && /^(Tin nhắn|Messages)$/i.test((e.innerText || "").trim()));
+        if (tab && !tab.__q9) { tab.__q9 = 1; tab.click(); await sleep(2500); } if ([...document.querySelectorAll("[class*='msg-item'], [class*='message-item'], .search-item")].some(vis) && i >= 2) break; }
       const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item, [class*='search'] [class*='item'], [class*='msg-item'], [class*='message-item']")]
         .filter(e => vis(e) && !e.closest("#q9z") && (e.innerText || "").trim());
       const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));
