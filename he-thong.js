@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261226j";
-import { choAnh } from "./cho-anh.js?v=20261226j";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261226j";
+import { sb } from "./supa.js?v=20261226k";
+import { choAnh } from "./cho-anh.js?v=20261226k";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261226k";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -112,7 +112,7 @@ function factsFor(id, S, Lt, GIAO, D) {
   const p = PHONG.find(x => x.id === id), [c, why] = Lt[id];
   const L = [`Bây giờ ${vnH()}h, ${Lt.t === "off" ? "ngoài giờ" : "giờ " + (Lt.t === "fb" ? "Facebook" : "Zalo")}. Lịch cố định: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h.`,
     `Đèn ${DOTN[c]}: ${why}.`, "Số hôm nay: " + sideNums(id, S).map(([l, a]) => `${l} ${len(a) ?? "chưa có số"}`).join(", ") + "."];
-  p.vt.forEach(v => L.push(`Vị trí ${v.name}: ` + v.today(S).map(([l, a]) => `${l} ${len(a) ?? "?"}`).join(", ") + (len(v.err(S)) ? `; lỗi ${len(v.err(S))}: ` + v.err(S).slice(0, 4).map(e => String(e.err || e.note || "").slice(0, 80)).join(" | ") : "")));
+  p.vt.forEach(v => L.push(`Vị trí ${v.name}: ` + v.today(S).map(([l, a]) => `${l} ${len(a) ?? "?"}`).join(", ") + (len(v.err(S)) ? `; LỖI ${len(v.err(S))} (từng lỗi, giờ – ở đâu – lý do): ` + v.err(S).slice(0, 15).map(e => { const t = e.at || e.sent_at || e.updated_at || e.created_at; return `${t ? new Date(t).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }) : "?"} – ${String(e.grp_name || e.name || e.grp || e.phone || e.url || "").slice(0, 50)} – ${String(e.err || e.note || "").slice(0, 120)}`; }).join(" | ") : "")));
   if (id !== "web") L.push(goalBox(id, D).replace(/<\/span>/g, "; ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
   if (id === "fb" && Lt.fd) L.push(`Tab FB báo lúc ${ago(Lt.fd.t)}: tự chạy ${Lt.fd.on ? "BẬT" : "TẮT"}, bản ${Lt.fd.v || "?"}, trạng thái “${Lt.fd.msg || ""}”. Việc FB cuối: ${ago(Lt.lastF)}.`);
   if (id === "zalo") { L.push(`Việc Zalo cuối: ${ago(Lt.lastZ)}. Đang xếp hàng chờ gửi: ${(D.zout || []).filter(o => ["queued", "sending"].includes(o.status)).length}.`); }
