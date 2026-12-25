@@ -343,7 +343,7 @@
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "ib") { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
-        if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
+        if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); if (!r.ok) { A.hpTry = A.hpTry || {}; const dk = sp.deal || "thue"; A.hpTry[dk] = (A.hpTry[dk] || 0) + 1; if (A.hpTry[dk] < 3) A.hp[dk] = 0; }   /* 2.0.9: đăng lỗi thì thử căn khác (tối đa 3 lần/giờ) cho đủ 1 thuê + 1 bán */ A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
       // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
@@ -356,7 +356,7 @@
       if (!A.groups.length || Date.now() - A.gAt > 3 * 864e5) return go({ k: "groups" }, "https://www.facebook.com/groups/joins/?nav_source=tab");
       // đầu mỗi giờ FB: 1 căn thuê + 1 căn bán chưa đăng, danh sách nhóm dạo trước (nhóm anh chỉ định + nhóm tương tác mạnh)
       const hk = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 13);
-      if (A.hk !== hk) { A.hk = hk; A.hp = {};
+      if (A.hk !== hk) { A.hk = hk; A.hp = {}; A.hpTry = {};
         // 1.9.0 vị trí đo kết quả: mỗi giờ FB web chọn 1 cách dạo (cách giờ trước kém thì đổi)
         const st = await ask("fbstrat", { hk }); A.strat = st?.strat || "deu";
         const t = await ask("fbtop", { groups: A.groups, n: A.strat === "san" ? 12 : 5 }); A.pri = (t?.ids || []).slice();
