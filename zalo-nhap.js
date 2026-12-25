@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226g";
+import { sb } from "./supa.js?v=20261226h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -509,12 +509,17 @@ async function buildOut() {
   // 24/12 anh chốt trọng số A-B-C-D: căn hạng A hỏi lại trước
   const { data: SCR } = await sb.from("unit_scores").select("unit_id,grade"); const GR = Object.fromEntries((SCR || []).map(x => [x.unit_id, x.grade]));
   (F || []).sort((a, b) => (GR[a.id] || "E").localeCompare(GR[b.id] || "E"));
+  // 25/12 17h07 anh: "mấy này là sales mà, có phân biệt được chủ không?" → người đăng trong 3 nhóm An Tín Gia mặc định là SALES;
+  // chỉ coi là CHỦ khi tên Zalo/danh bạ dạng "CN …"/"Chủ …" hoặc sổ Khách & chủ ghi số này là chủ nhà
+  const { data: CHU } = await sb.from("leads").select("phone").eq("who", "chu").limit(3000);
+  const chuSet = new Set((CHU || []).map(x => nPhone(x.phone)).filter(Boolean));
+  const roleOf = (ph, nm) => (chuSet.has(ph) || /^\s*(cn|chủ|chu)\b/i.test(String(nm || ""))) ? "chu" : "sales";
   const G = new Map();
   for (const f of F || []) {
     if (new Date(f.due_at) > now) continue;
     if (f.last_result && ["da_hoi", "khong_tra_loi"].includes(f.last_result) && new Date(f.last_result_at) > new Date(f.last_at) && now - new Date(f.last_result_at) < 2 * 864e5) continue;
     const ph = nPhone(f.ask_phone); if (!ph || NO_MSG.test(f.ask_name || "")) continue;
-    if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [] } });
+    if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [], role: roleOf(ph, f.ask_name) } });
     const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
   }
   const HL = [...G.values()].slice(0, 30);
@@ -592,11 +597,21 @@ async function onOutCheck(c) {
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
   } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}). Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
+  if (it.kind === "hoi_lai") known = (it.ref?.role === "chu"
+    ? "là CHỦ NHÀ của các căn trong danh sách (được nói 'căn của anh/chị')."
+    : "là SALES/môi giới đăng các căn này trong nhóm Zalo An Tín Gia, KHÔNG phải chủ nhà. Nhắn kiểu sales với sales: 'căn … chị đăng', 'căn … bên chị', KHÔNG nói 'căn của chị', không hỏi như hỏi chủ. Sales nói căn đó không liên kết/không chia thì thôi, không nài.")
+    + " BẮT BUỘC ghi ĐỦ mã căn y như cột 'ma' (vd S3.05.12.08, không rút gọn thành S3.05 hay 'căn BS')."
   let ai;
   try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message); ai = data; }
   catch (e) { return { go: 1 }; }   // lỗi soạn lại → dùng tin đã soạn (đã qua luật cứng ở máy chủ)
-  const text = String(ai.send || "").trim().slice(0, 1800);
+  let text = String(ai.send || "").trim().slice(0, 1800);
+  // 25/12: hỏi lại mà tin không có đủ mã căn (AI viết "S3.05", "căn BS") → chèn mã căn đầy đủ
+  if (it.kind === "hoi_lai" && text) { const miss = (it.ref?.u || []).filter(u => u.ma && !/^Toà/.test(u.ma) && !text.replace(/\s/g, "").includes(String(u.ma).replace(/\s/g, "")));
+    for (const u of miss) { let hit = false;   // mã rút gọn (S3.05) → thay bằng mã đủ
+      text = text.replace(/\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,3}){1,3}\b/g, t => (!hit && String(u.ma).startsWith(t) && t !== u.ma) ? (hit = true, u.ma) : t); u._ok = hit; }
+    const still = miss.filter(u => !u._ok);
+    if (still.length && still.length === (it.ref?.u || []).length) text = text.replace(/^([^,\n]{0,25},\s*)?/, (m) => m + `căn ${still.map(u => u.ma).join(", ")}: `); }
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: "Đọc Zalo thật: " + String(ai.ly_do || "không cần nhắn").slice(0, 280) }).eq("id", id); await stopLead(it, ai); return { skip: 1, why: ai.ly_do }; }
   const items = it.kind === "cham" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", id);
