@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226o";
+import { sb } from "./supa.js?v=20261226p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -912,6 +912,12 @@ async function onFbIb(c) {
   await sb.from("fb_posts").update({ note: note.slice(0, 300), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
   onChange(); return { ok: true };
 }
+// 25/12: bài sales đăng căn (không ghi chính chủ) / bài đã bỏ → tiện ích bỏ khỏi hàng chờ bình luận + nhắn
+async function onFbOk(c) {
+  const urls = (Array.isArray(c.urls) ? c.urls : []).filter(u => /^https:/.test(String(u))).slice(0, 60); if (!urls.length) return { bad: [] };
+  const { data } = await sb.from("fb_posts").select("url,kind,status,comment,inbox").in("url", urls);
+  return { bad: (data || []).filter(r => r.kind === "sales_dang" || r.kind === "khac" || r.status === "skip" || (c.ib ? !r.inbox : (r.status === "done" || !r.comment))).map(r => r.url) };
+}
 async function onFbCmt(c) {
   const { error } = await sb.from("fb_posts").update({ status: c.ok ? "done" : "err", note: c.ok ? "🤖 Tiện ích tự bình luận" : "Tự bình luận lỗi: " + String(c.note || "").slice(0, 200), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
   onChange(); return error ? { why: error.message } : { ok: true };
@@ -990,7 +996,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

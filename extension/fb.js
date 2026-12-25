@@ -374,6 +374,9 @@
       if (canAct && A.kind !== "ib" && Date.now() - (A.fitAt || 0) > 5 * 60e3) { A.fitAt = Date.now(); const f = await ask("fbfit", {});
         if (f?.aid && f.text) return go({ k: "ib", url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
       if (canAct && A.iq.length && A.kind !== "ib") { const j = A.iq.shift(); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); }
+      // 2.0.13 (25/12 anh: "sales đăng căn mà vào xin căn sales làm gì"): trước khi bình luận/nhắn bài trong hàng chờ, hỏi web bài đó còn được làm không
+      if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
+      if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
       if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       for (const deal of ["thue", "ban"]) {
         if (!canAct || A.hp[deal]) continue;
