@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261225u";
-import { choAnh } from "./cho-anh.js?v=20261225u";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261225u";
+import { sb } from "./supa.js?v=20261225v";
+import { choAnh } from "./cho-anh.js?v=20261225v";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261225v";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -11,7 +11,7 @@ const vnDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_
 const dayStart = () => new Date(vnDay() + "T00:00:00+07:00").toISOString();
 const vnHour = (d = Date.now()) => +new Date(d).toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh", hour: "numeric", hour12: false }) % 24;
 const D0 = Math.floor(Date.UTC(2026, 11, 24) / 864e5);
-export const phaseOf = (h, t = Date.now()) => h < 8 || h >= 22 ? "nghỉ" : ((h - 8) + Math.floor((t + 7 * 3600e3) / 864e5) - D0) % 2 === 0 ? "Zalo" : "Facebook";
+export const phaseOf = (h, t = Date.now()) => h < 8 || h >= 22 ? "nghỉ" : (t < Date.UTC(2026, 11, 24, 17) ? ((h - 8) + Math.floor((t + 7 * 3600e3) / 864e5) - D0) % 2 === 0 : h % 2 === 1) ? "Zalo" : "Facebook";   // từ 25/12: FB giờ chẵn, Zalo giờ lẻ
 const LST = { moi: "Mới", da_nhan: "Đã nhắn", dang_cham: "Đang chăm", co_nhu_cau: "Có nhu cầu", hen_xem: "Hẹn xem nhà", da_chot: "Đã chốt", khong_nhu_cau: "Không có nhu cầu" };
 const RETRY = /anh đang dùng zalo|hoãn|mất kết nối|timeout|quá thời gian/i;
 

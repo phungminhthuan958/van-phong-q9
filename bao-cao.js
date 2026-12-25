@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261225u";
-import { choAnh } from "./cho-anh.js?v=20261225u";
-import { isStale, unitHead } from "./data.js?v=20261225u";
+import { sb } from "./supa.js?v=20261225v";
+import { choAnh } from "./cho-anh.js?v=20261225v";
+import { isStale, unitHead } from "./data.js?v=20261225v";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -108,8 +108,8 @@ export function compute(D, from, to) {
 }
 const normErr = e => String(e || "không rõ").replace(/\s*\|.*$/, "").replace(/"[^"]*"/g, "\"…\"").replace(/\d{6,}/g, "…").slice(0, 90);
 
-// Lịch tiện ích: 8h–22h Zalo và FB thay phiên mỗi tiếng, đảo mỗi ngày (25/12 8h = FB)
-const sideAt = (day, h) => { const n = Math.round((t0(day) - t0("2026-12-25")) / 864e5); return ((h - 8) + n) % 2 === 0 ? "FB" : "Zalo"; };
+// Lịch tiện ích: trước 25/12 thay phiên đảo mỗi ngày; từ 25/12 cố định FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h
+const sideAt = (day, h) => { const n = Math.round((t0(day) - t0("2026-12-25")) / 864e5); return n < 0 ? (((h - 8) + n) % 2 === 0 ? "FB" : "Zalo") : h % 2 === 0 ? "FB" : "Zalo"; };   // từ 25/12 cố định: FB giờ chẵn, Zalo giờ lẻ
 
 function hourly(D, day) {
   const from = t0(day), H = [];

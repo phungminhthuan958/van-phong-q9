@@ -56,7 +56,8 @@ const D0 = Math.floor((Date.UTC(2026, 11, 24) + 0) / 864e5);
 function clockTurn(t = Date.now()) {
   const v = new Date(t + 7 * 3600e3), h = v.getUTCHours(), d = Math.floor(v.getTime() / 864e5);
   if (h < 8 || h >= 22) return "off";
-  return ((h - 8) + (d - D0)) % 2 === 0 ? "zalo" : "fb";
+  // 2.0.1 (25/12 12h49 ANH DUYỆT): giờ CỐ ĐỊNH, không đảo mỗi ngày: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h
+  void d; return h % 2 === 0 ? "fb" : "zalo";
 }
 const getTurn = async () => ({ turn: clockTurn(), at: 0 });
 const setTurn = async () => {};
