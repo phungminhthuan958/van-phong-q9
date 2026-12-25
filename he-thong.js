@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261227j";
-import { choAnh } from "./cho-anh.js?v=20261227j";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261227j";
+import { sb } from "./supa.js?v=20261227k";
+import { choAnh } from "./cho-anh.js?v=20261227k";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261227k";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -133,6 +133,12 @@ export async function loadCenter(box, { go, toast } = {}) {
   STATE = { ...STATE, S, W, MEM, D, Lt, GIAO };
   // 25/12 22h08 anh hỏi "báo cáo tổng ở web cho a đâu": báo cáo ngày luôn nằm ĐẦU Trung tâm, mở sẵn (trước đây bị vẽ lại là mất)
   const BC = ((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(1)).data || [])[0];
+  const ST = ((await sb.from("assist_log").select("id,body,at,done").eq("kind", "sotay").order("id", { ascending: false }).limit(1)).data || [])[0];
+  let stHtml = ""; try { if (ST && !ST.done) { const o = JSON.parse(ST.body);
+    stHtml = `<details class="sotay" open style="border:2px solid #e8692c;border-radius:6px;padding:10px 12px;background:#fff;margin:0 0 12px"><summary style="cursor:pointer;font-weight:700;font-size:15px">📒 Sổ tay chăm khách & chủ nhà (bản nháp, rút từ ${o.n || "?"} hội thoại anh tự nhắn) · anh xem rồi bấm Duyệt</summary>
+      <div style="margin-top:8px;line-height:1.5"><b>Giọng anh:</b> ${esc(o.giong || "")}</div>
+      ${(o.muc || []).map((m, i) => `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #eef0f3"><label style="display:flex;gap:6px;align-items:flex-start"><input type="checkbox" data-stm="${i}" checked style="margin-top:4px"><span><b>${esc({ khach: "Khách", chu: "Chủ nhà", sales: "Sales" }[m.doi_tuong] || m.doi_tuong)} · ${esc(m.tinh_huong)}</b><br>${esc(m.cach_lam)}${(m.mau || []).length ? `<br><i style="color:#475467">Mẫu: ${(m.mau || []).map(esc).join(" · ")}</i>` : ""}</span></label></div>`).join("")}
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn sm primary" data-st-ok="${ST.id}">✓ Duyệt: Zalo + FB làm theo các mục đã tick</button><button type="button" class="btn sm" data-st-no="${ST.id}">Bỏ bản này</button></div></details>`; } } catch {}
   const bcHtml = BC ? `<details class="bcngay" ${Date.now() - new Date(BC.at) < 14 * 3600e3 ? "open" : ""} style="border:2px solid var(--navy,#16325c);border-radius:6px;padding:10px 12px;background:#fff;margin:0 0 12px"><summary style="cursor:pointer;font-weight:700;font-size:15px">📊 Báo cáo tổng ngày (làm lúc ${new Date(BC.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})</summary><div style="white-space:pre-wrap;margin-top:8px;line-height:1.5">${esc(String(BC.body).split("\n").slice(1).join("\n"))}</div></details>` : `<div class="muted" style="font-size:13px">📊 Báo cáo tổng ngày: tự làm sau 22h mỗi tối, hiện ở đây.</div>`;
   const memFor = id => MEM.filter(m => m.body.startsWith(tagOf(id)));
   const errN = v => { const e = v.err(S); return Array.isArray(e) ? e.length : 0; };
@@ -171,7 +177,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     .hin{display:flex;gap:6px}.hin textarea{flex:1;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #d5dce6;border-radius:8px;resize:vertical}
     @media(max-width:760px){.hrow{grid-template-columns:1fr}.htop{grid-template-columns:repeat(3,minmax(0,1fr))}.htop b{font-size:22px}}
   </style>
-  ${bcHtml}
+  ${bcHtml}${stHtml}
   <div class="hc">
     <div class="htop">${top.map(([l, a, g]) => `<button type="button" data-go="${g}"><b>${len(a) ?? '<span class="na" style="font-size:14px">chưa có số</span>'}</b><span>${esc(l)}</span></button>`).join("")}</div>
     <div class="hrow">${order.map(card).join("")}</div>
@@ -189,6 +195,15 @@ export async function loadCenter(box, { go, toast } = {}) {
   </div>`;
   const re = () => loadCenter(box, { go, toast });
   box.onclick = async e => {
+    const stOk = e.target.closest("[data-st-ok]")?.dataset.stOk, stNo = e.target.closest("[data-st-no]")?.dataset.stNo;
+    if (stOk || stNo) { e.preventDefault();
+      if (stOk) { const o = JSON.parse(ST.body), pick = [...box.querySelectorAll("[data-stm]")].filter(x => x.checked).map(x => o.muc[+x.dataset.stm]).filter(Boolean);
+        const old = (await sb.from("ai_memory").select("id").like("body", "[Trợ lý của anh] Sổ tay%")).data || [];
+        if (old.length) await sb.from("ai_memory").update({ active: false }).in("id", old.map(x => x.id));
+        if (o.giong) await sb.rpc("ai_mem_add", { p_body: "[Trợ lý của anh] Sổ tay – giọng anh khi nhắn khách/chủ/sales: " + o.giong, p_kind: "luat", p_scope: "admin" });
+        for (const m of pick) await sb.rpc("ai_mem_add", { p_body: `[Trợ lý của anh] Sổ tay – ${({ khach: "khách", chu: "chủ nhà", sales: "sales" }[m.doi_tuong] || m.doi_tuong)} – ${m.tinh_huong}: ${m.cach_lam}${(m.mau || []).length ? " Mẫu: " + m.mau.join(" / ") : ""}`.slice(0, 1500), p_kind: "luat", p_scope: "admin" });
+        toast?.(`Đã duyệt ${pick.length} mục: Zalo và FB làm theo từ tin kế tiếp`); }
+      await sb.from("assist_log").update({ done: true, ref: { duyet: !!stOk } }).eq("id", +(stOk || stNo)); return re(); }
     const vt = e.target.closest("[data-vt]")?.dataset.vt; if (vt) { STATE.open = STATE.open === vt ? "" : vt; await re(); box.querySelector("#hDet")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
     const vtt = e.target.closest("[data-vtt]")?.dataset.vtt; if (vtt) { STATE.vtOpen = STATE.vtOpen === vtt ? "" : vtt; if (!STATE.vtOpen) STATE.open = ""; return re(); }
     const sdd = e.target.closest("[data-side]")?.dataset.side; if (sdd) { STATE.side = sdd; await re(); const c = box.querySelector("#hChat"); c?.scrollIntoView({ block: "nearest", behavior: "smooth" }); c?.querySelector("#hMsg")?.focus(); return; }
@@ -263,6 +278,23 @@ function byHour(D) {
   const t0 = +new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + "T00:00:00+07:00");
   (D.units || []).filter(u => u.created_at && +new Date(u.created_at) >= t0).forEach(u => add(H(u.created_at), "Căn mới nhập"));
   return Object.keys(M).map(Number).sort((a, b) => a - b).map(h => `${h}h: ` + Object.entries(M[h]).map(([k, v]) => `${k} ${v}`).join(", ")).join(" | ") || "chưa có";
+}
+/* 25/12 22h14 anh: "đào tạo Zalo, FB cách chăm khách & chủ nhà… phiên bản thứ 2 của anh" → đọc hội thoại Zalo anh TỰ nhắn, máy chủ rút sổ tay theo tình huống, anh duyệt ở Trung tâm */
+export async function buildSoTay() {
+  const out = (await sb.from("zalo_chat_log").select("conv").eq("dir", "out").not("ext", "like", "bot:%").limit(5000)).data || [];
+  const C = [...new Set(out.map(x => x.conv))];
+  const meta = Object.fromEntries(((await sb.from("zalo_chat").select("conv,who,need").in("conv", C)).data || []).map(r => [r.conv, r]));
+  const L = []; for (let i = 0; i < C.length; i += 20) { const { data } = await sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("conv", C.slice(i, i + 20)).in("dir", ["in", "out"]).order("at").limit(3000); L.push(...(data || [])); }
+  const mask = t => String(t || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").slice(0, 220);
+  const blocks = C.map(c => { const m = meta[c] || {}; const rows = L.filter(x => x.conv === c).slice(-40).map(x => (x.dir === "in" ? "H: " : /^bot:/.test(x.ext || "") ? "BOT: " : "A: ") + mask(x.body));
+    return `### ${m.who || "?"} | ${mask(m.need).slice(0, 80)}\n` + rows.join("\n"); });
+  const parts = []; let cur = ""; for (const b of blocks) { if (cur.length + b.length > 42000 && cur) { parts.push(cur); cur = ""; } cur += b + "\n\n"; } if (cur) parts.push(cur);
+  const R = []; for (const t of parts.slice(0, 3)) { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "sotay", text: t } }); if (!error && data && !data.error) R.push(data); }
+  if (!R.length) return { error: "Máy chủ chưa soạn được sổ tay" };
+  const muc = []; for (const r of R) for (const m of r.muc || []) if (!muc.some(x => x.doi_tuong === m.doi_tuong && x.tinh_huong === m.tinh_huong)) muc.push(m);
+  const body = JSON.stringify({ n: C.length, giong: R.map(r => r.giong).filter(Boolean)[0] || "", muc: muc.slice(0, 24) });
+  await sb.from("assist_log").insert({ kind: "sotay", body, done: false });
+  return { n: C.length, muc: muc.length };
 }
 export async function askTong(q, hist = [], page = "") {
   const P = period("hom_nay");

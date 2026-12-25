@@ -364,6 +364,19 @@ Deno.serve(async (req) => {
       const raw = await gemini(gk, 'Bạn là trợ lý của anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9; hệ thống có phòng Facebook, Web, Zalo). Anh vừa dạy 1 điều cho phạm vi được ghi. Viết lại NGẮN (1–2 câu, xưng "em", gọi "anh") em hiểu từ giờ sẽ làm gì khác đi, cụ thể, đúng phạm vi. Nếu lời dạy mơ hồ hoặc đụng giá/cọc/phí thì ghi 1 câu hỏi lại vào "hoi", không thì để rỗng. Trả về JSON {"hieu":"...","hoi":"..."}', `Phạm vi: ${String(b?.scope || "").slice(0, 80)}\nLời anh dạy: ${String(b?.text || "").slice(0, 1200)}`, null, 0.3);
       try { const o = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); return J({ hieu: String(o.hieu || ""), hoi: String(o.hoi || "") }); } catch { return J({ hieu: "" }); }
     }
+    if (b?.mode === "sotay") {   // 25/12 22h14 anh: "đào tạo Zalo, FB cách chăm khách và chủ nhà… làm 1 phiên bản thứ 2 của anh" → rút sổ tay từ tin anh tự nhắn
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const text = String(b?.text || "").slice(0, 60000); if (!text) return J({ error: "EMPTY" });
+      const sys = `Em là người đào tạo trợ lý nhắn tin cho anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9). Dưới đây là HỘI THOẠI ZALO THẬT: "A:" là anh Thuận TỰ nhắn, "H:" là người kia, "BOT:" là trợ lý (đừng học theo BOT). Dòng ### ghi người kia là khach/chu/sales nếu biết.
+Việc: rút ra CÁCH ANH THUẬN CHĂM KHÁCH và CHĂM CHỦ NHÀ (và làm việc với sales) theo TỪNG TÌNH HUỐNG có thật trong dữ liệu, để trợ lý Zalo + Facebook làm y như anh. Chỉ ghi điều thấy trong tin của anh, KHÔNG bịa luật. Mỗi tình huống: khi nào (dấu hiệu), anh làm gì (bước, thời điểm, hỏi gì), 1–3 câu mẫu đúng giọng anh (lấy gần nguyên văn từ "A:", che SĐT ***, KHÔNG ghi tên người, KHÔNG mã căn cụ thể → thay bằng [mã căn]). Thêm phần "giong": cách anh xưng hô, viết tắt, độ dài tin, những gì anh KHÔNG làm.
+Trả JSON {"giong":"...","muc":[{"doi_tuong":"khach|chu|sales","tinh_huong":"...","cach_lam":"...","mau":["..."]}]} tối đa 14 mục, tiếng Việt, gọn.`;
+      TRACE = [];
+      let raw = "";
+      try { raw = gk ? await gemini(gk, sys, text, null, 0.2, "gemini-4-hydrogen") : await claude(ck!, sys, text); } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 200), trace: TRACE.slice(-6) }); }
+      let out: Record<string, unknown> = {};
+      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 300), trace: TRACE.slice(-6) }); }
+      return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
+    }
     if (b?.mode === "giao") {   // 25/12 anh duyệt: Trung tâm › "Giao việc" = anh làm việc trực tiếp với từng bên FB / Web / Zalo
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       if (!gk) return J({ reply: "" });
