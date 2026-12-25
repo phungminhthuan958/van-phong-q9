@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261227i";
-import { choAnh } from "./cho-anh.js?v=20261227i";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261227i";
+import { sb } from "./supa.js?v=20261227j";
+import { choAnh } from "./cho-anh.js?v=20261227j";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261227j";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -131,6 +131,9 @@ export async function loadCenter(box, { go, toast } = {}) {
   const S = compute(D, P.from, P.to); S.fit = FIT;
   const Lt = lights(D, S);
   STATE = { ...STATE, S, W, MEM, D, Lt, GIAO };
+  // 25/12 22h08 anh hỏi "báo cáo tổng ở web cho a đâu": báo cáo ngày luôn nằm ĐẦU Trung tâm, mở sẵn (trước đây bị vẽ lại là mất)
+  const BC = ((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(1)).data || [])[0];
+  const bcHtml = BC ? `<details class="bcngay" ${Date.now() - new Date(BC.at) < 14 * 3600e3 ? "open" : ""} style="border:2px solid var(--navy,#16325c);border-radius:6px;padding:10px 12px;background:#fff;margin:0 0 12px"><summary style="cursor:pointer;font-weight:700;font-size:15px">📊 Báo cáo tổng ngày (làm lúc ${new Date(BC.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" })})</summary><div style="white-space:pre-wrap;margin-top:8px;line-height:1.5">${esc(String(BC.body).split("\n").slice(1).join("\n"))}</div></details>` : `<div class="muted" style="font-size:13px">📊 Báo cáo tổng ngày: tự làm sau 22h mỗi tối, hiện ở đây.</div>`;
   const memFor = id => MEM.filter(m => m.body.startsWith(tagOf(id)));
   const errN = v => { const e = v.err(S); return Array.isArray(e) ? e.length : 0; };
   const vtCard = v => `<button type="button" class="hvt${STATE.open === v.id ? " on" : ""}" data-vt="${v.id}"><span class="hvn">${esc(v.name)}</span><span class="hvs">${v.today(S).slice(0, 2).map(([l, a]) => `${esc(l)} ${len(a) ?? "–"}`).join(" · ")}${errN(v) ? ` · <b class="e">${errN(v)} lỗi</b>` : ""}</span></button>`;
@@ -168,6 +171,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     .hin{display:flex;gap:6px}.hin textarea{flex:1;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #d5dce6;border-radius:8px;resize:vertical}
     @media(max-width:760px){.hrow{grid-template-columns:1fr}.htop{grid-template-columns:repeat(3,minmax(0,1fr))}.htop b{font-size:22px}}
   </style>
+  ${bcHtml}
   <div class="hc">
     <div class="htop">${top.map(([l, a, g]) => `<button type="button" data-go="${g}"><b>${len(a) ?? '<span class="na" style="font-size:14px">chưa có số</span>'}</b><span>${esc(l)}</span></button>`).join("")}</div>
     <div class="hrow">${order.map(card).join("")}</div>
