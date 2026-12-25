@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225d";
+import { sb } from "./supa.js?v=20261225e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -522,7 +522,7 @@ async function anhVoice() {
   const seen = new Set();
   VOICE = (O || []).filter(r => !/^bot:/.test(r.ext || "")).map(r => norm(r.body))
     .filter(t => t.length >= 6 && t.length <= 280 && !/^\[/.test(t) && !/https?:\/\/|[☘🏠👉📐💰🧭]/u.test(t) && !bot.some(b => b.includes(t) || t.includes(b.slice(0, 40))))
-    .filter(t => !seen.has(t) && seen.add(t)).slice(0, 40).map(t => t.replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***"));
+    .filter(t => !seen.has(t) && seen.add(t)).slice(0, 40).map(t => t.replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/(^|\s)(anh|chị|chi|a|c|em|e|cô|chú)\s+[A-ZĐÂĂÊÔƠƯÁÀẢÃẠ][\p{L}]*/gu, "$1$2 X"));   // không đưa tên người khác cho AI
   VOICE_AT = Date.now(); return VOICE;
 }
 async function onOut() {

@@ -1,8 +1,8 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261225d";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261225d";
+import { sb } from "./supa.js?v=20261225e";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261225e";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
