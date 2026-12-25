@@ -117,7 +117,7 @@ export async function sendNotice(body, newCount) {
 function syncLang(p) {
   try {
     window.q9LangSave = code => sb.rpc("set_my_lang", { p_lang: code });
-    if (!window.q9Lang) { if (!syncLang.w) { syncLang.w = 1; addEventListener("load", () => window.q9Lang && syncLang(p), { once: true }); } return; }   // app.html không có ô chọn ngôn ngữ
+    if (!window.q9Lang) { if (!syncLang.w) { syncLang.w = 1; const f = () => window.q9Lang && syncLang(p); addEventListener("load", f, { once: true }); addEventListener("q9lang-ready", f, { once: true }); } return; }   // app.html không có ô chọn ngôn ngữ
     const c = window.q9Lang.cur();
     if (p.lang && p.lang !== c) { if (sessionStorage.getItem("q9LangSync") !== p.lang) { sessionStorage.setItem("q9LangSync", p.lang); window.q9Lang.set(p.lang); } }
     else if (!p.lang && c !== "vi") window.q9LangSave(c);
