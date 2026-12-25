@@ -657,9 +657,17 @@ export function attachVoice(input, before, onDone) {
         const blob = new Blob(chunks, { type }); if (blob.size < 1500) { idle(); return; }
         b.textContent = "⏳"; b.disabled = true; const old = input.placeholder; input.placeholder = "Đang nghe lại lời anh nói…";
         try {
-          const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
-          const { sb } = await import("./supa.js?v=20261226z");
-          const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: type, data } } });
+          // 25/12 19h32 anh báo vẫn không nhận: đổi ghi âm iPhone (mp4) sang WAV 16kHz 1 kênh cho máy chủ chắc chắn nghe được; đổi không được thì gửi nguyên
+          let send = blob, sendType = type;
+          try { const AC = window.AudioContext || window.webkitAudioContext, ac = new AC(); const raw0 = await blob.arrayBuffer(); const ab = await new Promise((ok, no) => { const p = ac.decodeAudioData(raw0, ok, no); p?.then?.(ok, no); });
+            const sr = 16000, n = Math.ceil(ab.duration * sr), off = new OfflineAudioContext(1, n, sr), src = off.createBufferSource(); src.buffer = ab; src.connect(off.destination); src.start();
+            const pcm = (await off.startRendering()).getChannelData(0), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+            w(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); w(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, "data"); v.setUint32(40, n * 2, true);
+            for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] || 0)) * 32767, true);
+            send = new Blob([buf], { type: "audio/wav" }); sendType = "audio/wav"; ac.close?.(); } catch {}
+          const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(send); });
+          const { sb } = await import("./supa.js?v=20261227a");
+          const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: sendType, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
         } catch { input.placeholder = "Mạng chậm, anh bấm 🎤 nói lại nha"; }
@@ -920,7 +928,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261226z";
+export const APP_VER = "20261227a";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
