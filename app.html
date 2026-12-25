@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261225b">
+<link rel="stylesheet" href="app.css?v=20261225c">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -597,9 +597,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel , hoiTin, hoiChot } from "./data.js?v=20261225b";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel , hoiTin, hoiChot } from "./data.js?v=20261225c";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261225b";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261225c";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -735,8 +735,8 @@ $("#anhRe")?.addEventListener("click", () => go("anh"));
 $("#paneAnh")?.addEventListener("click", e => { const k = e.target.closest("[data-ago]")?.dataset.ago; if (k) return go(k);
   const fs = e.target.closest("[data-fitsend]"); if (fs) { const u = UNITS.find(x => x.id === fs.dataset.fitsend); if (!u) return toast("Căn này không còn trên giỏ hàng"); return sendToClient(u, SHARE_CONTACT, toast, UNITS, fs.dataset.intro || ""); }
   const fd = e.target.closest("[data-fitdone]"); if (fd) { sb.from("assist_log").update({ done: true }).eq("id", +fd.dataset.fitdone).then(() => { fd.closest("li,div,p")?.remove(); toast("Đã ghi nhận"); }); return; }
-  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261225b").then(m => m.danHandle(e, $("#anhBox"), toast)); });
-if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261225b").then(m => m.startAssist()).catch(() => {});
+  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261225c").then(m => m.danHandle(e, $("#anhBox"), toast)); });
+if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261225c").then(m => m.startAssist()).catch(() => {});
 async function loadAdvFb(){
   const box = $("#advFb"); if (!box || me.demo) return;
   const { data } = await sb.from("advisor_feedback").select("*").eq("verdict", "down").eq("handled", false).order("at", { ascending:false }).limit(20);
@@ -918,8 +918,8 @@ const go = k => {
     if (k === "aimem") loadAimem();
     if (k === "jobs") loadJobs();
     if (k === "anh") loadJobs();
-    if (k === "anh") import("./tro-ly-anh.js?v=20261225b").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
-    if (k === "vault") import("./vault.js?v=20261225b").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "anh") import("./tro-ly-anh.js?v=20261225c").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
+    if (k === "vault") import("./vault.js?v=20261225c").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout" || k === "zfb") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : k === "zfb" ? "fb" : (["chat", "out", "fb"].includes($("#zinF").value) ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -1060,7 +1060,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261225b").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261225c").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
@@ -1470,13 +1470,15 @@ $("#phGrid").addEventListener("click", e => {
 });
 // Nén ảnh điện thoại (thường 3–10MB) xuống khoảng 300–600KB, cạnh dài 1920px (13/12: anh thấy mờ)
 function shrink(file){
+  // 25/12 anh dặn: nhập/tải ảnh phải giữ chất lượng TỐT NHẤT → ảnh JPG/PNG/WebP dưới 15MB giữ nguyên file gốc, không nén
+  if (/^image\/(jpeg|png|webp)$/.test(file.type) && file.size < 15e6) return Promise.resolve(file);
   return new Promise((ok, bad) => {
     const img = new Image(), url = URL.createObjectURL(file);
     img.onload = () => {
-      const k = Math.min(1, 1920 / Math.max(img.width, img.height));
+      const k = Math.min(1, 4096 / Math.max(img.width, img.height));
       const c = document.createElement("canvas"); c.width = Math.round(img.width*k); c.height = Math.round(img.height*k);
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
-      c.toBlob(b => b ? ok(b) : bad(new Error("Không đọc được ảnh")), "image/jpeg", 0.88);
+      c.toBlob(b => b ? ok(b) : bad(new Error("Không đọc được ảnh")), "image/jpeg", 0.95);
     };
     img.onerror = () => { URL.revokeObjectURL(url); bad(new Error("File này không phải ảnh")); };
     img.src = url;
@@ -1592,8 +1594,9 @@ async function addPhotos(files){
       const blob = /^video-\d+\.jpg$/.test(f.name || "") ? f : await shrink(f);   // ảnh chụp từ video đã chỉnh sẵn, không nén lại lần 2
       if (me.demo) { PHOTOS.push(URL.createObjectURL(blob)); renderPhotos(); continue; }
       const code = ($("#u_code").value.trim() || "can").replace(/[^\w.-]+/g, "_");
-      const path = `u/${Date.now()}-${Math.random().toString(36).slice(2,7)}.jpg`;
-      const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: "image/jpeg", cacheControl: "31536000" });
+      const ext = ({ "image/png": "png", "image/webp": "webp" })[blob.type] || "jpg";
+      const path = `u/${Date.now()}-${Math.random().toString(36).slice(2,7)}.${ext}`;
+      const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: blob.type || "image/jpeg", cacheControl: "31536000" });
       if (error) throw error;
       PHOTOS.push(sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl); renderPhotos();
     } catch (err) { fail++; console.error(err); }
@@ -1689,7 +1692,7 @@ function openView(u){
   $("#vwTitle").textContent=`${shownCode(u)}${u.deal==="thue"?" · Cho thuê":""}`;
   const row=(k,v)=>v||v===0?`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`:"";
   $("#vwBody").innerHTML=`
-    ${ph.length?`<img class="vw-main" id="vwMain" src="${esc(ph[0])}" alt="Ảnh căn ${esc(shownCode(u))}">${ph.length>1?`<div class="vw-thumbs">${ph.map((x,i)=>`<img src="${esc(x)}" data-i="${i}" class="${i?"":"on"}" alt="">`).join("")}</div>`:""}`:`<div class="muted">Căn này chưa có ảnh.${canEdit?" Bấm Sửa để thêm ảnh.":""}</div>`}
+    ${ph.length?`<img class="vw-main" id="vwMain" src="${esc(ph[0])}" alt="Ảnh căn ${esc(shownCode(u))}">${ph.length>1?`<div class="vw-thumbs">${ph.map((x,i)=>`<img src="${esc(x)}" data-i="${i}" class="${i?"":"on"}" alt="">`).join("")}</div>`:""}<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0"><button class="btn sm" type="button" data-dlone>⬇️ Tải ảnh đang xem</button>${ph.length>1?`<button class="btn sm" type="button" data-dlall>⬇️ Tải tất cả ${ph.length} ảnh</button>`:""}<span class="muted" style="font-size:12px;align-self:center">Ảnh gốc, chất lượng đầy đủ</span></div>`:`<div class="muted">Căn này chưa có ảnh.${canEdit?" Bấm Sửa để thêm ảnh.":""}</div>`}
     <dl class="vw-grid">
       ${row("Giá",fmtPrice(u.price,u.deal))}${row("Mức giá",TIERS[u.tier])}${row("Trạng thái",stOf(u.status,u.deal))}
       ${row("Phân khu",zoneOf(u.zone).name)}${row("Toà",u.tower)}${row("Loại căn",u.type)}
@@ -1709,6 +1712,12 @@ $("#vwClose").addEventListener("click",closeView);
 $("#view").addEventListener("click",async e=>{
   if(e.target===e.currentTarget) return closeView();
   const t=e.target.closest(".vw-thumbs img"); if(t){ $("#vwMain").src=t.src; e.currentTarget.querySelectorAll(".vw-thumbs img").forEach(i=>i.classList.toggle("on",i===t)); return; }
+  // 25/12 anh dặn: ảnh từng căn có nút tải về, tải đúng ảnh gốc (không nén)
+  if(e.target.closest("[data-dlone],[data-dlall]")&&VIEWING){ const all=!!e.target.closest("[data-dlall]"), ph=VIEWING.photos||[], cur=$("#vwMain")?.src;
+    const list=all?ph:ph.filter(x=>x===cur).slice(0,1).concat(cur&&!ph.includes(cur)?[cur]:[]); const base=String(shownCode(VIEWING)||"can").replace(/[^\w.-]+/g,"_");
+    (async()=>{ toast(`Đang tải ${list.length} ảnh…`); let n=0; for(const [i,url] of list.entries()){ try{ const b=await (await fetch(url)).blob(); const a=document.createElement("a"); a.href=URL.createObjectURL(b);
+      a.download=`${base}-${all?i+1:ph.indexOf(url)+1}.${(b.type.split("/")[1]||"jpg").replace("jpeg","jpg")}`; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),4000); n++; await new Promise(r=>setTimeout(r,350)); }catch{} }
+      toast(n?`Đã tải ${n} ảnh về máy`:"Chưa tải được ảnh, anh thử lại"); })(); return; }
   if(e.target.id==="vwMain") return window.open(e.target.src,"_blank","noopener");
   const b=e.target.closest("[data-vw]"); if(!b) return; const u=VIEWING, a=b.dataset.vw;
   if(a==="edit"){ closeView(); openForm(u); }
