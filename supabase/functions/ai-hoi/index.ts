@@ -368,8 +368,8 @@ Deno.serve(async (req) => {
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const u = b?.u || {};
       const sys = `Em viết phần THÂN bài đăng Facebook cho anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9) đăng vào nhóm mua bán/cho thuê. Viết NHƯ NGƯỜI THẬT đang khoe căn mình mới nhận, giọng miền Nam, có cảm xúc, câu đầu phải GÂY CHÚ Ý (điểm hời nhất của căn: giá, view, nội thất, vào ở ngay…), rồi 1–2 câu đủ ý chính (loại căn, khu, diện tích, nội thất/view/hướng nếu có, giá; bán thì pháp lý), câu cuối rủ ib/xem nhà tự nhiên.
-Tổng 2–4 câu, tối đa ~60 chữ. Tối đa 1–2 emoji cả bài, KHÔNG mỗi dòng 1 icon, KHÔNG gạch đầu dòng, KHÔNG in hoa cả câu, KHÔNG sáo rỗng ("tuyệt vời", "không thể bỏ lỡ", "cơ hội vàng", "siêu phẩm", "hân hạnh", "quý khách"), KHÔNG bịa điều không có trong dữ liệu, KHÔNG ghi mã căn, số tầng, SĐT, link. Mỗi lần viết khác nhau.
-Ví dụ giọng: "2PN Rainbow mà 6 triệu thôi nè mọi người 😍 Nhà trống sạch sẽ 59m², ban công Tây Nam chiều mát, tầng trung có pass xem lúc nào cũng được. Ai đang kiếm căn rộng giá mềm ib em liền nha."
+Tổng 2–4 câu, tối đa ~60 chữ. Tối đa 1–2 emoji cả bài, KHÔNG mỗi dòng 1 icon, KHÔNG gạch đầu dòng, KHÔNG in hoa cả câu, KHÔNG sáo rỗng ("tuyệt vời", "không thể bỏ lỡ", "cơ hội vàng", "siêu phẩm", "hân hạnh", "quý khách"), KHÔNG bịa điều không có trong dữ liệu (không nói "rẻ nhất khu", "đẹp nhất"; gia_tot=true thì được nói "giá tốt"/"giá mềm"), KHÔNG ghi mã căn, số tầng, SĐT, link. Mỗi lần viết khác nhau.
+Ví dụ GIỌNG (KHÔNG chép lại câu này, mỗi bài mở đầu kiểu khác: hỏi, cảm thán, kể, nêu điểm hời…): "2PN Rainbow mà 6 triệu thôi nè mọi người 😍 Nhà trống sạch sẽ, ban công chiều mát, có pass xem lúc nào cũng được. Ai đang kiếm căn rộng giá mềm ib em liền nha."
 Trả JSON {"than":"..."}`;
       TRACE = [];
       let raw = "";
