@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226l";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226l";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226l";
+import { sb } from "./supa.js?v=20261226m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -739,7 +739,7 @@ async function onFb(c) {
   if (!posts.length) return { n: 0, drafts: [] };
   const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status").in("url", posts.map(p => p.url));
   const seen = new Map((old || []).map(r => [r.url, r]));
-  const fresh = posts.filter(p => !seen.has(p.url));
+  const fresh = posts.filter(p => !seen.has(p.url) || seen.get(p.url).status === "err");   // 25/12: bài trợ lý lỡ không trả lời → đọc lại lần sau
   const rel = fresh.filter(p => FB_REL.test(p.text)), skip = fresh.filter(p => !FB_REL.test(p.text));
   if (skip.length) await sb.from("fb_posts").upsert(skip.map(p => ({ url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: "khac", status: "skip", note: "Không nói về căn hộ" })), { onConflict: "url", ignoreDuplicates: true });
   const out = [];
@@ -761,7 +761,9 @@ async function onFb(c) {
         phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
         status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : "Không có việc (bài sales đăng căn / không có căn hợp)" };
     });
-    await sb.from("fb_posts").upsert(rows, { onConflict: "url", ignoreDuplicates: true });
+    const redo = rows.filter(r => seen.get(r.url)?.status === "err"), neu = rows.filter(r => !redo.includes(r));
+    if (neu.length) await sb.from("fb_posts").upsert(neu, { onConflict: "url", ignoreDuplicates: true });
+    if (redo.length) await sb.from("fb_posts").upsert(redo, { onConflict: "url" });
     out.push(...rows);
   }
   // 25/12 8h anh dặn: dạo nhóm phải TỰ XỬ LÝ, không đợi anh. Bài khách/chủ có SĐT → ghi sổ + trợ lý Zalo tự nhắn ngay (giờ Zalo kế tiếp)

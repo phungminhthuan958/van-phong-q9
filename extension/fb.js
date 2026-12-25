@@ -319,11 +319,15 @@
     btn.click();
     // 2.0.5: đăng kèm nhiều nhóm FB chạy lâu hơn, đôi khi hiện thêm khung xác nhận → chờ 90 giây, gặp nút Đăng/Tiếp tục mới thì bấm
     let gone = false;
-    for (let t = 0; t < 90000 && !gone; t += 3000) { await bgsleep(3000);
+    // 2.0.11 (25/12 lỗi "Đăng không xong sau 90 giây" 2 lần): bài kèm ảnh + 8 nhóm FB tải lâu, nhất là khi tab bị che → chờ tới 3 phút, tab bị che thì nhờ đưa tab FB lên
+    if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
+    for (let t = 0; t < 180000 && !gone; t += 3000) { await bgsleep(3000);
       gone = !d.isConnected || !d.querySelector('[aria-label="Đăng"], [aria-label="Post"]');
       const c2 = $$('div[role="dialog"] [role="button"]').find(b => vis(b) && b !== btn && /^(Đăng|Post|Tiếp tục|Continue|Đăng ngay|Post anyway)$/i.test((b.getAttribute("aria-label") || b.innerText || "").trim()) && !d.contains(b));
       if (c2) { c2.click(); await bgsleep(2000); } }
-    if (!gone) { await closeComposer(d); return { ok: false, note: "Đăng không xong sau 90 giây" }; }
+    if (!gone) { const bs = $$('[role="button"]', d).filter(vis).map(b => (b.getAttribute("aria-label") || b.innerText || "").trim()).filter(Boolean).slice(0, 8).join(", ");
+      const dis = btn.getAttribute("aria-disabled") === "true";
+      await closeComposer(d); return { ok: false, note: `Đăng không xong sau 3 phút (${dis ? "nút Đăng đang mờ, FB vẫn tải" : "nút Đăng còn bấm được"}${document.hidden ? ", tab FB bị che" : ""}; khung có: ${bs.slice(0, 160)})` }; }
     return { ok: true, extra: added, note: noPhoto ? noPhoto.trim() : "" };
   }
   async function autoTick() {
