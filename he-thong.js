@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261227h";
-import { choAnh } from "./cho-anh.js?v=20261227h";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261227h";
+import { sb } from "./supa.js?v=20261227i";
+import { choAnh } from "./cho-anh.js?v=20261227i";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261227i";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -247,6 +247,19 @@ export async function dailyReport() {
 /* 25/12 18h37 anh duyệt TRỢ LÝ TỔNG: ô 🤖 Trợ lý ở mọi trang (Admin) hỏi việc vận hành / giao việc / dặn → 1 bộ não nắm cả FB – Web – Zalo. */
 export const isOpsQ = q => /\b(fb|facebook|zalo|messenger|ti[ệe]n [íi]ch|l[ỗo]i|k[ếe]t qu[ảa]|b[áa]o c[áa]o|ch[ỉi] ti[êe]u|h[ôo]m nay|gi[ờo] (n[àa]y|fb|zalo)|đ[ăa]ng b[àa]i|b[ìi]nh lu[ậa]n|h[ỏo]i l[ạa]i|nh[ắa]n|tr[ựu]c tin|d[ặa]n|giao vi[ệe]c|vi[ệe]c ch[ờo]|t[ạa]i sao|sao (k|kh[ôo]ng|ch[ưu]a)|đang l[àa]m g[ìi]|ch[ạa]y)/i.test(String(q || ""))
   && !/^\s*(t[ìi]m|c[ầa]n (thu[êe]|mua|b[áa]n)|kh[áa]ch (c[ầa]n|t[ìi]m))|\b\d\s*pn\b|studio|\b(t[ỷy]|tri[ệe]u|tr)\b/i.test(String(q || ""));
+// 25/12 22h anh hỏi "từ 5h chiều đến giờ" mà trợ lý lấy số 1 giờ (2 bài thay vì 4) → đưa số từng giờ
+function byHour(D) {
+  const H = x => x ? +new Date(x).toLocaleString("en-US", { timeZone: "Asia/Ho_Chi_Minh", hour: "numeric", hour12: false }) % 24 : -1, M = {};
+  const add = (h, k) => { if (h < 0) return; (M[h] = M[h] || {})[k] = (M[h][k] || 0) + 1; };
+  (D.fbo || []).filter(x => x.status === "ok" && x.note !== "Thêm nhóm cùng bài").forEach(x => add(H(x.at), "FB đăng bài"));
+  (D.fbp || []).forEach(p => { const h = H(p.created_at); add(h, "FB đọc bài"); if (p.kind === "khach_tim") add(h, "FB bài khách tìm"); if (p.kind === "chu_dang") add(h, "FB chính chủ"); if (p.phone && ["khach_tim", "chu_dang"].includes(p.kind)) add(h, "FB SĐT khách/chủ"); });
+  (D.fbp || []).filter(p => p.comment && p.status === "done").forEach(p => add(H(p.updated_at || p.created_at), "FB bình luận"));
+  (D.zout || []).filter(x => x.status === "sent").forEach(x => add(H(x.sent_at), "Zalo tin chủ động"));
+  (D.zlog || []).filter(x => x.dir === "out" && /^bot:/.test(x.ext || "")).forEach(x => add(H(x.at), "Zalo trợ lý trả lời"));
+  const t0 = +new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + "T00:00:00+07:00");
+  (D.units || []).filter(u => u.created_at && +new Date(u.created_at) >= t0).forEach(u => add(H(u.created_at), "Căn mới nhập"));
+  return Object.keys(M).map(Number).sort((a, b) => a - b).map(h => `${h}h: ` + Object.entries(M[h]).map(([k, v]) => `${k} ${v}`).join(", ")).join(" | ") || "chưa có";
+}
 export async function askTong(q, hist = [], page = "") {
   const P = period("hom_nay");
   const [D, W, GIAO] = await Promise.all([fetchAll(P.from, P.to), choAnh().catch(() => null),
@@ -254,6 +267,7 @@ export async function askTong(q, hist = [], page = "") {
   const S = compute(D, P.from, P.to); S.fit = (await sb.from("assist_log").select("id").eq("kind", "fit").gte("at", P.from.toISOString()).limit(500)).data || [];
   const Lt = lights(D, S);
   const facts = ["== FACEBOOK ==", factsFor("fb", S, Lt, GIAO, D), "== WEB ==", factsFor("web", S, Lt, GIAO, D), "== ZALO ==", factsFor("zalo", S, Lt, GIAO, D),
+    "== THEO TỪNG GIỜ HÔM NAY (anh hỏi 'từ Xh đến giờ' thì CỘNG các giờ từ X trở đi, không lấy số của 1 giờ) == " + byHour(D),
     "== ĐÃ SỬA (lỗi nào có ở đây thì nói ĐÃ SỬA, lúc mấy giờ) == " + (((await sb.from("assist_log").select("body,at").eq("kind", "sua").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(20)).data || []).map(x => new Date(x.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " " + x.body).join("; ") || "chưa ghi"),
     "== VIỆC CHỜ ANH == " + (W && W.length ? W.slice(0, 15).map(x => `${x.name || ""}: ${x.text || ""}`).join("; ") : "không có")].join("\n");
   const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "tong", page, facts, hist: [...hist.slice(-10), { who: "anh", text: q }] } });
