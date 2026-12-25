@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226i";
+import { sb } from "./supa.js?v=20261226j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -765,7 +765,7 @@ async function onFb(c) {
     out.push(...rows);
   }
   // 25/12 8h anh dặn: dạo nhóm phải TỰ XỬ LÝ, không đợi anh. Bài khách/chủ có SĐT → ghi sổ + trợ lý Zalo tự nhắn ngay (giờ Zalo kế tiếp)
-  for (const r of out.filter(r => r.phone && ["khach_tim", "chu_dang"].includes(r.kind))) {
+  for (const r of out.filter(r => r.phone && r.phone !== "0933114527" && ["khach_tim", "chu_dang"].includes(r.kind))) {   // không bao giờ tự nhắn số của anh
     try {
       const who = r.kind === "khach_tim" ? "khach" : "chu";
       const { data: lid } = await sb.rpc("lead_log", { p: { phone: r.phone, name: r.author || "", who, dept: "facebook", channel: "facebook", source: "FB nhóm: " + String(r.grp || "").slice(0, 80), need: r.need || "",
