@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261225x";
-import { choAnh } from "./cho-anh.js?v=20261225x";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261225x";
+import { sb } from "./supa.js?v=20261225y";
+import { choAnh } from "./cho-anh.js?v=20261225y";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261225y";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -80,11 +80,20 @@ function sideNums(id, S) {
   if (id === "web") return [["Căn còn hàng", S.uOk], ["Căn mới", S.uNew], ["Ghép căn gửi khách", S.fit], ["Khách/chủ mới có SĐT", S.newPhone]];
   return [["Tin chủ động đã gửi", S.zout && S.zout.filter(o => o.status === "sent")], ["Tự trả lời", S.zBotConv], ["Căn mới từ nhóm", S.zNew], ["Lỗi gửi", S.zout && S.zout.filter(o => o.status === "fail")]];
 }
+// chỉ tiêu FB anh duyệt 19/12: mỗi giờ FB ≥10 bài tiếp cận + ≥2 SĐT/Zalo khách/chủ
+function fbGoal(D) {
+  const h = vnH(); let g = h % 2 === 0 ? h : h - 1; if (g > 20) g = 20; if (g < 8) return "";
+  const st = new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + `T${String(g).padStart(2, "0")}:00:00+07:00`), en = +st + 3600e3;
+  const P = (D.fbp || []).filter(p => +new Date(p.created_at) >= +st && +new Date(p.created_at) < en), ph = P.filter(p => p.phone && ["khach_tim", "chu_dang"].includes(p.kind)).length;
+  const ok = P.length >= 10 && ph >= 2;
+  return `<div class="hwhy ${ok ? "g" : P.length || h === g ? "y" : "r"}">Chỉ tiêu giờ FB ${g}h: ${P.length}/10 bài tiếp cận · ${ph}/2 SĐT ${ok ? "✓ đạt" : h === g ? "(đang chạy)" : "✗ chưa đạt"}</div>`;
+}
 function factsFor(id, S, Lt, GIAO, D) {
   const p = PHONG.find(x => x.id === id), [c, why] = Lt[id];
   const L = [`Bây giờ ${vnH()}h, ${Lt.t === "off" ? "ngoài giờ" : "giờ " + (Lt.t === "fb" ? "Facebook" : "Zalo")}. Lịch cố định: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h.`,
     `Đèn ${DOTN[c]}: ${why}.`, "Số hôm nay: " + sideNums(id, S).map(([l, a]) => `${l} ${len(a) ?? "chưa có số"}`).join(", ") + "."];
   p.vt.forEach(v => L.push(`Vị trí ${v.name}: ` + v.today(S).map(([l, a]) => `${l} ${len(a) ?? "?"}`).join(", ") + (len(v.err(S)) ? `; lỗi ${len(v.err(S))}: ` + v.err(S).slice(0, 4).map(e => String(e.err || e.note || "").slice(0, 80)).join(" | ") : "")));
+  if (id === "fb") L.push(fbGoal(D).replace(/<[^>]+>/g, ""));
   if (id === "fb" && Lt.fd) L.push(`Tab FB báo lúc ${ago(Lt.fd.t)}: tự chạy ${Lt.fd.on ? "BẬT" : "TẮT"}, bản ${Lt.fd.v || "?"}, trạng thái “${Lt.fd.msg || ""}”. Việc FB cuối: ${ago(Lt.lastF)}.`);
   if (id === "zalo") { L.push(`Việc Zalo cuối: ${ago(Lt.lastZ)}. Đang xếp hàng chờ gửi: ${(D.zout || []).filter(o => ["queued", "sending"].includes(o.status)).length}.`); }
   const g = (GIAO || []).filter(x => x.ref?.side === id && !x.done); if (g.length) L.push("Việc anh đã giao, chưa xong: " + g.map(x => `“${String(x.body).slice(0, 160)}” (${ago(x.at)})`).join("; "));
@@ -112,6 +121,7 @@ export async function loadCenter(box, { go, toast } = {}) {
   const card = id => { const p = PHONG.find(x => x.id === id), [c, why] = Lt[id], g = GIAO.filter(x => x.ref?.side === id && !x.done);
     return `<div class="hp hs"><h4><i class="hdot" style="background:${DOT[c]}" title="${DOTN[c]}"></i>${p.icon} ${p.name}${Lt.t === id ? ' <span class="hnow">đang tới giờ</span>' : ""}</h4>
       <div class="hwhy ${c}">${esc(why)}</div>
+      ${id === "fb" ? fbGoal(D) : ""}
       <div class="hnums">${sideNums(id, S).map(([l, a]) => `<div><b>${len(a) ?? '<span class="na">–</span>'}</b><span>${esc(l)}</span></div>`).join("")}</div>
       ${g.length ? `<div class="hg"><b>Việc anh giao:</b>${g.map(x => `<div>• ${esc(String(x.body).slice(0, 140))} <button class="btn sm ghost" type="button" data-gdone="${x.id}">✓ Xong</button></div>`).join("")}</div>` : ""}
       <div class="hbtn"><button class="btn primary sm" type="button" data-side="${id}">💬 Giao việc</button><button class="btn sm" type="button" data-vtt="${id}">${STATE.vtOpen === id ? "Ẩn vị trí" : "4 vị trí ▾"}</button></div>
