@@ -127,6 +127,9 @@
       const again = new Map(posts(grp).map(p => [p.ext, p])); P = P.map(p => again.get(p.ext) || p);
       const sc = document.querySelector("#chatViewContainer .message-view__scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
     P = P.filter(p => !(p.ph.length && !p.imgs.some(i => i.complete && i.naturalWidth >= 160)) || Date.now() - p.last > 30 * 60e3);
+    // 2.0.6 (25/12 anh chê ảnh mờ): anh đang dùng máy thì không mở được khung xem ảnh gốc → chỉ có ảnh nhỏ ~225x300.
+    // Bài có ảnh nhỏ thì GIỮ LẠI chờ máy rảnh để chụp ảnh gốc (tối đa 3 tiếng), không gửi ảnh mờ lên web.
+    if (!idle && S.hd !== false) P = P.filter(p => !p.imgs.some(i => i.complete && i.naturalWidth > 0 && Math.max(i.naturalWidth, i.naturalHeight) < 700) || Date.now() - p.last > 3 * 3600e3);
     if (!P.length) return 0;
     const out = [];
     for (const p of P.slice(0, 8)) { const photos = [];
