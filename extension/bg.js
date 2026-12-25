@@ -19,6 +19,7 @@ setInterval(async () => {
 }, 5 * 60e3);
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "me") { reply({ tab: sender.tab?.id || 0 }); return; }   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
+  if (msg?.type === "fbtab") { fbTab().then(t => reply(t?.id || 0)); return true; }   // 2.0.0: tab FB tự chạy thật (đã tự nhận lại nếu tab cũ mất)   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
   if (msg?.type === "idle") { chrome.idle.queryState(120, st => reply(st)); return true; }
   if (msg?.type === "sleep") { setTimeout(() => reply(true), Math.min(+msg.ms || 0, 60e3)); return true; }   // hẹn giờ cho tab Zalo đang ẩn
   if (msg?.type === "ask") {   // hỏi web (trực tin Zalo): chuyển nguyên câu hỏi, chờ web trả lời
@@ -59,7 +60,14 @@ function clockTurn(t = Date.now()) {
 }
 const getTurn = async () => ({ turn: clockTurn(), at: 0 });
 const setTurn = async () => {};
-async function fbTab() { const { q9fbA } = await chrome.storage.local.get("q9fbA"); if (!q9fbA?.on || !q9fbA.tab) return null; return await chrome.tabs.get(q9fbA.tab).catch(() => null); }
+// 2.0.0 (25/12 12h32 anh: "giờ FB mà nó cứ nhảy qua Zalo"): Chrome mở lại/tab FB mở lại thì số tab đổi → trước đây coi như
+// không có tab FB → đưa Zalo lên và FB đứng im cả ngày. Giờ tự nhận tab facebook.com đang mở làm tab tự chạy.
+async function fbTab() {
+  const { q9fbA } = await chrome.storage.local.get("q9fbA"); if (!q9fbA?.on) return null;
+  const t = q9fbA.tab && await chrome.tabs.get(q9fbA.tab).catch(() => null); if (t && /facebook\.com/.test(t.url || "")) return t;
+  const L = await chrome.tabs.query({ url: "https://*.facebook.com/*" }); const n = L.find(x => /\/groups\//.test(x.url || "")) || L[0]; if (!n) return null;
+  q9fbA.tab = n.id; q9fbA.step = null; q9fbA.msg = "Tab FB mở lại → đã tự nhận tab này chạy tiếp"; await chrome.storage.local.set({ q9fbA }); return n;
+}
 async function raise(t) {
   if (!t) return; const w = await chrome.windows.get(t.windowId);
   if (t.active && w.state !== "minimized" && w.focused) return;
@@ -69,7 +77,7 @@ async function raise(t) {
   await chrome.windows.update(t.windowId, w.state === "minimized" ? { state: "normal", focused: true } : { focused: true }).catch(() => {});
 }
 async function switchTurn(to) {
-  const fb = await fbTab(); if (to === "fb" && !fb) to = "zalo";
+  const fb = await fbTab(); if (to === "fb" && !fb) return;   // giờ FB mà chưa có tab FB: KHÔNG đưa Zalo lên
   await setTurn(to);
   const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return;
   if (to === "fb") raise(fb); else { const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); raise(z); }
@@ -82,7 +90,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 let lastTurn = clockTurn();
 setInterval(async () => { const t = clockTurn(); if (t === lastTurn) return; lastTurn = t; if (t !== "off") await switchTurn(t); }, 30e3);
 async function showZalo() {
-  const T = await getTurn(); if (T.turn === "off") return; if (T.turn === "fb") { const fb = await fbTab(); if (fb) return raise(fb); }
+  const T = await getTurn(); if (T.turn === "off") return; if (T.turn === "fb") { const fb = await fbTab(); return fb ? raise(fb) : undefined; }   // giờ FB thì không bao giờ đưa Zalo lên
   const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); if (!z) return;
   const w = await chrome.windows.get(z.windowId);
   if (z.active && w.state !== "minimized" && w.focused) return;
