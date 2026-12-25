@@ -175,7 +175,10 @@
     await bgsleep(rnd(2000, 4000));
     await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
     const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
-    if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài";
+    if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
+      // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
+      if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
+      window.__q9beat = 0;
       // tìm kiếm FB 2 lần không đọc được bài → đổi ngay sang săn bài mới cho hết giờ này
       if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
       return; }
@@ -276,19 +279,31 @@
         $$('[aria-label="Quay lại"], [aria-label="Back"]').at(-1)?.click(); await bgsleep(1500); }
     }
     let inp = null;
-    if ((job.photos || []).length) { inp = d.querySelector('input[type=file][accept*="image"]');   // 2.0.4: căn thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11, nạp bộ não 25/12)
-    if (!inp) { d.querySelector('[aria-label="Ảnh/video"], [aria-label="Photo/video"]')?.click(); inp = await wait(() => d.querySelector('input[type=file][accept*="image"]'), 5000); }
-    if (!inp) { await closeComposer(d); return { ok: false, note: "Không gắn được ảnh" }; }
+    let noPhoto = "";
+    if ((job.photos || []).length) {   // 2.0.4: căn thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11, nạp bộ não 25/12)
+    // 2.0.5 (25/12 14h lỗi "Không gắn được ảnh" 2 lần): ô chọn ảnh FB nằm NGOÀI khung đăng (portal) → tìm cả trang, thử mọi nút Ảnh/video
+    const files0 = new Set($$('input[type=file]'));
+    const fileIn = () => d.querySelector('input[type=file][accept*="image"]') || $$('input[type=file]').find(i => !files0.has(i) && /image|video|\*/.test(i.accept || "*")) || $$('input[type=file][accept*="image"]').find(i => d.contains(i) || i.closest('[role="dialog"]') === d);
+    inp = fileIn();
+    if (!inp) for (const b of $$('[role="button"], [aria-label]', d).filter(x => vis(x) && /^(Ảnh\/video|Photo\/video|Ảnh|Photo|Thêm ảnh|Add photos)/i.test(x.getAttribute("aria-label") || x.innerText || "")).slice(0, 3)) {
+      b.click(); inp = await wait(fileIn, 5000); if (inp) break; }
+    if (!inp) noPhoto = " (chưa gắn được ảnh, đã đăng bài chữ)";
+    if (inp) {
     const dt = new DataTransfer();
     for (const [i, u] of job.photos.entries()) { const b = await (await fetch(u)).blob(); dt.items.add(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); }
     inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
-    await bgsleep(4000 + job.photos.length * 1200); }
+    await bgsleep(4000 + job.photos.length * 1200); } }
     const btn = await wait(() => { const b = d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'); return b && b.getAttribute("aria-disabled") !== "true" ? b : null; }, 30000);
     if (!btn) { await closeComposer(d); return { ok: false, note: "Nút Đăng không bấm được (ảnh tải chưa xong?)" }; }
     btn.click();
-    const gone = await wait(() => !d.isConnected || !d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'), 40000);
-    if (!gone) { await closeComposer(d); return { ok: false, note: "Đăng không xong sau 40 giây" }; }
-    return { ok: true, extra: added };
+    // 2.0.5: đăng kèm nhiều nhóm FB chạy lâu hơn, đôi khi hiện thêm khung xác nhận → chờ 90 giây, gặp nút Đăng/Tiếp tục mới thì bấm
+    let gone = false;
+    for (let t = 0; t < 90000 && !gone; t += 3000) { await bgsleep(3000);
+      gone = !d.isConnected || !d.querySelector('[aria-label="Đăng"], [aria-label="Post"]');
+      const c2 = $$('div[role="dialog"] [role="button"]').find(b => vis(b) && b !== btn && /^(Đăng|Post|Tiếp tục|Continue|Đăng ngay|Post anyway)$/i.test((b.getAttribute("aria-label") || b.innerText || "").trim()) && !d.contains(b));
+      if (c2) { c2.click(); await bgsleep(2000); } }
+    if (!gone) { await closeComposer(d); return { ok: false, note: "Đăng không xong sau 90 giây" }; }
+    return { ok: true, extra: added, note: noPhoto ? noPhoto.trim() : "" };
   }
   async function autoTick() {
     if (BUSY) return; const A = await load(); paintAuto();
