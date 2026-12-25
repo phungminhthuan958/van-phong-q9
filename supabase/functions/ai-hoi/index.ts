@@ -447,7 +447,7 @@ Trạng thái: moi (chưa nói chuyện) | da_nhan (mình đã nhắn, họ chư
 Chỉ chuyển sang hen_xem/da_chot khi họ nói rõ. Không tự hạ co_nhu_cau xuống dang_cham.
 need: nhu cầu ngắn gọn bằng chữ của họ (vd "Thuê 2PN Origami ~12tr, ở từ 1/1"); chủ nhà: căn + giá họ đưa. Không ghi SĐT.
 next_step: việc tiếp theo mình phải làm, 1 câu (vd "Gửi thêm 2 căn 2PN dưới 12tr", "Hỏi lại sau Tết"). due_days: mấy ngày nữa làm việc đó (0 = hôm nay, tối đa 30).
-call_me: true khi cần anh Thuận tự xử lý: trả giá, cọc, hẹn xem, phí/hoa hồng, khiếu nại, khách nóng muốn chốt.
+call_me: true khi cần anh Thuận tự xử lý: trả giá, cọc, hẹn xem, phí/hoa hồng, khiếu nại, khách nóng muốn chốt. NGOÀI các việc đó thì call_me = false: chủ/sales gửi căn, nguồn hàng mới, xin thông tin căn, hỏi còn/hết, khách hỏi chung… là việc trợ lý TỰ làm (khai thác, nhập căn, gửi căn), ghi vào next_step, KHÔNG đẩy cho anh (anh dặn 25/12 "sao không có trợ lý nào thay anh xử lý").
 Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":false,"ly_do":"1 câu vì sao"}` + await anhDan(auth, SU!, AK!);
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nLà: ${String(b?.who || "?")} · Tên: ${String(b?.name || "").slice(0, 80)}\nSổ hiện ghi: trạng thái ${String(b?.status || "")}; nhu cầu "${String(b?.need || "").slice(0, 300)}"; việc tiếp "${String(b?.next_step || "").slice(0, 300)}"\n\nHỘI THOẠI (cũ → mới):\n${msgs || "(chưa có)"}`;
       TRACE = [];

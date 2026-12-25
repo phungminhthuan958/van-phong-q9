@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261226k";
-import { choAnh } from "./cho-anh.js?v=20261226k";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261226k";
+import { sb } from "./supa.js?v=20261226l";
+import { choAnh } from "./cho-anh.js?v=20261226l";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261226l";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -55,7 +55,20 @@ async function tick() {
     for (const f of F || []) {
       const n = +(f.ref?.retry || 0);
       if (RETRY.test(f.err || "") && n < 2) { await sb.from("zalo_out").update({ status: "queued", err: null, ref: { ...(f.ref || {}), retry: n + 1 } }).eq("id", f.id); re++; }
-      else if (!RETRY.test(f.err || "")) await log("anh", `Zalo không mở đúng người để nhắn "${f.name || f.phone}" (${f.kind === "hoi_lai" ? "hỏi còn/hết" : f.kind === "cham" ? "chăm khách" : "khai thác chủ"}): ${String(f.err || "").split("|")[0].trim()}. Anh nhắn tay hoặc sửa tên danh bạ cho đúng.`, { out_id: f.id, phone: f.phone }, "out_fail_" + f.id);
+      else if (!RETRY.test(f.err || "")) {
+        // 25/12 17h42 anh: "các việc này tại sao chờ anh? sao không có trợ lý nào thay anh xử lý" → trợ lý tự xoay, KHÔNG đẩy cho anh:
+        // bấm gửi chưa ăn → gửi lại (≤2 lần); khách có SĐT thật khác → nhắn bằng SĐT; khách FB → nhắn Messenger; không còn kênh → hẹn thử lại sau 3 ngày
+        const what = f.kind === "hoi_lai" ? "hỏi còn/hết" : f.kind === "cham" ? "chăm khách" : "khai thác chủ", why = String(f.err || "").split("|")[0].trim();
+        const { data: ld } = f.ref?.lead_id ? await sb.from("leads").select("id,phone,source,channel").eq("id", f.ref.lead_id).maybeSingle() : { data: null };
+        const real = String(ld?.phone || "").replace(/\D/g, ""), fbid = (String(ld?.phone || "") + " " + String(ld?.source || "")).match(/(?:facebook\.com\/(?:profile\.php\?id=)?|fb:)(\d{8,17})/)?.[1];
+        let how;
+        if (/bấm gửi/i.test(why) && n < 2) { await sb.from("zalo_out").update({ status: "queued", err: null, ref: { ...(f.ref || {}), retry: n + 1 } }).eq("id", f.id); how = "gửi lại lượt Zalo sau"; }
+        else if (/^0\d{9}$/.test(real) && real !== f.phone && !f.ref?.alt) { await sb.from("zalo_out").update({ status: "queued", err: null, phone: real, ref: { ...(f.ref || {}), alt: 1 } }).eq("id", f.id); how = "đổi sang tìm bằng SĐT " + real; }
+        else if (fbid && !f.ref?.fb) { await sb.from("zalo_out").update({ status: "queued", err: null, phone: "fb:" + fbid, ref: { ...(f.ref || {}), fb: true, alt: 1 } }).eq("id", f.id); how = "chuyển sang nhắn Messenger giờ FB"; }
+        else { await sb.from("zalo_out").update({ status: "skip", err: "Trợ lý tự bỏ: " + why }).eq("id", f.id);
+          if (ld) await sb.from("leads").update({ due_at: new Date(now + 3 * 864e5).toISOString() }).eq("id", ld.id); how = "không còn kênh khác, hẹn thử lại sau 3 ngày"; }
+        await log("lam", `Zalo không nhắn được "${f.name || f.phone}" (${what}): ${why} → trợ lý tự ${how}.`, { out_id: f.id }, "out_fail_" + f.id);
+      }
     }
     if (re) { did.push(`xếp gửi lại ${re} tin Zalo bị hoãn`); await log("lam", `Xếp gửi lại ${re} tin Zalo chủ động bị hoãn lúc anh đang dùng Zalo.`); }
     // C. FB: đăng lỗi nhiều, giờ FB không ra kết quả
