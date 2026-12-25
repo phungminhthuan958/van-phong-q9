@@ -639,15 +639,20 @@ export function attachVoice(input, before, onDone) {
   if (!SR || !input || !before || before.parentNode.querySelector(".q9mic")) return;
   const b = document.createElement("button"); b.type = "button"; b.className = before.className + " q9mic"; b.title = "Bấm rồi nói (tiếng Việt)"; b.textContent = "🎤";
   before.parentNode.insertBefore(b, before);
-  let rec = null;
+  // 25/12 anh báo: trên iPhone nói được vài lần rồi mic không nhận nữa → Safari hay không gọi onend sau lỗi/im lặng,
+  // nút kẹt ở ⏺. Nay: luôn tự trả nút về 🎤 (lỗi, hết 12 giây, bấm lại), huỷ hẳn phiên cũ trước khi mở phiên mới.
+  let rec = null, timer = 0, old = "";
+  const reset = () => { clearTimeout(timer); const r = rec; rec = null; b.textContent = "🎤"; b.style.color = ""; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} } };
+  const finish = () => { const v = input.value.trim(); reset(); if (v && v !== old) onDone?.(input.value); };
   b.addEventListener("click", () => {
-    if (rec) { rec.stop(); return; }
-    rec = new SR(); rec.lang = "vi-VN"; rec.interimResults = true; rec.maxAlternatives = 1;
-    const old = input.value; b.textContent = "⏺"; b.style.color = "#e8692c";
-    rec.onresult = e => { input.value = [...e.results].map(r => r[0].transcript).join(" ").trim(); };
-    rec.onerror = () => { input.value = old; };
-    rec.onend = () => { rec = null; b.textContent = "🎤"; b.style.color = ""; if (input.value.trim() && input.value !== old) onDone?.(input.value); };
-    try { rec.start(); } catch { rec = null; b.textContent = "🎤"; }
+    if (rec) { try { rec.stop(); } catch {} clearTimeout(timer); timer = setTimeout(finish, 1200); return; }
+    const r = new SR(); rec = r; r.lang = "vi-VN"; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
+    old = input.value; b.textContent = "⏺"; b.style.color = "#e8692c";
+    r.onresult = e => { input.value = [...e.results].map(x => x[0].transcript).join(" ").trim(); };
+    r.onerror = e => { if (e?.error === "not-allowed") alert("Máy chưa cho web dùng micro. Vào Cài đặt > Safari > Micro, chọn Cho phép."); if (input.value.trim() === old.trim()) input.value = old; finish(); };
+    r.onend = finish;
+    timer = setTimeout(() => { try { r.stop(); } catch {} timer = setTimeout(finish, 1200); }, 12000);
+    try { r.start(); } catch { reset(); }
   });
 }
 export function makeSearch(q, codeOf = u => u.code){
@@ -886,7 +891,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261225l";
+export const APP_VER = "20261225m";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
