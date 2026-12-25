@@ -259,6 +259,45 @@
     $$('[aria-label="Nhấn Enter để gửi"], [aria-label="Press Enter to send"], [aria-label="Gửi"], [aria-label="Send"]').find(vis)?.click();
     return (await wait(() => !(ed.innerText || "").trim(), 6000)) ? { ok: true } : { ok: false, note: "Bấm gửi tin nhắn không ăn" };
   }
+  // 2.0.16 (25/12 21h51 anh: Messenger có tin trong "Tin nhắn chờ" mà không ai trả lời) → giờ FB mở Hộp thư + Tin nhắn chờ, tin liên quan căn hộ thì trợ lý trả lời
+  const mAge = t => { t = String(t || ""); const m = t.match(/·\s*(\d+)\s*(phút|giờ|ngày|tuần|năm)/); if (!m) return /·\s*(vừa xong|just)/i.test(t) || !/·/.test(t) ? 0 : 99999; return +m[1] * { "phút": 1, "giờ": 60, "ngày": 1440, "tuần": 10080, "năm": 525600 }[m[2]]; };
+  async function doMsgs(A) {
+    await bgsleep(rnd(4000, 6000));
+    if (/checkpoint|login/.test(location.pathname)) return "FB đòi đăng nhập/xác minh";
+    if (!(await wait(() => $$('[role="row"] a[href*="/messages/"]').length, 15000))) return "Không đọc được danh sách tin nhắn";
+    A.mseen = A.mseen || {}; let done = 0, look = 0;
+    const list = () => $$('[role="row"]').map(r => ({ r, a: r.querySelector('a[href*="/messages/"]') })).filter(x => x.a && /\/messages\/(requests\/)?(e2ee\/)?t\/\d+/.test(x.a.getAttribute("href")))
+      .map(x => ({ ...x, href: x.a.getAttribute("href"), t: (x.r.textContent || "").replace(/\s+/g, " ").trim() }));
+    // tin cuối không phải của mình ("Bạn: …"), trong 14 ngày, chưa xử lý đúng tin này
+    const todo = list().filter(x => !/Bạn:|Bạn đã gửi|Bạn đã gọi|You:|You sent/.test(x.t) && mAge(x.t) <= 14 * 1440 && A.mseen[x.href] !== x.t.slice(-80)).slice(0, 4);
+    for (const x of todo) {
+      const cur = list().find(y => y.href === x.href); if (!cur) continue; look++;
+      cur.a.click(); await bgsleep(rnd(3500, 5000));
+      const g = await wait(() => $$('[aria-label^="Tin nhắn trong cuộc trò chuyện"], [aria-label^="Messages in conversation"]').find(vis), 10000);
+      A.mseen[x.href] = x.t.slice(-80);
+      if (!g) continue;
+      const name = (g.getAttribute("aria-label") || "").replace(/^(Tin nhắn trong cuộc trò chuyện với|Messages in conversation with)\s*/i, "").slice(0, 80);
+      const W = g.getBoundingClientRect();
+      const msgs = $$('div[dir="auto"]', g).filter(d => (d.textContent || "").trim() && !d.querySelector('div[dir="auto"]')).map((d, i) => { const r = d.getBoundingClientRect();
+        return { id: x.href.replace(/\D/g, "") + "-" + i + "-" + d.textContent.trim().slice(0, 20), dir: (r.left - W.left) > (W.right - r.right) ? "out" : "in", text: d.textContent.trim().slice(0, 1500) }; }).slice(-20);
+      if (!msgs.length || msgs.at(-1).dir === "out") continue;
+      const aid = (x.href.match(/t\/(\d+)/) || [])[1] || "";
+      const res = await ask("fbchat", { aid, name, msgs, req: /requests/.test(x.href) });
+      const text = [res.send, ...((res.items || []).map(i => i.text)), res.ask].filter(Boolean).join("\n\n").trim();
+      if (!text) continue;
+      const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /Viết cho|tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))), 8000);
+      if (!ed) { await ask("fbchatsent", { aid, name, ok: false, err: "Không thấy ô nhắn tin", text }); continue; }
+      await bgsleep(res.wait ? Math.min(res.wait, 15000) : rnd(4000, 8000));
+      paste(ed, text); await bgsleep(rnd(1200, 2000));
+      ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+      let ok = !!(await wait(() => !(ed.innerText || "").trim(), 6000));
+      if (!ok) { $$('[aria-label="Nhấn Enter để gửi"], [aria-label="Press Enter to send"], [aria-label="Gửi"], [aria-label="Send"]').find(vis)?.click(); ok = !!(await wait(() => !(ed.innerText || "").trim(), 6000)); }
+      await ask("fbchatsent", { aid, name, ok, text, err: ok ? "" : "Bấm gửi không ăn" });
+      if (ok) { done++; A.acts.push(Date.now()); await bgsleep(rnd(20000, 40000)); }
+    }
+    const ks = Object.keys(A.mseen); if (ks.length > 300) ks.slice(0, ks.length - 300).forEach(k => delete A.mseen[k]);
+    return `Đọc ${look} cuộc trò chuyện, trả lời ${done}`;
+  }
   async function closeComposer(d) {
     d?.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click(); await bgsleep(1200);
     $$('div[role="dialog"] [role="button"]').find(b => /^(Bỏ|Bỏ qua|Thoát|Discard|Leave)$/i.test(b.innerText.trim()))?.click(); await bgsleep(800);
@@ -359,6 +398,7 @@
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "ib") { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
+        if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); if (!r.ok) { A.hpTry = A.hpTry || {}; const dk = sp.deal || "thue"; A.hpTry[dk] = (A.hpTry[dk] || 0) + 1; if (A.hpTry[dk] < 3) A.hp[dk] = 0; }   /* 2.0.9: đăng lỗi thì thử căn khác (tối đa 3 lần/giờ) cho đủ 1 thuê + 1 bán */ A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
@@ -380,6 +420,8 @@
       A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
       A.iq = (A.iq || []).slice(-30);
+      // 2.0.16: mỗi 10 phút trong giờ FB xem Hộp thư rồi Tin nhắn chờ (xen kẽ), trả lời tin căn hộ trước việc khác
+      if (Date.now() - (A.mAt || 0) > 10 * 60e3) { A.mAt = Date.now(); A.mi = ((A.mi || 0) + 1) % 2; return go({ k: "msgs" }, A.mi ? "https://www.facebook.com/messages/requests/" : "https://www.facebook.com/messages/"); }
       // 2.0.2 (25/12 anh: "việc chờ anh, e cài đặt cho xử lý thay anh"): căn mới hợp khách chỉ có FB → tự nhắn Messenger
       if (canAct && A.kind !== "ib" && Date.now() - (A.fitAt || 0) > 5 * 60e3) { A.fitAt = Date.now(); const f = await ask("fbfit", {});
         if (f?.aid && f.text) return go({ k: "ib", url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }

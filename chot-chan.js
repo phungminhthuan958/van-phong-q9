@@ -1,6 +1,6 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20261227d";
+import { sb } from "./supa.js?v=20261227e";
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -43,9 +43,9 @@ const coAnh = it => !it || !("photos" in it) || (it.photos || []).length > 0;   
 export async function chotChan(kind, pay, res) {
   try {
     if (!res || typeof res !== "object") return res;
-    if (kind === "chat" && res.send !== undefined) {
-      const ctx = { ch: "zalo", kind: "reply", name: pay.name, phone: "" };
-      res.send = sua(res.send, "zalo"); res.ask = sua(res.ask, "zalo"); res.items = (res.items || []).filter(coAnh).map(x => ({ ...x, text: sua(x.text, "zalo") }));
+    if ((kind === "chat" || kind === "fbchat") && res.send !== undefined) {
+      const ctx = { ch: kind === "fbchat" ? "fb_ib" : "zalo", kind: "reply", name: pay.name, phone: "" };
+      res.send = sua(res.send, ctx.ch); res.ask = sua(res.ask, ctx.ch); res.items = (res.items || []).filter(coAnh).map(x => ({ ...x, text: sua(x.text, ctx.ch) }));
       const why = await xet([res.send, res.ask].join("\n"), ctx); if (why) { ghi(why, ctx, res.send); return { why: "Chốt chặn: " + why }; }
       return res;
     }
