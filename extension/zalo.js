@@ -240,7 +240,13 @@
     const before = document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length;
     const b = sendBtn();
     if (b) clickEl(b); else ["keydown", "keypress", "keyup"].forEach(t => c.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
-    for (let i = 0; i < 10; i++) { await sleep(500); if (!(composer()?.innerText || "").trim() && document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length > before) return b ? "nút gửi" : "Enter"; }
+    // 1.9.9 (25/12): báo lỗi oan "bấm gửi chưa ăn" dù tin ĐÃ đi (Zalo giữ số tin trên màn cố định) → ô soạn đã trống = Zalo đã gửi
+    const lastId = [...document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")].pop()?.id || "";
+    let emptyN = 0;
+    for (let i = 0; i < 14; i++) { await sleep(500);
+      const empty = !(composer()?.innerText || "").trim(), L = [...document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")];
+      if (empty && (L.length > before || (L.pop()?.id || "") !== lastId)) return b ? "nút gửi" : "Enter";
+      if (empty && ++emptyN >= 6) return (b ? "nút gửi" : "Enter") + " (ô soạn đã trống)"; }
     const cc = composer(); if (cc && (cc.innerText || "").trim()) { cc.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); }   // gửi không được thì xoá chữ, khỏi kẹt ô soạn
     throw new Error("bấm gửi chưa ăn (" + (b ? "có nút gửi" : "không thấy nút gửi, thử Enter") + ")");
   }
@@ -280,6 +286,12 @@
   // ===== NHẮN CHỦ ĐỘNG (18/12, anh chọn): web lập danh sách + soạn tin, tiện ích mở người đó bằng SĐT rồi gửi =====
   // An toàn: chỉ bấm khi kết quả tìm SĐT ra ĐÚNG 1 người; mở xong kiểm tiêu đề hội thoại không phải nhóm; lỗi thì bỏ, báo web.
   const vis = e => !!(e && e.offsetParent && e.getBoundingClientRect().width > 0);
+  // 1.9.9 (25/12): dòng đầu của kết quả tìm có khi là CHỮ TẮT trên ảnh đại diện ("MV") → lấy đúng ô tên, bỏ dòng chữ tắt
+  function candName(e) {
+    const n = e.querySelector(".conv-item-title__name, [class*='title__name'], [class*='truncate-name'], .name");
+    const t = (n?.innerText || "").trim(); if (t && !/^[A-ZĐ0-9]{1,3}$/.test(t)) return t;
+    return (e.innerText || "").split("\n").map(x => x.trim()).find(x => x && !/^[A-ZĐ0-9]{1,3}$/.test(x) && !/^\d+\s*(phút|giờ|ngày)/.test(x)) || "";
+  }
   async function openByPhone(phone) {
     const inp = document.querySelector("#contact-search-input"); if (!inp) return { err: "không thấy ô tìm" };
     const before = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0];
@@ -291,11 +303,11 @@
       const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item")]
         .filter(e => vis(e) && !/^group-item-/.test(e.id || "") && !e.closest("#q9z") && (e.innerText || "").trim());
       const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));   // lấy khung ngoài cùng
-      const seen = new Set(); cand = top.filter(e => { const k = key((e.innerText || "").split("\n")[0]); if (!k || seen.has(k)) return false; seen.add(k); return true; });
+      const seen = new Set(); cand = top.filter(e => { const k = key(candName(e)); if (!k || seen.has(k)) return false; seen.add(k); return true; });
       if (cand.length) break; }
     const dbg = cand.slice(0, 4).map(e => (e.id || "") + "." + String(e.className).slice(0, 60) + ":" + (e.innerText || "").split("\n")[0].slice(0, 30));
     if (cand.length !== 1) { await clearSearch(); return { err: cand.length ? `tìm SĐT ra ${cand.length} kết quả` : "tìm SĐT không ra ai", dbg }; }
-    const nm = (cand[0].innerText || "").split("\n")[0].trim();
+    const nm = candName(cand[0]);
     clickEl(cand[0]);
     for (let i = 0; i < 12; i++) { await sleep(500);
       const t = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0];
@@ -306,7 +318,8 @@
     await sleep(2000);
     const title = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
     if (!title || isGroupChat() || document.querySelector(".conv-item.selected[id^='group-item-']")) return { err: "mở không đúng hội thoại (" + title.slice(0, 30) + ")", dbg };
-    if (nm && key(title) !== key(nm)) return { err: `mở ra "${title.slice(0, 30)}" khác kết quả tìm "${nm.slice(0, 30)}"`, dbg };
+    const kt = key(title), kn = key(nm);
+    if (kn && kt !== kn && !kt.includes(kn) && !kn.includes(kt)) return { err: `mở ra "${title.slice(0, 30)}" khác kết quả tìm "${nm.slice(0, 30)}"`, dbg };
     return { title };
   }
   // 1.3.4 (24/12): tin người lạ anh đã duyệt trên web → mở lại hội thoại theo tên trong danh sách (người lạ có thể chưa có SĐT)

@@ -1,8 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261225q";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261225q";
+import { sb } from "./supa.js?v=20261225r";
+import { choAnh } from "./cho-anh.js?v=20261225r";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261225r";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -135,12 +136,10 @@ export async function loadAssist(box) {
       F = [fp[k] && fp[k] + " bài đọc", fk[k] && fk[k] + " khách/chủ", fc[k] && fc[k] + " đã bình luận", fo[k] && fo[k] + " đăng", fe[k] && `<span style="color:#d92d20">${fe[k]} đăng lỗi</span>`].filter(Boolean).join(", ");
     rows.push(`<tr${k === h ? ' style="background:#fff7ed"' : ""}><td><b>${k}h</b></td><td>${p}</td><td>${Z || '<span class="muted">-</span>'}</td><td>${F || '<span class="muted">-</span>'}</td></tr>`);
   }
-  // việc chờ anh
-  const W = [];
-  CH.forEach(c => W.push(`💬 <b>${esc(c.name || "?")}</b>: ${esc(c.draft?.status === "draft" ? "Người lạ, trợ lý soạn sẵn, anh bấm Gửi" : c.why || "Cần anh trả lời")} <button class="btn sm" type="button" data-ago="zchat">Mở Trực tin</button>`));
-  LD.filter(l => l.call_me && !["da_chot", "khong_nhu_cau"].includes(l.status)).forEach(l => W.push(`📞 <b>${esc(l.name || "?")}</b> cần anh gọi: ${esc(l.next_step || l.need || "")} <button class="btn sm" type="button" data-ago="leads">Mở sổ</button>`));
-  LD.filter(l => l.status === "hen_xem" && l.due_at && new Date(l.due_at) < now + 864e5).forEach(l => W.push(`🏠 <b>${esc(l.name || "?")}</b> hẹn xem nhà ${VN(l.due_at)}: ${esc(l.need || "")}`));
-  const shown = new Set(); LG.filter(x => x.kind === "anh" && !x.done).forEach(x => { if (shown.has(x.body)) return; shown.add(x.body); W.push(x.ref?.fit ? `🆕 ${esc(x.body)} <button class="btn sm primary" type="button" data-fitsend="${esc(x.ref.unit)}" data-intro="${esc(x.ref.intro || "")}">📤 Gửi khách</button> <button class="btn sm" type="button" data-fitdone="${x.id}">✓ Đã gửi</button>` : `⚠ ${esc(x.body)}`); });
+  // việc chờ anh: 1 nguồn chung (cho-anh.js) với Hôm nay và Báo cáo vận hành
+  const WL = (await choAnh().catch(() => null)) || [];
+  const W = WL.map(x => x.k === "fit" && x.log ? `🆕 ${esc(x.text)} <button class="btn sm primary" type="button" data-fitsend="${esc(x.log.ref.unit)}" data-intro="${esc(x.log.ref.intro || "")}">📤 Gửi khách</button> <button class="btn sm" type="button" data-fitdone="${x.log.id}">✓ Đã gửi</button>`
+    : `${x.icon} ${x.name ? `<b>${esc(x.name)}</b>: ` : ""}${esc(x.text)}${x.go !== "anh" ? ` <button class="btn sm" type="button" data-ago="${x.go}">${x.go === "zchat" ? "Mở Trực tin" : "Mở sổ"}</button>` : ""}`);
   const CB = LG.filter(x => x.kind === "canh_bao" && now - new Date(x.at) < 3 * 3600e3);
   // sổ khách
   const act = LD.filter(l => !["da_chot", "khong_nhu_cau"].includes(l.status));
@@ -160,9 +159,8 @@ export async function loadAssist(box) {
   <div class="panel" style="padding:10px 12px;margin-bottom:10px"><h4 style="margin:0 0 6px;font-size:15px">Việc chờ anh (${W.length})</h4>
     ${W.length ? `<div style="display:grid;gap:6px;font-size:13.5px">${W.slice(0, 30).map(x => `<div>${x}</div>`).join("")}</div>` : `<div class="muted" style="font-size:13.5px">Không có việc nào cần anh.</div>`}</div>
   ${danBox}
-  <div class="panel" style="padding:10px 12px;margin-bottom:10px"><h4 style="margin:0 0 6px;font-size:15px">Lịch chạy Zalo – FB hôm nay</h4>
-    <div style="font-size:13px;margin-bottom:6px">Nhắn chủ động: ${zoS} đã gửi, ${zoQ} đang chờ, ${zoF} lỗi · Trực tin: ${ZC.length} tin trả lời · Tin nhóm nhập hàng: ${ZI.length} · FB: ${FP.length} bài đọc, ${FP.filter(x => x.status === "done").length} bình luận, ${FO.filter(x => x.status === "ok").length} lần đăng, ${FO.filter(x => x.status === "err").length} lỗi</div>
-    <div style="overflow-x:auto"><table style="width:100%;font-size:12.5px;border-collapse:collapse"><tr style="text-align:left"><th>Giờ</th><th>Phiên</th><th>Zalo làm được</th><th>FB làm được</th></tr>${rows.join("")}</table></div>
+  <div class="panel" style="padding:10px 12px;margin-bottom:10px"><h4 style="margin:0 0 6px;font-size:15px">Số liệu Zalo – FB</h4>
+    <div style="font-size:13px">Số liệu từng giờ, từng kênh, lỗi: xem ở <button class="btn sm" type="button" data-ago="ops">📈 Báo cáo vận hành</button> (1 chỗ duy nhất).</div>
     ${FH.length ? `<div class="muted" style="font-size:12px;margin-top:6px">Đo giờ FB gần nhất: ${FH.slice(0, 4).map(x => `${String(x.hk).slice(-2)}h ${x.strat} ${(+x.score || 0).toFixed(0)} điểm`).join(" · ")}</div>` : ""}</div>
   <div class="panel" style="padding:10px 12px;margin-bottom:10px"><h4 style="margin:0 0 6px;font-size:15px">Sổ khách & chủ nhà</h4>
     <div style="font-size:13.5px">${LD.length} người (${LD.filter(l => l.who === "khach").length} khách, ${LD.filter(l => l.who === "chu").length} chủ) · mới hôm nay <b>${newT}</b> · tới hẹn hôm nay <b>${dueT}</b> · quá hẹn hơn 1 ngày <b style="color:${late ? "#d92d20" : "inherit"}">${late}</b></div>

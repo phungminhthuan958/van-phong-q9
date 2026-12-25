@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225q";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225q";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225q";
+import { sb } from "./supa.js?v=20261225r";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225r";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225r";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -357,6 +357,16 @@ async function onChat(c) {
   if (/t[ạa]m\s*tr[úu]|vneid|c[ưu]\s*tr[úu]|khai b[áa]o|c[ôo]ng an|h[ộo] kh[ẩa]u/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Việc giấy tờ/tạm trú: không phải việc mình, bỏ qua" }); return { why: "Không phải việc mình" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
   if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert({ ...base, escalate: false }); return { why: "Tin cuối là của mình" }; }   // anh đã trả lời → tắt 🔔
+  // 25/12 Quản lý tổng soát: sales A A Thanh Van nhờ hẹn xem 2PN 8h CN 27/12 mà web ghi "không có tin cần anh".
+  // Tin xin HẸN XEM / dẫn khách đi xem → 🔔 Việc chờ anh + báo ntfy ngay, trợ lý không tự trả lời (hẹn là việc của anh).
+  { const burst = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) burst.unshift(msgs[k].text); const T = burst.join(" ");
+    if (/hẹn\s*(xem|đi xem|giúp|dùm|giùm|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|đi xem|xem nhà|coi nhà|xem căn|qua xem|xem thực tế|sắp xếp (cho )?(xem|khách)/i.test(T) && !isListing(T)) {
+      const why = "Xin hẹn xem: " + T.replace(/\s+/g, " ").slice(0, 200);
+      const was = row?.escalate && /^Xin hẹn xem/.test(row?.why || "") && row?.why === why;
+      await sb.from("zalo_chat").upsert({ ...base, escalate: true, why });
+      if (!was) { ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why }; onChange();
+        sb.functions.invoke("ai-hoi", { body: { mode: "ntfy", title: "📅 Xin hẹn xem (Zalo)", body: `${c.name || "?"}: ${T.replace(/\s+/g, " ").slice(0, 220)}`, tags: "calendar" } }).catch(() => {}); }
+      return { why: "Xin hẹn xem: để anh" }; } }
   // 18/12 8h44 anh dặn: hội thoại ANH đang tự nói chuyện thì trợ lý KHÔNG chen vào (trước đó trợ lý bịa "khách đang thuê", "chủ vẫn gửi bán")
   { const { data: bl } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(40);
     const B = (bl || []).map(x => String(x.body || "").replace(/\s+/g, " "));
@@ -663,6 +673,10 @@ async function onOutDone(c) {
   }
   ZOUT.last = { at: Date.now(), ok: true, name: it.name, kind: it.kind }; onChange(); return {};
 }
+async function onFbBeat(c) {   // 25/12: tình trạng tab FB (tiện ích 1.9.9)
+  await sb.from("zalo_inbox").upsert({ ext: "diag-fb", grp: "diag-fb", sender: "tiện ích FB", body: JSON.stringify({ on: !!c.on, mine: !!c.mine, msg: String(c.msg || "").slice(0, 200), url: c.url, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Tình trạng tab FB" }, { onConflict: "ext" });
+  return {};
+}
 async function onDiag(c) {
   await sb.from("zalo_inbox").upsert({ ext: "diag-" + new Date().toISOString().slice(0, 13), grp: "diag", sender: "tiện ích", body: JSON.stringify({ ...(c.d || {}), t: new Date().toISOString() }).slice(0, 20000), status: "skip", action: "khac", note: "Chẩn đoán Zalo Web" }, { onConflict: "ext" });
   return {};
@@ -912,7 +926,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

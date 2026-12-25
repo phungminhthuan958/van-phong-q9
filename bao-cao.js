@@ -1,8 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261225q";
-import { isStale, unitHead } from "./data.js?v=20261225q";
+import { sb } from "./supa.js?v=20261225r";
+import { choAnh } from "./cho-anh.js?v=20261225r";
+import { isStale, unitHead } from "./data.js?v=20261225r";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -26,7 +27,7 @@ const rows = async q => { try { const { data, error } = await q; return error ? 
 
 async function fetchAll(from, to) {
   const F = from.toISOString(), T = to.toISOString(), dayF = vnDay(from), dayT = vnDay(new Date(+to - 1));
-  const [leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, acts] = await Promise.all([
+  const [leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, fbdiag, acts] = await Promise.all([
     rows(sb.from("leads").select("id,name,phone,who,dept,source,need,status,created_at,updated_at,call_me").or(`created_at.gte.${F},updated_at.gte.${F}`).lt("created_at", T).limit(2000)),
     rows(sb.from("zalo_out").select("id,day,kind,name,phone,status,err,created_at,sent_at,ref").gte("day", dayF).lte("day", dayT).limit(3000)),
     rows(sb.from("zalo_chat_log").select("conv,dir,at,ext").gte("at", F).lt("at", T).in("dir", ["in", "out"]).limit(5000)),
@@ -38,9 +39,10 @@ async function fetchAll(from, to) {
     (async () => { try { const { data, error } = await sb.rpc("deals_list"); return error ? NA : data || []; } catch { return NA; } })(),
     rows(sb.from("assist_log").select("id,at,kind,body,done").gte("at", new Date(Math.min(+from, Date.now() - 7 * 864e5)).toISOString()).limit(2000)),
     rows(sb.from("zalo_inbox").select("body,created_at,updated_at").eq("grp", "diag").order("id", { ascending: false }).limit(1)),
+    rows(sb.from("zalo_inbox").select("body").eq("ext", "diag-fb").limit(1)),
     rows(sb.from("activity_log").select("user_id,action,page,at").gte("at", F).lt("at", T).limit(5000)),
   ]);
-  return { leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, acts, F, T };
+  return { leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, fbdiag, acts, F, T };
 }
 
 function compute(D, from, to) {
@@ -130,7 +132,7 @@ export async function loadOps(box) {
   const p = box.dataset.p || "hom_nay";
   box.innerHTML = box.innerHTML || '<div class="muted">Đang tải số liệu…</div>';
   const P = period(p), prev = { from: new Date(+P.from - P.days * 864e5), to: P.from };
-  const [D, D0] = await Promise.all([fetchAll(P.from, P.to), fetchAll(prev.from, prev.to)]);
+  const [D, D0, W] = await Promise.all([fetchAll(P.from, P.to), fetchAll(prev.from, prev.to), choAnh().catch(() => null)]);
   const S = compute(D, P.from, P.to), S0 = compute(D0, prev.from, prev.to);
   DETAIL = {};
   let did = 0;
@@ -178,14 +180,16 @@ export async function loadOps(box) {
     <h4 class="oph">Tổng quan</h4>
     <div class="opg">
       ${card("Khách/chủ mới có SĐT", N(S.newPhone, ln.lead, S0.newPhone), S.newPhone ? `${S.newKhach.length} khách · ${S.newChu.length} chủ` : "")}
-      ${card("Khách đang hẹn xem", N(S.hen, ln.lead, S0.hen), "cập nhật trong kỳ")}
+      ${card("Hẹn xem chờ anh", N(W && W.filter(x => x.k === "hen"), x => `${x.icon} ${esc(x.name ? x.name + ": " : "")}${esc(String(x.text).slice(0, 160))}`), "khách/sales xin hẹn + khách đang hẹn")}
       ${card("Báo chốt căn", N(S.chot, ln.deal, S0.chot), S.chotOk ? S.chotOk.length + " đã xác nhận" : "")}
-      ${card("Việc chờ anh", N(S.waitZ && S.waitA && S.waitCall ? [...S.waitZ.map(z => ({ t: "Zalo: " + (z.name || z.conv) + " · " + (z.why || "") })), ...S.waitA.map(a => ({ t: a.body })), ...S.waitCall.map(l => ({ t: "Gọi khách: " + (l.name || l.phone) }))] : NA, x => esc(String(x.t).slice(0, 160))))}
+      ${card("Việc chờ anh", N(W, x => `${x.icon} ${esc(x.name ? x.name + ": " : "")}${esc(String(x.text).slice(0, 160))}`), "cùng số với Hôm nay và Trợ lý của anh")}
     </div>
     <div class="opg">
       ${card("Tiện ích Zalo", `${dot(dg.t || lastZ)} ${dg.v ? "bản " + esc(dg.v) : ""}`, "chạy cuối: " + ago(lastZ) + (dg.t ? " · chẩn đoán " + ago(dg.t) : ""))}
       ${card("Tab Zalo", dg.hidden === true ? "🔴 đang ẩn" : dg.hidden === false ? "🟢 đang hiện" : '<b class="na">chưa có số</b>', dg.t ? "lúc " + hm(dg.t) : "")}
-      ${card("Tiện ích FB", dot(lastF), "chạy cuối: " + ago(lastF))}
+      ${(() => { let fd = null; try { fd = JSON.parse(D.fbdiag?.[0]?.body || "null"); } catch {}
+        const st = !fd ? "chưa có số (cần tiện ích 1.9.9)" : !fd.on || !fd.mine ? "🔴 tab FB đang TẮT tự chạy" : fd.msg || "đang bật";
+        return card("Tiện ích FB", `${dot(lastF)} ${fd?.v ? "bản " + esc(fd.v) : ""}`, `${P.today ? "hôm nay" : "trong kỳ"} chạy cuối: ${ago(lastF)}<br>Tab FB: ${esc(st)}${fd?.t ? " · " + ago(fd.t) : ""}`); })()}
     </div>
     <h4 class="oph">Zalo</h4>
     <div class="opg">
@@ -193,7 +197,7 @@ export async function loadOps(box) {
       ${card("Người trả lời lại", N(S.zReplied, ln.conv, S0.zReplied), "trong số người đã nhắn")}
       ${card("Hội thoại có tin tới", N(S.zIn, ln.conv, S0.zIn))}
       ${card("Trợ lý tự trả lời", N(S.zBotConv, ln.conv, S0.zBotConv), S.zBot ? S.zBot.length + " tin" : "")}
-      ${card("Cuộc cần anh (🔔)", N(S.zchatEsc = D.zchatEsc, ln.esc))}
+      ${card("Cuộc Zalo cần anh (🔔)", N(W && W.filter(x => x.conv), x => `${x.icon} ${esc(x.name)}: ${esc(String(x.text).slice(0, 160))}`))}
       ${card("Bài nhóm đã đọc", N(S.zin, ln.zi, S0.zin), "3 nhóm An Tín Gia")}
       ${card("Căn mới nhập từ nhóm", N(S.zNew, ln.zi, S0.zNew), S.zGia ? `${S.zGia.length} đổi giá · ${S.zHet.length} báo hết` : "")}
     </div>

@@ -291,6 +291,8 @@
   }
   async function autoTick() {
     if (BUSY) return; const A = await load(); paintAuto();
+    // 1.9.9 (25/12): báo tình trạng tab FB về web mỗi 5 phút (trang Báo cáo vận hành hiện lý do FB không chạy)
+    if (!window.__q9beat || Date.now() - window.__q9beat > 5 * 60e3) { window.__q9beat = Date.now(); ask("fbbeat", { on: !!A.on, mine: A.tab === MY, msg: String(A.msg || "").slice(0, 200), url: location.pathname.slice(0, 80), v: chrome.runtime.getManifest().version }); }
     if (!A.on || !MY || A.tab !== MY) return;
     if (blocked()) { A.on = false; A.msg = "⚠ FB báo hạn chế/xác minh → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
     BUSY = true;
