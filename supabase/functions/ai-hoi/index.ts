@@ -389,8 +389,13 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
     if (b?.mode === "stt") {   // 25/12 anh báo mic iPhone "nói mà k nghe": ghi âm trên máy → Gemini chép lời
       if (!prof) return J({ error: "LOGIN" }, 403);
       const a = b?.audio || {}; if (!gk || !a.data || !/^audio\//.test(String(a.mime || ""))) return J({ error: "NO_AUDIO" }, 400);
-      const raw = await gemini(gk, 'Bạn chép lại CHÍNH XÁC lời nói tiếng Việt trong đoạn ghi âm (môi giới căn hộ Vinhomes Grand Park: mã căn kiểu S10.03.24.15, Origami, Rainbow, Beverly, Glory, Masteri, Lumière, studio, 1PN, 2PN+, tỷ, triệu). Không thêm, không trả lời. Không nghe rõ thì text rỗng. Trả về JSON {"text":"..."}', "Chép lời đoạn ghi âm này.", { mime: String(a.mime).split(";")[0], data: String(a.data) }, 0);
-      try { return J({ text: String(JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()).text || ""), ...(b?.dbg ? { raw: raw.slice(0, 500), trace: TRACE } : {}) }); } catch { return J({ text: "", ...(b?.dbg ? { raw: raw.slice(0, 500), trace: TRACE } : {}) }); }
+      // 25/12 19h32 anh báo vẫn không nhận: flash-lite trả rỗng cả với giọng rõ → thử lần lượt model nghe tốt hơn, rỗng thì thử model kế
+      const SYS = 'Chép lại NGUYÊN VĂN lời nói trong đoạn ghi âm (thường là tiếng Việt của môi giới căn hộ Vinhomes Grand Park: mã căn kiểu S10.03.24.15, Origami, Rainbow, Beverly, Glory, Masteri, Lumière, studio, 1PN, 2PN+, tỷ, triệu, Zalo, FB). Nói ngôn ngữ khác thì chép đúng ngôn ngữ đó. Chỉ chép lời, không trả lời, không thêm. Chỉ khi hoàn toàn không có tiếng người mới để text rỗng. Trả về JSON {"text":"..."}';
+      const au = { mime: String(a.mime).split(";")[0], data: String(a.data) }; let text = "", raw = "";
+      for (const md of ["gemini-4-hydrogen", "gemini-3-flash-preview", "gemini-3.5-flash-lite"]) {
+        try { raw = await gemini(gk, SYS, "Chép lời đoạn ghi âm này.", au, 0, md); text = String(JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()).text || "").trim(); } catch (e) { raw = String((e as Error)?.message || e); }
+        if (text) break; }
+      return J({ text, ...(b?.dbg ? { raw: raw.slice(0, 500), trace: TRACE } : {}) });
     }
     if (b?.mode === "reply") {   // trực tin Zalo (chỉ Admin: tab web của anh)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
