@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225f";
+import { sb } from "./supa.js?v=20261225g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -643,8 +643,21 @@ async function onFb(c) {
     await sb.from("fb_posts").upsert(rows, { onConflict: "url", ignoreDuplicates: true });
     out.push(...rows);
   }
+  // 25/12 8h anh dặn: dạo nhóm phải TỰ XỬ LÝ, không đợi anh. Bài khách/chủ có SĐT → ghi sổ + trợ lý Zalo tự nhắn ngay (giờ Zalo kế tiếp)
+  for (const r of out.filter(r => r.phone && ["khach_tim", "chu_dang"].includes(r.kind))) {
+    try {
+      const who = r.kind === "khach_tim" ? "khach" : "chu";
+      const { data: lid } = await sb.rpc("lead_log", { p: { phone: r.phone, name: r.author || "", who, dept: "facebook", channel: "facebook", source: "FB nhóm: " + String(r.grp || "").slice(0, 80), need: r.need || "",
+        next_step: who === "khach" ? "Trợ lý Zalo: gửi căn hợp nhu cầu, hỏi thêm thời gian vào ở" : "Trợ lý Zalo: khai thác căn (mã căn, giá, nội thất, ảnh)", due_at: new Date().toISOString(), status: "moi",
+        msgs: [{ dir: "in", body: ("Bài FB: " + r.body).slice(0, 1800), ext: "fb:" + r.url }] } });
+      const leadId = typeof lid === "string" ? lid : lid?.id || lid?.lead_id || null;
+      await sb.from("zalo_out").upsert({ day: vnDay(), kind: who === "khach" ? "cham" : "khai_thac", phone: r.phone, name: r.author || "", ref: { lead_id: leadId, src: "FB" } }, { onConflict: "day,kind,phone", ignoreDuplicates: true });
+      await sb.from("fb_posts").update({ note: "🤖 Đã ghi sổ + chuyển trợ lý Zalo nhắn " + r.phone }).eq("url", r.url);
+    } catch {}
+  }
   onChange();
-  const drafts = [...out.filter(r => r.status === "draft"), ...(old || []).filter(r => r.status === "draft")].map(r => ({ url: r.url, kind: r.kind, comment: r.comment || "", inbox: r.inbox || "" }));
+  const AID = new Map(posts.map(p => [p.url, String(p.aid || "")]));
+  const drafts = [...out.filter(r => r.status === "draft"), ...(old || []).filter(r => r.status === "draft")].map(r => ({ url: r.url, kind: r.kind, comment: r.comment || "", inbox: r.phone ? "" : r.inbox || "", aid: AID.get(r.url) || "" }));
   return { n: posts.length, fresh: fresh.length, drafts };
 }
 async function onFbDone(c) {
@@ -749,6 +762,13 @@ async function onFbPosted(c) {
   const { error } = await sb.from("fb_out").insert(rows);
   onChange(); return error ? { why: error.message } : { ok: true };
 }
+// 25/12: tiện ích tự nhắn riêng người đăng (khách tìm / chủ đăng) qua Messenger
+async function onFbIb(c) {
+  const { data: r } = await sb.from("fb_posts").select("note,status").eq("url", String(c.url || "")).maybeSingle();
+  const note = (c.ok ? "🤖 Đã nhắn riêng Messenger" : "Nhắn riêng lỗi: " + String(c.note || "").slice(0, 150)) + (r?.note && !/^(🤖 Đã nhắn riêng|Nhắn riêng lỗi)/.test(r.note) ? " · " + r.note : "");
+  await sb.from("fb_posts").update({ note: note.slice(0, 300), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
+  onChange(); return { ok: true };
+}
 async function onFbCmt(c) {
   const { error } = await sb.from("fb_posts").update({ status: c.ok ? "done" : "err", note: c.ok ? "🤖 Tiện ích tự bình luận" : "Tự bình luận lỗi: " + String(c.note || "").slice(0, 200), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
   onChange(); return error ? { why: error.message } : { ok: true };
@@ -824,7 +844,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

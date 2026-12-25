@@ -55,8 +55,9 @@
       const msg = $('[data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"]', a);
       const text = (msg ? msg.innerText : $$('div[dir="auto"]', a).map(x => x.innerText).sort((x, y) => y.length - x.length)[0] || "").trim();
       if (text.length < 15) continue;
-      const author = ($('h2 a, h3 a, h4 a, strong a', a)?.innerText || "").trim().slice(0, 80);
-      out.push({ url, text: text.slice(0, 3000), author, at: (ln.innerText || ln.getAttribute("aria-label") || "").trim().slice(0, 40) });
+      const al = $('h2 a, h3 a, h4 a, strong a', a), author = (al?.innerText || "").trim().slice(0, 80);
+      const ah = al?.href || "", aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || "";   // 25/12: id người đăng để nhắn riêng
+      out.push({ url, aid, text: text.slice(0, 3000), author, at: (ln.innerText || ln.getAttribute("aria-label") || "").trim().slice(0, 40) });
     }
     return out;
   }
@@ -179,11 +180,13 @@
       if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
       return; }
     const res = await ask("fb", { grp, posts });
-    let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment }));
+    let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment, inbox: d.inbox || "", aid: d.aid || "" }));
+    // 25/12 anh dặn tự xử lý: bài chỉ cần nhắn riêng (không có căn để bình luận) → đưa thẳng vào hàng nhắn riêng
+    A.iq = A.iq || []; (res.drafts || []).filter(d => !d.comment && d.inbox && d.aid && !A.iq.some(q => q.url === d.url)).forEach(d => A.iq.push({ url: d.url, inbox: d.inbox, aid: d.aid }));
     let did = "";
     if (canAct) { const j = add.find(d => artOf(d.url));
       if (j) { const r = await cmtInFeed(artOf(j.url), j.comment); await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });
-        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; } else did = " · bình luận lỗi: " + r.note; } }
+        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; if (j.inbox && j.aid) (A.iq = A.iq || []).push({ url: j.url, inbox: j.inbox, aid: j.aid }); } else did = " · bình luận lỗi: " + r.note; } }
     // bài nhiều bình luận (≥5) chưa xem trong 3 ngày → vào xem bình luận (tối đa 2 bài/nhóm)
     A.deep = (A.deep || []).filter(x => Date.now() - x.t < 3 * 864e5);
     const hot = posts.map(p => ({ p, a: artOf(p.url) })).filter(x => x.a && !A.deep.some(d => d.u === x.p.url)).map(x => ({ ...x, n: nCmt(x.a) })).filter(x => x.n >= 5).sort((x, y) => y.n - x.n).slice(0, 2);
@@ -226,6 +229,20 @@
     if (await wait(() => !(ed.innerText || "").trim(), 6000)) return { ok: true };
     const sendB = ed.closest("form, [role='article'], div")?.parentElement?.querySelector('[aria-label="Bình luận"], [aria-label="Comment"], [aria-label="Đăng"]'); sendB?.click();
     return (await wait(() => !(ed.innerText || "").trim(), 6000)) ? { ok: true } : { ok: false, note: "Bấm gửi bình luận không ăn" };
+  }
+  // 25/12 anh dặn: tự nhắn riêng người đăng tìm căn / chủ đăng căn (Messenger), không đợi anh
+  async function doInbox(job) {
+    await bgsleep(rnd(4000, 6000));
+    if (/checkpoint|login/.test(location.pathname)) return { ok: false, note: "FB đòi đăng nhập/xác minh" };
+    const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))), 15000);
+    if (!ed) return { ok: false, note: "Không thấy ô nhắn tin (Messenger đòi mã PIN hoặc người này chặn tin lạ)" };
+    ed.focus(); await bgsleep(rnd(800, 1500));
+    paste(ed, job.inbox); await bgsleep(rnd(1200, 2000));
+    if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ vào ô nhắn tin" };
+    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+    if (await wait(() => !(ed.innerText || "").trim(), 6000)) { await bgsleep(rnd(1500, 3000)); return { ok: true }; }
+    $$('[aria-label="Nhấn Enter để gửi"], [aria-label="Press Enter to send"], [aria-label="Gửi"], [aria-label="Send"]').find(vis)?.click();
+    return (await wait(() => !(ed.innerText || "").trim(), 6000)) ? { ok: true } : { ok: false, note: "Bấm gửi tin nhắn không ăn" };
   }
   async function closeComposer(d) {
     d?.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click(); await bgsleep(1200);
@@ -283,7 +300,8 @@
         const sp = A.step; A.step = null; await store(A);
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
-        if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
+        if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
+        if (sp.k === "ib") { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
         if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
@@ -304,6 +322,8 @@
         A.san = A.strat === "san" ? [...A.pri, ...A.groups.map(g => g.id).filter(id => !A.pri.includes(id))].slice(0, 12) : []; A.si = 0; }
       A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
+      A.iq = (A.iq || []).slice(-30);
+      if (canAct && A.iq.length && A.kind !== "ib") { const j = A.iq.shift(); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); }
       if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       for (const deal of ["thue", "ban"]) {
         if (!canAct || A.hp[deal]) continue;
