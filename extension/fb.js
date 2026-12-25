@@ -184,7 +184,8 @@
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
     await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
-    await warm(); const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
+    await warm(); const posts = grab(); const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
+    const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
       // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
       if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
@@ -198,7 +199,8 @@
     A.iq = A.iq || []; (res.drafts || []).filter(d => !d.comment && d.inbox && d.aid && !A.iq.some(q => q.url === d.url)).forEach(d => A.iq.push({ url: d.url, inbox: d.inbox, aid: d.aid }));
     let did = "";
     if (canAct) { const j = add.find(d => artOf(d.url));
-      if (j) { const r = await cmtInFeed(artOf(j.url), j.comment); await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });
+      if (j) { const r = await cmtInFeed(artOf(j.url), j.comment);
+        if (!r.ok && /Không thấy nút Bình luận/.test(r.note || "")) { A.cq.push(j); r.note = "chưa bình luận được ngoài bảng tin → mở hẳn bài để bình luận"; } else await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });   // 2.0.10
         add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; if (j.inbox && j.aid) (A.iq = A.iq || []).push({ url: j.url, inbox: j.inbox, aid: j.aid }); } else did = " · bình luận lỗi: " + r.note; } }
     // bài nhiều bình luận (≥5) chưa xem trong 3 ngày → vào xem bình luận (tối đa 2 bài/nhóm)
     A.deep = (A.deep || []).filter(x => Date.now() - x.t < 3 * 864e5);
