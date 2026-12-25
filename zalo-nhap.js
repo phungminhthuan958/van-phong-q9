@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226q";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226q";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226q";
+import { sb } from "./supa.js?v=20261226r";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226r";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226r";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -310,7 +310,8 @@ let PHOTOS = {};
 // 18/12 7h anh dặn: tin gửi căn đừng như AI → mỗi căn 1–2 câu theo giọng anh (AI viết "mo_ta"), mở đầu ☘️, link ngắn
 function unitItems(ids, mota) {
   // 25/12 17h50 anh chê gửi căn 1 ảnh mờ + link không thấy ảnh → chỉ gửi căn có ≥3 ảnh; bỏ link (Zalo biến link thành thẻ to che chữ, ảnh đã gửi thẳng)
-  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(u => u && u.anh >= 3).sort((a, b) => (b.gia_tot ? 1 : 0) - (a.gia_tot ? 1 : 0)).map(u => {
+  // 25/12 18h37 anh BỎ luật "căn phải ≥3 ảnh"; vẫn giữ có ảnh (luật cũ: gửi căn luôn kèm ảnh)
+  return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(u => u && u.anh >= 1).sort((a, b) => (b.gia_tot ? 1 : 0) - (a.gia_tot ? 1 : 0)).map(u => {
     let t = String(mota?.[u.id] || "").replace(/https?:\/\/\S+/g, "").trim();
     if (t.length < 25) t = `${u.ma} ${u.phan_khu}, ${u.loai} ${u.dt}${u.huong ? ", BC " + u.huong : ""}${u.view ? ", view " + u.view.toLowerCase() : ""}${u.noi_that ? ", " + u.noi_that.toLowerCase() : ""}, giá ${u.gia}${u.gia_tot ? " đang là giá tốt" : ""} nha`;
     t = "🏠 " + u.head + "\n☘️ " + t.replace(/^[\s☘️🍀]+/u, "");   // 24/12: dòng đầu chuẩn Mã căn - Giá - Pháp lý
@@ -594,7 +595,7 @@ async function onOutCheck(c) {
     known = l ? [l.who && "là " + ({ khach: "khách", chu: "chủ nhà", sales: "sales" }[l.who] || l.who), l.need && "nhu cầu/căn: " + l.need, l.note && "ghi chú: " + String(l.note).slice(0, 300), l.next_step && "VIỆC TIẾP THEO anh ghi (làm đúng việc này): " + l.next_step].filter(Boolean).join(". ") : "";
     const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(20);
     msgs = mergeHist((M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })), msgs);
-    if (it.kind === "cham") { UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 3); }
+    if (it.kind === "cham") { UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 1); }
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
   } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}). Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
@@ -655,7 +656,7 @@ async function compose(it) {
     msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at }));
     // 25/12 anh báo: Btee nhắn "tìm được rồi" mà vẫn bị hỏi lại → gộp thêm tin Zalo thật (zalo_chat_log) của người này
     const H = await zaloHist(it.phone); msgs = mergeHist(msgs, H.msgs); zname = H.name || "";
-    if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 3); }   // chỉ đưa AI căn có đủ ảnh
+    if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 1); }   // chỉ đưa AI căn có đủ ảnh
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit);
       if (nu) { units = [nu, ...units.filter(u => u !== nu)];
         known += `. CĂN MỚI VỀ (id ${nu.id}) hợp nhu cầu của họ, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Gửi căn này và giải thích ngắn vì sao hợp với họ.`; } }
