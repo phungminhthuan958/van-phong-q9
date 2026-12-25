@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225r";
+import { sb } from "./supa.js?v=20261225s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -356,7 +356,8 @@ async function onChat(c) {
   // Việc không phải của mình (tạm trú, VNeID, giấy tờ khách thuê, công an khu vực…) → bỏ qua, không trả lời, không báo
   if (/t[ạa]m\s*tr[úu]|vneid|c[ưu]\s*tr[úu]|khai b[áa]o|c[ôo]ng an|h[ộo] kh[ẩa]u/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, why: "Việc giấy tờ/tạm trú: không phải việc mình, bỏ qua" }); return { why: "Không phải việc mình" }; }
   if (row?.status === "stop") { await sb.from("zalo_chat").upsert(base); return { why: "Anh đã tắt trả lời người này" }; }
-  if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert({ ...base, escalate: false }); return { why: "Tin cuối là của mình" }; }   // anh đã trả lời → tắt 🔔
+  const keepHen = /^Xin hẹn xem/.test(row?.why || "") && row?.escalate ? { escalate: true, why: row.why } : null;   // hẹn xem giữ trong Việc chờ anh tới khi anh bấm xong
+  if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert({ ...base, escalate: false, ...keepHen }); return { why: "Tin cuối là của mình" }; }   // anh đã trả lời → tắt 🔔
   // 25/12 Quản lý tổng soát: sales A A Thanh Van nhờ hẹn xem 2PN 8h CN 27/12 mà web ghi "không có tin cần anh".
   // Tin xin HẸN XEM / dẫn khách đi xem → 🔔 Việc chờ anh + báo ntfy ngay, trợ lý không tự trả lời (hẹn là việc của anh).
   { const burst = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) burst.unshift(msgs[k].text); const T = burst.join(" ");
@@ -371,7 +372,7 @@ async function onChat(c) {
   { const { data: bl } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(40);
     const B = (bl || []).map(x => String(x.body || "").replace(/\s+/g, " "));
     const anhOut = msgs.filter(m => m.dir === "out" && !/^\[(gửi ảnh|sticker)\]$/.test(m.text) && !B.some(b => b.includes(String(m.text).replace(/\s+/g, " ").trim())) && (!m.at || Date.now() - new Date(m.at) < 24 * 3600e3));
-    if (anhOut.length) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang tự nói chuyện, trợ lý không chen" }); return { why: "Anh đang nói chuyện" }; } }
+    if (anhOut.length) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang tự nói chuyện, trợ lý không chen", ...keepHen }); return { why: "Anh đang nói chuyện" }; } }
   // giới hạn: 1 người tối đa 1 tin / 45 giây, cả máy tối đa 40 tin / giờ (Zalo dễ khoá nếu gửi dồn)
   const now = Date.now(); while (HOUR.length && now - HOUR[0] > 3600e3) HOUR.shift();
   if (HOUR.length >= 40) return { why: "Đủ 40 tin trong 1 giờ, chờ chút" };
