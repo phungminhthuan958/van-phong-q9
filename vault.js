@@ -2,7 +2,7 @@
 // MÃ HOÁ NGAY TRÊN MÁY ANH (AES-GCM 256, khoá sinh từ MẬT KHẨU KHO bằng PBKDF2 600.000 vòng).
 // Máy chủ (Supabase) chỉ giữ chuỗi đã mã hoá: kể cả người có quyền vào cơ sở dữ liệu, trợ lý AI hay Claude cũng KHÔNG đọc được.
 // Mật khẩu kho không lưu ở đâu cả: quên là mất hết dữ liệu trong kho.
-import { sb } from "./supa.js?v=20261225p";
+import { sb } from "./supa.js?v=20261225q";
 
 const enc = new TextEncoder(), dec = new TextDecoder();
 const b64 = u => btoa(String.fromCharCode(...new Uint8Array(u)));

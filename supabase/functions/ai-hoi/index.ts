@@ -339,6 +339,16 @@ Deno.serve(async (req) => {
       }
       return J({ probe: out });
     }
+    if (b?.mode === "ntfy") {   // 25/12 anh chọn app ntfy: báo khách nóng về điện thoại. Kênh lấy trong ai_memory (NTFY_TOPIC), chỉ Admin
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const mr = await fetch(`${SU}/rest/v1/ai_memory?body=like.NTFY_TOPIC:*&select=body&limit=1`, { headers: { Authorization: auth, apikey: AK } });
+      const topic = String((mr.ok ? (await mr.json())[0]?.body : "") || "").slice(11).trim();
+      if (!/^[\w-]{10,64}$/.test(topic)) return J({ error: "NO_TOPIC" }, 400);
+      const enc = (t: string) => "=?UTF-8?B?" + btoa(String.fromCharCode(...new TextEncoder().encode(t))) + "?=";
+      const r = await fetch("https://ntfy.sh/" + topic, { method: "POST", body: String(b?.body || "").slice(0, 400),
+        headers: { Title: enc(String(b?.title || "MT Group").slice(0, 80)), Priority: String(b?.prio || "high"), Tags: String(b?.tags || "fire").replace(/[^\w,]/g, ""), Click: "https://mtgroupq9.com/app.html?go=leads" } });
+      return J({ ok: r.ok, status: r.status });
+    }
     if (b?.mode === "stt") {   // 25/12 anh báo mic iPhone "nói mà k nghe": ghi âm trên máy → Gemini chép lời
       if (!prof) return J({ error: "LOGIN" }, 403);
       const a = b?.audio || {}; if (!gk || !a.data || !/^audio\//.test(String(a.mime || ""))) return J({ error: "NO_AUDIO" }, 400);

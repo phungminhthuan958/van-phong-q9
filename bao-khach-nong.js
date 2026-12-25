@@ -1,7 +1,7 @@
 /* 25/12 anh duyệt (thẻ quyết định "App ntfy"): khách để SĐT hoặc xin hẹn xem → báo NGAY về điện thoại anh qua app ntfy.
    Tab web Admin (máy tính luôn mở) kiểm mỗi phút. Kênh ntfy lưu trong Bộ nhớ trợ lý (dòng NTFY_TOPIC, tắt, chỉ Admin), KHÔNG để trong mã nguồn công khai.
    Tin báo chỉ có tên + nhu cầu, KHÔNG có SĐT. Chống báo trùng bằng assist_log kind "ntfy". */
-import { sb } from "./supa.js?v=20261225p";
+import { sb } from "./supa.js?v=20261225q";
 
 let started = false;
 export async function startHotNotify() {
@@ -24,7 +24,7 @@ export async function startHotNotify() {
         const kenh = /facebook|fb/i.test((l.dept || "") + (l.source || "")) ? "FB" : /zalo/i.test((l.dept || "") + (l.source || "")) ? "Zalo" : /web|trang/i.test(l.source || "") ? "web" : (l.dept || "");
         const title = ev === "hen" ? "📅 Khách xin hẹn xem" : l.who === "chu" ? "🏠 Chủ nhà mới để SĐT" : "🔥 Khách mới để SĐT";
         const body = `${l.name || "Khách"}${kenh ? " (" + kenh + ")" : ""}: ${String(l.need || "chưa rõ nhu cầu").slice(0, 160)}`;
-        await fetch("https://ntfy.sh/" + topic, { method: "POST", body, headers: { Title: encodeURIComponent(title).length === title.length ? title : "=?UTF-8?B?" + btoa(unescape(encodeURIComponent(title))) + "?=", Priority: "high", Tags: ev === "hen" ? "calendar" : "fire", Click: "https://mtgroupq9.com/app.html?go=leads" } }).catch(() => {});
+        await sb.functions.invoke("ai-hoi", { body: { mode: "ntfy", title, body, tags: ev === "hen" ? "calendar" : "fire" } }).catch(() => {});
       }
     } catch { /* bỏ qua, phút sau thử lại */ }
   };
