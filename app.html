@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><style>html{touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}@media (max-width:760px){input,select,textarea{font-size:16px!important}}</style><script>/* 25/12 anh dặn: bản điện thoại cố định, không phóng to/thu nhỏ */["gesturestart","gesturechange"].forEach(t=>document.addEventListener(t,e=>e.preventDefault(),{passive:false}));document.addEventListener("touchmove",e=>{if(e.touches&&e.touches.length>1)e.preventDefault()},{passive:false});</script>
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261225o">
+<link rel="stylesheet" href="app.css?v=20261225p">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -575,7 +575,8 @@ thead th{font-size:11.5px;letter-spacing:.05em;color:var(--muted);font-weight:60
   <section id="paneComm" hidden></section>
   <section id="paneTrash" hidden></section>
   <section id="paneAct" hidden></section>
-  <section id="paneAnh" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;font-size:16px">🧑‍💼 Trợ lý của anh</h3><button class="btn sm" type="button" id="anhRe" style="margin-left:auto">↻ Tải lại</button></div><div class="muted" style="font-size:12.5px;margin:2px 0 8px">Bám sát lịch Zalo – FB và sổ khách & chủ nhà, tự xử lý như anh. Chỉ để lại cho anh việc giá, cọc, hẹn xem và lỗi không tự sửa được.</div><div id="anhBox"></div><details style="margin-top:10px" id="anhJobs"><summary style="cursor:pointer;font-weight:600;font-size:14px">Chi tiết lịch chạy: tiện ích, đo kết quả FB, nhật ký</summary><div id="jobsBox" style="margin-top:8px"></div></details></div></section>
+  <section id="paneOps" hidden><div class="panel" style="padding:12px"><h3 style="margin:0 0 8px;font-size:16px">📈 Báo cáo vận hành Zalo – web – FB</h3><div id="opsBox"></div></div></section>
+  <section id="paneAnh" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;font-size:16px">🧑‍💼 Trợ lý của anh</h3><button class="btn sm" type="button" id="anhOps">📈 Báo cáo vận hành</button><button class="btn sm" type="button" id="anhRe" style="margin-left:auto">↻ Tải lại</button></div><div class="muted" style="font-size:12.5px;margin:2px 0 8px">Bám sát lịch Zalo – FB và sổ khách & chủ nhà, tự xử lý như anh. Chỉ để lại cho anh việc giá, cọc, hẹn xem và lỗi không tự sửa được.</div><div id="anhBox"></div><details style="margin-top:10px" id="anhJobs"><summary style="cursor:pointer;font-weight:600;font-size:14px">Chi tiết lịch chạy: tiện ích, đo kết quả FB, nhật ký</summary><div id="jobsBox" style="margin-top:8px"></div></details></div></section>
   <section id="paneJobs" hidden><div class="panel" style="padding:12px"><div style="display:flex;align-items:center;gap:8px"><h3 style="margin:0;font-size:16px">⏱ Lịch chạy</h3><button class="btn sm" type="button" id="jobsRe" style="margin-left:auto">↻ Tải lại</button></div></div></section>
   <section id="paneVault" hidden></section>
   <section id="paneAimem" hidden><div class="panel" style="padding:12px"><h3 style="margin:0 0 4px;font-size:16px">🧠 Bộ nhớ trợ lý</h3><div class="muted" style="font-size:13px;margin-bottom:10px">Trợ lý web đọc các dòng này mỗi lần trả lời. Dạy nhanh: gõ <b>nhớ: …</b> vào ô Trợ lý. <b>Ai thấy</b>: Mọi người / Nội bộ (Sales, CTV) / Chỉ Admin.</div>
@@ -594,7 +595,7 @@ thead th{font-size:11.5px;letter-spacing:.05em;color:var(--muted);font-weight:60
     <div id="tdBot" hidden style="display:none!important;margin-bottom:12px"><h3 style="margin:0 0 8px;font-size:15px">🤖 Trợ lý Zalo hôm nay <span class="muted" id="tdBotSt" style="font-size:12px;font-weight:400"></span></h3><div class="kpis" id="tdBotK"></div></div>
     <h3 style="margin:0 0 8px;font-size:15px">🛒 Giỏ hàng & khách</h3>
     <div class="kpis" id="tdKpi"></div>
-    <div class="dcards" id="tdDepts" style="display:none"></div><button class="btn sm" type="button" data-zgo="anh" id="tdAnh" style="margin:4px 0 12px">🧑‍💼 Zalo – FB hôm nay: xem ở Trợ lý Zalo – FB</button>
+    <div class="dcards" id="tdDepts" style="display:none"></div><button class="btn sm" type="button" data-zgo="anh" id="tdAnh" style="margin:4px 0 12px">🧑‍💼 Zalo – FB hôm nay: xem ở Trợ lý Zalo – FB</button> <button class="btn sm" type="button" id="tdOps" style="margin:4px 0 12px">📈 Báo cáo vận hành</button>
     <details class="panel fold" id="trashBox" hidden style="margin-top:14px"><summary><b>🗑 Thùng rác</b> <span class="muted" id="trashN"></span></summary>
       <p class="muted" style="margin:6px 0;font-size:12.5px">Căn, khách, chủ nhà bị xoá nằm ở đây 30 ngày rồi mới mất hẳn. Bấm Khôi phục để trả lại như cũ.</p>
       <div class="tablewrap"><table><thead><tr><th>Đã xoá</th><th>Loại</th><th>Lúc</th><th></th></tr></thead><tbody id="trashRows"></tbody></table></div></details>
@@ -627,9 +628,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel , hoiTin, hoiChot, hoiNhom } from "./data.js?v=20261225o";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel , hoiTin, hoiChot, hoiNhom } from "./data.js?v=20261225p";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261225o";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261225p";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -645,6 +646,7 @@ sb?.auth.onAuthStateChange(async ev => {
 const me = await requireApproved();
 if (!["nhanvien","sales","ctv"].includes(me.kind) && me.role !== "admin") location.replace("index.html");
 const isAdmin = me.role === "admin";
+if (isAdmin && !me.demo) import("./bao-khach-nong.js?v=20261225p").then(m => m.startHotNotify()).catch(() => {});   // 25/12: khách để SĐT / hẹn xem → báo điện thoại anh (ntfy)
 if (sb && !me.demo && !isAdmin) sb.rpc("log_visit", { p_page: "quanly" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
 /* Sales: hạn giữ quyền Sales còn bao nhiêu ngày (mỗi lần cập nhật / sửa hàng tự gia hạn lại 15 ngày) */
@@ -765,8 +767,8 @@ $("#anhRe")?.addEventListener("click", () => go("anh"));
 $("#paneAnh")?.addEventListener("click", e => { const k = e.target.closest("[data-ago]")?.dataset.ago; if (k) return go(k);
   const fs = e.target.closest("[data-fitsend]"); if (fs) { const u = UNITS.find(x => x.id === fs.dataset.fitsend); if (!u) return toast("Căn này không còn trên giỏ hàng"); return sendToClient(u, SHARE_CONTACT, toast, UNITS, fs.dataset.intro || ""); }
   const fd = e.target.closest("[data-fitdone]"); if (fd) { sb.from("assist_log").update({ done: true }).eq("id", +fd.dataset.fitdone).then(() => { fd.closest("li,div,p")?.remove(); toast("Đã ghi nhận"); }); return; }
-  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261225o").then(m => m.danHandle(e, $("#anhBox"), toast)); });
-if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261225o").then(m => m.startAssist()).catch(() => {});
+  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261225p").then(m => m.danHandle(e, $("#anhBox"), toast)); });
+if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261225p").then(m => m.startAssist()).catch(() => {});
 async function loadAdvFb(){
   const box = $("#advFb"); if (!box || me.demo) return;
   const { data } = await sb.from("advisor_feedback").select("*").eq("verdict", "down").eq("handled", false).order("at", { ascending:false }).limit(20);
@@ -938,7 +940,7 @@ const go = k => {
   ARCH = k === "arch";   // mục 12 (24/12): căn đã bán/cho thuê gom vào 1 mục Lưu trữ cố định
   if (k === "arch") { MINE = false; showTab("cart"); DR.setActive(k); renderUnits(); scrollTo(0, 0); return; }
   if (k === "byacc") { try { fillBy(); } catch {} showTab("cart"); DR.setActive(k); MINE = false; $("#fBox").hidden = false; $("#fToggle").setAttribute("aria-expanded", true); renderUnits(); scrollTo(0, 0); const s = $("#fBy"); s.focus({ preventScroll: true }); try { s.showPicker?.(); } catch {} return; }
-  const tab = { today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", anh:"anh", jobs:"jobs", vault:"vault", zin:"zin", zfb:"zin", zchat:"zin", zout:"zin", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
+  const tab = { ops:"ops", today:"today", people:"people", leads:"leads", follow:"follow", level:"mine", trash:"trash", act:"act", week:"week", aimem:"aimem", anh:"anh", jobs:"jobs", vault:"vault", zin:"zin", zfb:"zin", zchat:"zin", zout:"zin", clients:"clients", ref:"ref", deals:"deals", comm:"comm" }[k];
   if (["cart","mine"].includes(k) || tab) { MINE = k === "mine"; showTab(tab || "cart"); DR.setActive(k); scrollTo(0, 0);
     if (k === "cart" || k === "mine") renderUnits();
     if (k === "clients") { const d = $("#myClients"); d.hidden = false; d.open = true; }
@@ -948,8 +950,9 @@ const go = k => {
     if (k === "aimem") loadAimem();
     if (k === "jobs") loadJobs();
     if (k === "anh") loadJobs();
-    if (k === "anh") import("./tro-ly-anh.js?v=20261225o").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
-    if (k === "vault") import("./vault.js?v=20261225o").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "ops") import("./bao-cao.js?v=20261225p").then(m => m.loadOps($("#opsBox"))).catch(e => { $("#opsBox").textContent = "Lỗi tải: " + e.message; });
+    if (k === "anh") import("./tro-ly-anh.js?v=20261225p").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
+    if (k === "vault") import("./vault.js?v=20261225p").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout" || k === "zfb") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : k === "zfb" ? "fb" : (["chat", "out", "fb"].includes($("#zinF").value) ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -1090,7 +1093,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261225o").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261225p").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
@@ -2445,8 +2448,9 @@ function renderActivity(){
 $("#actStaff").addEventListener("change", renderActivity);
 $("#tdDay").addEventListener("change", loadActivity);
 $("#tdDay").addEventListener("change", loadReports);
+$("#tdOps")?.addEventListener("click", () => go("ops")); $("#anhOps")?.addEventListener("click", () => go("ops"));
 $("#tdBotK").addEventListener("click", e => { const b = e.target.closest("[data-zgo]"); if (b) go(b.dataset.zgo); });
-$("#tdAnh")?.addEventListener("click", () => go("anh")); if (!isAdmin && $("#tdAnh")) $("#tdAnh").hidden = true;
+$("#tdAnh")?.addEventListener("click", () => go("anh")); if (!isAdmin && $("#tdAnh")) { $("#tdAnh").hidden = true; if ($("#tdOps")) $("#tdOps").hidden = true; }
 $("#tdKpi").addEventListener("click", e => {
   const go = e.target.closest("[data-go]")?.dataset.go; if (!go) return;
   const [tab, v] = go.split(":");

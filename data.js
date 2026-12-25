@@ -541,7 +541,7 @@ export function menuFor(me) {
     I("today", "✅", "Hôm nay", "Việc anh cần làm, số liệu trợ lý"),
     G("g_cart", "🛒", "Giỏ hàng", [I("cart", "🛒", "Xem giỏ hàng"), I("add", "✏️", "Nhập 1 căn"), I("follow", "🔁", "Hỏi lại còn/hết"), I("arch", "🗄", "Lưu trữ căn hết"), I("byacc", "👥", "Căn từng tài khoản"), I("trash", "🗑", "Thùng rác")]),
     G("g_lead", "📇", "Khách & chủ nhà", [I("leads", "📇", "Sổ khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận")]),
-    G("g_bot", "🧑‍💼", "Trợ lý Zalo – FB", [I("anh", "📊", "Tổng quan & dặn trợ lý", "Lịch chạy, việc chờ anh, kết quả từng giờ"), I("zchat", "💬", "Trực tin Zalo", "Tin riêng, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động Zalo"), I("zin", "📥", "Tin nhóm Zalo", "Nhập hàng từ nhóm"), I("zfb", "📘", "Bài nhóm FB", "Bài đã đọc, bình luận đã gửi"), I("aimem", "🧠", "Bộ nhớ trợ lý")]),
+    G("g_bot", "🧑‍💼", "Trợ lý Zalo – FB", [I("ops", "📈", "Báo cáo vận hành", "Số liệu Zalo – web – FB, từng giờ, lỗi"), I("anh", "📊", "Tổng quan & dặn trợ lý", "Lịch chạy, việc chờ anh, kết quả từng giờ"), I("zchat", "💬", "Trực tin Zalo", "Tin riêng, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động Zalo"), I("zin", "📥", "Tin nhóm Zalo", "Nhập hàng từ nhóm"), I("zfb", "📘", "Bài nhóm FB", "Bài đã đọc, bình luận đã gửi"), I("aimem", "🧠", "Bộ nhớ trợ lý")]),
     G("g_adm", "⚙️", "Quản lý", [I("people", "👤", "Tài khoản"), I("act", "📈", "Ai vào web"), I("week", "📊", "Báo cáo tuần"), I("ref", "🔗", "Link giới thiệu"), I("viewas", "👁", "Xem như tài khoản khác"), I("vault", "🔐", "Kho riêng")]),
     "-", I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
@@ -658,7 +658,7 @@ export function attachVoice(input, before, onDone) {
         b.textContent = "⏳"; b.disabled = true; const old = input.placeholder; input.placeholder = "Đang nghe lại lời anh nói…";
         try {
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
-          const { sb } = await import("./supa.js?v=20261225o");
+          const { sb } = await import("./supa.js?v=20261225p");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: type, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -920,7 +920,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261225o";
+export const APP_VER = "20261225p";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
