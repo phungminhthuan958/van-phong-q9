@@ -646,7 +646,7 @@ sb?.auth.onAuthStateChange(async ev => {
 
 const me = await requireApproved();
 if (!["nhanvien","sales","ctv"].includes(me.kind) && me.role !== "admin") location.replace("index.html");
-const isAdmin = me.role === "admin";
+const isAdmin = me.role === "admin"; try { if (!me.demo && (isAdmin || !["khach","chunha"].includes(me.kind))) localStorage.setItem("q9Staff", "1"); else localStorage.removeItem("q9Staff"); } catch {}
 if (isAdmin && !me.demo) import("./bao-khach-nong.js?v=20261226d").then(m => m.startHotNotify()).catch(() => {});   // 25/12: khách để SĐT / hẹn xem → báo điện thoại anh (ntfy)
 if (sb && !me.demo && !isAdmin) sb.rpc("log_visit", { p_page: "quanly" }).then(() => {}, () => {});
 if (sb && !me.demo) sb.rpc("demote_idle_sales").then(() => {}, () => {});   // Sales 15 ngày không cập nhật hàng → CTV
