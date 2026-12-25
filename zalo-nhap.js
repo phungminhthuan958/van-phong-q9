@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225c";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225c";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225c";
+import { sb } from "./supa.js?v=20261225d";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225d";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225d";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -363,7 +363,7 @@ async function onChat(c) {
   if (AU.length) known += (known ? ". " : "") + "EM ĐÃ HỎI CÒN/HẾT các căn (id|mã|loại|giá|còn thiếu): " + AU.map(u => [u.id, u.ma, u.loai, u.gia, u.thieu || ""].join("|")).join("; ");
   let ai;
   try {
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known, units: await unitsForAI() } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known, units: await unitsForAI(), giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
@@ -508,6 +508,23 @@ async function buildOut() {
   (C || []).filter(l => nPhone(l.phone)).slice(0, 10).forEach(l => rows.push({ day, kind: "khai_thac", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
   if (rows.length) await sb.from("zalo_out").upsert(rows, { onConflict: "day,kind,phone", ignoreDuplicates: true });
 }
+// 25/12 anh dặn: hỏi/nhắn sao để người ta biết là ANH đang hỏi chứ không phải AI → mỗi lần nhắn đọc các tin ANH TỰ GÕ gần đây
+// (tin "out" trong Zalo không phải do trợ lý gửi) để bắt chước ngôn từ, ngữ điệu, độ dài. Tự học dần theo tin mới của anh.
+let VOICE = null, VOICE_AT = 0;
+async function anhVoice() {
+  if (VOICE && Date.now() - VOICE_AT < 30 * 60e3) return VOICE;
+  const since = new Date(Date.now() - 21 * 864e5).toISOString(), norm = t => String(t || "").replace(/\s+/g, " ").trim();
+  const [{ data: O }, { data: Z }, { data: Bt }] = await Promise.all([
+    sb.from("zalo_chat_log").select("body,ext").eq("dir", "out").gte("at", since).order("at", { ascending: false }).limit(600),
+    sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", since).limit(800),
+    sb.from("zalo_chat_log").select("body").like("ext", "bot:%").gte("at", since).limit(800)]);
+  const bot = [...(Z || []), ...(Bt || [])].map(x => norm(x.body)).filter(b => b.length > 5);
+  const seen = new Set();
+  VOICE = (O || []).filter(r => !/^bot:/.test(r.ext || "")).map(r => norm(r.body))
+    .filter(t => t.length >= 6 && t.length <= 280 && !/^\[/.test(t) && !/https?:\/\/|[☘🏠👉📐💰🧭]/u.test(t) && !bot.some(b => b.includes(t) || t.includes(b.slice(0, 40))))
+    .filter(t => !seen.has(t) && seen.add(t)).slice(0, 40).map(t => t.replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***"));
+  VOICE_AT = Date.now(); return VOICE;
+}
 async function onOut() {
   { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").order("id").limit(1);
     const it = A?.[0];
@@ -545,7 +562,7 @@ async function onOut() {
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
   let ai;
   try {
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, known, msgs, units } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }

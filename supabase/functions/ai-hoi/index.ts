@@ -83,6 +83,9 @@ BỘ NHỚ (nếu có) là luật/kiến thức của anh: làm theo. Các dòng
 Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac","reply":"tin gửi đi (rỗng nếu không trả lời)","escalate":true/false,"ly_do":"vì sao cần anh (nếu escalate)","need":"tóm tắt nhu cầu/căn của họ","phone":"SĐT nếu họ cho","tu_tin":0.0,"ids":["id căn sẽ gửi (tối đa 3)"],"mo_ta":{"<id căn>":"☘️ câu giới thiệu căn"},"hoi":"câu hỏi khơi gợi gửi sau cùng (khi có ids)","check":[{"id":"id căn","kq":"con|het|ban|thue","gia":"giá mới nếu họ báo đổi giá (số, bán tỷ / thuê triệu) hoặc rỗng","bo_sung":{"huong":"hướng ban công họ báo","view":"","noi_that":"","phap_ly":"","coc":""}}]}` + CARE;
 
 // 18/12/2026 1h (anh chọn): tiện ích Zalo NHẮN CHỦ ĐỘNG — hỏi còn/hết, chăm khách cũ, khai thác chủ. Soạn 1 tin mở đầu.
+// 25/12 anh dặn: nhắn phải như ANH, không như AI → đưa tin anh tự gõ gần đây làm mẫu giọng
+const giongTxt = (g: unknown) => { const a = (Array.isArray(g) ? g : []).map(x => String(x || "").slice(0, 280)).filter(Boolean).slice(0, 40);
+  return a.length ? `\n\nGIỌNG ANH THUẬN (tin anh TỰ GÕ gần đây trên Zalo). Bắt chước đúng ngôn từ, cách viết tắt, ngữ điệu, độ dài, cách mở đầu/kết thúc của anh; KHÔNG chép nguyên câu, mỗi lần viết khác một chút cho tự nhiên như người thật:\n- ${a.join("\n- ")}` : ""; };
 const OUT = `Bạn soạn 1 tin Zalo CHỦ ĐỘNG thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin sẽ được GỬI THẬT.
 GIỌNG: môi giới thật, miền Nam, tự nhiên, tích cực, NGẮN (2–4 câu; gửi căn thì mỗi căn 1 dòng gọn). Xưng "em". Mở đầu "Anh ơi"/"Chị ơi" hoặc "Anh <tên> ơi" (TÊN LƯU trong danh bạ thường có NHÃN anh đặt như "KM", "KT", "CN", "Cn", "Chủ nhà", "MTG", mã căn, SĐT, tên dự án, biệt danh kiểu "Anh Thanh Niên"/"Hoa Hậu" → KHÔNG gọi theo nhãn/biệt danh; chỉ gọi tên khi chắc là tên thật, không chắc thì chỉ "Anh ơi"/"Chị ơi") (tên nữ → chị, nam → anh, không rõ → anh). Mỗi lần viết khác nhau một chút, đừng như máy.
 GIỌNG ANH THUẬN (QUAN TRỌNG NHẤT, anh chê "như AI"): nhắn như người thật đang bấm điện thoại: câu ngắn, chữ thường, tự nhiên, có thể viết tắt nhẹ ("k", "dạ", "nha", "nhé", "ạ", "a"/"e" khi người kia cũng viết tắt), dùng tên khu ngắn (BS, Rainbow, Origami, Glory, Beverly, Masteri, Lumière), giá nói tự nhiên ("2 tỷ 68", "2ty68", "9 triệu"). KHÔNG mở bằng "Dạ anh ơi, em gửi anh…" lặp đi lặp lại, KHÔNG dấu hai chấm liệt kê, KHÔNG gạch đầu dòng, KHÔNG in đậm, KHÔNG câu sáo ("rất hân hạnh", "vui lòng", "xin cảm ơn quý khách", "hỗ trợ anh", "đừng ngần ngại"), KHÔNG emoji (trừ ☘️ đầu mỗi căn). Mỗi lần viết khác nhau. Ví dụ đúng giọng: "Có mấy căn 2PN bên BS giá ok nè anh" · "Căn này chủ mới hạ giá đó a" · "Anh ưng căn nào e hẹn chủ cho xem nha" · "Căn a còn cho thuê k anh".
@@ -290,7 +293,7 @@ Deno.serve(async (req) => {
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 20000); } catch { /* bỏ qua */ }
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
-      const sys = mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY;
+      const sys = (mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY) + giongTxt(b?.giong);
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.75, RM); } catch (e) {
@@ -308,11 +311,11 @@ Deno.serve(async (req) => {
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
       const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
       let mem = "";
-      try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=in.(luat,du_an)&select=kind,body&order=kind,id&limit=200`, { headers: { Authorization: auth, apikey: AK } });
+      try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=in.(luat,du_an,mau)&select=kind,body&order=kind,id&limit=260`, { headers: { Authorization: auth, apikey: AK } });
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 12000); } catch { /* bỏ qua */ }
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nVIỆC: ${String(b?.kind || "")}\nTên: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 600)}\n\nLỊCH SỬ (cũ → mới):\n${msgs || "(chưa có)"}\n\n${String(b?.kind) === "hoi_lai" ? "DANH SÁCH căn cần hỏi" : "GIỎ HÀNG còn hàng"} (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
-      const sys = mem ? OUT + "\n\nBỘ NHỚ:\n" + mem : OUT;
+      const sys = (mem ? OUT + "\n\nBỘ NHỚ:\n" + mem : OUT) + giongTxt(b?.giong);
       const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
       let raw = "";
       if (gk) { try { raw = await gemini(gk, sys, user, null, 0.8, RM); } catch (e) {
