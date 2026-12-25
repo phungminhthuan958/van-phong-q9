@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227e";
-import { sb } from "./supa.js?v=20261227e";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227e";
+import { chotChan } from "./chot-chan.js?v=20261227f";
+import { sb } from "./supa.js?v=20261227f";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227f";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227f";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -462,7 +462,9 @@ async function onLearn(c) {
 async function onFbChat(c) {
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return { why: "Ngoài giờ 8h–22h" };
   const aid = String(c.aid || "").replace(/\D/g, ""); if (!aid) return {};
-  return onChat({ conv: "fb:" + aid, name: String(c.name || "").slice(0, 80), msgs: c.msgs, fb: 1 });
+  // tin "mình" gửi trong hội thoại do tiện ích tự nhắn trước (bot) → không coi là anh đang nói chuyện; hội thoại anh tự nhắn thì trợ lý không chen
+  const msgs = (c.msgs || []).map(m => c.bot && m.dir === "out" ? { ...m, at: new Date(Date.now() - 2 * 864e5).toISOString() } : m);
+  return onChat({ conv: "fb:" + aid, name: String(c.name || "").slice(0, 80), msgs, fb: 1 });
 }
 const onFbChatSent = c => onSent({ ...c, conv: "fb:" + String(c.aid || "").replace(/\D/g, "") });
 async function onSent(c) {
