@@ -831,7 +831,10 @@ async function onFbPlan(c) {
   const used7 = new Set((recent || []).filter(r => r.unit_id === unit.id && Date.now() - new Date(r.at) < 7 * 864e5).map(r => r.grp));
   const gLast = {}; (recent || []).forEach(r => { if (!gLast[r.grp]) gLast[r.grp] = r.at; });
   const top3 = await fbTop(groups, 3);
-  const free = groups.filter(x => !used7.has(x.id));
+  // 25/12 anh chê căn BÁN đăng vào nhóm "CHO THUÊ": nhóm tên chỉ có thuê thì không đăng căn bán, nhóm chỉ mua bán thì không đăng căn thuê
+  const kd = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+  const fitDeal = x => { const t = kd(x.name), th = /thue/.test(t), bn = /\bban\b|mua/.test(t); return deal === "ban" ? !(th && !bn) : !(bn && !th); };
+  const free = groups.filter(x => !used7.has(x.id) && fitDeal(x));
   const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm

@@ -287,12 +287,21 @@
     inp = fileIn();
     if (!inp) for (const b of $$('[role="button"], [aria-label]', d).filter(x => vis(x) && /^(Ảnh\/video|Photo\/video|Ảnh|Photo|Thêm ảnh|Add photos)/i.test(x.getAttribute("aria-label") || x.innerText || "")).slice(0, 3)) {
       b.click(); inp = await wait(fileIn, 5000); if (inp) break; }
-    if (!inp) noPhoto = " (chưa gắn được ảnh, đã đăng bài chữ)";
-    if (inp) {
+    // 2.0.7 (25/12 16h vẫn đăng bài chữ dù căn có 12 ảnh): tải ảnh qua nền tiện ích (khỏi bị trang FB chặn), không có ô chọn ảnh thì DÁN ảnh vào ô chữ
     const dt = new DataTransfer();
-    for (const [i, u] of job.photos.entries()) { const b = await (await fetch(u)).blob(); dt.items.add(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); }
-    inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
-    await bgsleep(4000 + job.photos.length * 1200); } }
+    for (const [i, u] of job.photos.slice(0, 10).entries()) { let b = null;
+      try { b = await (await fetch(u)).blob(); } catch {}
+      if (!b || !b.size) { const du = await chrome.runtime.sendMessage({ type: "img", url: u }).catch(() => ""); if (du) b = await (await fetch(du)).blob(); }
+      if (b && b.size) dt.items.add(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); }
+    const shown = () => $$('img', d).filter(i => /^blob:/.test(i.src) && i.getBoundingClientRect().width > 50).length;
+    if (!dt.files.length) noPhoto = " (không tải được ảnh căn, đã đăng bài chữ)";
+    else {
+      if (inp) { inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); await bgsleep(4000 + dt.files.length * 1200); }
+      if (!shown()) { const ed = d.querySelector('[contenteditable="true"]'); ed?.focus();
+        try { const pe = new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: dt }); ed?.dispatchEvent(pe); } catch {}
+        await bgsleep(4000 + dt.files.length * 1200); }
+      if (!shown()) noPhoto = ` (chưa gắn được ảnh: ô ảnh ${inp ? "có" : "không"}, tải ${dt.files.length} ảnh; đã đăng bài chữ)`;
+    } }
     const btn = await wait(() => { const b = d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'); return b && b.getAttribute("aria-disabled") !== "true" ? b : null; }, 30000);
     if (!btn) { await closeComposer(d); return { ok: false, note: "Nút Đăng không bấm được (ảnh tải chưa xong?)" }; }
     btn.click();

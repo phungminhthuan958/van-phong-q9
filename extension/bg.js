@@ -20,6 +20,8 @@ setInterval(async () => {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "me") { reply({ tab: sender.tab?.id || 0 }); return; }   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
   if (msg?.type === "raiseFb") { (async () => { if (clockTurn() !== "fb") return; const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return; raise(await fbTab()); })(); reply(true); return; }
+  // 2.0.7: tải ảnh căn ở nền (trang FB chặn tải từ ngoài) → trả dataURL cho fb.js gắn vào bài
+  if (msg?.type === "img") { (async () => { try { const b = await (await fetch(msg.url)).blob(); const fr = new FileReader(); fr.onload = () => reply(fr.result); fr.onerror = () => reply(""); fr.readAsDataURL(b); } catch { reply(""); } })(); return true; }
   if (msg?.type === "fbtab") { fbTab().then(t => reply(t?.id || 0)); return true; }   // 2.0.0: tab FB tự chạy thật (đã tự nhận lại nếu tab cũ mất)   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
   if (msg?.type === "idle") { chrome.idle.queryState(120, st => reply(st)); return true; }
   if (msg?.type === "sleep") { setTimeout(() => reply(true), Math.min(+msg.ms || 0, 60e3)); return true; }   // hẹn giờ cho tab Zalo đang ẩn
