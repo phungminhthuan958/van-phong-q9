@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261225s";
-import { choAnh } from "./cho-anh.js?v=20261225s";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261225s";
+import { sb } from "./supa.js?v=20261225t";
+import { choAnh } from "./cho-anh.js?v=20261225t";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261225t";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -148,11 +148,8 @@ export async function loadAssist(box) {
   const zoS = ZO.filter(x => x.status === "sent").length, zoQ = ZO.filter(x => x.status === "queued").length, zoF = ZO.filter(x => x.status === "fail").length;
   const LAM = LG.filter(x => x.kind === "lam").slice(0, 25), tick = LG.find(x => x.kind === "tick"), jr = JR[0];
   const { data: DAN } = await sb.from("ai_memory").select("id,body,created_at").eq("kind", "luat").like("body", "[Trợ lý của anh]%").order("id", { ascending: false }).limit(60);
-  const danBox = `<div class="panel" style="padding:10px 12px;margin-bottom:10px;border:1px solid var(--navy,#16325c)"><h4 style="margin:0 0 4px;font-size:15px">Dặn trợ lý</h4>
-    <div class="muted" style="font-size:12.5px;margin-bottom:6px">Anh gõ thẳng cách anh muốn làm, ví dụ: "Khách hỏi thuê dưới 7tr thì gửi studio Rainbow", "Chủ nhà Origami không cần hỏi lại trước 3 ngày", "Bình luận FB không nhắc tới phí". Trợ lý Zalo, FB và sổ khách đều làm theo từ lượt sau.</div>
-    <textarea id="anhDan" rows="3" style="width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid var(--line);border-radius:6px" placeholder="Anh dặn trợ lý…"></textarea>
-    <div style="display:flex;gap:8px;margin-top:6px"><button class="btn primary sm" type="button" data-dan>Lưu lời dặn</button></div>
-    ${(DAN || []).length ? `<div style="display:grid;gap:4px;margin-top:8px;font-size:13px">${DAN.map(d => `<div style="display:flex;gap:8px;align-items:flex-start;border-top:1px solid var(--line);padding-top:4px"><span style="flex:1">${esc(d.body.replace(/^\[Trợ lý của anh\]\s*/, ""))} <span class="muted">· ${VN(d.created_at)}</span></span><button class="btn sm" type="button" data-dandel="${d.id}">Xoá</button></div>`).join("")}</div>` : ""}</div>`;
+  const danBox = `<div class="panel" style="padding:10px 12px;margin-bottom:10px"><h4 style="margin:0 0 4px;font-size:15px">Dạy trợ lý</h4>
+    <div style="font-size:13px">Dạy việc ở 1 chỗ: <button class="btn sm primary" type="button" data-ago="center">🧭 Trung tâm điều hành › Dạy việc</button> (chọn dạy cả hệ thống, 1 phòng hay 1 vị trí). ${(DAN || []).length} lời dạy chung đang có.</div></div>`;
   box.innerHTML = `
   <p style="margin:0 0 10px;font-size:13.5px">Giờ này (${h}h) là giờ <b>${phaseOf(h)}</b>. Trợ lý kiểm 10 phút/lần từ 7h30 đến 22h30${tick ? `, lần gần nhất ${VN(tick.at)}` : ", chưa chạy lần nào (giữ tab này mở)"}${jr?.last_status === "error" ? `. <span style="color:#d92d20">Lần trước lỗi: ${esc(jr.last_error || "")}</span>` : ""}.</p>
   ${CB.length ? `<div style="border:1px solid #fda29b;background:#fef3f2;border-radius:6px;padding:8px 10px;margin-bottom:10px;font-size:13.5px">${CB.map(x => "⛔ " + esc(x.body)).join("<br>")}</div>` : ""}

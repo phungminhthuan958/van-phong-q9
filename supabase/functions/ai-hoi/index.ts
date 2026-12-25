@@ -339,6 +339,12 @@ Deno.serve(async (req) => {
       }
       return J({ probe: out });
     }
+    if (b?.mode === "hieu") {   // 25/12 Trung tâm điều hành: anh dạy việc → trợ lý đọc lại cho anh xác nhận trước khi lưu
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      if (!gk) return J({ hieu: "" });
+      const raw = await gemini(gk, 'Bạn là trợ lý của anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9; hệ thống có phòng Facebook, Web, Zalo). Anh vừa dạy 1 điều cho phạm vi được ghi. Viết lại NGẮN (1–2 câu, xưng "em", gọi "anh") em hiểu từ giờ sẽ làm gì khác đi, cụ thể, đúng phạm vi. Nếu lời dạy mơ hồ hoặc đụng giá/cọc/phí thì ghi 1 câu hỏi lại vào "hoi", không thì để rỗng. Trả về JSON {"hieu":"...","hoi":"..."}', `Phạm vi: ${String(b?.scope || "").slice(0, 80)}\nLời anh dạy: ${String(b?.text || "").slice(0, 1200)}`, null, 0.3);
+      try { const o = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); return J({ hieu: String(o.hieu || ""), hoi: String(o.hoi || "") }); } catch { return J({ hieu: "" }); }
+    }
     if (b?.mode === "ntfy") {   // 25/12 anh chọn app ntfy: báo khách nóng về điện thoại. Kênh lấy trong ai_memory (NTFY_TOPIC), chỉ Admin
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const mr = await fetch(`${SU}/rest/v1/ai_memory?body=like.NTFY_TOPIC:*&select=body&limit=1`, { headers: { Authorization: auth, apikey: AK } });

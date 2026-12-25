@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261225s";
-import { choAnh } from "./cho-anh.js?v=20261225s";
-import { isStale, unitHead } from "./data.js?v=20261225s";
+import { sb } from "./supa.js?v=20261225t";
+import { choAnh } from "./cho-anh.js?v=20261225t";
+import { isStale, unitHead } from "./data.js?v=20261225t";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -15,7 +15,7 @@ const ago = d => { if (!d) return "chưa thấy"; const m = (Date.now() - new Da
 const KIND = { hoi_lai: "Hỏi còn/hết", cham: "Chăm khách", khai_thac: "Khai thác chủ", duyet: "Tin anh duyệt" };
 const NA = null;   // = chưa có số
 
-function period(p) {
+export function period(p) {
   const today = t0(vnDay());
   if (p === "hom_qua") return { from: new Date(+today - 864e5), to: today, days: 1, single: true };
   if (p === "7") return { from: new Date(+today - 6 * 864e5), to: new Date(+today + 864e5), days: 7 };
@@ -25,7 +25,7 @@ function period(p) {
 // trả null khi lỗi → "chưa có số"
 const rows = async q => { try { const { data, error } = await q; return error ? NA : (data || []); } catch { return NA; } };
 
-async function fetchAll(from, to) {
+export async function fetchAll(from, to) {
   const F = from.toISOString(), T = to.toISOString(), dayF = vnDay(from), dayT = vnDay(new Date(+to - 1));
   const [leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, fbdiag, acts] = await Promise.all([
     rows(sb.from("leads").select("id,name,phone,who,dept,source,need,status,created_at,updated_at,call_me").or(`created_at.gte.${F},updated_at.gte.${F}`).lt("created_at", T).limit(2000)),
@@ -45,7 +45,7 @@ async function fetchAll(from, to) {
   return { leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, fbdiag, acts, F, T };
 }
 
-function compute(D, from, to) {
+export function compute(D, from, to) {
   const inR = d => d && new Date(d) >= from && new Date(d) < to;
   const S = {};
   const L = D.leads && D.leads.filter(l => inR(l.created_at));
