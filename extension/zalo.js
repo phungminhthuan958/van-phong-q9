@@ -425,6 +425,10 @@
       around: (() => { const r = c?.closest("[class*='chat-input']")?.parentElement?.parentElement?.parentElement; return r ? [...r.querySelectorAll("[icon], [data-translate-inner], [data-id], button")].slice(0, 40).map(e => [e.tagName, e.getAttribute("icon"), e.getAttribute("data-translate-inner"), e.getAttribute("data-id"), String(e.className).slice(0, 40)].filter(Boolean).join("|")) : []; })(),
       sendBtn: (() => { const b = sendBtn(); return b ? [b.tagName, b.getAttribute("data-id"), String(b.className).slice(0, 60)].join("|") : null; })(),
       chatItemCls: [...new Set([...document.querySelectorAll(".chat-item")].map(e => String(e.className).replace(/\s+/g, " ").slice(0, 90)))].slice(0, 6),
+      // 1.9.5 (25/12 anh muốn hỏi lại bằng cách bấm "Trả lời" tin gốc trong nhóm): dò cấu trúc nút Trả lời / khung tin (chỉ đọc)
+      reply: [...document.querySelectorAll("[icon*='reply' i], [icon*='quote' i], [title*='Trả lời'], [aria-label*='Trả lời'], [data-translate-inner*='REPLY' i], [data-translate-inner*='QUOTE' i], [class*='reply' i], [class*='quote' i]")].slice(0, 12)
+        .map(e => [e.tagName, e.getAttribute("icon"), e.getAttribute("title"), e.getAttribute("data-translate-inner"), String(e.className).slice(0, 60), String(e.parentElement?.className || "").slice(0, 50), String(e.closest("[id]")?.id || "").slice(0, 40)].filter(Boolean).join("|")),
+      msgCls: [...new Set([...document.querySelectorAll("[class*='chat-message' i], [class*='message-frame' i], [class*='msg-item' i], [data-component='message-content-view'], [class*='card--text' i]")].slice(-30).map(e => e.tagName + "." + String(e.className).replace(/\s+/g, ".").slice(0, 70) + (e.id ? "#" + e.id.slice(0, 30) : "")))].slice(0, 10),
       imgs: IMGS.splice(0), sentIds: [...new Set([...document.querySelectorAll("[data-id^='div_Sent'], [data-id^='div_LastSent']")].map(e => e.getAttribute("data-id")))].slice(0, 8) };
     ask("diag", { d });
   }
