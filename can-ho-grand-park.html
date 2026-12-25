@@ -198,6 +198,7 @@ aside.qc a{padding:6px 10px 6px 6px;font-size:13px}
 aside.qc a.qz{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.2);font-weight:500}
 @media (max-width:900px){.hero .in{grid-template-columns:1fr;gap:14px}aside.qc{grid-template-columns:repeat(4,auto);justify-content:start;padding:0;border:0;background:none}aside.qc .qh{display:none}aside.qc a span{display:none}aside.qc a{padding:6px}}
 @media (max-width:760px){.totop{display:none!important}.bar .btn{flex:1;padding:11px 6px;font-size:14px}body{padding-bottom:calc(72px + env(safe-area-inset-bottom))}}
+@media (max-width:760px){.logo b{white-space:nowrap;font-size:15px}.hd .q9-lang{max-width:88px}.hero .eyebrow{display:none}.hero h1{font-size:22px}}
 </style>
 </head>
 <body>
@@ -308,8 +309,8 @@ aside.qc a.qz{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261225j";
-import { mountAdvisorFloat } from "./advisor.js?v=20261225j";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261225k";
+import { mountAdvisorFloat } from "./advisor.js?v=20261225k";
 const ADV = mountAdvisorFloat();
 document.querySelectorAll('a[href="#tu-van"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); ADV.open(true); }));
 const $ = s => document.querySelector(s);
@@ -412,6 +413,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261225j"></script>
+<script type="module" src="lang.js?v=20261225k"></script>
 </body>
 </html>
