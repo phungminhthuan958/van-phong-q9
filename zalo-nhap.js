@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226h";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226h";
+import { sb } from "./supa.js?v=20261226i";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226i";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226i";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -753,6 +753,8 @@ async function onFb(c) {
     const rows = part.map((p, k) => {
       const r = L.find(x => +x.i === k);
       if (!r) return { url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, status: "err", note: error ? String(error.message).slice(0, 200) : (data?.error || "Trợ lý không trả lời bài này") };
+      // 25/12 17h09 anh dặn: FB chỉ coi là CHỦ khi bài/bình luận GHI "chính chủ"; không ghi thì là sales đăng → không hỏi, không nhắn, không chuyển Zalo
+      if (r.loai === "chu_dang" && !/ch[íi]nh\s*ch[ủu]|\bcc\b|\bcchu\b/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
       return { url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
