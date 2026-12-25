@@ -298,6 +298,9 @@
     if (blocked()) { A.on = false; A.msg = "⚠ FB báo hạn chế/xác minh → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
     BUSY = true;
     try {
+      // 2.0.3 (25/12 13h08 anh: "việc của thằng nào thằng đó chạy"): hết giờ FB thì bỏ luôn bước đang dở, không làm lấn sang giờ Zalo
+      if (A.step) { const tn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
+        if (tn !== "fb") { A.step = null; A.msg = "Hết giờ FB: dừng việc đang dở, giờ chẵn làm tiếp"; await store(A); return; } }
       // 1. Đang dở 1 bước (vừa chuyển trang) → làm nốt
       if (A.step) {
         const sp = A.step; A.step = null; await store(A);
