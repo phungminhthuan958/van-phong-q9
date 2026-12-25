@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261225z";
-import { choAnh } from "./cho-anh.js?v=20261225z";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261225z";
+import { sb } from "./supa.js?v=20261226a";
+import { choAnh } from "./cho-anh.js?v=20261226a";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261226a";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -171,7 +171,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div class="htop">${top.map(([l, a, g]) => `<button type="button" data-go="${g}"><b>${len(a) ?? '<span class="na" style="font-size:14px">chưa có số</span>'}</b><span>${esc(l)}</span></button>`).join("")}</div>
     <div class="hrow">${order.map(card).join("")}</div>
     ${sd ? `<div class="hchat" id="hChat"><h4 style="margin:0;display:flex;gap:6px;align-items:center;color:#132a4f">💬 Giao việc cho ${sd.icon} ${sd.name}<button class="btn sm" type="button" data-cclose style="margin-left:auto">Đóng ✕</button></h4>
-      <div class="hlog">${hist.length ? hist.map(m => `<div class="hm ${m.who === "anh" ? "a" : "b"}">${esc(m.text)}${m.luu ? `<div style="margin-top:6px"><b>Lời dặn lâu dài, em hiểu là:</b> ${esc(m.luu)}<div style="display:flex;gap:6px;margin-top:4px">${m.saved ? '<span class="muted">✓ Đã lưu</span>' : `<button class="btn primary sm" type="button" data-lsave="${hist.indexOf(m)}">Đúng rồi, lưu</button><button class="btn sm" type="button" data-lno="${hist.indexOf(m)}">Không lưu</button>`}</div></div>` : ""}</div>`).join("") : `<div class="muted">Anh hỏi hoặc giao việc, ví dụ: “Sao hôm nay chưa đăng căn nào?”, “Giờ tới ưu tiên nhắn khách FB vừa tìm được”. ${sd.name} trả lời bằng số thật hôm nay.</div>`}</div>
+      <div class="hlog">${hist.length ? hist.map(m => `<div class="hm ${m.who === "anh" ? "a" : "b"}">${esc(m.text)}${m.luu ? `<div style="margin-top:6px"><b>Lời dặn lâu dài, em hiểu là:</b> ${esc(m.luu)}<div style="display:flex;gap:6px;margin-top:4px">${m.saved ? '<span class="muted">✓ Đã lưu</span>' : `<button class="btn primary sm" type="button" data-lsave="${hist.indexOf(m)}" data-lall="1">Đúng, lưu cho cả Zalo – FB – Web</button><button class="btn sm" type="button" data-lsave="${hist.indexOf(m)}">Chỉ bên ${sd.name}</button><button class="btn sm" type="button" data-lno="${hist.indexOf(m)}">Không lưu</button>`}</div></div>` : ""}</div>`).join("") : `<div class="muted">Anh hỏi hoặc giao việc, ví dụ: “Sao hôm nay chưa đăng căn nào?”, “Giờ tới ưu tiên nhắn khách FB vừa tìm được”. ${sd.name} trả lời bằng số thật hôm nay.</div>`}</div>
       <div class="hin"><textarea id="hMsg" rows="2" placeholder="Nhắn cho ${sd.name}…"></textarea><button class="btn primary" type="button" data-csend>Gửi</button></div></div>` : ""}
     ${open ? `<div class="hdet" id="hDet"><h4>${open.phong.icon} ${esc(open.phong.name)} › ${esc(open.name)} <button class="btn sm" type="button" data-go="${open.go}" style="margin-left:8px">Mở mục làm việc</button></h4>
       <div class="t"><b>Nhiệm vụ:</b> ${esc(open.task)}</div>
@@ -197,9 +197,10 @@ export async function loadCenter(box, { go, toast } = {}) {
     const ls = e.target.closest("[data-lsave]")?.dataset.lsave, ln = e.target.closest("[data-lno]")?.dataset.lno;
     if (ls != null || ln != null) { const m = (STATE.chat[STATE.side] || [])[+(ls ?? ln)]; if (!m) return;
       if (ln != null) { m.luu = ""; return re(); }
-      const { error } = await sb.rpc("ai_mem_add", { p_body: tagOf(STATE.side) + " " + m.luu.slice(0, 1000), p_kind: "luat", p_scope: "admin" });
+      const sc = e.target.closest("[data-lall]") ? "all" : STATE.side;   // 1 bộ não: "cả 3 bên" = [Trợ lý của anh], Zalo/FB/Web đều đọc
+      const { error } = await sb.rpc("ai_mem_add", { p_body: tagOf(sc) + " " + m.luu.slice(0, 1000), p_kind: "luat", p_scope: "admin" });
       if (error) return toast?.("Chưa lưu được: " + error.message);
-      m.saved = true; toast?.("Đã lưu lời dặn cho " + tagOf(STATE.side).replace(/[[\]]/g, "")); return re(); }
+      m.saved = true; toast?.(sc === "all" ? "Đã lưu: cả Zalo, FB, Web cùng làm theo" : "Đã lưu lời dặn cho " + tagOf(sc).replace(/[[\]]/g, "")); return re(); }
     if (e.target.closest("[data-csend]")) {
       const ta = box.querySelector("#hMsg"), t = ta.value.trim(), side = STATE.side; if (!t) return;
       const H = STATE.chat[side] = STATE.chat[side] || []; H.push({ who: "anh", text: t }); H.push({ who: side, text: "…" }); await re();
