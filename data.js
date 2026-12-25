@@ -135,10 +135,11 @@ export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị t
 
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
 export function postText(u, contact, hide = false) {
+  const head = unitHead(u, { hide: HIDE_UNIT_CODE || hide, zone: hide });   // 25/12 anh dặn: dòng đầu đã có phân khu + mã tin thì không lặp lại
   return [
-    `🏠 ${unitHead(u, { hide: HIDE_UNIT_CODE || hide, zone: hide })}`,
-    hide || HIDE_UNIT_CODE ? `🏢 ${zoneOf(u.zone).name}` : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}`,
-    refOf(u) ? `🔖 Mã tin: ${refOf(u)}` : "",
+    `🏠 ${head}`,
+    hide || HIDE_UNIT_CODE ? (head.includes(zoneOf(u.zone).name) ? "" : `🏢 ${zoneOf(u.zone).name}`) : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}`,
+    refOf(u) && !head.includes(refOf(u)) ? `🔖 Mã tin: ${refOf(u)}` : "",
     hide ? `📐 ${u.type} · ${u.area} m²` : `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,   // chia sẻ ra ngoài: không ghi tầng
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
     `🛋️ ${u.furnish || "Bàn giao cơ bản"}`,
@@ -860,7 +861,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261224zs";
+export const APP_VER = "20261225a";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
