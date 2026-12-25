@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227k";
-import { sb } from "./supa.js?v=20261227k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227k";
+import { chotChan } from "./chot-chan.js?v=20261227m";
+import { sb } from "./supa.js?v=20261227m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -549,11 +549,11 @@ async function buildOut() {
   // 2. Chăm khách cũ + 3. khai thác chủ (sổ Khách & chủ)
   const old = d => new Date(now - d * 864e5).toISOString();
   const { data: K } = await sb.from("leads").select("id,phone,name,who,status,need,note,contacted_at,due_at").eq("who", "khach").in("status", ["da_nhan", "dang_cham", "co_nhu_cau"])
-    .or(`contacted_at.is.null,contacted_at.lt.${old(3)}`).order("contacted_at", { ascending: true, nullsFirst: true }).limit(40);
+    .or(`contacted_at.is.null,contacted_at.lt.${old(2)}`)   /* 25/12 22h16 quy trình chuẩn: khách bám ngày 2, 5, 14, 30 */.order("contacted_at", { ascending: true, nullsFirst: true }).limit(40);
   (K || []).filter(l => nPhone(l.phone) && (!l.due_at || new Date(l.due_at) < now + 12 * 3600e3)).slice(0, 15)
     .forEach(l => rows.push({ day, kind: "cham", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
   const { data: C } = await sb.from("leads").select("id,phone,name,status,contacted_at").eq("who", "chu").in("status", ["moi", "da_nhan", "dang_cham"])
-    .or(`contacted_at.is.null,contacted_at.lt.${old(5)}`).order("contacted_at", { ascending: true, nullsFirst: true }).limit(20);
+    .or(`contacted_at.is.null,contacted_at.lt.${old(3)}`)   /* chủ hạng A/B: mỗi 3 ngày */.order("contacted_at", { ascending: true, nullsFirst: true }).limit(20);
   (C || []).filter(l => nPhone(l.phone)).slice(0, 10).forEach(l => rows.push({ day, kind: "khai_thac", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
   if (rows.length) await sb.from("zalo_out").upsert(rows, { onConflict: "day,kind,phone", ignoreDuplicates: true });
 }
