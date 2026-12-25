@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261227r";
-import { choAnh } from "./cho-anh.js?v=20261227r";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261227r";
+import { sb } from "./supa.js?v=20261227s";
+import { choAnh } from "./cho-anh.js?v=20261227s";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261227s";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -53,7 +53,7 @@ const mins = d => d ? (Date.now() - new Date(d)) / 6e4 : 1e9;
 const ago = d => { const m = mins(d); return m > 1e8 ? "chưa có" : m < 1 ? "vừa xong" : m < 60 ? Math.round(m) + " phút trước" : m < 1440 ? Math.round(m / 60) + " giờ trước" : Math.round(m / 1440) + " ngày trước"; };
 const parse = s => { try { return JSON.parse(s || "null"); } catch { return null; } };
 // Đèn từng bên: xanh = chạy đúng / đang nghỉ đúng lịch; vàng = đang chờ (anh dùng máy…); đỏ = không chạy được, kèm lý do
-function lights(D, S) {
+function lights(D, S, W) {
   const h = vnH(), t = turnNow(h), fd = parse(D.fbdiag?.[0]?.body), dg = parse(D.diag?.[0]?.body) || {};
   const lastZ = [...(D.zout || []).map(o => o.sent_at), ...(D.zlog || []).map(m => m.at), ...(D.zin || []).map(z => z.created_at)].filter(Boolean).sort().pop();
   const lastF = [...(D.fbp || []).map(x => x.created_at), ...(D.fbo || []).map(x => x.at)].filter(Boolean).sort().pop();
@@ -72,6 +72,8 @@ function lights(D, S) {
   else if (t === "zalo" && new Date().getMinutes() > 25 && mins(lastZ) > 30) za = ["y", "Giờ Zalo mà 30 phút chưa có việc nào xong (hết việc hoặc anh đang dùng máy)"];
   else za = ["g", t === "zalo" ? "Đang chạy giờ Zalo" : t === "off" ? "Ngoài giờ: chỉ đọc nhóm, trực tin" : "Giờ FB: Zalo chỉ đọc nhóm, trực tin"];
   const we = D.units == null || D.leads == null ? ["r", "Web không đọc được số liệu"] : S.uStale && S.uStale.length > 30 ? ["y", S.uStale.length + " căn tới hạn hỏi lại chưa hỏi"] : ["g", "Giỏ hàng và sổ khách cập nhật bình thường"];
+  // 25/12 23h: đèn chỉ XANH khi không còn ai đợi (tối 25/12 web ghi "không có việc chờ anh" khi 3 người đang đợi trên Zalo)
+  const wz = (W || []).filter(x => x.k === "zalo" || x.k === "hen"); if (wz.length && za[0] !== "r") za = ["y", `${wz.length} người đang đợi anh trả lời: ${wz.slice(0, 3).map(x => String(x.name || "").replace(/\s*\d{9,}.*/, "")).join(", ")}`];
   return { fb, zalo: za, web: we, t, fd, lastF, lastZ };
 }
 const DOT = { g: "#16a34a", y: "#eab308", r: "#dc2626" }, DOTN = { g: "Xanh", y: "Vàng", r: "Đỏ" };
@@ -129,7 +131,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     sb.from("assist_log").select("id,body,at").eq("kind", "fit").gte("at", P.from.toISOString()).limit(200).then(r => r.error ? null : r.data || []),
     sb.from("assist_log").select("id,body,at,ref,done").eq("kind", "giao").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(60).then(r => r.error ? [] : r.data || [])]);
   const S = compute(D, P.from, P.to); S.fit = FIT;
-  const Lt = lights(D, S);
+  const Lt = lights(D, S, W);
   STATE = { ...STATE, S, W, MEM, D, Lt, GIAO };
   // 25/12 22h08 anh hỏi "báo cáo tổng ở web cho a đâu": báo cáo ngày luôn nằm ĐẦU Trung tâm, mở sẵn (trước đây bị vẽ lại là mất)
   const BC = ((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(1)).data || [])[0];
@@ -248,7 +250,7 @@ export async function dailyReport() {
     sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chan").gte("at", P.from.toISOString()).then(r => r.count || 0)]);
   const S = compute(D, P.from, P.to);
   S.fit = (await sb.from("assist_log").select("id").eq("kind", "fit").gte("at", P.from.toISOString()).limit(500)).data || [];
-  const Lt = lights(D, S), n = a => len(a) ?? 0, hen = W ? W.filter(x => x.k === "hen") : [];
+  const Lt = lights(D, S, W), n = a => len(a) ?? 0, hen = W ? W.filter(x => x.k === "hen") : [];
   const day = new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" });
   const fbp = D.fbp || [], k = x => fbp.filter(p => p.kind === x).length;
   const hoi = (S.zout || []).filter(o => o.kind === "hoi_lai" && o.status === "sent").length;
@@ -301,7 +303,7 @@ export async function askTong(q, hist = [], page = "") {
   const [D, W, GIAO] = await Promise.all([fetchAll(P.from, P.to), choAnh().catch(() => null),
     sb.from("assist_log").select("id,body,at,ref,done").eq("kind", "giao").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(60).then(r => r.error ? [] : r.data || [])]);
   const S = compute(D, P.from, P.to); S.fit = (await sb.from("assist_log").select("id").eq("kind", "fit").gte("at", P.from.toISOString()).limit(500)).data || [];
-  const Lt = lights(D, S);
+  const Lt = lights(D, S, W);
   const facts = ["== FACEBOOK ==", factsFor("fb", S, Lt, GIAO, D), "== WEB ==", factsFor("web", S, Lt, GIAO, D), "== ZALO ==", factsFor("zalo", S, Lt, GIAO, D),
     "== THEO TỪNG GIỜ HÔM NAY (anh hỏi 'từ Xh đến giờ' thì CỘNG các giờ từ X trở đi, không lấy số của 1 giờ) == " + byHour(D),
     "== ĐÃ SỬA (lỗi nào có ở đây thì nói ĐÃ SỬA, lúc mấy giờ) == " + (((await sb.from("assist_log").select("body,at").eq("kind", "sua").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(20)).data || []).map(x => new Date(x.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " " + x.body).join("; ") || "chưa ghi"),

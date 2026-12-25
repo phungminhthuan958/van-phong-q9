@@ -542,7 +542,8 @@ export function menuFor(me) {
     G("g_cart", "🛒", "Giỏ hàng", [I("cart", "🛒", "Xem giỏ hàng"), I("add", "✏️", "Nhập 1 căn"), I("follow", "🔁", "Hỏi lại còn/hết"), I("arch", "🗄", "Lưu trữ căn hết"), I("byacc", "👥", "Căn từng tài khoản"), I("trash", "🗑", "Thùng rác")]),
     G("g_lead", "📇", "Khách & chủ nhà", [I("leads", "📇", "Sổ khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận")]),
     // 25/12 12h49 anh duyệt: menu còn 4 mục; phần kỹ thuật cất hết vào Cài đặt, bỏ mục Trợ lý Zalo – FB cũ
-    G("g_adm", "⚙️", "Cài đặt", [I("ops", "📈", "Báo cáo vận hành", "Số liệu Zalo – web – FB, từng giờ, lỗi"), I("zchat", "💬", "Trực tin Zalo", "Tin riêng, 🔔 việc cần anh"), I("zout", "📤", "Nhắn chủ động Zalo"), I("zin", "📥", "Tin nhóm Zalo", "Nhập hàng từ nhóm"), I("zfb", "📘", "Bài nhóm FB", "Bài đã đọc, bình luận đã gửi"), I("aimem", "🧠", "Bộ nhớ trợ lý"), I("people", "👤", "Tài khoản"), I("act", "📈", "Ai vào web"), I("week", "📊", "Báo cáo tuần"), I("ref", "🔗", "Link giới thiệu"), I("viewas", "👁", "Xem như tài khoản khác"), I("vault", "🔐", "Kho riêng")]),
+    // 25/12 23h anh chưa hài lòng "web nhiều mục": Cài đặt gộp 12 mục còn 4; mục con mở bằng thanh chọn trên đầu trang (SUBNAV)
+    G("g_adm", "⚙️", "Cài đặt", [I("zchat", "📒", "Nhật ký", "Trực tin, nhắn chủ động, tin nhóm Zalo, bài FB"), I("aimem", "🧠", "Dạy trợ lý", "Lời dặn, luật, bài mẫu"), I("ops", "📈", "Báo cáo", "Vận hành từng giờ, tuần, ai vào web"), I("people", "👤", "Tài khoản", "Tài khoản, link giới thiệu, xem như, kho riêng")]),
     "-", I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
@@ -551,6 +552,10 @@ export function menuFor(me) {
     I("ref", "🔗", "Link giới thiệu & thưởng", "100.000đ mỗi deal chốt, tối đa 300.000đ"), "-", I("logout", "⎋", "Đăng xuất")];
   return [I("cart", "🛒", "Giỏ hàng"), I("saved", "♡", "Căn đã lưu"), I("need", "🔔", "Báo tôi khi có căn hợp", "Để lại nhu cầu, có căn mới web báo"), "-", I("sendUnit", "📤", "Gửi căn lên Giỏ hàng", "Có căn bán / cho thuê? Gửi kèm ảnh"), I("myUnits", "🏠", "Căn tôi đã gửi"), "-", I("contact", "📞", "Liên hệ"), "-", I("logout", "⎋", "Đăng xuất")];
 }
+export const SUBNAV = [   // nhóm mục con của 4 mục Cài đặt (Admin)
+  [["zchat", "💬 Trực tin Zalo"], ["zout", "📤 Nhắn chủ động"], ["zin", "📥 Tin nhóm Zalo"], ["zfb", "📘 Bài nhóm FB"]],
+  [["ops", "📈 Vận hành"], ["week", "📊 Tuần"], ["act", "👣 Ai vào web"]],
+  [["people", "👤 Tài khoản"], ["ref", "🔗 Link giới thiệu"], ["viewas", "👁 Xem như"], ["vault", "🔐 Kho riêng"]]];
 export const menuKeys = items => items.flatMap(x => x?.kids ? x.kids : [x]).filter(x => x?.key).map(x => x.key);
 let DRAWER = null;
 export function mountDrawer({ host, me, items, run, active = "cart", who = "" }) {
@@ -666,7 +671,7 @@ export function attachVoice(input, before, onDone) {
             for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] || 0)) * 32767, true);
             send = new Blob([buf], { type: "audio/wav" }); sendType = "audio/wav"; ac.close?.(); } catch {}
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(send); });
-          const { sb } = await import("./supa.js?v=20261227r");
+          const { sb } = await import("./supa.js?v=20261227s");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: sendType, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -928,7 +933,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261227r";
+export const APP_VER = "20261227s";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

@@ -194,7 +194,7 @@
       if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
       return; }
     const res = await ask("fb", { grp, posts });
-    let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment, inbox: d.inbox || "", aid: d.aid || "" }));
+    let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment, inbox: d.inbox || "", aid: d.aid || "", kind: d.kind || "" }));
     // 25/12 anh dặn tự xử lý: bài chỉ cần nhắn riêng (không có căn để bình luận) → đưa thẳng vào hàng nhắn riêng
     A.iq = A.iq || []; (res.drafts || []).filter(d => !d.comment && d.inbox && d.aid && !A.iq.some(q => q.url === d.url)).forEach(d => A.iq.push({ url: d.url, inbox: d.inbox, aid: d.aid }));
     let did = "";
@@ -226,7 +226,7 @@
       if (o.dlg) { await bgsleep(rnd(1500, 3000)); o.dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click() || document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await bgsleep(1500); }
     }
     A.deep = A.deep.slice(-300);
-    A.cq = [...A.cq, ...add].slice(-40); A.msg = `${{ deu: "[Dạo đều] ", san: "[Săn bài mới] ", tim: "[Tìm kiếm] " }[A.strat] || ""}Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${nRead ? ` · xem ${nRead} bình luận ở ${hot.length} bài sôi nổi (${nHit} việc)` : ""}${did} · chờ bình luận ${A.cq.length}`;
+    { const P = { khach_tim: 0, sales_tim: 1 }; A.cq = [...A.cq, ...add].map((q, i) => [q, i]).sort((a, b) => ((P[a[0].kind] ?? 2) - (P[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]).slice(0, 40); }   // 2.0.18: bài khách tìm, sales tìm làm trước A.msg = `${{ deu: "[Dạo đều] ", san: "[Săn bài mới] ", tim: "[Tìm kiếm] " }[A.strat] || ""}Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${nRead ? ` · xem ${nRead} bình luận ở ${hot.length} bài sôi nổi (${nHit} việc)` : ""}${did} · chờ bình luận ${A.cq.length}`;
   }
   async function doCmt(A, job) {
     await bgsleep(3000);
