@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261226s";
-import { choAnh } from "./cho-anh.js?v=20261226s";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261226s";
+import { sb } from "./supa.js?v=20261226t";
+import { choAnh } from "./cho-anh.js?v=20261226t";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261226t";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -218,4 +218,27 @@ export async function loadCenter(box, { go, toast } = {}) {
       return re(); }
   };
   box.onkeydown = e => { if (e.target.id === "hMsg" && e.key === "Enter" && !e.shiftKey) { e.preventDefault(); box.querySelector("[data-csend]")?.click(); } };
+}
+
+/* 25/12 18h40 anh dặn: sau 22h lịch chạy xong, trợ lý tổng phải BÁO CÁO 1 NGÀY kết quả Zalo – Web – FB.
+   Dùng đúng số của Trung tâm (fetchAll/compute) để mọi chỗ cùng 1 số. */
+export async function dailyReport() {
+  const P = period("hom_nay");
+  const [D, W, CH] = await Promise.all([fetchAll(P.from, P.to), choAnh().catch(() => null),
+    sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chan").gte("at", P.from.toISOString()).then(r => r.count || 0)]);
+  const S = compute(D, P.from, P.to);
+  S.fit = (await sb.from("assist_log").select("id").eq("kind", "fit").gte("at", P.from.toISOString()).limit(500)).data || [];
+  const Lt = lights(D, S), n = a => len(a) ?? 0, hen = W ? W.filter(x => x.k === "hen") : [];
+  const day = new Date().toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", day: "2-digit", month: "2-digit" });
+  const fbp = D.fbp || [], k = x => fbp.filter(p => p.kind === x).length;
+  const hoi = (S.zout || []).filter(o => o.kind === "hoi_lai" && o.status === "sent").length;
+  const L = [
+    `📊 BÁO CÁO NGÀY ${day}`,
+    `★ Khách mới có SĐT: ${n(S.newPhone)} · Ghép căn gửi khách: ${n(S.fit)} · Hẹn xem: ${hen.length}`,
+    `🌐 WEB: căn mới ${n(S.uNew)}, còn hàng ${n(S.uOk)}${Lt.web ? ` (đèn ${DOTN[Lt.web[0]]}: ${Lt.web[1]})` : ""}`,
+    `💬 ZALO: tin chủ động đã gửi ${n((S.zout || []).filter(o => o.status === "sent"))} (hỏi lại ${hoi}), tự trả lời ${n(S.zBotConv)}, căn mới từ nhóm ${n(S.zNew)}, lỗi gửi ${n((S.zout || []).filter(o => o.status === "fail"))}${Lt.zalo ? ` (đèn ${DOTN[Lt.zalo[0]]})` : ""}`,
+    `📘 FB: đăng ${n(S.fboOk)} bài, đọc ${fbp.length} bài (khách tìm ${k("khach_tim")}, chính chủ ${k("chu_dang")}, sales tìm ${k("sales_tim")}), bình luận ${n(S.fbCmt)}, SĐT ${n(S.fbPhone)}${Lt.fb ? ` (đèn ${DOTN[Lt.fb[0]]})` : ""}`,
+    `🛡 Chốt chặn giữ lại ${CH} tin sai luật.`,
+    W && W.length ? `👉 Việc chờ anh: ${W.length} (${W.slice(0, 3).map(x => x.name).filter(Boolean).join(", ")}${W.length > 3 ? "…" : ""})` : "👉 Không có việc chờ anh."];
+  return L.join("\n");
 }

@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261226s";
-import { choAnh } from "./cho-anh.js?v=20261226s";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261226s";
+import { sb } from "./supa.js?v=20261226t";
+import { choAnh } from "./cho-anh.js?v=20261226t";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261226t";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -128,6 +128,12 @@ async function tick() {
           else await sb.from("assist_log").insert({ kind: "anh", body: `Căn mới hợp ${l.name || "khách FB"} (chưa có Zalo, không có link FB): ${why || "đúng nhu cầu"}. Anh bấm 📤 Gửi khách rồi dán vào Messenger.`, ref: { fit: 1, lead: l.id, unit: u.id, intro } });
           n++; did.push("căn mới hợp khách FB: " + (l.name || "?")); }
       } }
+    // 25/12 18h40 anh dặn: sau 22h (lịch chạy xong) báo cáo 1 ngày Zalo – Web – FB: lưu vào web + báo về điện thoại (ntfy)
+    if (h >= 22) { const { data: R } = await sb.from("assist_log").select("id").eq("kind", "baocao").gte("at", today).limit(1);
+      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20261226t"); const txt = await dailyReport();
+        await sb.from("assist_log").insert({ kind: "baocao", body: txt, done: true });
+        await sb.functions.invoke("ai-hoi", { body: { mode: "ntfy", title: txt.split("\n")[0], body: txt.split("\n").slice(1).join("\n").slice(0, 900), tags: "bar_chart" } }).catch(() => {});
+        did.push("gửi báo cáo ngày"); } }
     await log("tick", did.length ? did.join(", ") : "Kiểm xong, không có gì cần làm thêm", { h, phase: phaseOf(h) });
   } catch (e) { err = String(e.message || e); }
   await sb.rpc("job_unlock", { p_job: "assist.anh", p_owner: OWNER, p_status: err ? "error" : "ok", p_err: err });
