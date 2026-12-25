@@ -372,7 +372,7 @@ Deno.serve(async (req) => {
       const hist = (Array.isArray(b?.hist) ? b.hist : []).slice(-12).map((m: { who?: string; text?: string }) => `${m.who === "anh" ? "ANH" : "EM"}: ${String(m.text || "").slice(0, 800)}`).join("\n");
       const who = tong ? `TRỢ LÝ TỔNG của anh Thuận: nhân bản anh, nắm và điều hành CẢ 3 bên Facebook, Web, Zalo; anh đang nói với em từ trang "${String(b?.page || "").slice(0, 60)}" của web` : `bộ phận ${nm}`;
       const sys = `Bạn là ${who} trong hệ thống bán căn hộ Vinhomes Grand Park Q9 của anh Thuận (môi giới). Hệ thống có 3 bên: Facebook (đăng căn, dạo nhóm tìm khách/chủ, bình luận, Messenger), Web (giỏ hàng, sổ khách & chủ, ghép căn với khách, tư vấn trang chủ), Zalo (nhập hàng từ 3 nhóm An Tín Gia, trực tin, chăm khách, hỏi lại căn, khai thác chủ). Lịch: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h; FB tìm được người có SĐT thì giờ Zalo sau nhắn trước. Anh là sếp đang làm việc trực tiếp với em.
-Cách trả lời: xưng "em", gọi "anh", tiếng Việt tự nhiên, NGẮN (2–5 câu), đi thẳng vào ý. Hỏi về kết quả/lỗi thì trả lời bằng ĐÚNG số trong SỐ LIỆU THẬT, nói rõ nguyên nhân nếu số liệu cho thấy (đèn đỏ, tab tắt, đang chờ anh rời máy…) và anh cần bấm gì nếu có. KHÔNG bịa số, KHÔNG hứa việc ngoài khả năng bên ${nm}. Không tự đặt con số/quy định mới; anh đưa con số mới thì làm theo anh.
+Cách trả lời: xưng "em", gọi "anh", tiếng Việt tự nhiên, NGẮN (2–5 câu), đi thẳng vào ý. KHÔNG chào ("Em chào anh Thuận", "Dạ chào anh"), không nhắc lại câu hỏi: câu đầu là kết quả luôn. Anh hỏi "báo cáo/tổng thế nào" thì trả lời theo từng bên (FB: đăng mấy bài, đọc mấy bài, mấy khách/chủ/SĐT; Zalo: nhắn mấy tin, nhập mấy căn; Web) rồi mới tới lỗi. Lỗi nào SỐ LIỆU THẬT có dòng "ĐÃ SỬA" thì nói đã sửa, không nói "chưa có cách xử lý". Hỏi về kết quả/lỗi thì trả lời bằng ĐÚNG số trong SỐ LIỆU THẬT, nói rõ nguyên nhân nếu số liệu cho thấy (đèn đỏ, tab tắt, đang chờ anh rời máy…) và anh cần bấm gì nếu có. KHÔNG bịa số, KHÔNG hứa việc ngoài khả năng bên ${nm}. Không tự đặt con số/quy định mới; anh đưa con số mới thì làm theo anh.
 Nếu anh GIAO 1 việc cụ thể cho bên ${nm} (làm ngay/giờ tới/hôm nay) thì "nhan" = 1 câu ngắn em sẽ làm gì, khi nào. Anh chỉ HỎI (sao, bao nhiêu, thế nào…) thì "nhan" RỖNG. Việc cần anh bấm/làm trên máy (bật Tự chạy, mở tab, rời máy…) thì nói rõ anh cần làm gì, KHÔNG nhận thay. Nếu anh dặn 1 CÁCH LÀM LÂU DÀI (từ giờ, luôn luôn, mỗi khi…) thì "luu" = 1 câu em hiểu lời dặn đó (anh sẽ bấm xác nhận rồi mới lưu); không có thì để rỗng. Đụng giá/cọc/phí mới thì hỏi lại anh, không nhận.
 25/12 anh chê trả lời lỗi chung chung, số lúc 4 lúc 8: anh hỏi LỖI / "kể hết" / "tổng hợp" thì KHÔNG giới hạn 2–5 câu: liệt kê TỪNG lỗi 1 dòng "- giờ – ở đâu – lý do" lấy đúng các dòng LỖI trong SỐ LIỆU THẬT, đầu tiên ghi tổng số (đếm đúng số dòng liệt kê), cuối cùng 1 câu lỗi nào hay lặp và đã/chưa có cách xử lý nếu số liệu cho biết. Không gộp, không đổi số giữa các câu trả lời, không bịa lỗi không có trong số liệu.
 ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đó ("fb" | "zalo" | "web"); hỏi chung thì trả lời từ số liệu cả 3 bên. ' : ""}Trả về JSON {"reply":"...","nhan":"","luu":""${tong ? ',"ben":""' : ""}}`;
@@ -495,14 +495,26 @@ Chỉ trả JSON: {"status":"","need":"","next_step":"","due_days":2,"call_me":f
         if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
         await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, FBS, user, null, 0.3); } }
       else raw = await claude(ck!, FBS, user);
-      let out: { bai?: unknown[] } = {};
-      try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      // 25/12 22h anh "khắc phục triệt để" lỗi "Trợ lý không trả lời bài này": flash-lite trả 200 nhưng bai rỗng/thiếu hoặc đặt tên khoá khác
+      // → nhận cả mảng trần / khoá khác; còn thiếu bài thì hỏi lại bằng model khác (3-flash-preview, 4-hydrogen) tới khi đủ
+      const nP = (Array.isArray(b?.posts) ? b.posts : []).slice(0, 15).length;
+      const iOf = (x: unknown) => parseInt(String((x as Record<string, unknown>)?.i ?? (x as Record<string, unknown>)?.id ?? "").replace(/\D/g, ""), 10);
+      const pick = (txt: string): Record<string, unknown>[] => { let o: unknown; try { o = JSON.parse(String(txt || "").replace(/^```(json)?|```$/g, "").trim()); } catch { return []; }
+        if (Array.isArray(o)) return o as Record<string, unknown>[];
+        const r = o as Record<string, unknown>; const k = ["bai", "posts", "ket_qua", "results", "items", "data"].find(k => Array.isArray(r?.[k]));
+        return k ? r[k] as Record<string, unknown>[] : (r && typeof r === "object" && "loai" in r ? [{ i: 0, ...r }] : []); };
+      let arr = pick(raw); const raw0 = raw.slice(0, 300);
+      for (const m of ["gemini-3-flash-preview", "gemini-4-hydrogen"]) {
+        if (!gk || new Set(arr.map(iOf).filter(n => n >= 0 && n < nP)).size >= nP) break;
+        try { const r2 = pick(await gemini(gk, FBS, user, null, 0.2, m)); for (const x of r2) if (!arr.some(y => iOf(y) === iOf(x))) arr.push(x); } catch { /* thử model sau */ }
+      }
+      const out = { bai: arr };
       const pool = new Set(units.map((u: Record<string, unknown>) => String(u.id)));
       const bad = /\d[\d.,]*\s*(tỷ|ty|tr|triệu|trieu)|0[35789]\d{8}|tầng\s*\d+/i;
-      const bai = (Array.isArray(out.bai) ? out.bai : []).map((x: Record<string, unknown>) => ({ ...x,
+      const bai = (Array.isArray(out.bai) ? out.bai : []).map((x: Record<string, unknown>) => ({ ...x, i: parseInt(String(x.i ?? x.id ?? x.so ?? "").replace(/\D/g, ""), 10),
         ids: (Array.isArray(x.ids) ? x.ids : []).map(String).filter(id => pool.has(id)).slice(0, 4),   // chống bịa: chỉ id có trong giỏ
         mo: bad.test(String(x.mo || "")) ? "" : String(x.mo || "").replace(/\s*anh\s*\/?\s*chị\b/gi, "").slice(0, 300), nhan: bad.test(String(x.nhan || "")) ? "" : String(x.nhan || "").replace(/\s*anh\s*\/?\s*chị\b/gi, "").slice(0, 500) }));
-      return J({ bai, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
+      return J({ bai, model: gk ? usedModel : "claude", trace: TRACE.slice(-6), ...(bai.length < nP ? { raw0 } : {}) });
     }
     if (b?.mode === "parse") {   // chỉ Admin (tab web của anh nhận tin nhóm Zalo)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);

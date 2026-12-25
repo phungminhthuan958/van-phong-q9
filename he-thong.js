@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261227g";
-import { choAnh } from "./cho-anh.js?v=20261227g";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261227g";
+import { sb } from "./supa.js?v=20261227h";
+import { choAnh } from "./cho-anh.js?v=20261227h";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261227h";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -254,6 +254,7 @@ export async function askTong(q, hist = [], page = "") {
   const S = compute(D, P.from, P.to); S.fit = (await sb.from("assist_log").select("id").eq("kind", "fit").gte("at", P.from.toISOString()).limit(500)).data || [];
   const Lt = lights(D, S);
   const facts = ["== FACEBOOK ==", factsFor("fb", S, Lt, GIAO, D), "== WEB ==", factsFor("web", S, Lt, GIAO, D), "== ZALO ==", factsFor("zalo", S, Lt, GIAO, D),
+    "== ĐÃ SỬA (lỗi nào có ở đây thì nói ĐÃ SỬA, lúc mấy giờ) == " + (((await sb.from("assist_log").select("body,at").eq("kind", "sua").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(20)).data || []).map(x => new Date(x.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " " + x.body).join("; ") || "chưa ghi"),
     "== VIỆC CHỜ ANH == " + (W && W.length ? W.slice(0, 15).map(x => `${x.name || ""}: ${x.text || ""}`).join("; ") : "không có")].join("\n");
   const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "tong", page, facts, hist: [...hist.slice(-10), { who: "anh", text: q }] } });
   if (error || !data?.reply) return { error: error?.message || "Trợ lý chưa trả lời" };
