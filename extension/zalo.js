@@ -328,6 +328,10 @@
       if (o.err) { S.outDbg = o.dbg; await ask("outdone", { id: r.id, ok: false, err: o.err + (o.dbg ? " | " + o.dbg.join(" ; ") : "") }); S.msg = "📤 " + (r.name || r.phone) + ": " + o.err; return; }
       await sleep(3000 + Math.random() * 5000);
       if (Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang dùng Zalo, hoãn" }); return; }
+      // 1.9.8 (25/12 anh báo gọi nữ là "anh", khách đã "tìm được rồi" vẫn hỏi): đọc TIN THẬT trong hội thoại rồi để web soạn lại / bỏ
+      if (r.kind !== "duyet") { await sleep(1500); const ck = await ask("outcheck", { id: r.id, title: o.title, msgs: readChat() });
+        if (ck?.skip) { S.msg = "📤 Bỏ " + o.title + ": " + String(ck.why || "").slice(0, 80); const me0 = convs().find(c => key(c.name) === key(o.title)); if (me0) { S.hs[me0.id] = me0.prev; save(); } return; }
+        if (ck?.text) { r.text = ck.text; r.send = ""; r.items = ck.items || []; r.ask = ck.ask || ""; } }
       try { await sendSeq(r); S.on2 = (S.on2 || 0) + 1; save(); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "📤 Đã nhắn " + o.title; }
       catch (e) { await ask("outdone", { id: r.id, ok: false, err: String(e.message || e) }); S.msg = "⚠ Chưa nhắn được " + o.title; }
       // đánh dấu đã xem để trực tin không trả lời lại chính tin mình vừa gửi

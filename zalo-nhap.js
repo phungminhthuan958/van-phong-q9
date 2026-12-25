@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits } from "./data.js?v=20261225k";
+import { sb } from "./supa.js?v=20261225l";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225l";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225l";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -457,6 +457,7 @@ async function fitNew() {
   const day = vnDay(), pick = new Map();
   for (const l of L || []) {
     const ph = nPhone(l.phone); if (!ph || NO_MSG.test(l.name || "")) continue;
+    if (!parseNeed(l.need || "")?.deal) continue;   // 25/12 anh báo: khách cần THUÊ bị gửi căn BÁN → chưa rõ thuê hay mua thì không tự gửi căn mới
     const fits = U.filter(u => !seen.has(l.id + ":" + u.id) && needFits(u, l.need || ""));
     if (!fits.length) continue;
     const best = suggestUnits(l.need || "", fits, { max: 1 })[0], u = best?.u || fits[0];
@@ -525,6 +526,52 @@ async function anhVoice() {
     .filter(t => !seen.has(t) && seen.add(t)).slice(0, 40).map(t => t.replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/(^|\s)(anh|chị|chi|a|c|em|e|cô|chú)\s+[A-ZĐÂĂÊÔƠƯÁÀẢÃẠ][\p{L}]*/gu, "$1$2 X"));   // không đưa tên người khác cho AI
   VOICE_AT = Date.now(); return VOICE;
 }
+// 25/12 9h anh báo (chị Tuyền bị gọi "anh" + gửi căn bán cho khách cần thuê; Btee nói "tìm được rồi" vẫn bị hỏi):
+// trước khi nhắn phải đọc ĐỦ tin Zalo thật của người đó. Gộp lead_msgs + zalo_chat_log theo hội thoại đã từng nhắn SĐT này.
+async function zaloHist(phone) {
+  if (!phone) return { msgs: [], name: "" };
+  const { data: O } = await sb.from("zalo_out").select("conv,name").eq("phone", phone).not("conv", "is", null).limit(20);
+  const convs = [...new Set((O || []).map(o => o.conv).filter(Boolean))]; if (!convs.length) return { msgs: [], name: "" };
+  const { data: Lg } = await sb.from("zalo_chat_log").select("dir,body,at").in("conv", convs).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(30);
+  const { data: Z } = await sb.from("zalo_chat").select("name").in("conv", convs).limit(1);
+  return { msgs: (Lg || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })), name: Z?.[0]?.name || "" };
+}
+function mergeHist(a, b) {
+  const k = m => m.dir + "|" + String(m.text || "").replace(/\s+/g, " ").slice(0, 80);
+  const seen = new Set(), all = [...a, ...b].filter(m => m && String(m.text || "").trim()).sort((x, y) => String(x.at || "").localeCompare(String(y.at || "")));
+  return all.filter(m => { const x = k(m); if (seen.has(x)) return false; seen.add(x); return true; }).slice(-30);
+}
+// khách/chủ đã nói tìm được / không cần → ghi sổ "không nhu cầu" để lần sau không lập việc nhắn nữa
+async function stopLead(it, ai) {
+  if (!ai?.stop || !it.ref?.lead_id || !/^Họ đã nhắn/.test(String(ai.ly_do || ""))) return;
+  const { data: l } = await sb.from("leads").select("note").eq("id", it.ref.lead_id).maybeSingle();
+  await sb.from("leads").update({ status: "khong_nhu_cau", due_at: null, note: ((l?.note ? l.note + "\n" : "") + "Trợ lý Zalo " + vnDay() + ": " + ai.ly_do).slice(0, 2000), updated_at: new Date().toISOString() }).eq("id", it.ref.lead_id).then(() => {}, () => {});
+}
+// 1.9.8: tiện ích mở hội thoại, đọc TIN THẬT rồi hỏi lại web → web soạn lại theo đúng lịch sử + tên Zalo (xưng hô) hoặc bỏ không nhắn
+async function onOutCheck(c) {
+  const id = +c.id; if (!id) return {};
+  const { data: it } = await sb.from("zalo_out").select("*").eq("id", id).maybeSingle(); if (!it || it.kind === "duyet") return { go: 1 };
+  let msgs = (c.msgs || []).filter(m => m && String(m.text || "").trim()).map(m => ({ dir: m.dir === "out" ? "out" : "in", text: String(m.text).slice(0, 800), at: m.at }));
+  let known = "", units = [];
+  if (it.ref?.lead_id) {
+    const { data: l } = await sb.from("leads").select("name,who,need,note,status,next_step").eq("id", it.ref.lead_id).maybeSingle();
+    known = l ? [l.who && "là " + ({ khach: "khách", chu: "chủ nhà", sales: "sales" }[l.who] || l.who), l.need && "nhu cầu/căn: " + l.need, l.note && "ghi chú: " + String(l.note).slice(0, 300), l.next_step && "VIỆC TIẾP THEO anh ghi (làm đúng việc này): " + l.next_step].filter(Boolean).join(". ") : "";
+    const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(20);
+    msgs = mergeHist((M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })), msgs);
+    if (it.kind === "cham") { UCACHE = null; units = await unitsForAI(); }
+    if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
+  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}). Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
+  else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
+  let ai;
+  try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
+    if (error || data?.error) throw new Error(data?.error || error.message); ai = data; }
+  catch (e) { return { go: 1 }; }   // lỗi soạn lại → dùng tin đã soạn (đã qua luật cứng ở máy chủ)
+  const text = String(ai.send || "").trim().slice(0, 1800);
+  if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: "Đọc Zalo thật: " + String(ai.ly_do || "không cần nhắn").slice(0, 280) }).eq("id", id); await stopLead(it, ai); return { skip: 1, why: ai.ly_do }; }
+  const items = it.kind === "cham" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", id);
+  return { text, items, ask };
+}
 async function onOut() {
   { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").order("id").limit(1);
     const it = A?.[0];
@@ -547,13 +594,15 @@ async function onOut() {
   const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
   if (rec?.length && !it.ref?.hen && !it.ref?.new_unit) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
-  let msgs = [], known = "", units = [];
+  let msgs = [], known = "", units = [], zname = "";
   if (it.ref?.lead_id) {
     const { data: l } = await sb.from("leads").select("name,who,need,note,status,next_step,due_at").eq("id", it.ref.lead_id).maybeSingle();
     known = l ? [l.who && "là " + ({ khach: "khách", chu: "chủ nhà", sales: "sales" }[l.who] || l.who), l.need && "nhu cầu/căn: " + l.need, l.note && "ghi chú: " + String(l.note).slice(0, 300), l.status && "trạng thái sổ: " + l.status,
       l.next_step && "VIỆC TIẾP THEO anh ghi (làm đúng việc này): " + l.next_step].filter(Boolean).join(". ") : "";
-    const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(12);
+    const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(20);
     msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at }));
+    // 25/12 anh báo: Btee nhắn "tìm được rồi" mà vẫn bị hỏi lại → gộp thêm tin Zalo thật (zalo_chat_log) của người này
+    const H = await zaloHist(it.phone); msgs = mergeHist(msgs, H.msgs); zname = H.name || "";
     if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; units = await unitsForAI(); }
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit);
       if (nu) { units = [nu, ...units.filter(u => u !== nu)];
@@ -562,12 +611,12 @@ async function onOut() {
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
   let ai;
   try {
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, known, msgs, units, giong: await anhVoice().catch(() => []) } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, zname, known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }
   const text = String(ai.send || "").trim().slice(0, 1800);
-  if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
+  if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); await stopLead(it, ai); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
   if (it.ref?.new_unit && UCACHE?.some(u => u.id === it.ref.new_unit)) ai.ids = [it.ref.new_unit, ...(Array.isArray(ai.ids) ? ai.ids : []).filter(x => x !== it.ref.new_unit)];
   const items = it.kind === "cham" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask2].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", it.id);
@@ -844,7 +893,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
     }

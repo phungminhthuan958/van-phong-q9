@@ -57,7 +57,7 @@ CÁCH CHĂM KHÁCH & CHỦ NHÀ (như anh Thuận, áp dụng cho Zalo và FB):
 - Chủ nhà: hỏi thăm căn, cập nhật thật tình hình (khách đang hỏi khu/loại này, chỉ nói chung), xin phần thông tin căn còn thiếu (ảnh, nội thất, pháp lý, cọc); căn lâu chưa ra khách thì hỏi khéo giá có linh động không, không ép giá, không chê căn.
 - Luôn lịch sự, thật, giữ uy tín lâu dài; khách thấy mình hiểu họ thì mới quay lại.`;
 const REPLY = `Bạn là trợ lý trả lời tin nhắn Zalo thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin bạn viết sẽ được GỬI THẬT cho người nhắn, như chính anh Thuận nhắn.
-GIỌNG: người môi giới thật, miền Nam, thân thiện, tích cực, NGẮN (1–3 câu, gửi căn thì mỗi căn 1 đoạn gọn). Xưng "em". Gọi "anh"/"chị" theo tên + lịch sử (tên nữ → chị, nam → anh, không rõ → anh). Có thể gọi kèm tên: "Chị Hạnh ơi".
+GIỌNG: người môi giới thật, miền Nam, thân thiện, tích cực, NGẮN (1–3 câu, gửi căn thì mỗi căn 1 đoạn gọn). Xưng "em". Gọi "anh"/"chị" theo tên + lịch sử (có dòng "GỌI HỌ" thì dùng ĐÚNG như vậy; không có thì KHÔNG đoán giới tính, viết câu không gọi anh/chị). Có thể gọi kèm tên: "Chị Hạnh ơi".
 GIỌNG ANH THUẬN (QUAN TRỌNG NHẤT, anh chê "như AI"): nhắn như người thật đang bấm điện thoại: câu ngắn, chữ thường, tự nhiên, có thể viết tắt nhẹ ("k", "dạ", "nha", "nhé", "ạ", "a"/"e" khi người kia cũng viết tắt), dùng tên khu ngắn (BS, Rainbow, Origami, Glory, Beverly, Masteri, Lumière), giá nói tự nhiên ("2 tỷ 68", "2ty68", "9 triệu"). KHÔNG mở bằng "Dạ anh ơi, em gửi anh…" lặp đi lặp lại, KHÔNG dấu hai chấm liệt kê, KHÔNG gạch đầu dòng, KHÔNG in đậm, KHÔNG câu sáo ("rất hân hạnh", "vui lòng", "xin cảm ơn quý khách", "hỗ trợ anh", "đừng ngần ngại"), KHÔNG emoji (trừ ☘️ đầu mỗi căn). Mỗi lần viết khác nhau. Ví dụ đúng giọng: "Có mấy căn 2PN bên BS giá ok nè anh" · "Căn này chủ mới hạ giá đó a" · "Anh ưng căn nào e hẹn chủ cho xem nha" · "Căn a còn cho thuê k anh".
 CẤM: "bạn", "mình ơi", "anh/chị", "Dạ em chào ạ", tự giới thiệu tên/công ty, câu khuôn mẫu như máy, sticker, chào hỏi dài dòng. Đang trò chuyện dở thì KHÔNG mở đầu "Anh ơi" lại, cứ trả lời thẳng. Không lặp lại điều mình đã nói ở tin trước.
 PHÂN LOẠI người nhắn (who): "khach" (tìm thuê/mua), "chu" (chủ nhà có căn cho thuê/bán), "sales" (môi giới khác hỏi/chào hàng), "khac".
@@ -86,8 +86,63 @@ Trả về DUY NHẤT JSON: {"lienquan":true/false,"who":"khach|chu|sales|khac",
 // 25/12 anh dặn: nhắn phải như ANH, không như AI → đưa tin anh tự gõ gần đây làm mẫu giọng
 const giongTxt = (g: unknown) => { const a = (Array.isArray(g) ? g : []).map(x => String(x || "").slice(0, 280)).filter(Boolean).slice(0, 40);
   return a.length ? `\n\nGIỌNG ANH THUẬN (tin anh TỰ GÕ gần đây trên Zalo). Bắt chước đúng ngôn từ, cách viết tắt, ngữ điệu, độ dài, cách mở đầu/kết thúc của anh; KHÔNG chép nguyên câu, mỗi lần viết khác một chút cho tự nhiên như người thật:\n- ${a.join("\n- ")}` : ""; };
+
+// 25/12 9h anh báo 2 lỗi Zalo: chị Tuyền (nữ) bị gọi "anh" + gửi căn BÁN cho khách cần THUÊ; Btee đã nói "tìm được rồi" mà vẫn bị hỏi lại.
+// → luật cứng bằng code (không chỉ dặn AI): xưng hô theo tên Zalo + cách họ tự xưng, đúng thuê/mua, khách đã xong/không trả lời thì thôi nhắn.
+type Msg = { dir?: string; text?: string; at?: string };
+const NU = ["hoa","lan","linh","ngọc","trang","hương","hạnh","vy","nhi","hằng","my","mai","thảo","yến","nga","phương","quyên","diễm","trâm","uyên","oanh","loan","huyền","nhung","duyên","thủy","thuỷ","tuyền","thư","ngân","hiền","liên","ly","ánh","giang","hà","vân","xuân","hồng","thoa","trinh","tiên","kiều","nhàn","thắm","thơm","hoà","hòa","thy","quỳnh","lệ","mỹ","đào","cúc","huệ","thùy","thuý","thúy","nguyệt","phượng","chi","nhung"];
+const NAM = ["hùng","tuấn","dũng","hải","toàn","khoa","long","phong","huy","thắng","cường","quân","đức","sơn","tùng","vinh","trung","nhân","lợi","hiếu","khải","tài","phúc","bảo","đạt","tú","kiên","lâm","nghĩa","quang","tiến","việt","hưng","thịnh","khang","khánh","duy","hoàng","minh","nam","thuận","tín","trí","vũ","sang","tâm","lực","hậu","phát","thái","định","luân","nguyên","bình"];
+const NU_A = ["thuy","linh","trang","huong","hanh","nhi","hang","thao","yen","nga","phuong","quyen","diem","tram","uyen","oanh","loan","huyen","nhung","duyen","ngoc","vy","tuyen"];
+const NAM_A = ["hung","tuan","toan","khoa","long","phong","huy","thang","cuong","quan","duc","tung","vinh","trung","nhan","hieu","khai","dat","kien","nghia","quang","tien","viet","hoang","minh","duy"];
+function goiOf(names: string[], msgs: Msg[]): string {
+  const ins = msgs.filter(m => m.dir === "in").map(m => " " + String(m.text || "").toLowerCase().normalize("NFC") + " ").join(" ");
+  const V = "(tìm|tim|cần|can|muốn|thuê|mua|đang|hỏi|ở|có|đã|k|ko|không|lấy|xem|thấy|ưng|gửi|bận|cảm ơn|cám ơn|hiểu|biết|đi|qua|chưa|vừa|mới|để|sẽ|thì|nhé|nha|ok|còn|chốt)";
+  const ch = new RegExp(`(^|[\\s.,!?])(chị|c)\\s+${V}`).test(ins) || /(em|e)\s+(ơi|à)\b.*\b(chị|c)\b/.test(ins) || /\b(chị|c)\s+cảm ơn\b/.test(ins);
+  const an = new RegExp(`(^|[\\s.,!?])(anh|a)\\s+${V}`).test(ins);
+  if (ch && !an) return "chị"; if (an && !ch) return "anh";
+  for (const raw of names) {
+    const n = String(raw || "").toLowerCase().normalize("NFC").replace(/\(.*?\)|[0-9.+]/g, " ").replace(/\s+/g, " ").trim(); if (!n) continue;
+    if (/(^|\s)(chị|chi|cô|co|ms|mrs|miss|hoa hậu|hoahau|thị|mẹ|bé|madam)(\s|$)/.test(n)) return "chị";
+    if (/(^|\s)(anh|chú|mr|văn|ông|bố|ba)(\s|$)/.test(n)) return "anh";
+    const w = n.split(" ").filter(x => x.length > 1 && !/^(km|kt|cn|mtg|kh|khách|chủ|nhà|zalo|fb|ẩn|danh|masteri|thuê|mua|pn|studio)$/.test(x));
+    for (const last of w.slice().reverse()) {
+      if (NU.includes(last)) return "chị"; if (NAM.includes(last)) return "anh";
+      const a = last.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d");
+      if (NU_A.includes(a) && last === a) return "chị"; if (NAM_A.includes(a) && last === a) return "anh"; }
+  }
+  return "";
+}
+function dealOf(need: string, msgs: Msg[]): string {
+  const ins = msgs.filter(m => m.dir === "in").map(m => String(m.text || "")).join(" ").toLowerCase();
+  const last = msgs.filter(m => m.dir === "in").slice(-3).map(m => String(m.text || "").toLowerCase()).join(" ");
+  const t = (s: string) => /thuê|thue|cho thuê|\/\s*tháng|tr\s*\/\s*th/.test(s), m = (s: string) => /\bmua\b|cần mua|mua bán|\btỷ\b|\bty\b|tỉ|trả góp|vay/.test(s);
+  if (t(last) && !m(last)) return "thue"; if (m(last) && !t(last)) return "ban";
+  const n = String(need || "").toLowerCase();
+  if (t(n) && !m(n)) return "thue"; if (m(n) && !t(n)) return "ban";
+  if (t(ins) && !m(ins)) return "thue"; if (m(ins) && !t(ins)) return "ban";
+  return "";
+}
+const STOP_RE = /(tìm|tim|thuê|thue|mua|kiếm|kiem|có|co)\s*(được|đc|dc|duoc)\s*(rồi|r|roi)\b|đã\s*(thuê|mua|chốt|cọc|có\s*(nhà|căn))|(không|k|ko|khỏi|hết)\s*(cần|có nhu cầu|tìm nữa|tìm|mua nữa|thuê nữa)\b|đừng\s*nhắn|khỏi\s*nhắn|không\s*nhắn|ngưng\s*nhắn|stop|chặn|thôi\s*(e|em|nha|nhé|khỏi)|ổn\s*rồi|xong\s*rồi/i;
+function outGuard(kind: string, msgs: Msg[]): string {
+  if (kind === "hoi_lai") return "";
+  const ins = msgs.filter(m => m.dir === "in"); const li = ins[ins.length - 1];
+  if (li && STOP_RE.test(String(li.text || ""))) return `Họ đã nhắn "${String(li.text).slice(0, 60)}" → không nhắn nữa`;
+  let k = msgs.length - 1, outs: Msg[] = []; while (k >= 0 && msgs[k].dir !== "in") { if (msgs[k].dir === "out") outs.push(msgs[k]); k--; }
+  if (outs.length >= 2 && ins.length) return `Đã nhắn ${outs.length} tin họ chưa trả lời → thôi nhắn, chờ họ`;
+  if (outs.length >= 2 && !ins.length) return `Đã nhắn ${outs.length} lần chưa thấy trả lời → thôi nhắn`;
+  const lo = outs[0]; if (lo?.at && Date.now() - new Date(lo.at).getTime() < (kind === "can_moi" ? 3 : 7) * 864e5) return "Tin trước họ chưa trả lời, mới nhắn gần đây";
+  return "";
+}
+function fixGoi(t: string, goi: string): string {
+  if (!t || !goi) return t;
+  const L = "A-Za-zÀ-ỹà-ỹĐđ";
+  const rep = (s: string, a: string, b: string) => s.replace(new RegExp(`(^|[^${L}])(${a})(?![${L}])`, "g"), (_m, p, w) => p + (w[0] === w[0].toUpperCase() ? b[0].toUpperCase() + b.slice(1) : b));
+  if (goi === "chị") { t = rep(t, "anh|Anh", "chị"); t = t.replace(/(^|[\s,])a(?=\s*(ơi|nha|nhé|ạ|k\b|xem|ưng|thấy|cần|muốn|có|đang|\?|$))/g, "$1c"); }
+  if (goi === "anh") { t = rep(t, "chị|Chị", "anh"); t = t.replace(/(^|[\s,])c(?=\s*(ơi|nha|nhé|ạ|k\b|xem|ưng|thấy|cần|muốn|có|đang|\?|$))/g, "$1a"); }
+  return t;
+}
 const OUT = `Bạn soạn 1 tin Zalo CHỦ ĐỘNG thay anh Thuận (Minh Thuận Group, môi giới độc lập căn hộ Vinhomes Grand Park Q9, KHÔNG phải chủ đầu tư). Tin sẽ được GỬI THẬT.
-GIỌNG: môi giới thật, miền Nam, tự nhiên, tích cực, NGẮN (2–4 câu; gửi căn thì mỗi căn 1 dòng gọn). Xưng "em". Mở đầu "Anh ơi"/"Chị ơi" hoặc "Anh <tên> ơi" (TÊN LƯU trong danh bạ thường có NHÃN anh đặt như "KM", "KT", "CN", "Cn", "Chủ nhà", "MTG", mã căn, SĐT, tên dự án, biệt danh kiểu "Anh Thanh Niên"/"Hoa Hậu" → KHÔNG gọi theo nhãn/biệt danh; chỉ gọi tên khi chắc là tên thật, không chắc thì chỉ "Anh ơi"/"Chị ơi") (tên nữ → chị, nam → anh, không rõ → anh). Mỗi lần viết khác nhau một chút, đừng như máy.
+GIỌNG: môi giới thật, miền Nam, tự nhiên, tích cực, NGẮN (2–4 câu; gửi căn thì mỗi căn 1 dòng gọn). Xưng "em". Mở đầu "Anh ơi"/"Chị ơi" hoặc "Anh <tên> ơi" (TÊN LƯU trong danh bạ thường có NHÃN anh đặt như "KM", "KT", "CN", "Cn", "Chủ nhà", "MTG", mã căn, SĐT, tên dự án, biệt danh kiểu "Anh Thanh Niên"/"Hoa Hậu" → KHÔNG gọi theo nhãn/biệt danh; chỉ gọi tên khi chắc là tên thật, không chắc thì chỉ "Anh ơi"/"Chị ơi") (có dòng "GỌI HỌ" thì dùng ĐÚNG như vậy; không có thì KHÔNG đoán giới tính, viết câu không gọi anh/chị). Mỗi lần viết khác nhau một chút, đừng như máy.
 GIỌNG ANH THUẬN (QUAN TRỌNG NHẤT, anh chê "như AI"): nhắn như người thật đang bấm điện thoại: câu ngắn, chữ thường, tự nhiên, có thể viết tắt nhẹ ("k", "dạ", "nha", "nhé", "ạ", "a"/"e" khi người kia cũng viết tắt), dùng tên khu ngắn (BS, Rainbow, Origami, Glory, Beverly, Masteri, Lumière), giá nói tự nhiên ("2 tỷ 68", "2ty68", "9 triệu"). KHÔNG mở bằng "Dạ anh ơi, em gửi anh…" lặp đi lặp lại, KHÔNG dấu hai chấm liệt kê, KHÔNG gạch đầu dòng, KHÔNG in đậm, KHÔNG câu sáo ("rất hân hạnh", "vui lòng", "xin cảm ơn quý khách", "hỗ trợ anh", "đừng ngần ngại"), KHÔNG emoji (trừ ☘️ đầu mỗi căn). Mỗi lần viết khác nhau. Ví dụ đúng giọng: "Có mấy căn 2PN bên BS giá ok nè anh" · "Căn này chủ mới hạ giá đó a" · "Anh ưng căn nào e hẹn chủ cho xem nha" · "Căn a còn cho thuê k anh".
 CẤM: "bạn", "mình ơi", "anh/chị", "Dạ em chào ạ", tự giới thiệu dài, sticker, hứa giá/giảm giá, hứa dẫn khách khi chưa có khách thật, nêu SĐT/tên chủ nhà hay người đăng, bịa căn/giá.
 VIỆC (kind):
@@ -96,7 +151,8 @@ VIỆC (kind):
 - "cham": khách cũ (hoặc chủ nhà tới hẹn) trong sổ. Đọc nhu cầu + lịch sử: hỏi thăm còn tìm căn không; nếu GIỎ HÀNG có căn hợp nhu cầu (đúng thuê/mua, loại, phân khu, tài chính) thì ghi id tối đa 2 căn hợp nhất vào "ids" (hệ thống tự gửi từng căn kèm ảnh, "send" KHÔNG liệt kê căn). Mỗi căn trong "ids" viết thêm "mo_ta" theo id: 1–2 câu giới thiệu căn bằng GIỌNG ANH THUẬN (tự nhiên như đang nhắn khách, mỗi căn câu chữ khác nhau, KHÔNG xếp dòng kiểu bảng, không dùng icon nào khác), BẮT ĐẦU bằng "☘️ ", nêu mã căn + phân khu, loại, DT, hướng/view nếu có, nội thất, giá và 1 điểm đáng chú ý (giá tốt, view đẹp, tầng cao, full nội thất...). Không ghi link (hệ thống tự thêm). Và ghi "hoi" = 1 câu hỏi khơi gợi nhu cầu gửi sau cùng. Không có căn hợp thì chỉ hỏi thăm + hỏi nhu cầu hiện tại.
 - "can_moi": như "cham" nhưng có CĂN MỚI VỀ hợp nhu cầu (xem "Đã biết về họ"): ghi id căn đó vào "ids" đầu tiên; "send" nhắc lại nhu cầu của họ rồi nói ngắn VÌ SAO căn này hợp (khớp loại, giá, khu, hướng/nội thất), chênh gì thì nói thật; "hoi" mời xem ảnh/hẹn xem.
 - "khai_thac": chủ nhà trong sổ. Hỏi căn của anh/chị còn cho thuê/bán không, xin mã căn, giá, nội thất, ảnh; nói em đang có khách tìm khu này (chỉ nói chung chung, không bịa khách cụ thể).
-Nếu lịch sử cho thấy họ đã từ chối, bảo đừng nhắn, hoặc vừa nhắn trong 2 ngày gần đây cùng nội dung → skip=true.
+LỊCH SỬ là tin thật: họ HỎI mà mình chưa trả lời (giá bao nhiêu, toà nào, còn không…) → "send" trả lời ĐÚNG câu đó trước theo GIỎ HÀNG, không hỏi lại chuyện khác. KHÔNG lặp lại câu/ý mình đã nhắn trước đó.
+Nếu lịch sử cho thấy họ đã từ chối, đã tìm được căn, bảo đừng nhắn, hoặc vừa nhắn trong 2 ngày gần đây cùng nội dung → skip=true.
 Trả về DUY NHẤT JSON: {"send":"tin gửi đi","ids":["id căn gửi kèm (nếu có)"],"mo_ta":{"<id căn>":"☘️ câu giới thiệu căn"},"hoi":"câu hỏi khơi gợi (nếu có ids)","skip":true/false,"ly_do":"vì sao bỏ qua (nếu skip)"}` + CARE;
 
 // Google hay đổi tên model: thử lần lượt, model nào chạy được thì nhớ lại dùng tiếp. Tắt "suy nghĩ" cho nhanh.
@@ -285,13 +341,14 @@ Deno.serve(async (req) => {
     if (b?.mode === "reply") {   // trực tin Zalo (chỉ Admin: tab web của anh)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-20).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 800)}`).join("\n");
+      const RM0: Msg[] = (Array.isArray(b?.msgs) ? b.msgs : []); const rgoi = goiOf([String(b?.name || "")], RM0), rdeal = dealOf(String(b?.known || ""), RM0);
       const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
       const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
       let mem = "";
       try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&select=kind,body&order=kind,id&limit=300`, { headers: { Authorization: auth, apikey: AK } });
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 20000); } catch { /* bỏ qua */ }
-      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
+      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nGỌI HỌ: ${rgoi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}\nHỌ CẦN: ${rdeal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : rdeal === "ban" ? "MUA → chỉ gửi căn Bán" : "chưa rõ thuê hay mua (khách thì hỏi trước khi gửi căn)"}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
       const sys = (mem ? REPLY + "\n\nBỘ NHỚ:\n" + mem : REPLY) + giongTxt(b?.giong);
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
@@ -302,18 +359,27 @@ Deno.serve(async (req) => {
       else raw = await claude(ck!, sys, user);
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      { const ids = (Array.isArray(out.ids) ? out.ids : []).map(String).filter(id => { const u = units.find((x: Record<string, unknown>) => String(x.id) === id) as Record<string, unknown> | undefined; if (!u) return false;
+          const lg = String(u.loai_gd || ""); return rdeal === "thue" ? /thuê/i.test(lg) : rdeal === "ban" ? /bán/i.test(lg) : true; });
+        out.ids = ids; const mt = (out.mo_ta || {}) as Record<string, string>; for (const id of Object.keys(mt)) mt[id] = fixGoi(String(mt[id]), rgoi);
+        out.reply = fixGoi(String(out.reply || ""), rgoi); out.hoi = fixGoi(String(out.hoi || ""), rgoi); }
       return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
     }
     if (b?.mode === "out") {   // nhắn chủ động (chỉ Admin)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
-      const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-12).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : m.dir === "note" ? "GHI CHÚ" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 600)}`).join("\n");
+      const M0: Msg[] = (Array.isArray(b?.msgs) ? b.msgs : []).filter((m: Msg) => m && String(m.text || "").trim()).sort((x: Msg, y: Msg) => String(x.at || "").localeCompare(String(y.at || ""))).slice(-30);
+      const kind = String(b?.kind || "");
+      const stop = outGuard(kind, M0); if (stop) return J({ skip: true, stop: true, ly_do: stop });
+      const goi = (b?.goi === "anh" || b?.goi === "chị") ? b.goi : goiOf([String(b?.zname || ""), String(b?.name || "")], M0);
+      const deal = kind === "hoi_lai" ? "" : dealOf(String(b?.known || ""), M0);
+      const msgs = M0.slice(-14).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : m.dir === "note" ? "GHI CHÚ" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 600)}`).join("\n");
       const units = Array.isArray(b?.units) ? b.units.slice(0, 300) : [];
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
       const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
       let mem = "";
       try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&kind=in.(luat,du_an,mau)&select=kind,body&order=kind,id&limit=260`, { headers: { Authorization: auth, apikey: AK } });
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 12000); } catch { /* bỏ qua */ }
-      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nVIỆC: ${String(b?.kind || "")}\nTên: ${String(b?.name || "").slice(0, 80)}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 600)}\n\nLỊCH SỬ (cũ → mới):\n${msgs || "(chưa có)"}\n\n${String(b?.kind) === "hoi_lai" ? "DANH SÁCH căn cần hỏi" : "GIỎ HÀNG còn hàng"} (${units.length} căn, cột: ${head}):\n${list}`;
+      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nVIỆC: ${String(b?.kind || "")}\nTên: ${String(b?.name || "").slice(0, 80)}${b?.zname ? "\nTên Zalo: " + String(b.zname).slice(0, 80) : ""}\nGỌI HỌ: ${goi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}${kind === "hoi_lai" ? "" : "\nHỌ CẦN: " + (deal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : deal === "ban" ? "MUA → chỉ gửi căn Bán" : "CHƯA RÕ thuê hay mua → KHÔNG gửi căn, hỏi họ thuê hay mua trước")}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 600)}\n\nLỊCH SỬ (cũ → mới):\n${msgs || "(chưa có)"}\n\n${String(b?.kind) === "hoi_lai" ? "DANH SÁCH căn cần hỏi" : "GIỎ HÀNG còn hàng"} (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
       const sys = (mem ? OUT + "\n\nBỘ NHỚ:\n" + mem : OUT) + giongTxt(b?.giong);
       const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
@@ -324,6 +390,10 @@ Deno.serve(async (req) => {
       else raw = await claude(ck!, sys, user);
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
+      { const ids = (Array.isArray(out.ids) ? out.ids : []).map(String).filter(id => { const u = units.find((x: Record<string, unknown>) => String(x.id) === id) as Record<string, unknown> | undefined;
+          if (!u || kind === "hoi_lai") return !!u || kind === "hoi_lai"; const lg = String(u.loai_gd || ""); return deal === "thue" ? /thuê/i.test(lg) : deal === "ban" ? /bán/i.test(lg) : false; });
+        out.ids = ids; const mt = (out.mo_ta || {}) as Record<string, string>; const mt2: Record<string, string> = {}; ids.forEach(id => { if (mt[id]) mt2[id] = fixGoi(String(mt[id]), goi); }); out.mo_ta = mt2;
+        out.send = fixGoi(String(out.send || ""), goi); out.hoi = ids.length ? fixGoi(String(out.hoi || ""), goi) : ""; out.goi = goi; out.deal = deal; }
       return J({ ...out, model: gk ? usedModel : "claude", trace: TRACE.slice(-6) });
     }
     if (b?.mode === "lead") {   // 24/12 23h anh chọn "Trợ lý của anh": đọc hội thoại, tự cập nhật sổ Khách & chủ nhà như anh (chỉ Admin)
