@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261226t";
-import { choAnh } from "./cho-anh.js?v=20261226t";
-import { isStale, unitHead } from "./data.js?v=20261226t";
+import { sb } from "./supa.js?v=20261226u";
+import { choAnh } from "./cho-anh.js?v=20261226u";
+import { isStale, unitHead } from "./data.js?v=20261226u";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -49,7 +49,7 @@ export function compute(D, from, to) {
   const inR = d => d && new Date(d) >= from && new Date(d) < to;
   const S = {};
   const L = D.leads && D.leads.filter(l => inR(l.created_at));
-  S.newPhone = L && L.filter(l => l.phone && ["khach", "chu"].includes(l.who));
+  S.newPhone = L && L.filter(l => l.phone && ["khach", "chu"].includes(l.who) && l.status !== "khong_nhu_cau");   // 25/12: không đếm dòng đã bỏ (sales xếp nhầm)
   S.newKhach = S.newPhone && S.newPhone.filter(l => l.who === "khach");
   S.newChu = S.newPhone && S.newPhone.filter(l => l.who === "chu");
   S.webLead = L && L.filter(l => /web|trang/i.test((l.source || "") + " " + (l.dept || "")));
