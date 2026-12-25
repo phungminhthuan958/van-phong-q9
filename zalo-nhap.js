@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261225m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225m";
+import { sb } from "./supa.js?v=20261225n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261225n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261225n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -323,6 +323,17 @@ async function isStranger(conv, msgs, phone) {
   if (phone && /^0\d{9}$/.test(phone)) { const { count: n } = await sb.from("leads").select("id", { count: "exact", head: true }).eq("phone", phone); if (n) return false; }
   return true;
 }
+// tin CHÀO CĂN (người đăng bán/cho thuê) khác tin HỎI căn
+function isListing(t) {
+  const x = String(t || "").toLowerCase(); if (x.length < 40) return false;
+  if (/cần tìm|can tim|cần mua|cần thuê|tìm căn|tim can|tìm giúp|kiếm căn|khách (em |e |mình )?(cần|tìm|muốn)|có căn nào|còn căn nào|em có khách|e có khách|bên anh có|a có căn/.test(x)) return false;
+  let n = 0;
+  if (/\b[a-z]{1,3}\d{0,2}[.\s]?\d{2}[.\s]?\d{2}(\.\d{2})?\b|mã căn/.test(x)) n++;
+  if (/giá (bán|thuê|chốt)|giá\s*:|\d+[.,]?\d*\s*(tỷ|ty|tỉ)\b|\d+\s*(tr|triệu)\s*\/?\s*(th|tháng)?/.test(x)) n++;
+  if (/s\.?o\.?s|down giá|hạ giá|ngộp|cắt lỗ|chính chủ|cần bán|cho thuê|gửi bán|phí\s*(hh|môi giới)|\bhh\b|pháp lý|sổ hồng|hđmb|nội thất|diện tích|\bdt\b|view|hướng|loại căn|ban công/.test(x)) n++;
+  if ((x.match(/\n/g) || []).length >= 3) n++;
+  return n >= 3;
+}
 async function onChat(c) {
   ZCHAT.n++;
   const conv = String(c.conv || "").slice(0, 200); if (!conv) return {};
@@ -355,6 +366,14 @@ async function onChat(c) {
   const now = Date.now(); while (HOUR.length && now - HOUR[0] > 3600e3) HOUR.shift();
   if (HOUR.length >= 40) return { why: "Đủ 40 tin trong 1 giờ, chờ chút" };
   if (row?.last_reply_at && now - new Date(row.last_reply_at) < 45e3) return { why: "Vừa trả lời người này" };
+  // 25/12 11h anh báo: sales gửi tin CHÀO CĂN (S.O.S down giá, giá bán, phí hh…) mà trợ lý lại gửi căn của mình cho họ → "Ủa anh nhắn lộn hả".
+  // Tin chào căn = NGUỒN HÀNG: không gửi căn, không trả lời; đưa vào ☰ 📥 Tin nhóm Zalo để nhập.
+  { const burst = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) burst.unshift(msgs[k].text); const T = burst.join("\n");
+    if (isListing(T)) {
+      await sb.from("zalo_inbox").upsert({ ext: "dm-" + conv + "-" + (lastIn?.id || Date.now()), grp: "Tin riêng: " + String(c.name || "").slice(0, 60), sender: c.name || "", body: T.slice(0, 4000), at: lastIn?.at || new Date().toISOString(), n_photos: 0 }, { onConflict: "ext", ignoreDuplicates: true }).then(() => {}, () => {});
+      await sb.from("zalo_chat").upsert({ ...base, who: row?.who || "sales", escalate: false, why: "Họ CHÀO CĂN (nguồn hàng): không gửi căn, đã đưa vào Tin nhóm Zalo để nhập" });
+      return { why: "Tin chào căn: đưa vào nguồn hàng" }; } }
+  if (/nhắn (lộn|nhầm)|gửi (lộn|nhầm)|nhầm người|lộn người/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, escalate: true, why: "Họ nói mình nhắn lộn: để anh trả lời" }); return { why: "Nhắn lộn: để anh" }; }
   let known = row ? [row.who && "là " + row.who, row.need && "nhu cầu/căn: " + row.need, row.phone && "SĐT " + row.phone].filter(Boolean).join(", ") : "";
   if (c.group) known = "ĐÂY LÀ NHÓM ZALO, có người NHẮC TỚI anh Thuận: chỉ trả lời đúng câu nhắc tới anh, 1–2 câu, không gửi căn nếu họ không hỏi căn. " + known;
   // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
