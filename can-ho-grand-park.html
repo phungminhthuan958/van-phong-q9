@@ -160,6 +160,43 @@ dialog.pop{border:0;border-radius:10px;padding:0;width:min(560px,calc(100vw - 24
 dialog.pop::backdrop{background:rgba(16,24,40,.55)}
 dialog.pop .lf{border:0!important;box-shadow:none!important;margin:0}
 dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;height:36px;border:0;border-radius:50%;background:#f2f4f7;font-size:24px;line-height:1;cursor:pointer;z-index:2}
+/* 25/12 anh: hero gọn + chuyên nghiệp kiểu trang BĐS lớn: 1 cột giữa, nền navy, ô tìm nổi, liên hệ gọn 1 hàng */
+.hero{background:linear-gradient(135deg,#0d2440 0%,#183a66 60%,#1f4a80 100%);border-bottom:0}
+.hero .in{display:block!important;padding-top:44px;padding-bottom:40px;text-align:center}
+.hero .hl{max-width:900px;margin:0 auto}
+.hero .eyebrow{color:#fdba74;font-size:13.5px;letter-spacing:.2px}
+.hero h1{color:#fff;font-size:clamp(24px,2.7vw,36px)}
+.hero .sub{color:#c9d4e3;margin:10px auto 0;max-width:660px;font-size:15px}
+.hero .tabs{margin-top:26px}
+.hero .tabs button{background:rgba(255,255,255,.12);border:0;color:#dbe3ee}
+.hero .tabs button.on{background:#fff;color:var(--navy);box-shadow:inset 0 2px 0 var(--or)}
+.hero .sbox{text-align:left;border:0;box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.hero .stats{justify-content:center;gap:40px;margin-top:24px}
+.hero .stats li{color:#b8c5d8}.hero .stats b{color:#fff}
+.hero .hcta{color:#b8c5d8;margin-top:12px}.hero .hcta button{color:#fff}
+.qc{display:flex;justify-content:center;flex-wrap:wrap;gap:8px;margin-top:20px}
+.qc a{display:inline-flex;align-items:center;gap:8px;padding:7px 12px 7px 7px;border:1px solid rgba(255,255,255,.2);border-radius:6px;color:#fff;font:500 13.5px var(--f);background:rgba(255,255,255,.06)}
+.qc a:hover{background:rgba(255,255,255,.14)}
+.qc i{width:26px;height:26px;border-radius:4px;display:grid;place-items:center;font-style:normal;color:#fff}
+.qc i.zl{background:#0068ff;font:800 9.5px var(--f)}.qc i.cl{background:var(--or)}.qc i.fb{background:#1877f2}.qc i.tt{background:#000}
+.qc a.qz{border-color:transparent;background:#fff;color:var(--navy);font-weight:700}
+@media (max-width:760px){.hero .in{padding-top:22px;padding-bottom:24px}.hero .sub{font-size:14px}.hero .stats{gap:22px}.qc a span{font-size:12.5px}.qc a.qz span{display:inline}}
+.hero .in{padding-top:26px!important;padding-bottom:22px!important}
+.hero h1{font-size:clamp(22px,2.3vw,30px)}.hero .sub{margin-top:6px;font-size:14.5px}.hero .eyebrow{margin-bottom:6px}
+.hero .tabs{margin-top:16px}
+.hrow{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:16px}
+.hrow .stats{margin:0!important;gap:26px!important;text-align:left}.hrow .stats b{font-size:17px}
+.hrow .qc{margin:0}
+.hero .hcta{margin-top:10px;font-size:13.5px}
+@media (max-width:760px){.hero .sub{display:none}.hrow{justify-content:center}.hrow .qc a:not(.qz) span{display:none}.hrow .qc a:not(.qz){padding:7px}}
+.hero .in{display:grid!important;grid-template-columns:minmax(0,1fr) 250px;gap:40px;align-items:center;text-align:left}
+.hero .hl{max-width:none;margin:0}.hero .sub{margin-left:0}
+.hrow{justify-content:flex-start}
+aside.qc{display:grid;gap:6px;margin:0;justify-content:stretch;padding:12px;border:1px solid rgba(255,255,255,.16);border-radius:8px;background:rgba(255,255,255,.05)}
+aside.qc .qh{color:#fff;font:700 14px var(--f);margin:0 0 2px}
+aside.qc a{padding:6px 10px 6px 6px;font-size:13px}
+aside.qc a.qz{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,255,255,.2);font-weight:500}
+@media (max-width:900px){.hero .in{grid-template-columns:1fr;gap:14px}aside.qc{grid-template-columns:repeat(4,auto);justify-content:start;padding:0;border:0;background:none}aside.qc .qh{display:none}aside.qc a span{display:none}aside.qc a{padding:6px}}
 </style>
 </head>
 <body>
@@ -181,16 +218,11 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
     <label><span>Loại căn</span><select id="st"><option value="">Tất cả loại căn</option><option>Studio</option><option>1PN</option><option>2PN</option><option>3PN</option></select></label>
     <label><span>Phân khu</span><select id="sz"><option value="">Tất cả phân khu</option></select></label>
     <button class="go" id="sgo"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>Tìm căn</button></div>
-  <ul class="stats" id="stats"></ul>
+  <div class="hrow"><ul class="stats" id="stats"></ul></div>
   <div class="hcta">Chưa thấy căn ưng? <button type="button" data-pop="khach">Để lại nhu cầu</button> · Chủ nhà <button type="button" data-pop="chu">gửi thông tin căn</button></div>
+
  </div>
- <div class="soc" id="soc">
-  <div class="soc-h"><b>Kết nối với Thuận</b><span>Xem căn mới mỗi ngày, video thật, nhắn hỏi trực tiếp</span></div>
-  <a class="soc-i zl" href="https://zalo.me/0933114527" target="_blank" rel="noopener"><i><b style="font:800 12px var(--f);letter-spacing:-.3px">Zalo</b></i><div><b>Zalo</b><span>0933 114 527 · gửi ảnh căn, hẹn xem nhà</span></div><em>Nhắn Zalo</em></a>
-  <a class="soc-i tt" href="https://www.tiktok.com/@minh.thun.sn.bs.v" target="_blank" rel="noopener"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.1v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.7a5.7 5.7 0 1 0 4.9 5.7V9.1a7.3 7.3 0 0 0 4.3 1.4V7.4a4.3 4.3 0 0 1-3.2-1.6z"/></svg></i><div><b>TikTok</b><span>@minh.thun.sn.bs.v · video căn hộ Grand Park</span></div><em>Xem kênh</em></a>
-  <a class="soc-i fb" href="https://www.facebook.com/profile.php?id=100038816433996" target="_blank" rel="noopener"><i><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M14 8V6.5c0-.8.2-1.3 1.4-1.3H17V2.2C16.7 2.1 15.7 2 14.6 2 12.2 2 10.6 3.5 10.6 6.1V8H8v3.3h2.6V22H14V11.3h2.6L17 8z"/></svg></i><div><b>Facebook</b><span>Minh Thuận · căn mới cập nhật hằng ngày</span></div><em>Theo dõi</em></a>
-  <a class="soc-i cl" href="tel:0933114527"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></i><div><b>Gọi điện</b><span>0933 114 527 · gọi trực tiếp</span></div><em>Gọi ngay</em></a>
- </div>
+ <aside class="qc" id="soc"><b class="qh">Kết nối với Thuận</b><a class="qz" href="https://zalo.me/0933114527" target="_blank" rel="noopener"><i class="zl">Zalo</i><span>Zalo 0933 114 527</span></a><a href="tel:0933114527"><i class="cl"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.5c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg></i><span>Gọi 0933 114 527</span></a><a href="https://www.facebook.com/profile.php?id=100038816433996" target="_blank" rel="noopener"><i class="fb"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M14 8V6.5c0-.8.2-1.3 1.4-1.3H17V2.2C16.7 2.1 15.7 2 14.6 2 12.2 2 10.6 3.5 10.6 6.1V8H8v3.3h2.6V22H14V11.3h2.6L17 8z"/></svg></i><span>Facebook</span></a><a href="https://www.tiktok.com/@minh.thun.sn.bs.v" target="_blank" rel="noopener"><i class="tt"><svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor"><path d="M16.6 5.8A4.3 4.3 0 0 1 15.5 3h-3.1v12.4a2.6 2.6 0 1 1-2.6-2.6c.3 0 .5 0 .8.1V9.7a5.7 5.7 0 1 0 4.9 5.7V9.1a7.3 7.3 0 0 0 4.3 1.4V7.4a4.3 4.3 0 0 1-3.2-1.6z"/></svg></i><span>TikTok</span></a></aside>
 </div></div>
 <button class="totop" id="totop" type="button" aria-label="Lên đầu trang" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg></button>
 <dialog class="pop" id="pop"><button class="px" type="button" aria-label="Đóng">&times;</button><div id="popBody"></div></dialog>
@@ -275,8 +307,8 @@ dialog.pop .px{position:sticky;top:0;float:right;margin:6px 6px 0 0;width:36px;h
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261225e";
-import { mountAdvisorFloat } from "./advisor.js?v=20261225e";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261225f";
+import { mountAdvisorFloat } from "./advisor.js?v=20261225f";
 const ADV = mountAdvisorFloat();
 document.querySelectorAll('a[href="#tu-van"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); ADV.open(true); }));
 const $ = s => document.querySelector(s);
@@ -379,6 +411,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261225e"></script>
+<script type="module" src="lang.js?v=20261225f"></script>
 </body>
 </html>
