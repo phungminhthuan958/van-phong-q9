@@ -275,7 +275,9 @@
     // 24/12 21h anh dặn: dùng "Thêm nhóm" của FB để 1 bài lên nhiều nhóm (FB cho tối đa 9)
     const added = []; let addWhy = "";
     if ((st0.extra || []).length) {
-      const addB = $$('[role="button"]', d).find(e => /Thêm nhóm|Add group/i.test(e.getAttribute("aria-label") || e.innerText || ""));
+      // 2.0.15 (25/12 giờ FB 20h: bài thứ 2 cùng nhóm "không thấy nút Thêm nhóm"): chờ nút hiện tới 10s, tìm cả trong mọi khung đăng đang mở
+      const findAdd = () => [d, ...$$('div[role="dialog"]')].flatMap(x => $$('[role="button"]', x)).find(e => /Thêm nhóm|Add group|Đăng lên nhóm khác|Share to more groups/i.test(e.getAttribute("aria-label") || e.innerText || ""));
+      const addB = await wait(findAdd, 10000);
       if (addB) { addB.click();
         const q = await wait(() => $$("input").find(i => /Tìm kiếm nhóm|Search groups/i.test(i.placeholder || "")), 8000);
         if (q) { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
