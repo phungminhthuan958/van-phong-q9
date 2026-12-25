@@ -1,6 +1,6 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20261227f";
+import { sb } from "./supa.js?v=20261227g";
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -22,6 +22,8 @@ async function camCau() {   // câu cấm anh dạy thêm: ô Trợ lý gõ "nh�
 // sửa được thì sửa (SĐT lạ, mã căn trên FB, icon), không sửa được thì chặn
 function sua(t, ch) {
   t = String(t || "").replace(/🍀/g, "");
+  // 25/12 22h anh: "suốt ngày chị ơi anh ơi" → bỏ lời gọi đầu tin ("Chị ơi,", "Anh Hùng ơi,", "Dạ anh ơi")
+  t = t.replace(/^\s*(dạ\s+)?(anh|chị|em|a|c|e)(\s+[\p{Lu}][\p{L}]*){0,2}\s+ơi\s*[,!.]?\s*/iu, "").replace(/^\p{Ll}/u, c => c.toUpperCase());
   t = t.replace(PHONE, m => norm(m) === ANH ? m : "");   // không lộ SĐT chủ/sales/người khác
   if (ch === "fb") t = t.replace(CODE, "").replace(/\bt[ầa]ng\s*\d{1,2}\b/gi, "").replace(/[ \t]{2,}/g, " ");   // FB công khai: không mã căn, không tầng (anh chốt 27/11)
   return t.trim();
