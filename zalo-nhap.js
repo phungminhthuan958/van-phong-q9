@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226p";
+import { sb } from "./supa.js?v=20261226q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -723,7 +723,7 @@ async function onDiag(c) {
 // KHÔNG tự đăng: anh bấm "Chép + mở bài" ở tiện ích hoặc ☰ Trợ lý Zalo > 📘 Bài nhóm FB.
 const FB_REL = /(vinhome|grand\s*park|vhgp|rainbow|origami|beverly|glory|lumi[eè]re|masteri|\bs\d{1,2}\.\d|\b[123]\s*pn|studio|căn\s*hộ|can\s*ho|cho thuê|cần thuê|can thue|cần mua|cần bán|sang nhượng)/i;
 function fbComment(r, U) {
-  const us = (r.ids || []).map(id => U.find(u => u.id === id)).filter(Boolean);
+  const us = (r.ids || []).map(id => U.find(u => u.id === id)).filter(Boolean).slice(0, 3);   // 25/12: bình luận ngắn, tối đa 3 căn đúng nhất
   if (r.loai === "khach_tim" || r.loai === "sales_tim") {
     if (!us.length) return "";
     // 24/12 20h50 anh dặn: bình luận NGẮN GỌN nhưng đủ ý (loại, DT, khu, giá, nội thất), không link
@@ -741,7 +741,10 @@ async function onFb(c) {
   const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status").in("url", posts.map(p => p.url));
   const seen = new Map((old || []).map(r => [r.url, r]));
   const fresh = posts.filter(p => !seen.has(p.url) || seen.get(p.url).status === "err");   // 25/12: bài trợ lý lỡ không trả lời → đọc lại lần sau
-  const rel = fresh.filter(p => FB_REL.test(p.text)), skip = fresh.filter(p => !FB_REL.test(p.text));
+  // 25/12 anh ok: bài mới (dưới 2 tiếng) làm trước — "at" là chữ FB ghi kiểu "5 phút", "2 giờ", "Hôm qua"
+  const age = t => { t = String(t || "").toLowerCase(); if (/vừa|just|now/.test(t)) return 0; const m = t.match(/(\d+)\s*(phút|p\b|m\b|min|giờ|h\b|hr|ngày|d\b|tuần|w\b)/); if (!m) return /hôm qua|yesterday/.test(t) ? 1440 : 9999;
+    return +m[1] * (/phút|p|m/.test(m[2]) && !/^h/.test(m[2]) ? 1 : /giờ|h/.test(m[2]) ? 60 : /ngày|d/.test(m[2]) ? 1440 : 10080); };
+  const rel = fresh.filter(p => FB_REL.test(p.text)).sort((a, b) => age(a.at) - age(b.at)), skip = fresh.filter(p => !FB_REL.test(p.text));
   if (skip.length) await sb.from("fb_posts").upsert(skip.map(p => ({ url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: "khac", status: "skip", note: "Không nói về căn hộ" })), { onConflict: "url", ignoreDuplicates: true });
   const out = [];
   const U = await unitsForAI();
@@ -798,8 +801,9 @@ const vnDay0 = () => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCHour
 const FB_PRI = ["VINHOMES GRAND PARK QUẬN 9 - BÁN NHANH - MUA ĐÚNG"];   // anh dặn dạo trước mỗi giờ FB
 const gk = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
 async function fbTop(groups, n = 3) {
-  const { data: rel } = await sb.from("fb_posts").select("grp").neq("kind", "khac").gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(3000);
-  const byName = {}; (rel || []).forEach(r => byName[gk(r.grp)] = (byName[gk(r.grp)] || 0) + 1);
+  // 25/12 18h25 anh ok: điểm "RA KHÁCH" từng nhóm (14 ngày): khách tìm ×3, SĐT ×5, chính chủ ×2, sales tìm ×0.5; 3 ngày gần đây nhân đôi
+  const { data: rel } = await sb.from("fb_posts").select("grp,kind,phone,created_at").in("kind", ["khach_tim", "chu_dang", "sales_tim"]).gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(5000);
+  const byName = {}; (rel || []).forEach(r => { const w = ({ khach_tim: 3, chu_dang: 2, sales_tim: 0.5 }[r.kind] || 0) + (r.phone && r.kind !== "sales_tim" ? 5 : 0); byName[gk(r.grp)] = (byName[gk(r.grp)] || 0) + w * (Date.now() - new Date(r.created_at) < 3 * 864e5 ? 2 : 1); });
   return groups.filter(x => x.id !== FB_MAIN && byName[gk(x.name)]).sort((a, b) => byName[gk(b.name)] - byName[gk(a.name)]).slice(0, n).map(x => x.id);
 }
 /* 24/12 21h40 ANH DẶN "VỊ TRÍ ĐO KẾT QUẢ": mỗi giờ FB thử 1 cách dạo, chấm điểm, cách kém thì đổi cách khác cho tới khi ra kết quả.
@@ -813,13 +817,17 @@ async function fbScore(h) {
   const { count: nP } = await sb.from("fb_out").select("id", { count: "exact", head: true }).eq("status", "ok").gte("at", t0).lt("at", t1);
   const L = P || [], k = x => L.filter(p => p.kind === x).length;
   const r = { n_read: L.length, n_khach: k("khach_tim"), n_chu: k("chu_dang"), n_sales: k("sales_tim"), n_sdt: L.filter(p => p.phone).length, n_cmt: nC || 0, n_post: nP || 0 };
-  r.score = r.n_khach * 3 + r.n_chu * 3 + r.n_sdt * 5 + r.n_sales + r.n_cmt;
+  // 25/12 18h25 anh ok: đo bằng SĐT KHÁCH, không đo bằng số bài đọc
+  r.score = r.n_sdt * 10 + r.n_khach * 4 + r.n_chu * 3 + (r.n_sales + r.n_cmt) * 0.5;
   return r;
 }
 async function onFbStrat(c) {
   const hk = String(c.hk || "").slice(0, 13); if (!/^\d{4}-\d\d-\d\dT\d\d$/.test(hk)) return { strat: "deu" };
   const { data: H } = await sb.from("fb_hours").select("*").order("id", { ascending: false }).limit(40);
-  for (const h of (H || []).filter(h => !h.done && h.hk < hk)) { const r = await fbScore(h); Object.assign(h, r, { done: true }); await sb.from("fb_hours").update({ ...r, done: true }).eq("id", h.id); }
+  for (const h of (H || []).filter(h => !h.done && h.hk < hk)) { const r = await fbScore(h); Object.assign(h, r, { done: true }); await sb.from("fb_hours").update({ ...r, done: true }).eq("id", h.id);
+    // 25/12 anh ok: cuối mỗi giờ FB báo 1 dòng; 0 khách thì giờ sau tự đổi cách
+    const bad = !r.n_khach && !r.n_sdt;
+    await sb.from("assist_log").insert({ kind: "lam", body: `Giờ FB ${+h.hk.slice(11, 13)}h (${FB_STRATS[h.strat] || h.strat}): ${r.n_khach} bài khách tìm, ${r.n_sdt} SĐT, ${r.n_chu} chính chủ · đọc ${r.n_read}, bình luận ${r.n_cmt}, đăng ${r.n_post}.` + (bad ? " Không ra khách → giờ FB sau đổi cách dạo." : ""), ref: { key: "fbgio_" + h.hk }, done: true }); }
   const cur = (H || []).find(h => h.hk === hk);
   if (cur && c.set && FB_STRATS[c.set]) { await sb.from("fb_hours").update({ strat: c.set }).eq("id", cur.id); return { strat: c.set }; }   // giữa giờ đổi cách (cách cũ không chạy được)
   if (cur) return { strat: cur.strat };
@@ -827,6 +835,7 @@ async function onFbStrat(c) {
   const avg = s => { const L = done.filter(h => h.strat === s).slice(0, 6); return L.length ? L.reduce((a, h) => a + +h.score, 0) / L.length : -1; };
   let strat = keys.find(s => done.filter(h => h.strat === s).length < 2);   // mỗi cách thử ít nhất 2 giờ
   if (!strat) { const best = keys.sort((a, b) => avg(b) - avg(a))[0]; strat = Math.random() < 0.2 ? keys.filter(s => s !== best)[Math.floor(Math.random() * 2)] : best; }   // giữ cách tốt nhất, thỉnh thoảng thử lại cách khác
+  const last = done[0]; if (last && last.strat === strat && !+last.n_khach && !+last.n_sdt) strat = keys.filter(s => s !== last.strat).sort((a, b) => avg(b) - avg(a))[0];   // giờ trước 0 khách → đổi cách
   await sb.from("fb_hours").upsert({ hk, strat }, { onConflict: "hk", ignoreDuplicates: true });
   return { strat };
 }
@@ -854,7 +863,8 @@ async function onFbPlan(c) {
   // 25/12 anh chê căn BÁN đăng vào nhóm "CHO THUÊ": nhóm tên chỉ có thuê thì không đăng căn bán, nhóm chỉ mua bán thì không đăng căn thuê
   const kd = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
   const fitDeal = x => { const t = kd(x.name), th = /thue/.test(t), bn = /\bban\b|mua/.test(t); return deal === "ban" ? !(th && !bn) : !(bn && !th); };
-  const free = groups.filter(x => !used7.has(x.id) && fitDeal(x));
+  // 25/12 18h25 anh: "đăng nhóm nào đã có sẵn ở FB là được" → bỏ lọc nhóm theo chữ thuê/bán (fitDeal không dùng nữa)
+  const free = groups.filter(x => !used7.has(x.id));
   const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm
