@@ -45,6 +45,16 @@
       if (fin) { chrome.runtime.sendMessage({ type: "ask", kind: "fbdone", payload: { url: d.url, status: fin } }, () => void chrome.runtime.lastError); drafts.splice(+it.dataset.i, 1); show(drafts); }
     };
   }
+  // 2.0.8 (25/12 16h mọi nhóm "không đọc được bài"): FB giờ để link giờ đăng dạng "?__cft__…", chỉ điền link bài khi rê chuột vào → giả rê chuột trước khi đọc
+  async function warm() {
+    let n = 0;
+    for (const A of $$('[role="feed"] > div, div[aria-posinset]').filter(a => a.offsetHeight > 80)) for (const x of $$('a[href^="?"], a[href="#"]', A).slice(0, 2)) {
+      const r = x.getBoundingClientRect(), o = { bubbles: true, clientX: r.x + 2, clientY: r.y + 2 };
+      ["pointerover", "pointerenter", "mouseover", "mouseenter", "pointermove", "mousemove"].forEach(t => x.dispatchEvent(new (t.startsWith("pointer") ? PointerEvent : MouseEvent)(t, o)));
+      x.dispatchEvent(new FocusEvent("focusin", { bubbles: true })); n++;
+    }
+    if (n) await new Promise(r => setTimeout(r, 2500));
+  }
   function grab() {
     const arts = $$('[role="feed"] > div, div[aria-posinset]').filter(a => a.offsetHeight > 80);
     const out = [], seen = new Set();
@@ -69,7 +79,7 @@
       await sleep(700); scrollBy(0, innerHeight * 1.5); await sleep(1600);
     }
     $$('div[role="button"]').filter(b => /^(Xem thêm|See more)$/i.test(b.innerText.trim())).slice(0, 20).forEach(b => b.click()); await sleep(800);
-    const posts = grab(); if (!posts.length) return st("Không đọc được bài nào (FB đổi giao diện?)");
+    await warm(); const posts = grab(); if (!posts.length) return st("Không đọc được bài nào (FB đổi giao diện?)");
     const grp = ($("h1")?.innerText || document.title).trim().slice(0, 120);
     st(`Đã đọc ${posts.length} bài, đang chờ web phân loại…`);
     chrome.runtime.sendMessage({ type: "ask", kind: "fb", payload: { grp, posts } }, res => {
@@ -174,7 +184,7 @@
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
     await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
-    const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
+    await warm(); const posts = grab(); const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : ($("h1")?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
       // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
       if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
