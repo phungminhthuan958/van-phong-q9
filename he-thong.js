@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261226a";
-import { choAnh } from "./cho-anh.js?v=20261226a";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261226a";
+import { sb } from "./supa.js?v=20261226b";
+import { choAnh } from "./cho-anh.js?v=20261226b";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261226b";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -14,7 +14,7 @@ const num = a => a == null ? '<span class="na">chưa có số</span>' : `<b>${le
 // Nhiệm vụ từng vị trí: viết theo đúng lời anh đã dạy (bộ nhớ dự án). Sửa ở đây khi anh đổi cách làm.
 export const PHONG = [
   { id: "fb", name: "Facebook", icon: "📘", vt: [
-    { id: "fb.dang", name: "Đăng căn", go: "zfb", task: "Mỗi giờ FB đăng 1 căn thuê + 1 căn bán Giá tốt vào nhóm chính + 5–9 nhóm (có 3 nhóm tương tác mạnh), phủ đủ nhóm rồi mới ưu tiên nhóm tốt. Bài ngắn gọn đủ ý, BẮT BUỘC có ảnh, KHÔNG ghi mã căn/tòa, chỉ phân khu, loại, DT, view, tầng, giá, 0933114527. Tối đa 18 lần/giờ, cách 2–4 phút.",
+    { id: "fb.dang", name: "Đăng căn", go: "zfb", task: "Mỗi giờ FB đăng 1 căn thuê + 1 căn bán Giá tốt vào nhóm chính + 5–9 nhóm (có 3 nhóm tương tác mạnh), phủ đủ nhóm rồi mới ưu tiên nhóm tốt. Bài ngắn gọn đủ ý, có ảnh thì kèm ảnh (thiếu ảnh vẫn đăng bài chữ, đúng sự thật), KHÔNG ghi mã căn/tòa, chỉ phân khu, loại, DT, view, tầng, giá, 0933114527. Tối đa 18 lần/giờ, cách 2–4 phút.",
       today: S => [["Đã đăng", S.fboOk], ["Lỗi", S.fboErr]], err: S => S.fboErr },
     { id: "fb.dao", name: "Dạo nhóm tìm khách", go: "zfb", task: "Lướt như người thật, ưu tiên nhóm tương tác mạnh và bài mới 2 giờ. Đọc cả bình luận ở bài nhiều bình luận. Phân loại bài: khách tìm, chủ đăng, sales tìm/đăng. Mục tiêu mỗi giờ ≥10 bài tiếp cận + ≥2 SĐT/Zalo. Không tự tham gia nhóm mới.",
       today: S => [["Bài đã đọc", S.fbp], ["Khách tìm", S.fbKhach], ["Chủ đăng", S.fbChu], ["Có SĐT", S.fbPhone]], err: S => S.fbErr },

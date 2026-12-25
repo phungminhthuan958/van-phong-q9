@@ -275,13 +275,14 @@
           set.call(q, ""); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(800); }
         $$('[aria-label="Quay lại"], [aria-label="Back"]').at(-1)?.click(); await bgsleep(1500); }
     }
-    let inp = d.querySelector('input[type=file][accept*="image"]');
+    let inp = null;
+    if ((job.photos || []).length) { inp = d.querySelector('input[type=file][accept*="image"]');   // 2.0.4: căn thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11, nạp bộ não 25/12)
     if (!inp) { d.querySelector('[aria-label="Ảnh/video"], [aria-label="Photo/video"]')?.click(); inp = await wait(() => d.querySelector('input[type=file][accept*="image"]'), 5000); }
     if (!inp) { await closeComposer(d); return { ok: false, note: "Không gắn được ảnh" }; }
     const dt = new DataTransfer();
     for (const [i, u] of job.photos.entries()) { const b = await (await fetch(u)).blob(); dt.items.add(new File([b], `can-${i + 1}.jpg`, { type: b.type || "image/jpeg" })); }
     inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true }));
-    await bgsleep(4000 + job.photos.length * 1200);
+    await bgsleep(4000 + job.photos.length * 1200); }
     const btn = await wait(() => { const b = d.querySelector('[aria-label="Đăng"], [aria-label="Post"]'); return b && b.getAttribute("aria-disabled") !== "true" ? b : null; }, 30000);
     if (!btn) { await closeComposer(d); return { ok: false, note: "Nút Đăng không bấm được (ảnh tải chưa xong?)" }; }
     btn.click();

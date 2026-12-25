@@ -4,9 +4,9 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { sb } from "./supa.js?v=20261226a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226a";
+import { sb } from "./supa.js?v=20261226b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261226b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261226b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -821,9 +821,10 @@ async function onFbPlan(c) {
   const { data: units } = await sb.from("units").select("id,code,deal,photos,tier,hot,created_at").eq("status", "ok").eq("pending", false).eq("hot", true).eq("deal", deal).limit(500);
   const lastAt = {}; (recent || []).forEach(r => { if (!lastAt[r.unit_id]) lastAt[r.unit_id] = r.at; });
   // căn Giá tốt có ảnh, chưa đăng trong 2 ngày; căn lâu chưa đăng nhất trước
-  const U = (units || []).filter(u => (u.photos || []).length && (!lastAt[u.id] || Date.now() - new Date(lastAt[u.id]) > 2 * 864e5));
-  const unit = U.sort((a, b) => String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
-  if (!unit) return { done: true, why: `Hết căn ${deal === "ban" ? "bán" : "thuê"} Giá tốt có ảnh chưa đăng 2 ngày qua` };
+  // 25/12 bộ não (luật anh đổi 28/11): thiếu ảnh vẫn đăng bài chữ; căn có ảnh ưu tiên trước
+  const U = (units || []).filter(u => !lastAt[u.id] || Date.now() - new Date(lastAt[u.id]) > 2 * 864e5);
+  const unit = U.sort((a, b) => (!(b.photos || []).length - !(a.photos || []).length) * -1 || String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
+  if (!unit) return { done: true, why: `Hết căn ${deal === "ban" ? "bán" : "thuê"} Giá tốt chưa đăng 2 ngày qua` };
   const used7 = new Set((recent || []).filter(r => r.unit_id === unit.id && Date.now() - new Date(r.at) < 7 * 864e5).map(r => r.grp));
   const gLast = {}; (recent || []).forEach(r => { if (!gLast[r.grp]) gLast[r.grp] = r.at; });
   const top3 = await fbTop(groups, 3);
@@ -846,7 +847,7 @@ async function onFbJob(c) {
     try { const b = await (await fetch(url)).blob(); if (!/^image\//.test(b.type) || b.size > 6e6) continue;
       photos.push(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })); } catch {}
   }
-  if (!photos.length) return { why: "Căn không có ảnh đăng được" };
+  // thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11)
   // 24/12 20h50 anh dặn: bài đăng ngắn gọn nhưng đủ: loại + khu + DT, nội thất/view/hướng, giá (+ pháp lý khi bán), liên hệ, 5 hashtag
   const legal = (String(u.details || "").match(/^\s*Pháp lý\s*:\s*(.+)$/mi)?.[1] || "").trim();
   const text = [`${u.deal === "thue" ? "Cho thuê" : "Bán"} ${u.type} ${zoneOf(u.zone).name} · ${u.area}m²`,
