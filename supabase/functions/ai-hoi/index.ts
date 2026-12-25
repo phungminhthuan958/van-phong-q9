@@ -364,6 +364,20 @@ Deno.serve(async (req) => {
       const raw = await gemini(gk, 'Bạn là trợ lý của anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9; hệ thống có phòng Facebook, Web, Zalo). Anh vừa dạy 1 điều cho phạm vi được ghi. Viết lại NGẮN (1–2 câu, xưng "em", gọi "anh") em hiểu từ giờ sẽ làm gì khác đi, cụ thể, đúng phạm vi. Nếu lời dạy mơ hồ hoặc đụng giá/cọc/phí thì ghi 1 câu hỏi lại vào "hoi", không thì để rỗng. Trả về JSON {"hieu":"...","hoi":"..."}', `Phạm vi: ${String(b?.scope || "").slice(0, 80)}\nLời anh dạy: ${String(b?.text || "").slice(0, 1200)}`, null, 0.3);
       try { const o = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); return J({ hieu: String(o.hieu || ""), hoi: String(o.hoi || "") }); } catch { return J({ hieu: "" }); }
     }
+    if (b?.mode === "fbpost") {   // 25/12 22h22 anh: bài FB "AI quá" → viết như người thật, có cảm xúc, thu hút, ngắn gọn đủ ý
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      const u = b?.u || {};
+      const sys = `Em viết phần THÂN bài đăng Facebook cho anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9) đăng vào nhóm mua bán/cho thuê. Viết NHƯ NGƯỜI THẬT đang khoe căn mình mới nhận, giọng miền Nam, có cảm xúc, câu đầu phải GÂY CHÚ Ý (điểm hời nhất của căn: giá, view, nội thất, vào ở ngay…), rồi 1–2 câu đủ ý chính (loại căn, khu, diện tích, nội thất/view/hướng nếu có, giá; bán thì pháp lý), câu cuối rủ ib/xem nhà tự nhiên.
+Tổng 2–4 câu, tối đa ~60 chữ. Tối đa 1–2 emoji cả bài, KHÔNG mỗi dòng 1 icon, KHÔNG gạch đầu dòng, KHÔNG in hoa cả câu, KHÔNG sáo rỗng ("tuyệt vời", "không thể bỏ lỡ", "cơ hội vàng", "siêu phẩm", "hân hạnh", "quý khách"), KHÔNG bịa điều không có trong dữ liệu, KHÔNG ghi mã căn, số tầng, SĐT, link. Mỗi lần viết khác nhau.
+Ví dụ giọng: "2PN Rainbow mà 6 triệu thôi nè mọi người 😍 Nhà trống sạch sẽ 59m², ban công Tây Nam chiều mát, tầng trung có pass xem lúc nào cũng được. Ai đang kiếm căn rộng giá mềm ib em liền nha."
+Trả JSON {"than":"..."}`;
+      TRACE = [];
+      let raw = "";
+      try { raw = gk ? await gemini(gk, sys, JSON.stringify(u).slice(0, 1500), null, 0.9, "gemini-4-hydrogen") : await claude(ck!, sys, JSON.stringify(u).slice(0, 1500)); } catch (e) { return J({ error: String((e as Error)?.message || e).slice(0, 200) }); }
+      let than = ""; try { than = String(JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()).than || ""); } catch { /* bỏ */ }
+      than = than.replace(/https?:\/\/\S+/g, "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "").replace(/\b[A-Za-z]{1,3}\d{0,2}([.\-\/]\d{1,3}){2,3}\b/g, "").replace(/tầng\s*\d+/gi, "").trim().slice(0, 600);
+      return J({ than, model: gk ? usedModel : "claude" });
+    }
     if (b?.mode === "sotay") {   // 25/12 22h14 anh: "đào tạo Zalo, FB cách chăm khách và chủ nhà… làm 1 phiên bản thứ 2 của anh" → rút sổ tay từ tin anh tự nhắn
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const text = String(b?.text || "").slice(0, 60000); if (!text) return J({ error: "EMPTY" });
