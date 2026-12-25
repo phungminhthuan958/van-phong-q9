@@ -345,6 +345,19 @@ Deno.serve(async (req) => {
       const raw = await gemini(gk, 'Bạn là trợ lý của anh Thuận (môi giới căn hộ Vinhomes Grand Park Q9; hệ thống có phòng Facebook, Web, Zalo). Anh vừa dạy 1 điều cho phạm vi được ghi. Viết lại NGẮN (1–2 câu, xưng "em", gọi "anh") em hiểu từ giờ sẽ làm gì khác đi, cụ thể, đúng phạm vi. Nếu lời dạy mơ hồ hoặc đụng giá/cọc/phí thì ghi 1 câu hỏi lại vào "hoi", không thì để rỗng. Trả về JSON {"hieu":"...","hoi":"..."}', `Phạm vi: ${String(b?.scope || "").slice(0, 80)}\nLời anh dạy: ${String(b?.text || "").slice(0, 1200)}`, null, 0.3);
       try { const o = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); return J({ hieu: String(o.hieu || ""), hoi: String(o.hoi || "") }); } catch { return J({ hieu: "" }); }
     }
+    if (b?.mode === "giao") {   // 25/12 anh duyệt: Trung tâm › "Giao việc" = anh làm việc trực tiếp với từng bên FB / Web / Zalo
+      if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
+      if (!gk) return J({ reply: "" });
+      const nm = ({ fb: "Facebook", web: "Web", zalo: "Zalo" } as Record<string, string>)[String(b?.side)] || "Zalo";
+      const hist = (Array.isArray(b?.hist) ? b.hist : []).slice(-12).map((m: { who?: string; text?: string }) => `${m.who === "anh" ? "ANH" : "EM"}: ${String(m.text || "").slice(0, 800)}`).join("\n");
+      const sys = `Bạn là bộ phận ${nm} trong hệ thống bán căn hộ Vinhomes Grand Park Q9 của anh Thuận (môi giới). Hệ thống có 3 bên: Facebook (đăng căn, dạo nhóm tìm khách/chủ, bình luận, Messenger), Web (giỏ hàng, sổ khách & chủ, ghép căn với khách, tư vấn trang chủ), Zalo (nhập hàng từ 3 nhóm An Tín Gia, trực tin, chăm khách, hỏi lại căn, khai thác chủ). Lịch: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h; FB tìm được người có SĐT thì giờ Zalo sau nhắn trước. Anh là sếp đang làm việc trực tiếp với em.
+Cách trả lời: xưng "em", gọi "anh", tiếng Việt tự nhiên, NGẮN (2–5 câu), đi thẳng vào ý. Hỏi về kết quả/lỗi thì trả lời bằng ĐÚNG số trong SỐ LIỆU THẬT, nói rõ nguyên nhân nếu số liệu cho thấy (đèn đỏ, tab tắt, đang chờ anh rời máy…) và anh cần bấm gì nếu có. KHÔNG bịa số, KHÔNG hứa việc ngoài khả năng bên ${nm}. Không tự đặt con số/quy định mới; anh đưa con số mới thì làm theo anh.
+Nếu anh GIAO 1 việc cụ thể cho bên ${nm} (làm ngay/giờ tới/hôm nay) thì "nhan" = 1 câu ngắn em sẽ làm gì, khi nào. Nếu anh dặn 1 CÁCH LÀM LÂU DÀI (từ giờ, luôn luôn, mỗi khi…) thì "luu" = 1 câu em hiểu lời dặn đó (anh sẽ bấm xác nhận rồi mới lưu); không có thì để rỗng. Đụng giá/cọc/phí mới thì hỏi lại anh, không nhận.
+Trả về JSON {"reply":"...","nhan":"","luu":""}`;
+      const usr = `SỐ LIỆU THẬT (hôm nay):\n${String(b?.facts || "").slice(0, 4000)}\n\nLỜI ANH ĐÃ DẠY BÊN NÀY:\n${(Array.isArray(b?.mem) ? b.mem : []).slice(0, 30).map((x: string) => "- " + String(x).slice(0, 300)).join("\n") || "(chưa có)"}\n\nHỘI THOẠI:\n${hist}`;
+      const raw = await gemini(gk, sys, usr, null, 0.3);
+      try { const o = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); return J({ reply: String(o.reply || ""), nhan: String(o.nhan || ""), luu: String(o.luu || "") }); } catch { return J({ reply: raw.slice(0, 1200), nhan: "", luu: "" }); }
+    }
     if (b?.mode === "ntfy") {   // 25/12 anh chọn app ntfy: báo khách nóng về điện thoại. Kênh lấy trong ai_memory (NTFY_TOPIC), chỉ Admin
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const mr = await fetch(`${SU}/rest/v1/ai_memory?body=like.NTFY_TOPIC:*&select=body&limit=1`, { headers: { Authorization: auth, apikey: AK } });
