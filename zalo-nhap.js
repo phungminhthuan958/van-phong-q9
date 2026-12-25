@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227m";
-import { sb } from "./supa.js?v=20261227m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227m";
+import { chotChan } from "./chot-chan.js?v=20261227n";
+import { sb } from "./supa.js?v=20261227n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -910,7 +910,7 @@ async function onFbJob(c) {
   const thue = u.deal === "thue", zn = zoneOf(u.zone).name, ref = refOf(u);
   const head = thue ? `🔥 CHO THUÊ ${String(u.type || "").toUpperCase()} ${zn.toUpperCase()} – GIÁ TỐT` : `🔥 BÁN ${String(u.type || "").toUpperCase()} ${zn.toUpperCase()} – GIÁ TỐT`;
   const fl = +u.floor > 0 ? (+u.floor >= 20 ? "Tầng cao" : +u.floor >= 8 ? "Tầng trung" : "") : "";
-  const L = [[head], [
+  const L = [[unitHead(u, { hide: true, zone: true }), head], [   // 25/12 22h18 anh chọn: dòng đầu "Phân khu · Mã tin | Giá | Pháp lý", KHÔNG mã căn thật trên FB
     `🏢 ${u.type} · ${zn} · Vinhomes Grand Park`,
     `📐 Diện tích: ${u.area}m²${fl ? " · " + fl : ""}`,
     u.dir ? `🧭 Ban công: ${u.dir}` : "",
