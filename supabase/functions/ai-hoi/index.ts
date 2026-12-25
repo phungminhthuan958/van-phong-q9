@@ -339,6 +339,12 @@ Deno.serve(async (req) => {
       }
       return J({ probe: out });
     }
+    if (b?.mode === "stt") {   // 25/12 anh báo mic iPhone "nói mà k nghe": ghi âm trên máy → Gemini chép lời
+      if (!prof) return J({ error: "LOGIN" }, 403);
+      const a = b?.audio || {}; if (!gk || !a.data || !/^audio\//.test(String(a.mime || ""))) return J({ error: "NO_AUDIO" }, 400);
+      const raw = await gemini(gk, 'Bạn chép lại CHÍNH XÁC lời nói tiếng Việt trong đoạn ghi âm (môi giới căn hộ Vinhomes Grand Park: mã căn kiểu S10.03.24.15, Origami, Rainbow, Beverly, Glory, Masteri, Lumière, studio, 1PN, 2PN+, tỷ, triệu). Không thêm, không trả lời. Không nghe rõ thì text rỗng. Trả về JSON {"text":"..."}', "Chép lời đoạn ghi âm này.", { mime: String(a.mime).split(";")[0], data: String(a.data) }, 0);
+      try { return J({ text: String(JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()).text || "") }); } catch { return J({ text: "" }); }
+    }
     if (b?.mode === "reply") {   // trực tin Zalo (chỉ Admin: tab web của anh)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-20).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 800)}`).join("\n");

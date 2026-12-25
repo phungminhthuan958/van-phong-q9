@@ -636,20 +636,49 @@ export function findByCode(raw, units, codeOf = u => u.code) {
    tiếng Việt; nói xong tự điền vào ô và gửi. Trình duyệt không hỗ trợ thì không hiện nút. */
 export function attachVoice(input, before, onDone) {
   const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-  if (!SR || !input || !before || before.parentNode.querySelector(".q9mic")) return;
-  const b = document.createElement("button"); b.type = "button"; b.className = before.className + " q9mic"; b.title = "Bấm rồi nói (tiếng Việt)"; b.textContent = "🎤";
+  // 25/12 anh báo: iPhone bấm mic nói mà không nhận → trên iPhone/iPad (hoặc máy không có nhận giọng) GHI ÂM rồi gửi máy chủ chép lời
+  const REC = !!(navigator.mediaDevices?.getUserMedia && window.MediaRecorder) && (/iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1) || !SR);
+  if ((!SR && !REC) || !input || !before || before.parentNode.querySelector(".q9mic")) return;
+  const b = document.createElement("button"); b.type = "button"; b.className = before.className + " q9mic"; b.title = "Bấm rồi nói, bấm lại để dừng"; b.textContent = "🎤";
   before.parentNode.insertBefore(b, before);
-  // 25/12 anh báo: trên iPhone nói được vài lần rồi mic không nhận nữa → Safari hay không gọi onend sau lỗi/im lặng,
-  // nút kẹt ở ⏺. Nay: luôn tự trả nút về 🎤 (lỗi, hết 12 giây, bấm lại), huỷ hẳn phiên cũ trước khi mở phiên mới.
+  const idle = () => { b.textContent = "🎤"; b.style.color = ""; b.disabled = false; };
+  if (REC) {
+    let mr = null, stream = null, chunks = [], timer = 0;
+    const stop = () => { clearTimeout(timer); try { mr?.state === "recording" && mr.stop(); } catch {} };
+    b.addEventListener("click", async () => {
+      if (mr) { stop(); return; }
+      try { stream = await navigator.mediaDevices.getUserMedia({ audio: true }); }
+      catch { alert("Máy chưa cho web dùng micro. iPhone: Cài đặt > Safari > Micro > Cho phép, rồi tải lại trang."); return; }
+      const mime = ["audio/mp4", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].find(t => MediaRecorder.isTypeSupported?.(t)) || "";
+      chunks = []; mr = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+      mr.ondataavailable = e => e.data?.size && chunks.push(e.data);
+      mr.onstop = async () => {
+        stream.getTracks().forEach(t => t.stop()); const type = (mr.mimeType || mime || "audio/mp4").split(";")[0]; mr = null;
+        const blob = new Blob(chunks, { type }); if (blob.size < 1500) { idle(); return; }
+        b.textContent = "⏳"; b.disabled = true; const old = input.placeholder; input.placeholder = "Đang nghe lại lời anh nói…";
+        try {
+          const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
+          const { sb } = await import("./supa.js?v=20261225o");
+          const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: type, data } } });
+          const t = String(d?.text || "").trim();
+          if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
+        } catch { input.placeholder = "Mạng chậm, anh bấm 🎤 nói lại nha"; }
+        idle(); setTimeout(() => { if (input.placeholder !== old) input.placeholder = old; }, 4000);
+      };
+      mr.start(); b.textContent = "⏹"; b.style.color = "#e8692c"; timer = setTimeout(stop, 20000);   // tối đa 20 giây
+    });
+    return;
+  }
+  // máy tính (Chrome/Edge): nhận giọng của trình duyệt. Luôn tự trả nút về 🎤 (lỗi, 12 giây, bấm lại).
   let rec = null, timer = 0, old = "";
-  const reset = () => { clearTimeout(timer); const r = rec; rec = null; b.textContent = "🎤"; b.style.color = ""; if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} } };
+  const reset = () => { clearTimeout(timer); const r = rec; rec = null; idle(); if (r) { r.onresult = r.onerror = r.onend = null; try { r.abort(); } catch {} } };
   const finish = () => { const v = input.value.trim(); reset(); if (v && v !== old) onDone?.(input.value); };
   b.addEventListener("click", () => {
     if (rec) { try { rec.stop(); } catch {} clearTimeout(timer); timer = setTimeout(finish, 1200); return; }
     const r = new SR(); rec = r; r.lang = "vi-VN"; r.interimResults = true; r.maxAlternatives = 1; r.continuous = false;
     old = input.value; b.textContent = "⏺"; b.style.color = "#e8692c";
     r.onresult = e => { input.value = [...e.results].map(x => x[0].transcript).join(" ").trim(); };
-    r.onerror = e => { if (e?.error === "not-allowed") alert("Máy chưa cho web dùng micro. Vào Cài đặt > Safari > Micro, chọn Cho phép."); if (input.value.trim() === old.trim()) input.value = old; finish(); };
+    r.onerror = e => { if (e?.error === "not-allowed") alert("Máy chưa cho web dùng micro. Bấm biểu tượng ổ khoá cạnh địa chỉ web > Micro > Cho phép."); if (input.value.trim() === old.trim()) input.value = old; finish(); };
     r.onend = finish;
     timer = setTimeout(() => { try { r.stop(); } catch {} timer = setTimeout(finish, 1200); }, 12000);
     try { r.start(); } catch { reset(); }
@@ -891,7 +920,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261225n";
+export const APP_VER = "20261225o";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
