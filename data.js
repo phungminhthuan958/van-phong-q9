@@ -134,6 +134,27 @@ export const deptOf = id => DEPTS.find(d => d.id === id) || OLD_DEPTS.find(d => 
 export const staffOf = d => d.roles.filter(r => !r.off).length;   // số vị trí đang có người làm (bàn off = bàn trống)
 
 // Bài đăng chuẩn: Zalo, Facebook, Video dùng chung một nội dung lấy từ giỏ hàng.
+/* 25/12 anh dặn: hỏi lại còn/hết phải như NGƯỜI THẬT đang chào khách: hỏi 1 chi tiết khách cần để chốt căn,
+   người ta trả lời là biết căn còn hay hết (không hỏi thẳng "còn không"). Ưu tiên hỏi đúng ý căn còn thiếu. */
+export function hoiChot(u, i = Math.floor(Math.random() * 1e6)) {
+  const det = String(u.details || "").toLowerCase(), thue = u.deal === "thue", gia = fmtPrice(u.price, u.deal).replace(/\s*tr\/tháng/, " tr");
+  const Q = [];
+  if (!u.furnish) Q.push(thue ? "nội thất có những gì a, khách em hỏi có máy giặt tủ lạnh k" : "nội thất chủ để lại hết k a");
+  if (!(u.photos || []).length) Q.push("a có ảnh thực tế căn k gửi e xin với, e chào khách cho dễ");
+  if (thue) {
+    if (!/cọc/.test(det)) Q.push(`giá ${gia} cọc mấy tháng a, khách vô ở được từ khi nào`);
+    Q.push(`khách em muốn xem căn này, mấy giờ xem được a`, `giá ${gia} chủ còn bớt chút k a, khách em đang cân căn này`, "hợp đồng tối thiểu mấy tháng a, vô ở liền được k", "chủ cho nuôi thú cưng k a, khách em có bé mèo");
+  } else {
+    if (!/sổ|hđmb|hdmb|pháp lý/.test(det)) Q.push("căn có sổ chưa a hay đang HĐMB, công chứng được liền k");
+    if (!/vay/.test(det)) Q.push("căn còn vay ngân hàng k a, khách em hỏi để tính tiền cọc");
+    Q.push(`giá ${gia} còn thương lượng k a, khách em đang cân căn này`, "khách em muốn xem nhà, mấy giờ xem được a", "bàn giao nhà được khi nào a, khách em cần nhận sớm");
+  }
+  return Q[Math.abs(i) % Math.min(Q.length, Q.length > 3 ? 3 : Q.length)];   // ưu tiên mấy ý còn thiếu đứng đầu
+}
+export function hoiTin(u, nm = "") {
+  const khu = zoneOf(u.zone).name.replace(/^The /, "");
+  return `${nm ? nm + " ơi" : "Anh ơi"}, căn ${u.code || "toà " + u.tower} ${khu} ${u.type} của mình ${hoiChot(u)}`;
+}
 export function postText(u, contact, hide = false) {
   const head = unitHead(u, { hide: HIDE_UNIT_CODE || hide, zone: hide });   // 25/12 anh dặn: dòng đầu đã có phân khu + mã tin thì không lặp lại
   return [
@@ -861,7 +882,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261225a";
+export const APP_VER = "20261225b";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

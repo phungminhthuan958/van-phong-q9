@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Quản lý · Văn phòng Q9</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20261225a">
+<link rel="stylesheet" href="app.css?v=20261225b">
 <style>
 header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border-bottom:1px solid var(--line)}
 .brand{font-family:var(--display);font-weight:600;font-size:17px}
@@ -597,9 +597,9 @@ if(P.get("q")||P.get("sua"))g="cart";var t=M[g];if(!t)return;var el=document.get
   <div class="vw-acts" style="margin-top:10px"><button class="btn primary" type="submit" id="dealSend">🤝 Gửi báo chốt</button></div></div></form></dialog>
 <dialog class="view" id="view"><div class="vw-head"><h3 id="vwTitle"></h3><button class="btn sm" id="vwClose" type="button">Đóng ✕</button></div><div class="vw-body" id="vwBody"></div></dialog>
 <script type="module">
-import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel } from "./data.js?v=20261225a";
+import { menuKeys, askAI, aiClear, imageForAI, refOf, headTail, attachVoice, needFits, detailsHtml, khaiPub, khaiFee, multiSelect, selOk, selVals, KHAI, FEE_DEFAULT, khaiText, khaiParse, khaiFields, ZONES, TYPES, DIRS, VIEWS, ST, KINDS, DEALS, TIERS, ROLES, STATUSES, DEPTS, deptOf, zoneOf, fmtPrice, esc, hex, postText, shareText, sampleUnits, parseZalo, shareUnit, copyText, unitLink, sendToClient, watchSendButtons, initMenus, mountDrawer, menuFor, setShareRef, refLink, setHideCode, shownCode, stOf, stList, normCode, codeOK, codeParts, zoneOfTower, parseCode, parseOne, makeSearch, suggestUnits, isStale, staleForHot, ageDays, isDone, STALE_DAYS, FURN, furnLevel , hoiTin, hoiChot } from "./data.js?v=20261225b";
 import { CONTACT } from "./config.js";
-import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261225a";
+import { sb, requireApproved, loadUnits, signOut, initNotices, sendNotice, startViewAs, AS_KINDS } from "./supa.js?v=20261225b";
 const $ = s => document.querySelector(s);
 let toastT; const toast = t => { const e=$("#toast"); e.textContent=t; e.hidden=false; clearTimeout(toastT); toastT=setTimeout(()=>e.hidden=true,Math.max(2400,String(t).length*55)); };
 const vnDay = d => d ? new Date(d).toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
@@ -735,8 +735,8 @@ $("#anhRe")?.addEventListener("click", () => go("anh"));
 $("#paneAnh")?.addEventListener("click", e => { const k = e.target.closest("[data-ago]")?.dataset.ago; if (k) return go(k);
   const fs = e.target.closest("[data-fitsend]"); if (fs) { const u = UNITS.find(x => x.id === fs.dataset.fitsend); if (!u) return toast("Căn này không còn trên giỏ hàng"); return sendToClient(u, SHARE_CONTACT, toast, UNITS, fs.dataset.intro || ""); }
   const fd = e.target.closest("[data-fitdone]"); if (fd) { sb.from("assist_log").update({ done: true }).eq("id", +fd.dataset.fitdone).then(() => { fd.closest("li,div,p")?.remove(); toast("Đã ghi nhận"); }); return; }
-  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261225a").then(m => m.danHandle(e, $("#anhBox"), toast)); });
-if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261225a").then(m => m.startAssist()).catch(() => {});
+  if (e.target.closest("[data-dan],[data-dandel]")) import("./tro-ly-anh.js?v=20261225b").then(m => m.danHandle(e, $("#anhBox"), toast)); });
+if (isAdmin && !me.demo) import("./tro-ly-anh.js?v=20261225b").then(m => m.startAssist()).catch(() => {});
 async function loadAdvFb(){
   const box = $("#advFb"); if (!box || me.demo) return;
   const { data } = await sb.from("advisor_feedback").select("*").eq("verdict", "down").eq("handled", false).order("at", { ascending:false }).limit(20);
@@ -918,8 +918,8 @@ const go = k => {
     if (k === "aimem") loadAimem();
     if (k === "jobs") loadJobs();
     if (k === "anh") loadJobs();
-    if (k === "anh") import("./tro-ly-anh.js?v=20261225a").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
-    if (k === "vault") import("./vault.js?v=20261225a").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
+    if (k === "anh") import("./tro-ly-anh.js?v=20261225b").then(m => m.loadAssist($("#anhBox"))).catch(e => { $("#anhBox").textContent = "Lỗi tải: " + e.message; });
+    if (k === "vault") import("./vault.js?v=20261225b").then(m => m.loadVault($("#paneVault"), toast)).catch(e => toast("Chưa mở được kho: " + e.message));
     if (k === "zin" || k === "zchat" || k === "zout" || k === "zfb") { $("#zinF").value = k === "zchat" ? "chat" : k === "zout" ? "out" : k === "zfb" ? "fb" : (["chat", "out", "fb"].includes($("#zinF").value) ? "wait" : $("#zinF").value); loadZin(); }
     if (k === "level") renderLevel();
     if (k === "ref") renderRef();
@@ -1060,7 +1060,7 @@ async function renderLevel(){
 /* ---------- Giỏ hàng ---------- */
 if (sb && !me.demo) await sb.rpc("release_holds").then(() => {}, () => {});   // căn giữ chỗ quá 30 phút → Còn hàng
 let UNITS = me.demo ? sampleUnits().map((u,i)=>({...u,id:"demo"+i})) : (await loadUnits(HIDE)) || [];
-if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261225a").then(m => { ZIN_MOD = m; let lw = 0;
+if (isAdmin && !me.demo) import("./zalo-nhap.js?v=20261225b").then(m => { ZIN_MOD = m; let lw = 0;
   m.startZaloInbox({ changed: () => { if (!$("#paneZin").hidden) loadZin(); const C = m.ZCHAT.last; if (C && C.at !== window.__zc) { window.__zc = C.at; toast(C.esc ? "🔔 " + (C.name || "") + " cần anh: " + String(C.why || "").slice(0, 90) : C.ok ? "💬 Trợ lý đã trả lời " + (C.name || "") : "⚠ Chưa gửi được tin cho " + (C.name || "")); } const L = m.ZIN.last;
     if (L && L.at !== lw) { lw = L.at; if (L.status === "wait" || L.status === "err") toast("📥 Tin nhóm Zalo chờ anh xem: " + String(L.note || "").slice(0, 90)); else if (L.status === "done") { toast("🤖 " + String(L.note || "").slice(0, 100)); clearTimeout(window.__zr); window.__zr = setTimeout(async () => { UNITS = await loadUnits(HIDE); await loadPriv(); renderUnits(); }, 4000); } } } }); }).catch(e => console.warn("zalo-nhap", e));
 /* Phí hợp tác cho sales (anh chốt 4/12, SQL mục 44): chốt khách hoặc chốt hàng nhận 45%/căn; hàng trực tiếp của Admin nhận 50%.
@@ -1412,7 +1412,7 @@ $("#units").addEventListener("click", async e => {
     toast("Đã báo Admin. Admin xác nhận rồi sẽ đổi trạng thái căn.");
   }
   else if (b.hasAttribute("data-fcopy")) {
-    const t = `Căn ${u.code} ${zoneOf(u.zone)?.name||""} mình còn ${u.deal==="thue"?"cho thuê":"bán"} không, còn thì cho em xin lại thông tin để chào khách nha`;
+    const t = hoiTin(u);
     toast(await copyText(t) ? "Đã chép câu hỏi, dán vào Zalo người nắm căn" : "Trình duyệt chặn chép, bạn thử lại");
   }
   else if (b.dataset.share) shareUnit(u, SHARE_CONTACT, b.dataset.share, toast);
@@ -2129,8 +2129,10 @@ const FW_RES = { con:"✓ Còn", het:"✕ Hết", ban:"Đã bán", thue:"Đã ch
 $("#tabFollow").hidden = true;   // anh muốn gộp vào Giỏ hàng: cột "Còn lại khai thác"
 if (!isAdmin) $("#fwHelp").textContent = "Căn do bạn nhập lên web: tới hạn thì xác nhận lại còn hay hết để căn tiếp tục hiện trong giỏ hàng. Hạn theo khung: Giá tốt thuê 5 ngày, bán 10 ngày · Giá thị trường thuê 10, bán 20 · Giá cao thuê 15, bán 30.";
 let FOLLOW = [], FW_GROUPS = [];
-const fwMsg = g => { const nm = (g.name || "").trim();
-  return `${nm ? nm + " ơi, em" : "Em"} hỏi lại mấy căn này còn không ạ:\n` + g.list.map(f => `• ${f.code || "Toà " + f.tower} · ${f.type} ${f.area}m² · ${f.deal === "thue" ? "thuê" : "bán"} ${fmtPrice(f.price, f.deal)}`).join("\n") + "\nCăn nào còn thì em chào khách luôn nha, hết thì báo em gỡ giúp ạ"; };
+const fwMsg = g => { const nm = (g.name || "").trim();   // 25/12 anh dặn: hỏi như người thật đang chào khách, không "còn không ạ"
+  if (g.list.length === 1) return hoiTin({ ...(UNITS.find(x => x.id === g.list[0].id) || {}), ...g.list[0] }, nm);
+  return `${nm ? nm + " ơi" : "Anh ơi"}, e đang chào khách mấy căn của mình:\n` + g.list.map((f, i) => { const u = { ...(UNITS.find(x => x.id === f.id) || {}), ...f };
+    return `${f.code || "Toà " + f.tower} ${f.type} ${fmtPrice(f.price, f.deal)}: ${hoiChot(u, i)}`; }).join("\n"); };
 $("#fwGroups").addEventListener("click", e => { const b = e.target.closest("[data-gcopy]"); if (!b) return; const g = FW_GROUPS[+b.dataset.gcopy]; copyText(fwMsg(g)).then(() => toast(`Đã chép tin hỏi ${g.list.length} căn cho ${g.name || g.ph}`)); });
 const dayMs = 864e5, fwLeft = f => (new Date(f.due_at) - Date.now()) / dayMs;
 async function loadFollow(){
@@ -2184,7 +2186,7 @@ $("#fwKpi").addEventListener("click", e => { const k = e.target.closest("[data-f
   $("#fWho").value = k === "noowner" ? "khong_ro" : ""; $("#fDue").value = k === "late" ? "late" : k === "1" ? "1" : ""; renderFollow(); });
 $("#follow").addEventListener("click", async e => {
   const tr = e.target.closest("tr[data-id]"); if (!tr) return; const f = FOLLOW.find(x => String(x.id) === tr.dataset.id);
-  if (e.target.closest("[data-fcopy]")) { const t = `Căn ${f.code} ${zoneOf(f.zone)?.name||""} mình còn ${f.deal==="thue"?"cho thuê":"bán"} không, còn thì cho em xin lại thông tin để chào khách nha`; return copyText(t).then(() => toast("Đã chép câu hỏi, dán vào Zalo người nắm căn")); }
+  if (e.target.closest("[data-fcopy]")) { const t = hoiTin({ ...(UNITS.find(x => x.id === f.id) || {}), ...f }); return copyText(t).then(() => toast("Đã chép câu hỏi, dán vào Zalo người nắm căn")); }
   const r = e.target.closest("[data-fr]")?.dataset.fr; if (!r) return;
   if (["het","ban","thue"].includes(r) && !confirm(`${f.code||"Căn này"}: ghi "${FW_RES[r]}"? Căn sẽ được gỡ khỏi giỏ hàng.`)) return;
   if (me.demo) { if (["con","doi_gia"].includes(r)) { const now = new Date(), d = new Date(f.due_at) - new Date(f.last_at); f.last_at = now.toISOString(); f.due_at = new Date(now.getTime()+d).toISOString(); f.last_result = null; }
