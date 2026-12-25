@@ -11,6 +11,12 @@ function fixTab(t) { if (Date.now() - fixAt < 120e3) return; fixAt = Date.now();
 chrome.runtime.onInstalled.addListener(async () => {
   for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/app.html*", "https://chat.zalo.me/*", "https://www.facebook.com/*", "https://web.facebook.com/*"] })) chrome.tabs.reload(t.id).catch(() => {});
 });
+// 1.9.7 (25/12 anh không ngồi máy, nhờ em cập nhật thay): thư mục tiện ích trên Desktop có bản mới (manifest khác số bản)
+// → tiện ích tự nạp lại, rồi onInstalled tải lại tab web/Zalo/FB. Từ bản này trở đi anh không cần bấm ↻ nữa.
+setInterval(async () => {
+  try { const m = await (await fetch(chrome.runtime.getURL("manifest.json") + "?t=" + Date.now(), { cache: "no-store" })).json();
+    if (m?.version && m.version !== chrome.runtime.getManifest().version) chrome.runtime.reload(); } catch {}
+}, 5 * 60e3);
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "me") { reply({ tab: sender.tab?.id || 0 }); return; }   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
   if (msg?.type === "idle") { chrome.idle.queryState(120, st => reply(st)); return true; }
