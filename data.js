@@ -658,7 +658,7 @@ export function attachVoice(input, before, onDone) {
         b.textContent = "⏳"; b.disabled = true; const old = input.placeholder; input.placeholder = "Đang nghe lại lời anh nói…";
         try {
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(blob); });
-          const { sb } = await import("./supa.js?v=20261226v");
+          const { sb } = await import("./supa.js?v=20261226w");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: type, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -920,7 +920,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261226v";
+export const APP_VER = "20261226w";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
@@ -941,8 +941,9 @@ export async function askAI(sb, q, units, { codeOf = u => u.code, who = "", extr
   // Admin dạy trợ lý: "nhớ: ..." → lưu vào Bộ nhớ (bảng ai_memory), không cần hỏi AI
   const teach = String(q || "").match(/^\s*nh[ớơo]\s*[:：]\s*([\s\S]{2,2000})$/i);
   if (teach && sb?.rpc) {
-    const { error } = await sb.rpc("ai_mem_add", { p_body: teach[1].trim(), p_kind: "luat", p_scope: "noibo" });
-    return { answer: error ? "Chỉ Admin dạy trợ lý được. " + (error.message || "") : "🧠 Em đã nhớ: " + teach[1].trim() + "\n(Xem/sửa ở ☰ Bộ nhớ trợ lý)", list: [], by: "mem" };
+    // 25/12 trợ lý tổng: Admin dạy → "[Trợ lý của anh]" để cả Zalo, FB, Web (1 bộ não) cùng đọc
+    const { error } = await sb.rpc("ai_mem_add", { p_body: (who === "Admin" ? "[Trợ lý của anh] " : "") + teach[1].trim(), p_kind: "luat", p_scope: "noibo" });
+    return { answer: error ? "Chỉ Admin dạy trợ lý được. " + (error.message || "") : "🧠 Em đã nhớ: " + teach[1].trim() + (who === "Admin" ? "\nCả Zalo, FB, Web đều làm theo từ bây giờ." : "") + "\n(Xem/sửa ở ☰ Bộ nhớ trợ lý)", list: [], by: "mem" };
   }
   if (AI_OFF || !sb?.functions) return null;
   const rows = units.filter(u => !u.pending).map(u => ({ id: u.id, ma: codeOf(u), mt: refOf(u), deal: u.deal === "thue" ? "thuê" : "bán",
