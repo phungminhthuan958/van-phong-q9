@@ -30,7 +30,7 @@ let GQ = 0;
 function guard() {
   if (GQ) return; GQ = requestAnimationFrame(() => { GQ = 0;
     document.querySelectorAll("b,strong,span,a,td,code,small,i,em,.code,[data-code]").forEach(e => { if (!e.classList.contains("notranslate") && e.childElementCount === 0 && KEEP.test(e.textContent || "")) e.classList.add("notranslate"); });
-    document.querySelectorAll("input,textarea,select,[contenteditable=true]").forEach(e => e.classList.add("notranslate")); });
+    document.querySelectorAll("input,textarea,[contenteditable=true]").forEach(e => e.classList.add("notranslate")); });
 }
 window.q9Lang = { cur, set: code => pick(code, false) };
 setTimeout(() => dispatchEvent(new Event("q9lang-ready")), 0);
