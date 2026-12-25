@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261226w";
-import { choAnh } from "./cho-anh.js?v=20261226w";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261226w";
+import { sb } from "./supa.js?v=20261226x";
+import { choAnh } from "./cho-anh.js?v=20261226x";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261226x";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -136,7 +136,8 @@ export async function loadCenter(box, { go, toast } = {}) {
   const vtCard = v => `<button type="button" class="hvt${STATE.open === v.id ? " on" : ""}" data-vt="${v.id}"><span class="hvn">${esc(v.name)}</span><span class="hvs">${v.today(S).slice(0, 2).map(([l, a]) => `${esc(l)} ${len(a) ?? "–"}`).join(" · ")}${errN(v) ? ` · <b class="e">${errN(v)} lỗi</b>` : ""}</span></button>`;
   const open = ALLVT.find(v => v.id === STATE.open);
   const hen = W && W.filter(x => x.k === "hen");
-  const top = [["Khách mới có SĐT", S.newPhone, "leads"], ["Đã ghép căn gửi khách", S.fit, "anh"], ["Hẹn xem", hen, "leads"], ["Căn chốt", S.chot, "deals"]];
+  // 25/12 18h37 anh ok: Trung tâm gọn còn 3 số chính (căn mới nhập, khách mới có SĐT, hẹn xem) + việc chờ anh
+  const top = [["Căn mới nhập", S.uNew, "cart"], ["Khách mới có SĐT", S.newPhone, "leads"], ["Hẹn xem", hen, "leads"]];
   const order = ["fb", "web", "zalo"];
   const card = id => { const p = PHONG.find(x => x.id === id), [c, why] = Lt[id], g = GIAO.filter(x => x.ref?.side === id && !x.done);
     return `<div class="hp hs"><h4><i class="hdot" style="background:${DOT[c]}" title="${DOTN[c]}"></i>${p.icon} ${p.name}${Lt.t === id ? ' <span class="hnow">đang tới giờ</span>' : ""}</h4>
@@ -151,7 +152,7 @@ export async function loadCenter(box, { go, toast } = {}) {
   <style>
     .hc{display:grid;gap:12px}.hrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
     .hp{border:1px solid #e3e8f0;border-radius:12px;background:#fff;padding:10px}.hp h4{margin:0 0 8px;font-size:15px;color:#132a4f;display:flex;gap:6px;align-items:center}
-    .htop{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.htop button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid #e3e8f0;border-radius:12px;background:#fff;padding:10px 12px}
+    .htop{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.htop button{all:unset;box-sizing:border-box;cursor:pointer;border:1px solid #e3e8f0;border-radius:12px;background:#fff;padding:10px 12px}
     .htop button:hover{border-color:#e8692c}.htop b{display:block;font-size:26px;color:#132a4f;line-height:1.15}.htop span{font-size:12.5px;color:#5b6575}
     .hdot{width:12px;height:12px;border-radius:50%;display:inline-block;flex:0 0 auto}.hnow{font-size:11.5px;font-weight:600;color:#e8692c;margin-left:auto}
     .hwhy{font-size:12.5px;border-radius:8px;padding:5px 8px;margin-bottom:8px}.hwhy.g{background:#f0fdf4;color:#166534}.hwhy.y{background:#fefce8;color:#854d0e}.hwhy.r{background:#fef2f2;color:#991b1b;font-weight:600}
@@ -165,7 +166,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     .hchat{border:2px solid #132a4f;border-radius:12px;padding:10px;background:#fff}.hlog{display:grid;gap:6px;max-height:340px;overflow:auto;margin:6px 0;font-size:13.5px}
     .hm{padding:7px 10px;border-radius:10px;max-width:88%;white-space:pre-wrap;line-height:1.45}.hm.a{background:#132a4f;color:#fff;justify-self:end}.hm.b{background:#f2f5f9;color:#132a4f}
     .hin{display:flex;gap:6px}.hin textarea{flex:1;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #d5dce6;border-radius:8px;resize:vertical}
-    @media(max-width:760px){.hrow{grid-template-columns:1fr}.htop{grid-template-columns:repeat(2,minmax(0,1fr))}.htop b{font-size:22px}}
+    @media(max-width:760px){.hrow{grid-template-columns:1fr}.htop{grid-template-columns:repeat(3,minmax(0,1fr))}.htop b{font-size:22px}}
   </style>
   <div class="hc">
     <div class="htop">${top.map(([l, a, g]) => `<button type="button" data-go="${g}"><b>${len(a) ?? '<span class="na" style="font-size:14px">chưa có số</span>'}</b><span>${esc(l)}</span></button>`).join("")}</div>
