@@ -273,22 +273,29 @@
     if (!d) return { ok: false, note: "Không mở được khung đăng bài" };
     paste(d.querySelector('[contenteditable="true"]'), job.text); await bgsleep(1200);
     // 24/12 21h anh dặn: dùng "Thêm nhóm" của FB để 1 bài lên nhiều nhóm (FB cho tối đa 9)
-    const added = [];
+    const added = []; let addWhy = "";
     if ((st0.extra || []).length) {
       const addB = $$('[role="button"]', d).find(e => /Thêm nhóm|Add group/i.test(e.getAttribute("aria-label") || e.innerText || ""));
       if (addB) { addB.click();
         const q = await wait(() => $$("input").find(i => /Tìm kiếm nhóm|Search groups/i.test(i.placeholder || "")), 8000);
         if (q) { const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-          const norm = x => String(x || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
+          // 2.0.14 (25/12 giờ FB 18h: 0 nhóm thêm được): so tên bỏ dấu, chấp nhận tên FB cắt "…" / khác khoảng trắng
+          const norm = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+          const same = (a, b) => { a = norm(a); b = norm(b); return !!a && !!b && (a === b || (a.length >= 18 && b.startsWith(a.slice(0, 30))) || (b.length >= 18 && a.startsWith(b.slice(0, 30)))); };
+          let seenRows = 0;
           for (const g of st0.extra) {
             q.focus(); set.call(q, g.name.slice(0, 60)); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(rnd(1800, 2800));
             const rows = $$("input[type=checkbox]").filter(c => c.getClientRects().length).map(c => { let r = c; for (let i = 0; i < 10 && r && !/Lần truy cập|Last visited/i.test(r.innerText || ""); i++) r = r.parentElement; return { c, name: (r?.innerText || "").split("\n")[0] }; });
-            const hit = rows.find(x => !x.c.checked && norm(x.name) === norm(g.name));
+            seenRows += rows.length;
+            const hit = rows.find(x => !x.c.checked && same(x.name, g.name));
             if (hit) { hit.c.click(); added.push(g); await bgsleep(rnd(600, 1200)); }
             if (added.length >= 8) break;
           }
-          set.call(q, ""); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(800); }
+          set.call(q, ""); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(800);
+          if (!added.length) addWhy = seenRows ? "tìm ra nhóm nhưng tên không khớp" : "ô tìm nhóm không ra kết quả"; }
+        else addWhy = "không thấy ô Tìm kiếm nhóm";
         $$('[aria-label="Quay lại"], [aria-label="Back"]').at(-1)?.click(); await bgsleep(1500); }
+      else addWhy = "không thấy nút Thêm nhóm";
     }
     let inp = null;
     let noPhoto = "";
@@ -328,7 +335,8 @@
     if (!gone) { const bs = $$('[role="button"]', d).filter(vis).map(b => (b.getAttribute("aria-label") || b.innerText || "").trim()).filter(Boolean).slice(0, 8).join(", ");
       const dis = btn.getAttribute("aria-disabled") === "true";
       await closeComposer(d); return { ok: false, note: `Đăng không xong sau 3 phút (${dis ? "nút Đăng đang mờ, FB vẫn tải" : "nút Đăng còn bấm được"}${document.hidden ? ", tab FB bị che" : ""}; khung có: ${bs.slice(0, 160)})` }; }
-    return { ok: true, extra: added, note: noPhoto ? noPhoto.trim() : "" };
+    const addNote = (st0.extra || []).length ? `thêm ${added.length}/${st0.extra.length} nhóm${addWhy ? " (" + addWhy + ")" : ""}` : "";
+    return { ok: true, extra: added, note: [noPhoto.trim(), addNote, (job.photos || []).length && !noPhoto ? "có ảnh" : ""].filter(Boolean).join(" · ") };
   }
   async function autoTick() {
     if (BUSY) return; const A = await load(); paintAuto();
