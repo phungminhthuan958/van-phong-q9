@@ -671,7 +671,7 @@ export function attachVoice(input, before, onDone) {
             for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] || 0)) * 32767, true);
             send = new Blob([buf], { type: "audio/wav" }); sendType = "audio/wav"; ac.close?.(); } catch {}
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(send); });
-          const { sb } = await import("./supa.js?v=20261227x");
+          const { sb } = await import("./supa.js?v=20261227y");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: sendType, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -933,7 +933,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261227x";
+export const APP_VER = "20261227y";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
@@ -958,6 +958,16 @@ export async function askAI(sb, q, units, { codeOf = u => u.code, who = "", extr
     const { error } = await sb.rpc("ai_mem_add", { p_body: (who === "Admin" ? "[Trợ lý của anh] " : "") + teach[1].trim(), p_kind: "luat", p_scope: "noibo" });
     return { answer: error ? "Chỉ Admin dạy trợ lý được. " + (error.message || "") : "🧠 Em đã nhớ: " + teach[1].trim() + (who === "Admin" ? "\nCả Zalo, FB, Web đều làm theo từ bây giờ." : "") + "\n(Xem/sửa ở ☰ Bộ nhớ trợ lý)", list: [], by: "mem" };
   }
+  // 26/12 10h15 anh hỏi "Gh22804" mà trợ lý trả lời căn GH1.15.05 đổi tên thành GH2.28.04 ("hỏi 1 đường trả lời 1 nẻo"):
+  // câu hỏi là MÃ CĂN → tra thẳng giỏ, KHÔNG đưa AI (AI hay bịa mã/tầng). Không có thì nói rõ không có + căn gần giống.
+  { const m = String(q || "").match(/(?:^|[^a-z0-9])([a-z]{1,3})\s*\.?\s*(\d(?:[\d.\s-]{2,12})\d)(?![\d])/i);
+    if (m && !/^mt$/i.test(m[1]) && m[2].replace(/\D/g, "").length >= 4 && String(q).replace(m[0], "").replace(/[^\p{L}\d]/gu, "").length <= 12) {
+      const cp = x => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), key = cp(m[1] + m[2]), L = cp(m[1]), D = m[2].replace(/\D/g, "");
+      const hit = units.filter(u => cp(codeOf(u)) === key || cp(u.code) === key);
+      if (hit.length) return { answer: `Có ${hit.length > 1 ? hit.length + " căn" : "căn"} ${codeOf(hit[0]) || key} trong giỏ:`, list: hit };
+      const near = units.filter(u => { const c = cp(u.code); return c.startsWith(L) && /\d/.test(c) && (c.endsWith(D.slice(-4)) || c.slice(L.length).startsWith(D.slice(0, -2))); }).slice(0, 5);
+      return { answer: `Không có căn ${m[1].toUpperCase()}${m[2]} trong giỏ hàng.` + (near.length ? " Căn gần giống mã:" : " Anh gửi em thông tin căn này để em nhập nhé."), list: near };
+    } }
   if (AI_OFF || !sb?.functions) return null;
   const rows = units.filter(u => !u.pending).map(u => ({ id: u.id, ma: codeOf(u), mt: refOf(u), deal: u.deal === "thue" ? "thuê" : "bán",
     loai: u.type, dt: u.area, gia: u.price, khu: zoneOf(u.zone)?.name || u.zone || "", toa: u.tower || "", tang: u.floor ?? "", huong: u.dir || "", view: u.view || "",
