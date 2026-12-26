@@ -17,7 +17,7 @@
     let bg; try { bg = chrome.runtime.sendMessage({ type: "sleep", ms }).catch(() => local); } catch { bg = local; }
     return Promise.race([local, bg]);
   };
-  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn, out: S.out, on2: S.on2 } });
+  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, gOpen: S.gOpen, gRead: S.gRead, cu2612: S.cu2612, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn, out: S.out, on2: S.on2 } });
 
   // ---- bảng nhỏ góc trái dưới ----
   const box = document.createElement("div"); box.id = "q9z";
@@ -456,7 +456,7 @@
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, gOpen: Object.fromEntries(Object.entries(S.gOpen || {}).map(([g, t]) => [g.slice(0, 14), Math.round((Date.now() - t) / 6e4) + "p trước, " + ((S.gRead || {})[g] || 0) + " bài"])), since: new Date(S.since).toISOString(), hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
@@ -487,7 +487,9 @@
       S.msg = pause ? (turn === "fb" ? (ti.fovr ? "⏸ FB đang vào trả lời thông báo/tin nhắn (≤6 phút), xong quay lại Zalo" : "⏸ Giờ này là giờ Facebook, đầu giờ sau quay lại Zalo") : turn === "off" ? "⏸ Ngoài giờ 8h–22h, Zalo nghỉ" : "⏸ Đang nhường Zalo cho lịch chăm khách") : S.msg.startsWith("⏸") ? "" : S.msg;
       if (!pause && !ti.ovr && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
-        if (curGroup() !== GROUPS[S.gi]) { const ok = await openGroup(GROUPS[S.gi]); S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) await scan(); }
+        // 2.0.35: nhóm An Tín Gia nào lâu nhất chưa mở (>15 phút) thì mở nhóm đó trước, để giờ Zalo nào cũng đọc đủ 3 nhóm
+        { const old = GROUPS.slice(0, 3).filter(g => Date.now() - ((S.gOpen || {})[g] || 0) > 15 * 60e3).sort((a, b) => ((S.gOpen || {})[a] || 0) - ((S.gOpen || {})[b] || 0))[0]; if (old) S.gi = GROUPS.indexOf(old); }
+        if (curGroup() !== GROUPS[S.gi] || Date.now() - ((S.gOpen || {})[GROUPS[S.gi]] || 0) > 15 * 60e3) { const ok = await openGroup(GROUPS[S.gi]); if (ok) { S.gOpen = { ...(S.gOpen || {}), [GROUPS[S.gi]]: Date.now() }; S.gRead = { ...(S.gRead || {}), [GROUPS[S.gi]]: ((S.gRead || {})[GROUPS[S.gi]] || 0) }; } S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) { const k = await scan(); S.gRead[GROUPS[S.gi]] += k || 0; save(); } }
       }
       await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
       // 2.0.21 (26/12 anh: "sao tin nhắn tới k ưu tiên trả lời"): còn người nhắn riêng đang chờ trả lời thì KHÔNG làm việc chủ động (nhắn chủ động, tìm nguồn căn)
@@ -508,5 +510,7 @@
     running = false; paint();
   }
   chrome.storage.local.get("q9z", ({ q9z }) => { Object.assign(S, q9z || {}); document.body.appendChild(box); paint();
+    // 2.0.35 (26/12 13h: hôm nay 3 nhóm chỉ đọc được 3 bài) → đọc bù 1 lần từ 21h48 tối 25/12 (giữ danh sách bài đã gửi nên không nhập trùng)
+    if (!S.cu2612) { S.cu2612 = 1; S.since = Math.min(S.since || Date.now(), Date.parse("2026-12-25T14:48:00Z")); S.gOpen = {}; S.lastRotate = 0; save(); }
     (async () => { await sleep(4000); for (;;) { await tick(); await sleep(SCAN_MS); } })(); });
 })();

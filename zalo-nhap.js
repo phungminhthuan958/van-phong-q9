@@ -4,11 +4,11 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228m";
-import { sb } from "./supa.js?v=20261228m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228m";
+import { chotChan } from "./chot-chan.js?v=20261228n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228n";
+import { sb } from "./supa.js?v=20261228n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1135,7 +1135,8 @@ async function onFbPlan(c) {
   const kd = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
   const fitDeal = x => { const t = kd(x.name), th = /thue/.test(t), bn = /\bban\b|mua/.test(t); return deal === "ban" ? !(th && !bn) : !(bn && !th); };
   // 25/12 18h25 anh: "đăng nhóm nào đã có sẵn ở FB là được" → bỏ lọc nhóm theo chữ thuê/bán (fitDeal không dùng nữa)
-  const free = groups.filter(x => !used7.has(x.id));
+  // 26/12 13h: bỏ nhóm việc làm / tuyển dụng / tìm việc (không phải nhóm nhà đất)
+  const free = groups.filter(x => !used7.has(x.id) && !/vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(x.name || ""));
   const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm

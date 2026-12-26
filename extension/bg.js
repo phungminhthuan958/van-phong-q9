@@ -128,3 +128,22 @@ async function backToPrev() {
 }
 chrome.idle.setDetectionInterval(120);
 chrome.idle.onStateChanged.addListener(st => { if (st === "idle") showZalo(); else if (st === "active") backToPrev(); });
+
+// 2.0.35 (26/12): Zalo và FB chung 1 cửa sổ → tab bên kia bị ẩn, Zalo không vẽ tin nhóm. Lúc máy rảnh (anh không dùng ≥2 phút):
+// tách Zalo ra cửa sổ riêng, 2 cửa sổ chồng lệch nhau 180px (cửa sổ nào ở dưới vẫn lộ 1 dải → Chrome không coi là ẩn). Anh đang dùng máy thì không đụng.
+async function splitWins() {
+  if (clockTurn() === "off") return;
+  const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return;
+  const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }), fb = await fbTab(); if (!z || !fb) return;
+  const wf = await chrome.windows.get(fb.windowId), wz = await chrome.windows.get(z.windowId);
+  const base = wf.state === "normal" ? wf : null, SH = 180;
+  if (wf.state !== "normal") await chrome.windows.update(wf.id, { state: "normal" }).catch(() => {});
+  const b = base || await chrome.windows.get(fb.windowId), L = b.left || 0, T = b.top || 0, W = Math.max(1100, (b.width || 1366) + (base ? 0 : 0)), H = b.height || 760;
+  if (z.windowId === fb.windowId) {
+    const { q9split } = await chrome.storage.local.get("q9split"); const bw = q9split || { L, T, W, H };
+    await chrome.windows.update(wf.id, { left: bw.L, top: bw.T, width: bw.W - SH, height: bw.H, focused: false }).catch(() => {});
+    await chrome.windows.create({ tabId: z.id, left: bw.L + SH, top: bw.T, width: bw.W - SH, height: bw.H, focused: clockTurn() === "zalo" }).catch(() => {});
+    await chrome.storage.local.set({ q9split: bw });
+  } else if (wz.state === "minimized") await chrome.windows.update(wz.id, { state: "normal", focused: false }).catch(() => {});
+}
+setInterval(() => splitWins().catch(() => {}), 60e3);
