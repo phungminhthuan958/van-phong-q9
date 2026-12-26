@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261230c";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261230c";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261230c";
+import { sb } from "./supa.js?v=20261230d";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261230d";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261230d";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -240,7 +240,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div class="hp" id="htBox"><div class="muted">Đang tải hội thoại…</div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20261230c").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  import("./hoi-thoai.js?v=20261230d").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
   box.onclick = async e => {
@@ -259,7 +259,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
       toast?.("Đã xong"); return re(); }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { had.remove(); return; }
-      const { hoSo } = await import("./zalo-nhap.js?v=20261230c"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20261230d"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -267,7 +267,7 @@ export async function loadCenter(box, { go, toast } = {}) {
         <b>Căn đã gửi/nhắc:</b> ${h.sent.length ? esc(h.sent.slice(-10).join(", ")) : "chưa có"}<br><b>Bước tiếp:</b> ${esc(h.buoc || "—")}
         <div style="margin-top:6px">${h.recent.map(m => `<div>${m.dir === "in" ? "👤" : m.bot ? "🤖" : "🧑‍💼"} ${esc(m.text.slice(0, 140))}</div>`).join("")}</div></div>`); return; }
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
-      const { ganLoai } = await import("./zalo-nhap.js?v=20261230c"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
+      const { ganLoai } = await import("./zalo-nhap.js?v=20261230d"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
       toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name); return re(); }
     if (e.target.closest("[data-zin]")) return go?.("zin");
     const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }
@@ -410,14 +410,15 @@ export async function askTong(q, hist = [], page = "", gid = null) {
     sb.from("assist_log").select("id,body,at,ref,done").eq("kind", "giao").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(60).then(r => r.error ? [] : r.data || [])]);
   const S = compute(D, P.from, P.to); S.fit = (await sb.from("assist_log").select("id").eq("kind", "fit").gte("at", P.from.toISOString()).limit(500)).data || [];
   const Lt = lights(D, S, W);
-  const facts = ["== FACEBOOK ==", factsFor("fb", S, Lt, GIAO, D), "== WEB ==", factsFor("web", S, Lt, GIAO, D), "== ZALO ==", factsFor("zalo", S, Lt, GIAO, D),
-    "== THEO TỪNG GIỜ HÔM NAY (anh hỏi 'từ Xh đến giờ' thì CỘNG các giờ từ X trở đi, không lấy số của 1 giờ) == " + byHour(D),
-    "== ĐÃ SỬA (lỗi nào có ở đây thì nói ĐÃ SỬA, lúc mấy giờ) == " + (((await sb.from("assist_log").select("body,at").eq("kind", "sua").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(20)).data || []).map(x => new Date(x.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " " + x.body).join("; ") || "chưa ghi"),
-    "== VIỆC CHỜ ANH == " + (W && W.length ? W.slice(0, 15).map(x => `${x.name || ""}: ${x.text || ""}`).join("; ") : "không có"),
+  const facts = [
     // 27/12 0h anh: "bộ não cần thông minh hơn" — trước chỉ có số HÔM NAY nên hỏi "hôm qua" trả lời sai → thêm báo cáo các ngày trước + việc anh đã giao
     "== BÁO CÁO CÁC NGÀY TRƯỚC (anh hỏi hôm qua/mấy ngày qua thì lấy ở đây, số đã đối chiếu) == " + (((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(3)).data || []).map(x => x.body).join("\n---\n") || "chưa có"),
     "== VIỆC ANH ĐÃ GIAO 3 NGÀY (chưa xong/đã xong) == " + ((GIAO || []).filter(g => !g.ref?.khong_viec).slice(0, 15).map(g => `${g.done ? "✓" : "…"} ${g.body}`).join("; ") || "không có"),
-    "== CÁCH TRẢ LỜI == Trả lời đúng số trong dữ liệu trên, nói rõ số của ngày nào; không có số thì nói chưa có, KHÔNG đoán. Anh giao việc thì nhận và nói vị trí nào làm, làm thế nào, khi nào xong."].join("\n");
+    "== CÁCH TRẢ LỜI == Trả lời đúng số trong dữ liệu trên, nói rõ số của ngày nào; không có số thì nói chưa có, KHÔNG đoán. Anh giao việc thì nhận và nói vị trí nào làm, làm thế nào, khi nào xong.",
+    "== HÔM NAY ==", "== FACEBOOK ==", factsFor("fb", S, Lt, GIAO, D), "== WEB ==", factsFor("web", S, Lt, GIAO, D), "== ZALO ==", factsFor("zalo", S, Lt, GIAO, D),
+    "== THEO TỪNG GIỜ HÔM NAY (anh hỏi 'từ Xh đến giờ' thì CỘNG các giờ từ X trở đi, không lấy số của 1 giờ) == " + byHour(D),
+    "== ĐÃ SỬA (lỗi nào có ở đây thì nói ĐÃ SỬA, lúc mấy giờ) == " + (((await sb.from("assist_log").select("body,at").eq("kind", "sua").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(20)).data || []).map(x => new Date(x.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) + " " + x.body).join("; ") || "chưa ghi"),
+    "== VIỆC CHỜ ANH == " + (W && W.length ? W.slice(0, 15).map(x => `${x.name || ""}: ${x.text || ""}`).join("; ") : "không có")].join("\n");
   const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "tong", page, facts, hist: [...hist.slice(-10), { who: "anh", text: q }] } });
   if (error || !data?.reply) return { error: error?.message || "Trợ lý chưa trả lời" };
   if (data.nhan) {   // anh giao việc → ghi cho đúng bên làm, thẻ Trung tâm hiện "Việc anh giao"
