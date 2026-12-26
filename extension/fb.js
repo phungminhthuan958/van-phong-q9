@@ -456,7 +456,9 @@
     if (!window.__q9beat || Date.now() - window.__q9beat > 5 * 60e3) { window.__q9beat = Date.now(); ask("fbbeat", { on: !!A.on, mine: A.tab === MY, msg: String(A.msg || "").slice(0, 200), url: location.pathname.slice(0, 80), v: chrome.runtime.getManifest().version }); }
     if (A.on && MY && A.tab !== MY) { const t = await new Promise(r => chrome.runtime.sendMessage({ type: "fbtab" }, v => { void chrome.runtime.lastError; r(v || 0); })); if (t === MY) return; }   // 2.0.0: tab cũ mất → bg tự nhận tab này, lượt sau chạy
     if (!A.on || !MY || A.tab !== MY) return;
-    if (blocked()) { A.on = false; A.msg = "⚠ FB báo hạn chế/xác minh → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
+    // 2.0.45 (anh chọn 26/12 đăng mỗi tiếng): lần đầu FB báo hạn chế → NGƯNG ĐĂNG + bình luận dạo 24h, vẫn đọc/trả lời thông báo, tin nhắn; báo lần 2 (sau ≥10 phút) → tắt hẳn
+    if (blocked()) { if (A.noPost > Date.now() && Date.now() - (A.blkAt || 0) > 10 * 60e3) { A.on = false; A.msg = "⚠ FB báo hạn chế lần 2 → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
+      if (!(A.noPost > Date.now())) { A.noPost = Date.now() + 864e5; A.blkAt = Date.now(); A.step = null; A.msg = "⚠ FB báo hạn chế → NGƯNG đăng căn + bình luận dạo 24h, vẫn trả lời thông báo/tin nhắn"; await store(A); ask("fbposted", { ok: false, gid: "-", note: A.msg }); location.href = "https://www.facebook.com/notifications"; return; } }
     BUSY = true;
     try {
       // 2.0.3 (25/12 13h08 anh: "việc của thằng nào thằng đó chạy"): hết giờ FB thì bỏ luôn bước đang dở, không làm lấn sang giờ Zalo
@@ -524,16 +526,16 @@
       // 2.0.13 (25/12 anh: "sales đăng căn mà vào xin căn sales làm gì"): trước khi bình luận/nhắn bài trong hàng chờ, hỏi web bài đó còn được làm không
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
       if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
-      if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
-      // 2.0.44 (anh 26/12 18h07: linh động, không chia giờ): đăng căn mỗi loại cách nhau ≥2 tiếng (vẫn ~1 thuê + 1 bán mỗi 2 tiếng như cũ, không đăng dày hơn)
+      if (canAct && !(A.noPost > Date.now()) && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      // 2.0.45 (anh chọn thẻ 26/12 18h08): mỗi tiếng 1 thuê + 1 bán, 8h–22h, thử 1 ngày
       A.pAt = A.pAt || {};
       for (const deal of ["thue", "ban"]) {
-        if (!canAct || A.hp[deal] || Date.now() - (A.pAt[deal] || 0) < 2 * 3600e3) continue;
+        if (!canAct || A.hp[deal] || A.noPost > Date.now() || Date.now() - (A.pAt[deal] || 0) < 40 * 60e3) continue;   // 2.0.45 anh chọn: mỗi tiếng 1 thuê + 1 bán (A.hp reset mỗi giờ), cách ≥40 phút
         const p = await ask("fbplan", { groups: A.groups, deal });
         if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [], spare: p.spare || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
       }
-      if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      if (canAct && !(A.noPost > Date.now()) && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       if (A.strat === "tim" && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
         if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn
