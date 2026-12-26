@@ -369,6 +369,14 @@
       const r = await ask("out", {});
       if (!r?.id) { if (r?.why && !/Ngoài giờ|Chờ giãn|hết việc/.test(r.why)) S.msg = "📤 " + r.why; return; }
       S.msg = "📤 Đang nhắn " + (r.name || r.phone); paint();
+      // 2.0.39 (26/12 15h13 anh): hỏi còn/hết ngay trong nhóm An Tín Gia khi người đăng chưa trả lời tin riêng → mở nhóm, gửi 1 tin chữ
+      if (r.grp) { S.msg = "📤 Hỏi trong nhóm " + r.grp; paint();
+        if (!(await openGroup(r.grp))) { await ask("outdone", { id: r.id, ok: false, err: "mở nhóm chưa được: " + r.grp }); return; }
+        await sleep(2000 + Math.random() * 3000);
+        if (Date.now() - lastAct < 15e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang dùng Zalo, hoãn" }); return; }
+        try { await typeSend(r.text); await ask("outdone", { id: r.id, ok: true, conv: "" }); S.msg = "📤 Đã hỏi trong nhóm " + r.grp; }
+        catch (e) { await ask("outdone", { id: r.id, ok: false, err: String(e.message || e) }); }
+        return; }
       const o = r.phone ? await openByPhone(r.phone) : await openByName(r.name);
       if (o.err) { S.outDbg = o.dbg; await ask("outdone", { id: r.id, ok: false, err: o.err + (o.dbg ? " | " + o.dbg.join(" ; ") : "") }); S.msg = "📤 " + (r.name || r.phone) + ": " + o.err; return; }
       await sleep(3000 + Math.random() * 5000);
