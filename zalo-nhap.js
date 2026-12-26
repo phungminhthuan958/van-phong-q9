@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227u";
-import { sb } from "./supa.js?v=20261227u";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227u";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227u";
+import { chotChan } from "./chot-chan.js?v=20261227v";
+import { sb } from "./supa.js?v=20261227v";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227v";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227v";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -990,6 +990,44 @@ async function onFbIb(c) {
   await sb.from("fb_posts").update({ note: note.slice(0, 300), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
   onChange(); return { ok: true };
 }
+/* 26/12 9h52 ANH DẶN: FB có bảng thông báo — người bình luận bài mình đăng / phản hồi bình luận của mình / nhắc tên mình
+   → vào tương tác (trả lời ngay dưới bình luận) + inbox người đó để ra deal. Sales đăng căn chào hàng thì bỏ (luật 25/12).
+   Anh đã tự trả lời bình luận đó rồi thì thôi. Việc ngoài khả năng (giá chốt, cọc, hẹn xem, phí) → onChat tự đưa Việc chờ anh. */
+async function onFbNotif(c) {
+  const h = vnNow().getHours(); if (h < 8 || h >= 22) return { why: "Ngoài giờ 8h–22h" };
+  const text = String(c.text || "").normalize("NFC").trim(), author = String(c.author || "").slice(0, 80), aid = String(c.aid || "").replace(/\D/g, "");
+  const post = String(c.post || "").normalize("NFC").slice(0, 1500), url = String(c.url || "");
+  if (!text || !/^https:/.test(url)) return { why: "Không đọc được bình luận" };
+  if (/minh\s*thu[aậ]n|phùng minh/i.test(author)) return { why: "Bình luận của mình" };
+  const { data: old } = await sb.from("fb_posts").select("status").eq("url", url).maybeSingle();
+  if (old) return { why: "Đã xử lý bình luận này" };
+  const row = { url, grp: String(c.grp || "Thông báo FB").slice(0, 120), author, body: `[${c.kind === "bai" ? "Bình luận dưới bài MÌNH đăng" : c.kind === "rep" ? "Phản hồi bình luận của mình" : "Nhắc tên mình"}: «${post.slice(0, 300)}»]\n${text}`.slice(0, 3000), posted_at: "", kind: "khac", status: "skip" };
+  const tagOnly = text.length < 30 && !/(ib|inbox|giá|bn|bao nhiêu|còn|xin|info|\btt\b|thông tin|quan tâm|thuê|mua|xem|căn|\dpn|\bpn\b|studio|\?|cần|zalo|sđt|\d{9})/i.test(text);
+  if (tagOnly) { await sb.from("fb_posts").upsert({ ...row, note: "Bình luận chỉ gắn tên/icon: bỏ qua" }, { onConflict: "url", ignoreDuplicates: true }); return { why: "Chỉ gắn tên/icon" }; }
+  // sales chào hàng dưới bài (SĐT + "bên em có/căn em") → bỏ, không nhắn (luật 25/12)
+  if (/(bên em|em có|nhà em|căn em|giỏ hàng|nhiều căn|full giỏ)/i.test(text) && (phoneIn(text) || /\b(ib|inbox|zalo)\b/i.test(text)) && !/cần (thuê|mua|tìm)|tìm (căn|nhà)|khách (em|mình) cần/i.test(text)) {
+    await sb.from("fb_posts").upsert({ ...row, kind: "sales_dang", note: "Sales chào hàng dưới bài: bỏ qua" }, { onConflict: "url", ignoreDuplicates: true }); return { why: "Sales chào hàng" }; }
+  const U = await unitsForAI(); const mt = (post.match(/\bMT\s?(\d{2,6})\b/i) || [])[1]; const u = mt ? U.find(x => x.mt === "MT" + mt) : null;
+  const isSales = /\b(sale|sales|môi giới|mg|phí|hh|hoa hồng|chia phí|%|khách (em|mình|bên em))\b/i.test(text);
+  const ph = nPhone(phoneIn(text)); const R = ["Em inbox rồi nha, check tin nhắn giúp em ạ", "Em nhắn tin gửi thêm ảnh + thông tin rồi nha", "Em gửi thông tin qua tin nhắn rồi nha, xem giúp em ạ", "Đã inbox, mình xem tin nhắn giúp em nha"].filter(x => !/mình/.test(x));
+  let reply = aid ? R[Math.floor(Math.random() * R.length)] : "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";
+  if (ph) reply = "Em nhắn Zalo số mình để lại rồi nha, xem giúp em ạ".replace("số mình để lại", "số đã để lại");
+  // inbox: dùng đúng trợ lý trực tin (onChat, fb) để soạn tin như anh — có căn của bài thì đưa căn đó lên đầu
+  let inbox = "";
+  if (aid && !ph) {
+    const ctx = `(${author} ${c.kind === "bai" ? "bình luận dưới bài FB anh đăng" : c.kind === "rep" ? "phản hồi bình luận của anh trên FB" : "nhắc tên anh trong bình luận FB"}${u ? ` căn ${u.mt} | ${u.pub || u.head}` : ""}${isSales ? ", có vẻ là sales" : ""}) ${text}`;
+    const r = await onChat({ conv: "fb:" + aid, name: author, msgs: [{ dir: "in", text: ctx.slice(0, 1500), at: new Date().toISOString(), id: "fbn:" + url.slice(-40) }], fb: 1 }).catch(() => ({}));
+    inbox = [r.send, ...((r.items || []).map(i => i.text)), r.ask].filter(Boolean).join("\n\n").trim();
+    if (!inbox && r.why && /anh|Việc chờ/i.test(r.why)) reply = "Em inbox mình liền nha".replace("mình ", "");
+  }
+  if (ph && !isSales) {   // khách để lại SĐT → ghi sổ + trợ lý Zalo nhắn ngay
+    try { const { data: lid } = await sb.rpc("lead_log", { p: { phone: ph, name: author, who: "khach", dept: "facebook", channel: "facebook", source: "FB bình luận bài anh: " + String(c.grp || "").slice(0, 60), need: u ? `${u.mt} ${u.loai_gd} ${u.loai} ${u.phan_khu}` : text.slice(0, 200), next_step: "Trợ lý Zalo: gửi căn khách bình luận + căn tương tự", due_at: new Date().toISOString(), status: "moi", msgs: [{ dir: "in", body: row.body.slice(0, 1800), ext: "fbn:" + url }] } });
+      const leadId = typeof lid === "string" ? lid : lid?.id || lid?.lead_id || null;
+      await sb.from("zalo_out").upsert({ day: vnDay(), kind: "cham", phone: ph, name: author, ref: { lead_id: leadId, src: "FB", new_unit: u?.id || null, why: "khách bình luận bài FB" } }, { onConflict: "day,kind,phone", ignoreDuplicates: true }); } catch {}
+  }
+  await sb.from("fb_posts").upsert({ ...row, kind: isSales ? "sales_tim" : "khach_tim", phone: ph || null, units: u ? [u.id] : [], need: u ? u.mt : "", comment: reply, inbox: inbox || null, status: "draft", note: "🔔 Từ bảng thông báo FB" }, { onConflict: "url", ignoreDuplicates: true });
+  onChange(); return { reply, inbox, aid };
+}
 // 25/12: bài sales đăng căn (không ghi chính chủ) / bài đã bỏ → tiện ích bỏ khỏi hàng chờ bình luận + nhắn
 async function onFbOk(c) {
   const urls = (Array.isArray(c.urls) ? c.urls : []).filter(u => /^https:/.test(String(u))).slice(0, 60); if (!urls.length) return { bad: [] };
@@ -1074,7 +1112,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));

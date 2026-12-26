@@ -65,7 +65,10 @@ function clockTurn(t = Date.now()) {
 // 2.0.21 (26/12 anh: "sao tin nhắn tới k ưu tiên trả lời", "xếp lịch linh hoạt"): giờ FB mà Zalo có tin riêng chờ trả lời
 // → FB làm xong thao tác đang dở, nhường Zalo trả lời (tối đa 10 phút/lần), xong quay lại FB làm tiếp bước còn dở
 let ZOVR = 0;
-const turnNow = () => { const t = clockTurn(); return t === "fb" && ZOVR > Date.now() ? "zalo" : t; };
+// 2.0.23 (26/12 9h52 anh: "em tự sắp xếp linh hoạt… Zalo có tin tới vô xử lý liền, FB có thông báo bình luận thì vô tương tác, inbox ra deal"):
+// giờ Zalo mà FB có thông báo/tin nhắn mới (Zalo không ai đang đợi, máy rảnh) → FB vào xử lý thông báo + tin nhắn tối đa 6 phút rồi trả lại Zalo
+let FOVR = 0, ZWAIT = 0;
+const turnNow = () => { const t = clockTurn(), n = Date.now(); return t === "fb" && ZOVR > n ? "zalo" : t === "zalo" && FOVR > n ? "fb" : t; };
 const getTurn = async () => ({ turn: turnNow(), at: 0 });
 const setTurn = async () => {};
 // 2.0.0 (25/12 12h32 anh: "giờ FB mà nó cứ nhảy qua Zalo"): Chrome mở lại/tab FB mở lại thì số tab đổi → trước đây coi như
@@ -92,7 +95,14 @@ async function switchTurn(to) {
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "turn") { reply(turnNow()); return; }
-  if (msg?.type === "turnInfo") { reply({ turn: turnNow(), base: clockTurn(), ovr: ZOVR > Date.now() }); return; }
+  if (msg?.type === "turnInfo") { reply({ turn: turnNow(), base: clockTurn(), ovr: ZOVR > Date.now(), fovr: FOVR > Date.now() }); return; }
+  if (msg?.type === "zstate") { ZWAIT = msg.wait ? Date.now() : 0; reply(true); return; }
+  if (msg?.type === "fbWant") { (async () => { if (clockTurn() !== "zalo" || FOVR > Date.now() || (ZWAIT && Date.now() - ZWAIT < 60e3)) return reply(false);
+      const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return reply(false);
+      const fb = await fbTab(); if (!fb) return reply(false);
+      FOVR = Date.now() + 6 * 60e3; await raise(fb); reply(true); })(); return true; }
+  if (msg?.type === "fbDone") { if (FOVR) { FOVR = 0; if (clockTurn() === "zalo") chrome.tabs.query({ url: "https://chat.zalo.me/*" }).then(([z]) => raise(z)); } reply(true); return; }
+  if (msg?.type === "zaloWant" && FOVR > Date.now()) { (async () => { FOVR = 0; const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); await raise(z); reply(true); })(); return true; }   // Zalo có tin tới hạn → FB nhường ngay
   if (msg?.type === "zaloWant") { (async () => { if (clockTurn() !== "fb" || ZOVR > Date.now()) return reply(false);
       const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return reply(false);   // anh đang dùng máy: không giành màn hình
       ZOVR = Date.now() + 10 * 60e3; const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); await raise(z); reply(true); })(); return true; }
