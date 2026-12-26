@@ -5,7 +5,7 @@
    Chạy trong tab app.html (Admin): const T = await import('/thu-tro-ly.js?v=…'); await T.run(['u-aathanhvan', …]) */
 import { sb } from "./supa.js?v=20261228i";
 import { goiSo, anhStyle, sai, trung, chiHua } from "./xung-ho.js?v=20261228i";
-import { unitsForAI, fitNeed, anhVoice } from "./zalo-nhap.js?v=20261228i";
+import { unitsForAI, fitNeed, anhVoice, anhPairs, giongNhau } from "./zalo-nhap.js?v=20261228i";
 
 const norm = t => String(t || "").replace(/\s+/g, " ").trim();
 const hide = t => String(t || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -18,7 +18,7 @@ export async function load(conv) {
 }
 
 export async function run(convs, { per = 3, days = 10, model } = {}) {
-  const units = await unitsForAI(), voice = await anhVoice().catch(() => []), out = [];
+  const units = await unitsForAI(), voice = await anhVoice().catch(() => []), out = [], PA = await anhPairs().catch(() => []);
   for (const conv of convs) {
     const { data: zr } = await sb.from("zalo_chat").select("name,who,need").eq("conv", conv).maybeSingle();
     const known = zr ? [zr.who && "là " + zr.who, zr.need && "nhu cầu/căn: " + zr.need].filter(Boolean).join(", ") : "";
@@ -51,8 +51,9 @@ export async function run(convs, { per = 3, days = 10, model } = {}) {
       nAnh++;
       const fit = fitNeed(units, hist.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ") + " " + (zr?.need || ""));
       const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: zr?.name || conv, msgs: hist.slice(-20).map(m => ({ dir: m.dir, text: m.text, at: m.at })), known: [known, fit.note].filter(Boolean).join(". "),
-        units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...mine, ...voice], ...(model ? { model } : {}) } });
-      const ai = data || {}, rep = String(ai.reply || "").trim();
+        units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burst.join(" "), conv, PA.filter(p => p.conv !== conv)), ...mine.slice(-12), ...voice], ...(model ? { model } : {}) } });
+      const ai = data || {}, rep = String(ai.reply || "").trim(), bT = burst.join(" ");
+      if (ai.viec === "gui_can" && (!/(tìm|tim|cần|can|kiếm|kiem|có căn|co can|còn căn|con can|có k|co k|có không|\?|thuê|thue|mua|giá tầm|tầm giá|ngân sách)/i.test(bT) || /chưa (cần|gấp)|chua (can|gap)|pass|chìa|chia khoa|đi xem|lên xem|gọi.{0,6}chủ|goi.{0,6}chu/i.test(bT))) ai.viec = "de_anh";
       const items = (ai.ids || []).length;
       const tg = anhStyle(truth);
       Object.assign(row, { loai: "so với anh", anh: hide(truth).slice(0, 220), tro_ly: hide(rep).slice(0, 220) + (items ? ` [+${items} căn]` : "") + (ai.viec ? " {" + ai.viec + "}" : "") + (ai.escalate ? " [để anh: " + String(ai.ly_do || "").slice(0, 60) + "]" : ""),

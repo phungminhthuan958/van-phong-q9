@@ -398,6 +398,36 @@ async function goiOfConv(conv, msgs) {
 }
 export { goiOfConv, unitsForAI, fitNeed, anhVoice };
 // 26/12 12h28 anh: tin hẹn xem / chốt → để CHƯA ĐỌC trên Zalo cho anh tự vào; web chỉ đưa lên Việc chờ anh + báo điện thoại
+// 26/12 12h35: "giống anh y như đúc" → lúc soạn đưa kèm các đoạn ANH TỰ TRẢ LỜI trong tình huống giống nhất (mọi hội thoại, bỏ tin máy)
+let PAIRS = null, PAIRS_AT = 0;
+async function anhPairs() {
+  if (PAIRS && Date.now() - PAIRS_AT < 30 * 60e3) return PAIRS;
+  const since = new Date(Date.now() - 30 * 864e5).toISOString(), N = t => String(t || "").replace(/\s+/g, " ").trim();
+  const [{ data: L }, { data: Z }, { data: WK }] = await Promise.all([
+    sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("dir", ["in", "out"]).gte("at", since).not("conv", "like", "g-%").order("at", { ascending: false }).limit(4000),
+    sb.from("zalo_out").select("body").eq("status", "sent").not("body", "is", null).gte("created_at", since).limit(1500),
+    sb.from("zalo_chat").select("conv").in("who", ["khac", "nha"]).limit(3000)]);
+  const ZB = (Z || []).map(x => N(x.body)).filter(b => b.length > 8), notWork = new Set((WK || []).map(x => x.conv));
+  const isBot = r => /^bot:/.test(r.ext || "") || (() => { const k = N(r.body); return k.length > 8 && ZB.some(b => b.includes(k) || k.includes(b.slice(0, 60))); })();
+  const by = {}; for (const r of (L || []).reverse()) { if (notWork.has(r.conv)) continue; (by[r.conv] = by[r.conv] || []).push(r); }
+  const out = [];
+  for (const [conv, R] of Object.entries(by)) for (let i = 0; i < R.length; i++) {
+    if (R[i].dir !== "out" || isBot(R[i]) || /^\[/.test(R[i].body) || (i > 0 && R[i - 1].dir === "out")) continue;
+    const ho = []; for (let k = i - 1; k >= 0 && R[k].dir === "in" && ho.length < 3; k--) ho.unshift(N(R[k].body));
+    const anh = []; for (let k = i; k < R.length && R[k].dir === "out" && anh.length < 4; k++) if (!isBot(R[k]) && !/^\[/.test(R[k].body)) anh.push(N(R[k].body));
+    if (!ho.length || !anh.length) continue;
+    const cut = t => t.replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").slice(0, 160);
+    out.push({ conv, ho: ho.map(cut).join(" / "), anh: anh.map(cut).join(" / ") });
+  }
+  PAIRS = out; PAIRS_AT = Date.now(); return out;
+}
+function giongNhau(burst, conv, P, k = 8) {
+  const g = t => { const w = String(t || "").toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean); const S = new Set(w); for (let i = 0; i < w.length - 1; i++) S.add(w[i] + " " + w[i + 1]); return S; };
+  const a = g(burst); if (!a.size) return [];
+  return P.map(p => { const b = g(p.ho); let n = 0; for (const x of a) if (b.has(x)) n++; return { p, sc: n / Math.sqrt(a.size * b.size + 1) + (p.conv === conv ? 0.15 : 0) }; })
+    .filter(x => x.sc > 0.08).sort((x, y) => y.sc - x.sc).slice(0, k).map(x => `(tình huống giống) HỌ: ${x.p.ho} → ANH TỰ TRẢ LỜI: ${x.p.anh}`);
+}
+export { anhPairs, giongNhau };
 async function onHenPeek(c) {
   const conv = String(c.conv || "").slice(0, 200); if (!conv) return {};
   const prev = String(c.prev || "").replace(/\s+/g, " ").slice(0, 200), why = "Xin hẹn xem/chốt (để chưa đọc, anh vào xem): " + prev;
@@ -487,7 +517,7 @@ async function onChat(c) {
     G = await goiOfConv(conv, msgs);
     const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
     const known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...G.mine.slice(-15), ...(await anhVoice().catch(() => []))] } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
