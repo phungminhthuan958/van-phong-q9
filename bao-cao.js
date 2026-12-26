@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261229z";
-import { choAnh } from "./cho-anh.js?v=20261229z";
-import { isStale, unitHead } from "./data.js?v=20261229z";
+import { sb } from "./supa.js?v=20261230a";
+import { choAnh } from "./cho-anh.js?v=20261230a";
+import { isStale, unitHead } from "./data.js?v=20261230a";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -122,6 +122,8 @@ export function compute(D, from, to) {
 const normErr = e => String(e || "không rõ").replace(/\s*\|.*$/, "").replace(/"[^"]*"/g, "\"…\"").replace(/\d{6,}/g, "…").slice(0, 90);
 
 // Lịch tiện ích: trước 25/12 thay phiên đảo mỗi ngày; từ 25/12 cố định FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h
+// 26/12 18h anh cho Zalo + FB chạy SONG SONG → từ đó không còn chia giờ
+const parAt = (day, h) => day > "2026-12-26" || (day === "2026-12-26" && h >= 18);
 const sideAt = (day, h) => { const n = Math.round((t0(day) - t0("2026-12-25")) / 864e5); return n < 0 ? (((h - 8) + n) % 2 === 0 ? "FB" : "Zalo") : h % 2 === 0 ? "FB" : "Zalo"; };   // từ 25/12 cố định: FB giờ chẵn, Zalo giờ lẻ
 
 function hourly(D, day) {
@@ -135,7 +137,7 @@ function hourly(D, day) {
       post: (D.fbo || []).filter(x => x.status === "ok" && inH(x.at)).length, err: (D.fbo || []).filter(x => x.status === "err" && inH(x.at)).length + (D.fbp || []).filter(p => p.status === "err" && inH(p.created_at)).length };
     f.khach = (D.fbp || []).filter(p => p.kind === "khach_tim" && inH(p.created_at)).length;
     const sdt = (D.leads || []).filter(l => l.phone && ["khach", "chu"].includes(l.who) && inH(l.created_at)).length;
-    const zN = z.sent + z.bot + z.read, fN = f.read + f.post, side = sideAt(day, h);
+    const zN = z.sent + z.bot + z.read, fN = f.read + f.post, side = parAt(day, h) ? "Cả hai" : sideAt(day, h);
     H.push({ h, side, z, f, zN, fN, sdt, future: h > nowH, now: h === nowH, empty: h < nowH && !zN && !fN });
   }
   return H;
@@ -246,8 +248,8 @@ export async function loadOps(box) {
     ${H ? `<h4 class="oph">Nhật ký từng giờ ${esc(vnDay(P.from).split("-").reverse().join("/"))}</h4>
     <table class="opt"><tr><th>Giờ</th><th>Lịch</th><th>Zalo</th><th>FB</th><th>Ghi chú</th></tr>${H.map(x => `<tr class="${x.empty ? "em" : x.now ? "nw" : ""}"><td>${x.h}h</td><td>${x.side}</td>
       <td>${x.future ? "" : `${x.z.sent} tin gửi · ${x.z.bot} tự trả lời · ${x.z.read} bài nhóm${x.z.fail ? ` · <span class="e">${x.z.fail} lỗi</span>` : ""}`}</td>
-      <td>${x.future ? "" : `${x.f.read} bài đọc · ${x.f.khach} khách tìm · ${x.f.cmt} bình luận · ${x.f.post} lượt đăng${x.sdt ? ` · <b>${x.sdt} SĐT mới</b>` : ""}${x.f.err ? ` · <span class="e">${x.f.err} lỗi</span>` : ""}`}</td>
-      <td>${x.future ? '<span class="muted">chưa tới</span>' : x.now ? "đang chạy" : x.empty ? '<span class="e">trống: không bên nào chạy</span>' : (x.side === "FB" && !x.fN && x.zN) ? "giờ FB nhưng chỉ Zalo chạy" : (x.side === "Zalo" && !x.zN && x.fN) ? "giờ Zalo nhưng chỉ FB chạy" : ""}</td></tr>`).join("")}</table>` : ""}
+      <td>${x.future ? "" : `${x.f.read} bài đọc · ${x.f.khach} khách tìm · ${x.f.cmt} bình luận · ${x.f.post} lượt đăng${x.sdt ? ` · <b>${x.sdt} SĐT mới (khách + chủ)</b>` : ""}${x.f.err ? ` · <span class="e">${x.f.err} lỗi</span>` : ""}`}</td>
+      <td>${x.future ? '<span class="muted">chưa tới</span>' : x.now ? "đang chạy" : x.empty ? '<span class="e">trống: không bên nào chạy</span>' : x.side === "Cả hai" ? (!x.fN ? '<span class="e">FB không chạy</span>' : !x.zN ? '<span class="e">Zalo không chạy</span>' : "") : (x.side === "FB" && !x.fN && x.zN) ? "giờ FB nhưng chỉ Zalo chạy" : (x.side === "Zalo" && !x.zN && x.fN) ? "giờ Zalo nhưng chỉ FB chạy" : ""}</td></tr>`).join("")}</table>` : ""}
     <h4 class="oph">Lỗi ${S.errs ? `(${S.errN})` : ""}</h4>
     ${S.errs == null ? '<div class="na">chưa có số</div>' : S.errs.length ? `<table class="opt"><tr><th>Bên</th><th>Lý do</th><th>Số lần</th><th>Đã tự sửa</th></tr>${S.errs.slice(0, 15).map((g, i) => { const id = "e" + i; DETAIL[id] = { list: g.list, line: e => `${esc(e.who || "")} · ${hm(e.at)}${e.fixed ? " · đã làm lại được" : ""}` };
       const f = g.list.filter(e => e.fixed).length; return `<tr><td>${g.src}</td><td>${esc(g.why)}</td><td><button type="button" class="opn" data-d="${id}">${g.list.length}</button></td><td>${f ? f + "/" + g.list.length : "chưa"}</td></tr>`; }).join("")}</table>` : '<div class="muted">Không có lỗi trong kỳ 👍</div>'}
