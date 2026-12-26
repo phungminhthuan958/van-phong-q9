@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261229y";
-import { choAnh } from "./cho-anh.js?v=20261229y";
-import { isStale, unitHead } from "./data.js?v=20261229y";
+import { sb } from "./supa.js?v=20261229z";
+import { choAnh } from "./cho-anh.js?v=20261229z";
+import { isStale, unitHead } from "./data.js?v=20261229z";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -29,7 +29,7 @@ export async function fetchAll(from, to) {
   const F = from.toISOString(), T = to.toISOString(), dayF = vnDay(from), dayT = vnDay(new Date(+to - 1));
   const [leads, zout, zlog, zchatEsc, zin, fbp, fbo, units, deals, alog, diag, fbdiag, acts] = await Promise.all([
     rows(sb.from("leads").select("id,name,phone,who,dept,source,need,status,created_at,updated_at,call_me").or(`created_at.gte.${F},updated_at.gte.${F}`).lt("created_at", T).limit(2000)),
-    rows(sb.from("zalo_out").select("id,day,kind,name,phone,status,err,created_at,sent_at,ref").gte("day", dayF).lte("day", dayT).limit(3000)),
+    rows(sb.from("zalo_out").select("id,day,kind,name,phone,status,err,created_at,sent_at,ref,conv,body").or(`and(day.gte.${dayF},day.lte.${dayT}),and(sent_at.gte.${F},sent_at.lt.${T})`).limit(3000)),   // 27/12: tin việc ngày cũ (khai thác) gửi hôm nay cũng tính
     rows(sb.from("zalo_chat_log").select("conv,dir,at,ext").gte("at", F).lt("at", T).in("dir", ["in", "out"]).limit(5000)),
     rows(sb.from("zalo_chat").select("conv,name,why,updated_at").eq("escalate", true).order("updated_at", { ascending: false }).limit(200)),
     rows(sb.from("zalo_inbox").select("id,grp,sender,status,action,note,created_at").not("grp", "in", "(diag,diag-fb)").gte("created_at", F).lt("created_at", T).limit(3000)),
@@ -62,7 +62,8 @@ export function compute(D, from, to) {
   S.waitCall = D.leads && D.leads.filter(l => l.call_me && !["da_chot", "khong_nhu_cau"].includes(l.status));
   // Zalo
   S.zout = D.zout;
-  S.zByKind = D.zout && Object.keys(KIND).map(k => ({ k, sent: D.zout.filter(o => o.kind === k && o.status === "sent"), fail: D.zout.filter(o => o.kind === k && o.status === "fail"), skip: D.zout.filter(o => o.kind === k && o.status === "skip"), q: D.zout.filter(o => o.kind === k && ["queued", "sending"].includes(o.status)) })).filter(x => x.sent.length + x.fail.length + x.skip.length + x.q.length);
+  S.zSent = D.zout && D.zout.filter(o => o.status === "sent" && inR(o.sent_at));   // tin ĐÃ GỬI trong kỳ, theo giờ gửi thật
+  S.zByKind = D.zout && Object.keys(KIND).map(k => ({ k, sent: D.zout.filter(o => o.kind === k && o.status === "sent" && inR(o.sent_at)), fail: D.zout.filter(o => o.kind === k && o.status === "fail"), skip: D.zout.filter(o => o.kind === k && o.status === "skip"), q: D.zout.filter(o => o.kind === k && ["queued", "sending"].includes(o.status)) })).filter(x => x.sent.length + x.fail.length + x.skip.length + x.q.length);
   if (D.zout && D.zlog) {
     const convs = new Set(D.zout.filter(o => o.status === "sent" && o.conv).map(o => o.conv));
     S.zReplied = [...new Set(D.zlog.filter(m => m.dir === "in" && convs.has(m.conv)).map(m => m.conv))];
@@ -210,7 +211,7 @@ export async function loadOps(box) {
     <div class="muted" style="font-size:12px">Đọc từ trái qua phải: cột nào tụt mạnh là chỗ cần chỉnh. Bấm số để xem từng người.</div>` : '<div class="muted">Chưa có khách/chủ mới có SĐT trong kỳ.</div>'}
     <h4 class="oph">Zalo</h4>
     <div class="opg">
-      ${card("Tin chủ động đã gửi", N(S.zout && S.zout.filter(o => o.status === "sent"), ln.zo, S0.zout && S0.zout.filter(o => o.status === "sent")), S.zout ? S.zout.filter(o => o.status === "fail").length + " lỗi · " + S.zout.filter(o => o.status === "skip").length + " bỏ qua" : "")}
+      ${card("Tin chủ động đã gửi", N(S.zSent, ln.zo, S0.zSent), S.zout ? S.zout.filter(o => o.status === "fail").length + " lỗi · " + S.zout.filter(o => o.status === "skip").length + " bỏ qua" : "")}
       ${card("Người trả lời lại", N(S.zReplied, ln.conv, S0.zReplied), "trong số người đã nhắn")}
       ${card("Hội thoại có tin tới", N(S.zIn, ln.conv, S0.zIn))}
       ${card("Trợ lý tự trả lời", N(S.zBotConv, ln.conv, S0.zBotConv), S.zBot ? S.zBot.length + " tin" : "")}
