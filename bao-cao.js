@@ -104,6 +104,16 @@ export function compute(D, from, to) {
   const EG = {}; E.forEach(e => { const k = e.src + "|" + e.why; (EG[k] = EG[k] || { src: e.src, why: e.why, list: [] }).list.push(e); });
   S.errs = (D.zout || D.fbo || D.fbp) ? Object.values(EG).sort((a, b) => b.list.length - a.list.length) : NA;
   S.errN = E.length;
+  // 26/12 14h38 anh: "cần biết chi tiết nhất số liệu FB, Zalo, web để cân đo đong đếm" → PHỄU khách theo nguồn
+  S.chan = D.alog && D.alog.filter(a => a.kind === "chan" && inR(a.at));
+  S.fit = D.alog && D.alog.filter(a => a.kind === "fit" && inR(a.at));
+  if (L) {
+    const src = l => /fb|facebook/i.test((l.source || "") + " " + (l.dept || "")) ? "FB" : /zalo/i.test((l.source || "") + " " + (l.dept || "")) ? "Zalo" : /web|trang/i.test((l.source || "") + " " + (l.dept || "")) ? "Web" : "Khác";
+    const sentTo = new Set((D.zout || []).filter(o => o.status === "sent" && o.ref?.lead_id).map(o => o.ref.lead_id));
+    const st = ["moi", "co_nhu_cau", "hen_xem", "da_chot"];
+    S.funnel = ["FB", "Zalo", "Web", "Khác"].map(k => { const A = L.filter(l => l.phone && ["khach", "chu"].includes(l.who) && src(l) === k);
+      return { k, sdt: A, nc: A.filter(l => l.need || st.indexOf(l.status) >= 1), nhan: A.filter(l => sentTo.has(l.id)), hen: A.filter(l => st.indexOf(l.status) >= 2), chot: A.filter(l => l.status === "da_chot"), bo: A.filter(l => l.status === "khong_nhu_cau") }; }).filter(r => r.sdt.length);
+  } else S.funnel = NA;
   return S;
 }
 const normErr = e => String(e || "không rõ").replace(/\s*\|.*$/, "").replace(/"[^"]*"/g, "\"…\"").replace(/\d{6,}/g, "…").slice(0, 90);
@@ -120,8 +130,10 @@ function hourly(D, day) {
       bot: (D.zlog || []).filter(m => m.dir === "out" && /^bot:/.test(m.ext || "") && inH(m.at)).length, read: (D.zin || []).filter(x => inH(x.created_at)).length };
     const f = { read: (D.fbp || []).filter(p => inH(p.created_at)).length, cmt: (D.fbp || []).filter(p => p.comment && p.status === "done" && inH(p.created_at)).length,
       post: (D.fbo || []).filter(x => x.status === "ok" && inH(x.at)).length, err: (D.fbo || []).filter(x => x.status === "err" && inH(x.at)).length + (D.fbp || []).filter(p => p.status === "err" && inH(p.created_at)).length };
+    f.khach = (D.fbp || []).filter(p => p.kind === "khach_tim" && inH(p.created_at)).length;
+    const sdt = (D.leads || []).filter(l => l.phone && ["khach", "chu"].includes(l.who) && inH(l.created_at)).length;
     const zN = z.sent + z.bot + z.read, fN = f.read + f.post, side = sideAt(day, h);
-    H.push({ h, side, z, f, zN, fN, future: h > nowH, now: h === nowH, empty: h < nowH && !zN && !fN });
+    H.push({ h, side, z, f, zN, fN, sdt, future: h > nowH, now: h === nowH, empty: h < nowH && !zN && !fN });
   }
   return H;
 }
@@ -191,6 +203,9 @@ export async function loadOps(box) {
         const st = !fd ? "chưa có số (cần tiện ích 1.9.9)" : !fd.on || !fd.mine ? "🔴 tab FB đang TẮT tự chạy" : fd.msg || "đang bật";
         return card("Tiện ích FB", `${dot(lastF)} ${fd?.v ? "bản " + esc(fd.v) : ""}`, `${P.today ? "hôm nay" : "trong kỳ"} chạy cuối: ${ago(lastF)}<br>Tab FB: ${esc(st)}${fd?.t ? " · " + ago(fd.t) : ""}`); })()}
     </div>
+    <h4 class="oph">🎯 Phễu khách theo nguồn (khách/chủ có SĐT mới trong kỳ)</h4>
+    ${S.funnel == null ? '<div class="na">chưa có số</div>' : S.funnel.length ? `<table class="opt"><tr><th>Nguồn</th><th>SĐT mới</th><th>Có nhu cầu</th><th>Đã nhắn/gửi căn</th><th>Hẹn xem</th><th>Chốt</th><th>Không nhu cầu</th></tr>${S.funnel.map(r => `<tr><td><b>${r.k}</b></td><td>${N(r.sdt, ln.lead)}</td><td>${N(r.nc, ln.lead)}</td><td>${N(r.nhan, ln.lead)}</td><td>${N(r.hen, ln.lead)}</td><td>${N(r.chot, ln.lead)}</td><td>${N(r.bo, ln.lead)}</td></tr>`).join("")}</table>
+    <div class="muted" style="font-size:12px">Đọc từ trái qua phải: cột nào tụt mạnh là chỗ cần chỉnh. Bấm số để xem từng người.</div>` : '<div class="muted">Chưa có khách/chủ mới có SĐT trong kỳ.</div>'}
     <h4 class="oph">Zalo</h4>
     <div class="opg">
       ${card("Tin chủ động đã gửi", N(S.zout && S.zout.filter(o => o.status === "sent"), ln.zo, S0.zout && S0.zout.filter(o => o.status === "sent")), S.zout ? S.zout.filter(o => o.status === "fail").length + " lỗi · " + S.zout.filter(o => o.status === "skip").length + " bỏ qua" : "")}
@@ -200,11 +215,13 @@ export async function loadOps(box) {
       ${card("Cuộc Zalo cần anh (🔔)", N(W && W.filter(x => x.conv), x => `${x.icon} ${esc(x.name)}: ${esc(String(x.text).slice(0, 160))}`))}
       ${card("Bài nhóm đã đọc", N(S.zin, ln.zi, S0.zin), "3 nhóm An Tín Gia")}
       ${card("Căn mới nhập từ nhóm", N(S.zNew, ln.zi, S0.zNew), S.zGia ? `${S.zGia.length} đổi giá · ${S.zHet.length} báo hết` : "")}
+      ${card("Ghép căn mới gửi khách hợp", N(S.fit, ln.al, S0.fit), "căn mới về khớp nhu cầu khách trong sổ")}
+      ${card("Chốt chặn giữ lại", N(S.chan, ln.al, S0.chan), "tin sai luật không gửi")}
     </div>
     ${S.zByKind ? `<table class="opt"><tr><th>Loại tin</th><th>Đã gửi</th><th>Lỗi</th><th>Bỏ qua</th><th>Đang chờ</th></tr>${S.zByKind.map(x => `<tr><td>${KIND[x.k]}</td><td>${N(x.sent, ln.zo)}</td><td class="${x.fail.length ? "e" : ""}">${N(x.fail, ln.zo)}</td><td>${N(x.skip, ln.zo)}</td><td>${N(x.q, ln.zo)}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Chưa có tin nào trong kỳ</td></tr>'}</table>` : '<div class="na">Tin chủ động: chưa có số</div>'}
     <h4 class="oph">Facebook</h4>
     <div class="opg">
-      ${card("Bài đăng căn", N(S.fboOk, ln.fbo, S0.fboOk), S.fboErr ? S.fboErr.length + " lỗi" : "")}
+      ${card("Bài đăng căn", N(S.fbPost, ln.fbo, S0.fbPost), S.fboOk ? `vào ${S.fboOk.length} lượt nhóm · ${S.fboErr.length} lỗi` : "")}
       ${card("Bài nhóm đã đọc", N(S.fbp, ln.fbp, S0.fbp), S.fbWait ? S.fbWait.length + " chờ xử lý" : "")}
       ${card("Bình luận đã gửi", N(S.fbCmt, ln.fbp, S0.fbCmt))}
       ${card("Tin Messenger", N(S.fbIb, ln.fbp, S0.fbIb))}
@@ -226,7 +243,7 @@ export async function loadOps(box) {
     ${H ? `<h4 class="oph">Nhật ký từng giờ ${esc(vnDay(P.from).split("-").reverse().join("/"))}</h4>
     <table class="opt"><tr><th>Giờ</th><th>Lịch</th><th>Zalo</th><th>FB</th><th>Ghi chú</th></tr>${H.map(x => `<tr class="${x.empty ? "em" : x.now ? "nw" : ""}"><td>${x.h}h</td><td>${x.side}</td>
       <td>${x.future ? "" : `${x.z.sent} tin gửi · ${x.z.bot} tự trả lời · ${x.z.read} bài nhóm${x.z.fail ? ` · <span class="e">${x.z.fail} lỗi</span>` : ""}`}</td>
-      <td>${x.future ? "" : `${x.f.read} bài đọc · ${x.f.cmt} bình luận · ${x.f.post} đăng${x.f.err ? ` · <span class="e">${x.f.err} lỗi</span>` : ""}`}</td>
+      <td>${x.future ? "" : `${x.f.read} bài đọc · ${x.f.khach} khách tìm · ${x.f.cmt} bình luận · ${x.f.post} lượt đăng${x.sdt ? ` · <b>${x.sdt} SĐT mới</b>` : ""}${x.f.err ? ` · <span class="e">${x.f.err} lỗi</span>` : ""}`}</td>
       <td>${x.future ? '<span class="muted">chưa tới</span>' : x.now ? "đang chạy" : x.empty ? '<span class="e">trống: không bên nào chạy</span>' : (x.side === "FB" && !x.fN && x.zN) ? "giờ FB nhưng chỉ Zalo chạy" : (x.side === "Zalo" && !x.zN && x.fN) ? "giờ Zalo nhưng chỉ FB chạy" : ""}</td></tr>`).join("")}</table>` : ""}
     <h4 class="oph">Lỗi ${S.errs ? `(${S.errN})` : ""}</h4>
     ${S.errs == null ? '<div class="na">chưa có số</div>' : S.errs.length ? `<table class="opt"><tr><th>Bên</th><th>Lý do</th><th>Số lần</th><th>Đã tự sửa</th></tr>${S.errs.slice(0, 15).map((g, i) => { const id = "e" + i; DETAIL[id] = { list: g.list, line: e => `${esc(e.who || "")} · ${hm(e.at)}${e.fixed ? " · đã làm lại được" : ""}` };

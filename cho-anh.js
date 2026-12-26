@@ -20,6 +20,6 @@ export async function choAnh() {
 }
 
 // 26/12 anh chọn đề xuất 3: Việc chờ anh gọn trên điện thoại — CHỈ việc thật của anh (hẹn xem, chốt, cọc, giá, phí, ký) lên đầu, 1 dòng tóm tắt, bấm mở Zalo đúng người
-export const isCan = x => x.k === "hen" || x.k === "goi" || /hẹn|xem nhà|đi xem|dẫn khách|chốt|cọc|giá chốt|trả giá|thương lượng|bớt|phí|hoa hồng|ký|hợp đồng/i.test(String(x.text || ""));
+export const isCan = x => x.k === "hen" || x.k === "goi" || /hẹn|xem nhà|đi xem|dẫn khách|chốt|cọc|giá chốt|trả giá|thương lượng|bớt|phí|hoa hồng|ký|hợp đồng|khai thác xong/i.test(String(x.text || ""));
 export const tomTat = x => String(x.text || "").replace(/^(Xin hẹn xem( |\/chốt )?(\(.*?\))?:|Đang đợi anh( trả lời)?( \(.*?\))?:|Để anh:|Việc của anh:|Người nhà MTG đang đợi anh( \(.*?\))?:)\s*/i, "").replace(/\s+/g, " ").slice(0, 110);
 export const zLink = x => { const p = String(x.phone || "").replace(/\D/g, ""); if (/^0\d{9}$/.test(p)) return "https://zalo.me/" + p; const fb = String(x.conv || "").match(/^fb:(\d+)/); return fb ? "https://m.me/" + fb[1] : ""; };

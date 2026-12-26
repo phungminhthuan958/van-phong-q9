@@ -150,7 +150,9 @@ export async function loadCenter(box, { go, toast } = {}) {
   const S = compute(D, P.from, P.to); S.fit = FIT;
   const Lt = lights(D, S, W);
   const BOT = await tinTroLy().catch(() => []);
-  STATE = { ...STATE, S, W, MEM, D, Lt, GIAO, BOT };
+  // 26/12 14h52 anh chốt: người mới chưa rõ là khách/chủ/sales → anh gắn 1 chạm (Sale / CN / KM / KT)
+  const GAN = ((await sb.from("assist_log").select("id,body,ref,at").eq("kind", "ganloai").eq("done", false).gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).order("id", { ascending: false }).limit(30)).data || []);
+  STATE = { ...STATE, S, W, MEM, D, Lt, GIAO, BOT, GAN };
   // 25/12 22h08 anh hỏi "báo cáo tổng ở web cho a đâu": báo cáo ngày luôn nằm ĐẦU Trung tâm, mở sẵn (trước đây bị vẽ lại là mất)
   const BC = ((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(1)).data || [])[0];
   const ST = ((await sb.from("assist_log").select("id,body,at,done").eq("kind", "sotay").order("id", { ascending: false }).limit(1)).data || [])[0];
@@ -216,6 +218,8 @@ export async function loadCenter(box, { go, toast } = {}) {
       return `<div class="hp cw"><h4>🔴 Việc của anh <span class="muted" style="font-weight:500">(${C.length})</span><button class="btn sm" type="button" data-go="ops" style="margin-left:auto">📈</button></h4>
         ${C.length ? C.slice(0, 12).map(row).join("") : '<div class="muted">Không có hẹn xem / chốt / cọc nào chờ anh 👍</div>'}
         ${K.length ? `<details class="cw-k"><summary>Việc khác trợ lý đang lo (${K.length})</summary>${K.slice(0, 20).map(row).join("")}</details>` : ""}</div>`; })()}
+    ${(STATE.GAN || []).length ? `<div class="hp"><h4>🏷 Người mới chờ anh gắn loại <span class="muted" style="font-weight:500">(${STATE.GAN.length}) — bấm 1 nút, trợ lý nhớ luôn và đổi tên gợi nhớ Zalo</span></h4>
+      ${STATE.GAN.map((g, i) => `<div class="cw-r"><div class="cw-t">${esc(g.body)}</div><div class="cw-b">${[["sales", "", "Sale"], ["chu", "", "CN"], ["khach", "mua", "KM"], ["khach", "thue", "KT"]].map(([w, d, l]) => `<button class="btn sm${g.ref?.doan === w && (!d || g.ref?.deal === d) ? " primary" : ""}" type="button" data-gan="${i}" data-w="${w}" data-dl="${d}">${l}</button>`).join("")}${g.ref?.conv ? `<button class="btn sm ghost" type="button" data-hoso="${esc(g.ref.conv)}">Hồ sơ</button>` : ""}</div></div>`).join("")}</div>` : ""}
     ${(STATE.BOT || []).length ? `<div class="hp"><h4>✍️ Tin trợ lý vừa gửi <span class="muted" style="font-weight:500">— câu nào chưa giống anh thì bấm Sửa, trợ lý học theo câu anh</span></h4>
       ${STATE.BOT.map((b, i) => `<div class="cw-r"><div class="cw-t"><span class="muted">${esc(b.name)} nhắn:</span> ${esc(b.ho.slice(0, 120))}<br>🤖 ${esc(b.body.slice(0, 220))}</div>
         <div class="cw-b">${b.sua ? '<span class="muted">✓ đã sửa</span>' : `<button class="btn sm" type="button" data-bsua="${i}">Sửa câu này</button>`}</div>
@@ -246,6 +250,9 @@ export async function loadCenter(box, { go, toast } = {}) {
         <b>Cần:</b> ${esc(h.need || "chưa rõ")}<br><b>Xưng hô:</b> ${esc(h.goi)}<br>
         <b>Căn đã gửi/nhắc:</b> ${h.sent.length ? esc(h.sent.slice(-10).join(", ")) : "chưa có"}<br><b>Bước tiếp:</b> ${esc(h.buoc || "—")}
         <div style="margin-top:6px">${h.recent.map(m => `<div>${m.dir === "in" ? "👤" : m.bot ? "🤖" : "🧑‍💼"} ${esc(m.text.slice(0, 140))}</div>`).join("")}</div></div>`); return; }
+    const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
+      const { ganLoai } = await import("./zalo-nhap.js?v=20261228q"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
+      toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name); return re(); }
     const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }
     const bv = e.target.closest("[data-bsave]")?.dataset.bsave; if (bv != null) { const b = STATE.BOT[+bv], t = box.querySelector(`[data-bf="${bv}"] textarea`).value.trim(); if (!t) return toast?.("Anh gõ câu đúng trước");
       const cut = x => String(x).replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").replace(/"/g, "'").slice(0, 300);

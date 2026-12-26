@@ -5,6 +5,7 @@
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
 import { chotChan } from "./chot-chan.js?v=20261228q";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228q";
 import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228q";
 import { sb } from "./supa.js?v=20261228q";
 import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228q";
@@ -512,6 +513,10 @@ async function onChat(c) {
   { const hs = await hoSo(conv).catch(() => null);   // hồ sơ: căn đã gửi + bước tiếp → không gửi lại, không hỏi lại
     if (hs?.sent?.length) known += (known ? ". " : "") + "CĂN MÌNH ĐÃ GỬI/NHẮC với người này (đừng gửi lại trừ khi họ hỏi): " + hs.sent.slice(-12).join(", ");
     if (hs?.status || hs?.note) known += `. Sổ: ${hs.status || ""} ${String(hs.note || "").slice(0, 150)}`; }
+  // 26/12 14h52 anh chốt: NHẬN RA LÀ AI TRƯỚC (tên gợi nhớ Sale/CN/KM/KT → chắc; họ nói rõ → chắc; còn lại đoán + hỏi khéo) rồi làm theo đúng loại
+  const allIn = msgs.filter(m => m.dir === "in").map(m => m.text).join("\n");
+  const W = c.group ? { who: "", chac: false } : await laAi(conv, c.name, allIn, row?.phone).catch(() => ({ who: "", chac: false }));
+  if (!c.group) known = (W.who ? `NGƯỜI NÀY LÀ: ${nhanAi(W)}${W.chac ? " (chắc chắn)" : " (đoán, chưa chắc: " + W.ly_do + ")"}. ` : "CHƯA RÕ người này là khách, chủ hay sales. ") + (LAM[W.who] || LAM[""]) + (known ? " " + known : "");
   if (c.retry) known = `LẦN TRƯỚC EM VIẾT SAI (${c.retry}). Đọc lại toàn bộ hội thoại, viết lại đúng như anh Thuận sẽ nhắn (đúng xưng hô dòng GỌI HỌ, không lặp câu cũ, không hứa suông: làm luôn hoặc chọn de_anh). ` + known;
   if (c.group) known = "ĐÂY LÀ NHÓM ZALO, có người NHẮC TỚI anh Thuận: chỉ trả lời đúng câu nhắc tới anh, 1–2 câu, không gửi căn nếu họ không hỏi căn. " + known;
   // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
@@ -528,9 +533,10 @@ async function onChat(c) {
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
   const reply = String(ai.reply || "").trim().slice(0, 1800);
-  const upd = { ...base, who: ai.who || row?.who || null, need: String(ai.need || "").slice(0, 400) || row?.need || null, phone: String(ai.phone || "").replace(/\D/g, "").slice(0, 12) || row?.phone || null,
+  const upd = { ...base, who: (W.chac ? W.who : ai.who || W.who || row?.who) || null, need: String(ai.need || "").slice(0, 400) || row?.need || null, phone: String(ai.phone || "").replace(/\D/g, "").slice(0, 12) || row?.phone || null,
     escalate: !!ai.escalate || !!row?.escalate, why: ai.escalate ? String(ai.ly_do || "Cần anh xem").slice(0, 300) : row?.why || null };
   await sb.from("zalo_chat").upsert(upd);
+  if (!c.group) await sauNhanDien(conv, c, W, upd, ai).catch(e => console.warn("nhan-dien", e));
   // ghi kết quả còn/hết họ trả lời (chỉ căn em đã hỏi họ)
   if (AU.length && Array.isArray(ai.check)) for (const k of ai.check) {
     if (!AU.some(u => u.id === k?.id) || !["con", "het", "ban", "thue"].includes(k?.kq)) continue;
@@ -555,6 +561,10 @@ async function onChat(c) {
   if (ai.viec === "im") return { why: "Trợ lý: không cần trả lời" };
   // gửi căn CHỈ khi họ đang hỏi/tìm căn; đang làm việc với 1 căn cụ thể (pass, chìa khoá, chủ, đi xem) hoặc khách nói chưa gấp → không chào căn
   if (ai.viec === "gui_can" && (!/(tìm|tim|cần|can|kiếm|kiem|có căn|co can|còn căn|con can|có k|co k|có không|\?|thuê|thue|mua|giá tầm|tầm giá|ngân sách)/i.test(burstT) || /chưa (cần|gấp)|chua (can|gap)|pass|chìa|chia khoa|đi xem|lên xem|gọi.{0,6}chủ|goi.{0,6}chu/i.test(burstT))) ai.viec = "de_anh";
+  // 26/12 anh chốt: KHÁCH cần mà giỏ không có căn hợp → không bỏ cho anh: nói thật chưa có căn đúng, đang tìm thêm (FB săn chính chủ theo nhu cầu này), có là gửi liền
+  if (ai.viec === "gui_can" && !items.length && upd.who === "khach" && !c.retry && !c.khongCan) {
+    await choCan(conv, c.name, upd.need || burstT).catch(() => {});
+    return onChat({ ...c, khongCan: 1, retry: "GIỎ KHÔNG CÓ CĂN HỢP nhu cầu này: KHÔNG gửi căn (viec = tra_loi). Nói thật ngắn gọn là hiện chưa có căn đúng ý, bên e đang tìm thêm, có căn hợp là gửi liền; nếu nhu cầu còn thiếu ý gì (khu, giá, nội thất, ngày vào) thì hỏi thêm 1 ý" }); }
   if (ai.viec === "de_anh" || (ai.viec === "gui_can" && !items.length)) { if (waiting) await sb.from("zalo_chat").update({ escalate: true, why: `Để anh: ${String(ai.ly_do || ai.need || burstT).slice(0, 200)}` }).eq("conv", conv); return { why: "Để anh" }; }
   // 18/12 8h anh dặn: việc trợ lý không xử lý được (hẹn xem, trả giá, cọc, phí…) thì KHÔNG trả lời, để anh — chỉ báo 🔔
   if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
@@ -613,6 +623,76 @@ async function onLearn(c) {
   const extra = (old || []).slice(59).map(o => o.id); if (extra.length) await sb.from("ai_memory").delete().in("id", extra);   // giữ 60 mẫu mới nhất
   await sb.from("zalo_chat_log").insert({ conv, dir: "note", body: "🧠 Trợ lý học: " + mine.join(" / ").slice(0, 500), ext: "learn:" + Date.now() }).then(() => {}, () => {});
   return { ok: 1 };
+}
+// 26/12 14h52 anh chốt: luật làm việc theo từng loại (đưa vào known khi soạn trả lời)
+const LAM = {
+  khach: "KHÁCH: hỏi cho rõ thuê hay mua, khu, loại căn, giá, nội thất, ngày vào ở (chỉ hỏi ý còn thiếu, 1–2 ý mỗi tin). Đủ rồi thì gửi tối đa 3 căn khớp có ảnh rồi hỏi lịch xem. Khách chịu hẹn xem → viec de_anh (anh dẫn đi xem).",
+  chu: "CHỦ NHÀ: KHÔNG gửi căn cho chủ. Khai thác cho đủ: mã căn, giá, nội thất, cọc, pháp lý/vay, hiện trạng, lịch xem nhà, phí (hỏi ý còn thiếu, 1–2 ý mỗi tin). Không nói có khách khi chưa có khách thật.",
+  sales: "SALES: họ hỏi căn nào thì trả lời ĐÚNG căn đó (mã, giá, tình trạng, ảnh nếu có); không chào căn khác khi họ không hỏi. Cuối tin thêm 1 câu ngắn: \"Bên e đang có nhiều nguồn hàng, xem thêm ở mtgroupq9.com/can-ho-grand-park.html nha\". Họ chào căn của họ thì ghi nhận nguồn, không gửi căn của mình.",
+  nha: "NGƯỜI NHÀ MTG: để anh trả lời.",
+  "": "Chưa rõ là ai: trả lời đúng câu họ hỏi, và hỏi khéo 1 câu \"mình tìm để ở hay tìm cho khách ạ\" (chỉ hỏi 1 lần, đã hỏi rồi thì thôi)." };
+// sau khi soạn: lưu nhận diện, người chưa rõ → mục "Người mới chờ anh gắn loại", họ nói rõ → tự đổi tên gợi nhớ, chủ khai thác đủ → báo anh 1 bản tóm tắt
+async function sauNhanDien(conv, c, W, upd, ai) {
+  if (W.src === "noi_ro" || (W.src === "dau_hieu" && !W.chac)) await luuAi(conv, W, W.src);
+  if (!W.chac && !c.fb) {   // người chưa chắc → chờ anh gắn loại (1 dòng / người)
+    const { data: ex } = await sb.from("assist_log").select("id").eq("kind", "ganloai").eq("ref->>conv", conv).limit(1);
+    if (!ex?.length) await sb.from("assist_log").insert({ kind: "ganloai", body: `${c.name}: trợ lý đoán ${nhanAi(W)}${W.ly_do ? " (" + W.ly_do + ")" : ""}`, ref: { conv, name: c.name, doan: W.who || "", deal: W.deal || "" }, done: false });
+  }
+  if (W.chac && W.src !== "ten" && !c.fb) {   // họ nói rõ / anh đã gắn → đổi tên gợi nhớ theo tiền tố
+    const moi = tenMoi(c.name, W, upd.need || "");
+    if (moi) { const { data: ex } = await sb.from("assist_log").select("id").eq("kind", "doiten").eq("ref->>conv", conv).limit(1);
+      if (!ex?.length) await sb.from("assist_log").insert({ kind: "doiten", body: `Đổi tên gợi nhớ: ${c.name} → ${moi}`, ref: { conv, cu: c.name, moi }, done: false }); }
+  }
+  if (W.who === "chu") {   // chủ đã khai thác đủ → 1 bản tóm tắt báo anh
+    const nd = String(upd.need || ""), du = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b/i.test(nd) && /\d\s*(tr|triệu|tỷ|ty)/i.test(nd) && [/nội thất|full|trống|cơ bản|bếp|rèm/i, /cọc/i, /sổ|hđmb|pháp lý|vay/i, /xem|đang ở|đang thuê|hiện trạng/i].filter(r => r.test(nd)).length >= 2;
+    if (du) { const { data: ex } = await sb.from("assist_log").select("id").eq("kind", "anh").eq("ref->>chu_tt", conv).limit(1);
+      if (!ex?.length) await sb.from("assist_log").insert({ kind: "anh", body: `🏠 Chủ ${c.name} khai thác xong: ${nd.slice(0, 400)}`, ref: { conv, chu_tt: conv }, done: false }); }
+  }
+}
+// khách cần mà giỏ không có căn → ghi "khách chờ căn" (FB săn bài chính chủ theo nhu cầu này; căn mới về hợp thì fitNew tự gửi)
+async function choCan(conv, name, need) {
+  const { data: ex } = await sb.from("assist_log").select("id").eq("kind", "chocan").eq("ref->>conv", conv).gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).limit(1);
+  if (ex?.length) return;
+  const t = String(need || "").toLowerCase(), deal = /mua|bán/.test(t) && !/thuê/.test(t) ? "bán" : "cho thuê";
+  const loai = (t.match(/studio|1pn\+?|2pn\+?|3pn/) || [""])[0], khu = (t.match(/beverly|solari|origami|rainbow|glory|masteri|lumi[eè]re|opus|bs\d+|gh\d|s\d{1,2}\b/) || [""])[0];
+  const q = ["chính chủ", deal, loai || "căn hộ", khu || "vinhomes grand park"].join(" ").replace(/\s+/g, " ").trim();
+  await sb.from("assist_log").insert({ kind: "chocan", body: `Khách ${name} chờ căn: ${String(need).slice(0, 200)}`, ref: { conv, q }, done: false });
+}
+// FB hỏi thêm câu tìm kiếm theo khách đang chờ căn (xoay vòng)
+let TIMQ_I = 0;
+async function onFbTimQ() {
+  const { data } = await sb.from("assist_log").select("ref").eq("kind", "chocan").eq("done", false).gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).order("id", { ascending: false }).limit(20);
+  const Q = [...new Set((data || []).map(r => r.ref?.q).filter(Boolean))]; if (!Q.length) return {};
+  return { q: Q[(TIMQ_I++) % Q.length] };
+}
+// Anh gắn loại 1 chạm (Trung tâm) → nhớ chắc + đổi tên gợi nhớ
+export async function ganLoai(id, conv, name, who, deal) {
+  await luuAi(conv, { who, deal, chac: true, ly_do: "anh gắn" }, "anh");
+  await sb.from("assist_log").update({ done: true, body: `${name}: anh gắn ${nhanAi({ who, deal })}` }).eq("id", id);
+  const { data: z } = await sb.from("zalo_chat").select("need,lead_id").eq("conv", conv).maybeSingle();
+  if (z?.lead_id && ["khach", "chu"].includes(who)) await sb.from("leads").update({ who }).eq("id", z.lead_id).then(() => {}, () => {});
+  const moi = tenMoi(name, { who, deal }, z?.need || "");
+  if (moi && !/^fb:/.test(conv)) await sb.from("assist_log").insert({ kind: "doiten", body: `Đổi tên gợi nhớ: ${name} → ${moi}`, ref: { conv, cu: name, moi }, done: false });
+}
+// tiện ích hỏi việc đổi tên gợi nhớ / báo kết quả (đổi xong thì chuyển lịch sử sang mã hội thoại mới)
+async function onDoiTen() {
+  const { data } = await sb.from("assist_log").select("id,ref").eq("kind", "doiten").eq("done", false).order("id").limit(5);
+  const j = (data || []).find(r => !r.ref?.thu || r.ref.thu < 2); if (!j) return {};
+  await sb.from("assist_log").update({ ref: { ...j.ref, thu: (j.ref.thu || 0) + 1 } }).eq("id", j.id);
+  return { id: j.id, conv: j.ref.conv, cu: j.ref.cu, moi: j.ref.moi };
+}
+async function onDoiTenXong(c) {
+  const { data: j } = await sb.from("assist_log").select("id,ref,body").eq("id", +c.id).maybeSingle(); if (!j) return {};
+  if (!c.ok) { await sb.from("assist_log").update({ ref: { ...j.ref, loi: String(c.err || "").slice(0, 200), dbg: String(c.dbg || "").slice(0, 600) }, done: (j.ref.thu || 0) >= 2 }).eq("id", j.id); return {}; }
+  await sb.from("assist_log").update({ done: true, body: j.body + " ✓" }).eq("id", j.id);
+  const neu = String(c.newConv || ""), cu = j.ref.conv;
+  if (neu && neu !== cu) {   // mã hội thoại tính theo tên → đổi tên thì chuyển sổ sang mã mới
+    await sb.from("zalo_chat_log").update({ conv: neu }).eq("conv", cu).then(() => {}, () => {});
+    const { data: z } = await sb.from("zalo_chat").select("*").eq("conv", cu).maybeSingle();
+    if (z) { await sb.from("zalo_chat").upsert({ ...z, conv: neu, name: j.ref.moi }); await sb.from("zalo_chat").delete().eq("conv", cu); }
+    await sb.from("zalo_out").update({ conv: neu }).eq("conv", cu).then(() => {}, () => {});
+  }
+  return {};
 }
 // 26/12 đề xuất 4: HỒ SƠ TỪNG NGƯỜI — ai, cần gì, xưng hô, căn đã gửi, bước tiếp, tin gần nhất. Trợ lý đọc trước khi nhắn; anh xem ở Trung tâm.
 const CODE_RE = /\b(?:S\d{1,2}|GH\d|BS\d{1,2}|BE\d{1,2}|OS\d|D\d|E\d|MS\d|LP\d|MC\d|TR\d|SA\d|LBV|MCP)\.?\d{0,2}\.\d{2}\.\d{2}(?:\.\d{2})?\b/gi;
@@ -1356,7 +1436,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));

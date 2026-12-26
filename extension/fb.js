@@ -529,7 +529,8 @@
       }
       if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       if (A.strat === "tim" && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
-        const q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
+        let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
+        if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn
         const f = btoa(JSON.stringify({ "recent_posts:0": JSON.stringify({ name: "recent_posts", args: "" }) }));
         return go({ k: "read", q, short: 1 }, "https://www.facebook.com/search/posts/?q=" + encodeURIComponent(q) + "&filters=" + encodeURIComponent(f));
       }
