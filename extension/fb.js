@@ -536,6 +536,9 @@
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
       }
       if (canAct && !(A.noPost > Date.now()) && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      // 2.0.49 (26/12 18h44 anh): lướt thấy bài tìm căn / chủ gửi căn thì DỪNG LẠI bình luận + nhắn tin xong mới lướt tiếp → còn bài chờ xử lý thì không mở nhóm mới
+      // (chỉ chờ giãn cách giữa 2 lần bình luận; kẹt quá 8 phút thì cho lướt tiếp để khỏi đứng im)
+      if (!(A.noPost > Date.now()) && ((A.cq || []).length || (A.iq || []).length) && Date.now() - (A.lastRead || 0) < 8 * 60e3) { A.msg = `Đang xử lý bài vừa thấy (${A.cq.length} bình luận, ${A.iq.length} tin nhắn chờ) rồi mới lướt tiếp`; await store(A); return; }
       if (A.strat === "tim" && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
         if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn
