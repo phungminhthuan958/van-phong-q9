@@ -521,8 +521,10 @@
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
       if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
       if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      // 2.0.43 song song: đăng căn GIỮ như cũ (chỉ giờ chẵn, 1 thuê + 1 bán/giờ, ~7 lượt/ngày), giờ lẻ chỉ dạo nhóm, Messenger, thông báo → không đăng dày hơn
+      const evenH = new Date(Date.now() + 7 * 3600e3).getUTCHours() % 2 === 0;
       for (const deal of ["thue", "ban"]) {
-        if (!canAct || A.hp[deal]) continue;
+        if (!canAct || A.hp[deal] || !evenH) continue;
         const p = await ask("fbplan", { groups: A.groups, deal });
         if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [], spare: p.spare || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
