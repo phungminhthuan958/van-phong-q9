@@ -463,7 +463,7 @@
       if (A.step) { const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), tn = ti.turn || "zalo";
         if (ti.ovr) { A.msg = "Đang nhường Zalo trả lời tin tới, xong quay lại làm tiếp"; await store(A); return; }   // 2.0.21: giữ bước đang dở
         if (ti.fovr && !/^(notif|ncmt|ib|msgs)$/.test(A.step.k)) { A.step = null; await store(A); return; }
-        if (tn !== "fb") { A.step = null; A.msg = "Hết giờ FB: dừng việc đang dở, giờ chẵn làm tiếp"; await store(A); return; } }
+        if (tn !== "fb" && tn !== "both") { A.step = null; A.msg = "Hết giờ FB: dừng việc đang dở, giờ chẵn làm tiếp"; await store(A); return; } }
       // 1. Đang dở 1 bước (vừa chuyển trang) → làm nốt
       if (A.step) {
         const sp = A.step; A.step = null; await store(A);
@@ -480,7 +480,7 @@
       // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
       const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
       if (turn === "off") { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }
-      if (turn !== "fb") { A.msg = "Giờ này là giờ Zalo (hoặc đang nhường Zalo trả lời tin tới)";
+      if (turn !== "fb" && turn !== "both") { A.msg = "Giờ này là giờ Zalo (hoặc đang nhường Zalo trả lời tin tới)";
         // 2.0.23: giờ Zalo mà FB có thông báo/tin mới (số trên tiêu đề tab) hoặc 40 phút chưa xem → xin vào xử lý ≤6 phút
         const unread = +((document.title.match(/^\((\d+)\)/) || [])[1] || 0), since = Date.now() - Math.max(A.nAt || 0, A.fovAt || 0);
         if (turn === "zalo" && ((unread > 0 && since > 15 * 60e3) || since > 40 * 60e3) && Date.now() - (A.wantAt || 0) > 5 * 60e3) { A.wantAt = Date.now(); chrome.runtime.sendMessage({ type: "fbWant" }, ok => { void chrome.runtime.lastError; if (ok) { A.fovAt = Date.now(); A.fv = 0; store(A); } }); }

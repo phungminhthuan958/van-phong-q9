@@ -517,7 +517,7 @@
       // 1.6.0: tới phiên FB (máy rảnh, Zalo/FB thay phiên) thì Zalo chỉ đọc, không chuyển nhóm / gửi tin
       const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), turn = ti.turn || "zalo";
       // 1.8.0 (anh chốt 24/12 21h): phiên đổi MỖI 1 TIẾNG theo giờ; giờ FB hoặc ngoài 8h–22h thì Zalo nghỉ (chỉ đọc nhóm đang mở)
-      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now() || turn !== "zalo";
+      const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now() || (turn !== "zalo" && turn !== "both");   // 2.0.43 song song
       const draft = [...document.querySelectorAll("#richInput, [contenteditable='true']")].some(e => (e.innerText || "").trim());
       S.msg = pause ? (turn === "fb" ? (ti.fovr ? "⏸ FB đang vào trả lời thông báo/tin nhắn (≤6 phút), xong quay lại Zalo" : "⏸ Giờ này là giờ Facebook, đầu giờ sau quay lại Zalo") : turn === "off" ? "⏸ Ngoài giờ 8h–22h, Zalo nghỉ" : "⏸ Đang nhường Zalo cho lịch chăm khách") : S.msg.startsWith("⏸") ? "" : S.msg;
       if (!pause && !ti.ovr && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
