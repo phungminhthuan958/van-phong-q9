@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229p";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229p";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229p";
-import { sb } from "./supa.js?v=20261229p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229p";
+import { chotChan } from "./chot-chan.js?v=20261229q";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229q";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229q";
+import { sb } from "./supa.js?v=20261229q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -492,6 +492,8 @@ async function onChat(c) {
   // 18/12 8h anh dặn: việc trợ lý không xử lý được thì ĐỂ ANH. Người nhà MTG (nhân viên/sales của anh) → không tự trả lời
   const lastMsg = msgs[msgs.length - 1], waiting = lastMsg.dir === "in" && !XAGIAO.test(String(lastMsg.text || ""));
   const burstT = (() => { const b = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) b.unshift(msgs[k].text); return b.join(" ").replace(/\s+/g, " "); })();
+  // 26/12 22h24 anh: loại "Trắng" = tài khoản không liên quan công việc → trợ lý không trả lời, không nhắn, không đổi tên, không báo anh
+  if (!c.group && row?.who === "khac") { await sb.from("zalo_chat").upsert({ ...base, escalate: false }); return { why: "Anh gắn Trắng (không liên quan công việc)" }; }
   if (!c.group && /\bMTG\b/i.test(String(c.name || ""))) {   // người nhà MTG: trợ lý không bao giờ tự trả lời/nhắn; họ đang đợi thì lên Việc chờ anh
     const about = waiting && (canAnh(burstT) || /căn|thuê|bán|giá|khách|chủ|\dpn|\bpn\b|studio|\b[a-z]{1,3}\d{0,2}\.\d{2}/i.test(burstT));
     await sb.from("zalo_chat").upsert({ ...base, who: "nha", escalate: !!about, why: about ? `Người nhà MTG đang đợi anh${canAnh(burstT) ? " (" + canAnh(burstT) + ")" : ""}: ${burstT.slice(0, 200)}` : "Người của MTG: để anh trả lời" });
@@ -1217,11 +1219,13 @@ function fbComment(r, U) {
     if (!us.length) return "";
     // 24/12 20h50 anh dặn: bình luận NGẮN GỌN nhưng đủ ý (loại, DT, khu, giá, nội thất), không link
     const mo = String(r.mo || "").split(/(?<=[.!?])\s/)[0].slice(0, 70) || "Em có căn hợp nè";
-    const L = [mo, ...us.map(u => `☘️ ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}`), "Zalo 0933114527 em gửi ảnh + hẹn xem nha"];
+    // 26/12 22h24 anh: bình luận phải có link web để khách bấm xem ảnh căn (h=1: ẩn mã căn, tầng vì FB công khai)
+    const L = [mo, ...us.map(u => `🏠 ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}\n👉 https://mtgroupq9.com/can.html?id=${u.id}&h=1`), "Zalo 0933114527 em gửi thêm ảnh + hẹn xem nha"];
     if (r.moi) L.push(r.moi);   // 24/12 21h51 anh dặn: thêm câu mời vào web (luật cũ 29/11: 3–5 bình luận có link/ngày)
     return L.join("\n");
   }
-  if (r.loai === "chu_dang") return r.mo || "Em đang có khách tìm căn kiểu này, ib em thông tin căn nhé";
+  // 26/12 22h24 anh: bài chủ đăng thì xin thông tin cho đúng (không gọi anh/chị đoán mò, không câu chung chung "ib em")
+  if (r.loai === "chu_dang") return "Căn này còn k ạ? Bên em có khách đang tìm đúng loại này, cho em xin lịch xem với Zalo để em dẫn khách qua nha. Zalo em 0933114527";
   return "";
 }
 async function onFb(c) {
@@ -1256,6 +1260,8 @@ async function onFb(c) {
       if (!r) return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, status: "err", note: error ? String(error.message).slice(0, 200) : (data?.error || "Trợ lý không trả lời bài này") };
       // 25/12 17h09 anh dặn: FB chỉ coi là CHỦ khi bài/bình luận GHI "chính chủ"; không ghi thì là sales đăng → không hỏi, không nhắn, không chuyển Zalo
       if (r.loai === "chu_dang" && !/ch[íi]nh\s*ch[ủu]|\bcc\b|\bcchu\b/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
+      // 26/12 22h24 anh: dạo nhóm toàn vào bài SEO/sales xin thông tin → bài ghi "chính chủ" mà có dấu hiệu môi giới (hỗ trợ tìm căn, ký gửi, tư vấn, nhiều căn) thì coi là sales
+      if (r.loai === "chu_dang" && /h[ỗo]\s*tr[ợo]\s*(tìm|xem|khách)|nh[ậa]n\s*(ký|kí)\s*g[ửu]i|k[ýí]\s*g[ửu]i|t[ưu]\s*v[ấa]n|nhiều căn|giỏ hàng|em nhận|chuyên (cho thuê|mua bán)/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
       return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),

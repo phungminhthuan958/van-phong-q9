@@ -3,7 +3,7 @@
 // 2) Người lạ: đoán theo dấu hiệu (chính chủ, đăng nhiều căn, mẫu tin sales, hỏi tìm thuê/mua); chưa rõ → hỏi khéo + anh gắn loại.
 // 3) Họ tự nói rõ (cần mua / cần thuê / gửi căn) → chắc, trợ lý tự đổi tên gợi nhớ theo tiền tố.
 // Không lưu SĐT sales mới: chỉ đếm trên dữ liệu sẵn có (người đăng căn trong 3 nhóm).
-import { sb } from "./supa.js?v=20261229p";
+import { sb } from "./supa.js?v=20261229q";
 
 const bo = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
@@ -91,5 +91,5 @@ export async function laAi(conv, name, texts, phone) {
   return dh ? { ...dh, src: "dau_hieu" } : old || { who: "", chac: false, ly_do: "chưa có dấu hiệu", src: "" };
 }
 
-export const LOAI = { sales: "Sales", chu: "Chủ nhà", khach: "Khách", nha: "Người nhà MTG" };
+export const LOAI = { sales: "Sales", chu: "Chủ nhà", khach: "Khách", nha: "Người nhà MTG", khac: "Trắng (không liên quan công việc)" };
 export const nhan = w => !w?.who ? "chưa rõ" : w.who === "khach" ? (w.deal === "mua" ? "Khách mua" : w.deal === "thue" ? "Khách thuê" : "Khách") : LOAI[w.who] || w.who;
