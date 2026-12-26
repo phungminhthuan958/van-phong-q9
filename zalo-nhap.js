@@ -4,11 +4,11 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228g";
-import { goiSo, sai as saiGoi, trung, chiHua } from "./xung-ho.js?v=20261228g";
-import { sb } from "./supa.js?v=20261228g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228g";
+import { chotChan } from "./chot-chan.js?v=20261228h";
+import { goiSo, sai as saiGoi, trung, chiHua } from "./xung-ho.js?v=20261228h";
+import { sb } from "./supa.js?v=20261228h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
