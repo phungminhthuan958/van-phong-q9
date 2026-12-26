@@ -58,7 +58,7 @@ export async function run(convs, { per = 3, days = 10, model } = {}) {
       const tg = anhStyle(truth);
       Object.assign(row, { loai: "so với anh", anh: hide(truth).slice(0, 220), tro_ly: hide(rep).slice(0, 220) + (items ? ` [+${items} căn]` : "") + (ai.viec ? " {" + ai.viec + "}" : "") + (ai.escalate ? " [để anh: " + String(ai.ly_do || "").slice(0, 60) + "]" : ""),
         xung_ho: !tg ? "câu anh không xưng hô" : !G.goi ? "trợ lý không xưng (an toàn)" : tg === G.goi ? "ĐÚNG" : `SAI (anh: ${tg}, trợ lý: ${G.goi})`,
-        chan: error ? "lỗi " + error.message : ai.viec === "im" ? "im (không nhắn)" : ai.viec === "de_anh" || (ai.viec === "gui_can" && !items) ? "để anh" : ai.escalate ? "để anh" : (!G.goi ? "chưa chắc xưng hô" : "") || sai(rep, G.goi) || trung(rep, outs3) || chiHua(rep, items) || "", chen: chen ? "anh vừa nhắn <20 phút: bản mới KHÔNG trả lời" : "" });
+        chan: error ? "lỗi " + error.message : ai.viec === "im" ? "im (không nhắn)" : ai.viec === "de_anh" || (ai.viec === "gui_can" && !items) ? "để anh" : ai.escalate ? "để anh" : !rep && !items ? "không ra chữ (" + (ai.error || ai.viec || "rỗng") + ")" : sai(rep, G.goi) || trung(rep, outs3) || chiHua(rep, items) || "", chen: chen ? "anh vừa nhắn <20 phút: bản mới KHÔNG trả lời" : "" });
       out.push(row); globalThis.__P = out;
     }
   }
