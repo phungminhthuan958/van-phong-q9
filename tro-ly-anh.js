@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20261230f";
-import { choAnh } from "./cho-anh.js?v=20261230f";
-import { esc, needFits, suggestUnits } from "./data.js?v=20261230f";
+import { sb } from "./supa.js?v=20261230g";
+import { choAnh } from "./cho-anh.js?v=20261230g";
+import { esc, needFits, suggestUnits } from "./data.js?v=20261230g";
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -130,10 +130,10 @@ async function tick() {
       } }
     // 27/12 anh: não tự đề xuất cho các vị trí, 4 tiếng/lần trong 8h–22h
     if (h >= 8 && h < 22) { const { data: X } = await sb.from("assist_log").select("at").eq("kind", "dexuat").order("id", { ascending: false }).limit(1);
-      if (!X?.[0] || Date.now() - new Date(X[0].at) > 4 * 3600e3) { try { const { deXuat } = await import("./he-thong.js?v=20261230f"); const it = await deXuat(); did.push("não đề xuất " + it.length + " việc"); } catch (e) { did.push("não đề xuất lỗi: " + String(e.message || e).slice(0, 80)); } } }
+      if (!X?.[0] || Date.now() - new Date(X[0].at) > 4 * 3600e3) { try { const { deXuat } = await import("./he-thong.js?v=20261230g"); const it = await deXuat(); did.push("não đề xuất " + it.length + " việc"); } catch (e) { did.push("não đề xuất lỗi: " + String(e.message || e).slice(0, 80)); } } }
     // 25/12 18h40 anh dặn: sau 22h (lịch chạy xong) báo cáo 1 ngày Zalo – Web – FB: chỉ lưu trên web (anh 18h44: không cần báo điện thoại)
     if (h >= 22) { const { data: R } = await sb.from("assist_log").select("id").eq("kind", "baocao").gte("at", today).limit(1);
-      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20261230f"); const txt = await dailyReport();
+      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20261230g"); const txt = await dailyReport();
         await sb.from("assist_log").insert({ kind: "baocao", body: txt, done: true });
         did.push("gửi báo cáo ngày"); } }
     await log("tick", did.length ? did.join(", ") : "Kiểm xong, không có gì cần làm thêm", { h, phase: phaseOf(h) });
