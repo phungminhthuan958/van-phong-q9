@@ -202,7 +202,9 @@ async function handle(post) {
     const { data: had } = await sb.from("zalo_out").select("phone,kind,status,ref,day").in("phone", phones);
     const now0 = codesOf(txt);
     const fresh = phones.filter(ph => { const H = (had || []).filter(h => h.phone === ph); if (!H.length) return true;
-      if (H.some(h => h.status === "queued" || h.status === "sending")) return false;
+      const q = H.find(h => h.status === "queued");   // đang chờ nhắn mà tin mới có thêm căn → gộp vào cùng 1 lần khai thác
+      if (q) { const oq = codesOf(q.ref?.need); if ([...now0].some(c => !oq.has(c))) sb.from("zalo_out").update({ ref: { ...(q.ref || {}), need: (String(q.ref?.need || "") + "\n---\n" + txt).slice(0, 1500) } }).eq("phone", ph).eq("kind", "khai_thac").eq("status", "queued").then(() => {}, () => {}); return false; }
+      if (H.some(h => h.status === "sending")) return false;
       const old = new Set(H.flatMap(h => [...codesOf(h.ref?.need)])); return [...now0].some(c => !old.has(c)); });
     if (!fresh.length) return fin("done", "khac", "Nhóm MTGroup: SĐT đã khai thác trước đó");
     const day = vnDay(), mai = vnDay(new Date(Date.now() + 864e5));
