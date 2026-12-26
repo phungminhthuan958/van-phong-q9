@@ -555,9 +555,9 @@
       // tìm kiếm FB "cần thuê/cần mua/chính chủ" ra bài khách gấp ~3 lần → lượt đọc xen kẽ: 1 lượt tìm kiếm, 1 lượt nhóm
       // 2.0.57 (26/12 20h40): BẢNG TIN NHÓM (facebook.com/groups/feed, FB tự đẩy bài mới của mọi nhóm) — thử thật: 3/10 bài là khách tìm căn,
       // còn tìm kiếm FB toàn bài sales/quảng cáo → thứ tự: bảng tin nhóm, tìm kiếm, bảng tin nhóm, từng nhóm
-      const mxi = (A.mx = ((A.mx || 0) + 1)) % 4;
-      if (mxi % 2 === 1 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
-      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && mxi === 2;
+      const mxi = (A.mx = ((A.mx || 0) + 1)) % 6;   // 2.0.58 anh duyệt: 2 lượt Bảng tin nhóm : 1 lượt khác (xen tìm kiếm / từng nhóm)
+      if (mxi % 3 !== 0 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
+      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && mxi === 3;
       if ((A.strat === "tim" || mixTim) && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
         if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn

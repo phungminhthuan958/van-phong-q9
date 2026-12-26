@@ -1,6 +1,6 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20261229r";
+import { sb } from "./supa.js?v=20261229s";
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -26,6 +26,7 @@ function sua(t, ch) {
   t = t.replace(/^\s*(dạ\s+)?(anh|chị|em|a|c|e)(\s+[\p{Lu}][\p{L}]*){0,2}\s+ơi\s*[,!.]?\s*/iu, "").replace(/^\p{Ll}/u, c => c.toUpperCase());
   // 26/12 20h45: FB bình luận cho bài khách tìm căn bị chặn cả bài vì "anh/chị" trong tin nhắn riêng → sửa tại chỗ thay vì chặn
   t = t.replace(/(^|\s)(?:anh|a)\s*\/\s*(?:chị|chi|c)(?=[\s,.?!]|$)/giu, "$1").replace(/\bb[ạa]n [ơo]i[,!.]?\s*/giu, "").replace(/qu[ýy] kh[áa]ch/giu, "khách").replace(/d[ạa] em ch[àa]o [ạa][,!.]?\s*/giu, "").replace(/[ \t]{2,}/g, " ");
+  if (ch === "zalo") t = t.replace(/(?<!\p{L})b[ạa]n(?!\p{L})(?=\s*[?.!,]|\s*$)/gu, "b").replace(/(?<!\p{L})b[ạa]n\s+(?=ơi)/gu, "");   // 26/12: anh nhắn kiểu "View vành đai đó b", không "bạn"
   t = t.replace(PHONE, m => norm(m) === ANH ? m : "");   // không lộ SĐT chủ/sales/người khác
   if (ch === "fb") t = t.replace(CODE, "").replace(/\bt[ầa]ng\s*\d{1,2}\b/gi, "").replace(/[ \t]{2,}/g, " ");   // FB công khai: không mã căn, không tầng (anh chốt 27/11)
   return t.trim();

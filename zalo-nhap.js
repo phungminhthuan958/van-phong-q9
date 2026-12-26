@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229r";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229r";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229r";
-import { sb } from "./supa.js?v=20261229r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229r";
+import { chotChan } from "./chot-chan.js?v=20261229s";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229s";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229s";
+import { sb } from "./supa.js?v=20261229s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -671,10 +671,11 @@ const LAM = {
   "": "Chưa rõ là ai: trả lời đúng câu họ hỏi, và hỏi khéo 1 câu \"mình tìm để ở hay tìm cho khách ạ\" (chỉ hỏi 1 lần, đã hỏi rồi thì thôi)." };
 // sau khi soạn: lưu nhận diện, người chưa rõ → mục "Người mới chờ anh gắn loại", họ nói rõ → tự đổi tên gợi nhớ, chủ khai thác đủ → báo anh 1 bản tóm tắt
 async function sauNhanDien(conv, c, W, upd, ai) {
-  if (W.src === "noi_ro" || (W.src === "dau_hieu" && !W.chac)) await luuAi(conv, W, W.src);
+  // 26/12 22h28 anh: chưa biết là ai thì để Trắng (bình thường, không đoán, không đổi tên), anh xem rồi tự gắn. Vẫn trả lời nếu họ nhắn chuyện căn hộ.
+  if (W.src === "noi_ro") await luuAi(conv, W, W.src);
   if (!W.chac && !c.fb) {   // người chưa chắc → chờ anh gắn loại (1 dòng / người)
     const { data: ex } = await sb.from("assist_log").select("id").eq("kind", "ganloai").eq("ref->>conv", conv).limit(1);
-    if (!ex?.length) await sb.from("assist_log").insert({ kind: "ganloai", body: `${c.name}: trợ lý đoán ${nhanAi(W)}${W.ly_do ? " (" + W.ly_do + ")" : ""}`, ref: { conv, name: c.name, doan: W.who || "", deal: W.deal || "" }, done: false });
+    if (!ex?.length) await sb.from("assist_log").insert({ kind: "ganloai", body: `${c.name}: chưa rõ, đang để Trắng${W.who ? " (trợ lý đoán " + nhanAi(W) + (W.ly_do ? ": " + W.ly_do : "") + ")" : ""}`, ref: { conv, name: c.name, doan: W.who || "", deal: W.deal || "" }, done: false });
   }
   if (W.chac && W.src !== "ten" && !c.fb) {   // họ nói rõ / anh đã gắn → đổi tên gợi nhớ theo tiền tố
     const moi = tenMoi(c.name, W, upd.need || "");
@@ -889,7 +890,7 @@ async function buildOut() {
   // 2. Chăm khách cũ + 3. khai thác chủ (sổ Khách & chủ)
   const old = d => new Date(now - d * 864e5).toISOString();
   const { data: K } = await sb.from("leads").select("id,phone,name,who,status,need,note,contacted_at,due_at").eq("who", "khach").in("status", ["da_nhan", "dang_cham", "co_nhu_cau"])
-    .or(`contacted_at.is.null,contacted_at.lt.${old(2)}`)   /* 25/12 22h16 quy trình chuẩn: khách bám ngày 2, 5, 14, 30 */.order("contacted_at", { ascending: true, nullsFirst: true }).limit(40);
+    .or(`contacted_at.is.null,contacted_at.lt.${old(1)}`)   /* 26/12 22h28 anh duyệt: khách nhận căn 1 ngày chưa trả lời → nhắn lần 2 (trước 2 ngày) */.order("contacted_at", { ascending: true, nullsFirst: true }).limit(40);
   (K || []).filter(l => nPhone(l.phone) && !NO_MSG.test(l.name || "") && String(l.need || "").trim() /* 25/12 23h: không biết họ cần gì = không có việc kế tiếp → không nhắn */ && (!l.due_at || new Date(l.due_at) < now + 12 * 3600e3)).slice(0, 15)
     .forEach(l => rows.push({ day, kind: "cham", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
   const { data: C } = await sb.from("leads").select("id,phone,name,status,contacted_at").eq("who", "chu").in("status", ["moi", "da_nhan", "dang_cham"])
