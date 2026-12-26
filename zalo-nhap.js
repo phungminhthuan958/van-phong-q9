@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227v";
-import { sb } from "./supa.js?v=20261227v";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227v";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227v";
+import { chotChan } from "./chot-chan.js?v=20261227w";
+import { sb } from "./supa.js?v=20261227w";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227w";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227w";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -993,6 +993,21 @@ async function onFbIb(c) {
 /* 26/12 9h52 ANH DẶN: FB có bảng thông báo — người bình luận bài mình đăng / phản hồi bình luận của mình / nhắc tên mình
    → vào tương tác (trả lời ngay dưới bình luận) + inbox người đó để ra deal. Sales đăng căn chào hàng thì bỏ (luật 25/12).
    Anh đã tự trả lời bình luận đó rồi thì thôi. Việc ngoài khả năng (giá chốt, cọc, hẹn xem, phí) → onChat tự đưa Việc chờ anh. */
+// 2.0.24 (26/12): anh đang dùng Zalo nên trợ lý chưa vào được hội thoại → tin chờ quá 5 phút lên Việc chờ anh ngay (theo dòng xem trước)
+async function onWait(c) {
+  const conv = String(c.conv || "").slice(0, 200), prev = String(c.prev || "").normalize("NFC").slice(0, 300); if (!conv || !prev) return {};
+  if (NO_MSG.test(String(c.name || "")) && !/\bMTG\b/i.test(String(c.name || ""))) return {};
+  const about = canAnh(prev) || /căn|thuê|bán|giá|\dpn|\bpn\b|studio|cọc|khách|chủ|xem nhà|nội thất|vinhome|toà|tòa|\b[a-z]{1,3}\d{0,2}\.\d{2}|\?/i.test(prev);
+  if (!about) return {};
+  const { data: row } = await sb.from("zalo_chat").select("escalate,why").eq("conv", conv).maybeSingle();
+  if (row?.escalate && /^Xin hẹn xem/.test(row.why || "")) return {};
+  await sb.from("zalo_chat").upsert({ conv, name: c.name || null, last_in: prev, last_in_at: new Date().toISOString(), escalate: true, why: "Đang đợi trả lời hơn 5 phút: " + prev.slice(0, 200), updated_at: new Date().toISOString() });
+  ZCHAT.esc++; onChange(); return { ok: true };
+}
+async function onWaitDone(c) {
+  const conv = String(c.conv || ""); if (!conv) return {};
+  await sb.from("zalo_chat").update({ escalate: false, why: "Anh đã trả lời", updated_at: new Date().toISOString() }).eq("conv", conv).like("why", "Đang đợi trả lời hơn 5 phút%"); onChange(); return {};
+}
 async function onFbNotif(c) {
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return { why: "Ngoài giờ 8h–22h" };
   const text = String(c.text || "").normalize("NFC").trim(), author = String(c.author || "").slice(0, 80), aid = String(c.aid || "").replace(/\D/g, "");
@@ -1112,7 +1127,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));

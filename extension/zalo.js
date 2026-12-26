@@ -128,8 +128,8 @@
       const sc = document.querySelector("#chatViewContainer .message-view__scroll"); if (sc) sc.scrollTop = sc.scrollHeight; }
     P = P.filter(p => !(p.ph.length && !p.imgs.some(i => i.complete && i.naturalWidth >= 160)) || Date.now() - p.last > 30 * 60e3);
     // 2.0.6 (25/12 anh chê ảnh mờ): anh đang dùng máy thì không mở được khung xem ảnh gốc → chỉ có ảnh nhỏ ~225x300.
-    // Bài có ảnh nhỏ thì GIỮ LẠI chờ máy rảnh để chụp ảnh gốc (tối đa 3 tiếng), không gửi ảnh mờ lên web.
-    if (!idle && S.hd !== false) P = P.filter(p => !p.imgs.some(i => i.complete && i.naturalWidth > 0 && Math.max(i.naturalWidth, i.naturalHeight) < 700) || Date.now() - p.last > 3 * 3600e3);
+    // Bài có ảnh nhỏ thì GIỮ LẠI chờ máy rảnh để chụp ảnh gốc (tối đa 45 phút — 26/12 đổi từ 3 tiếng vì giờ Zalo anh dùng máy, 9h–10h không nhập được căn nào), không gửi ảnh mờ lên web.
+    if (!idle && S.hd !== false) P = P.filter(p => !p.imgs.some(i => i.complete && i.naturalWidth > 0 && Math.max(i.naturalWidth, i.naturalHeight) < 700) || Date.now() - p.last > 45 * 60e3);
     if (!P.length) return 0;
     const out = [];
     for (const p of P.slice(0, 8)) { const photos = [];
@@ -404,6 +404,7 @@
       for (const c of L) {
         if (/^Bạn\s*:/i.test(c.prev)) {   // tin cuối là của mình
           if (S.pend[c.id] && !S.learnQ.some(x => x.id === c.id)) S.learnQ.push({ id: c.id, name: c.name, grp: c.grp });   // anh tự trả lời trong lúc trợ lý chờ → học
+          if (S.pend[c.id]?.told) ask("waitdone", { conv: c.id });   // 2.0.24: anh đã trả lời → gỡ khỏi Việc chờ anh
           delete S.pend[c.id]; S.hs[c.id] = c.prev; continue;
         }
         if (S.hs[c.id] === c.prev) continue;
@@ -412,6 +413,9 @@
         if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (100 + Math.random() * 40) * 1e3, grp: c.grp ? 1 : 0 };
       }
       S.learnQ = S.learnQ.slice(-10); save();
+      // 2.0.24 (26/12: tin Hoàng Thiên 9h20 không ai biết vì anh đang dùng Zalo nên trợ lý không vào được): tin riêng chờ quá 5 phút
+      // mà trợ lý chưa vào được → báo web ngay (Việc chờ anh) bằng dòng xem trước, không mở hội thoại
+      for (const c of L) { const P = S.pend[c.id]; if (P && !P.grp && !P.told && now - P.t > 5 * 60e3 && !idle) { P.told = 1; save(); ask("wait", { conv: c.id, name: c.name, prev: c.prev }); } }
       if (!idle) return;
       const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) await learnConv(L.find(x => x.id === lq.id)); return; }
