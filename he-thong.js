@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261228o";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261228o";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261228o";
+import { sb } from "./supa.js?v=20261228p";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261228p";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261228p";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -21,7 +21,7 @@ export const PHONG = [
     { id: "fb.bl", name: "Bình luận", go: "zfb", task: "Khách tìm → bình luận TẤT CẢ căn đúng yêu cầu (ưu tiên Giá tốt, chênh ≤15% vẫn gửi và nói rõ). Sales tìm → chỉ bình luận căn đúng yêu cầu. Chủ đăng → bình luận có tệp khách. Ngắn gọn, không link, không mã căn.",
       today: S => [["Đã bình luận", S.fbCmt]], err: S => S.fbErr },
     { id: "fb.ms", name: "Messenger", go: "zfb", task: "Sau khi bình luận bài khách/chủ thì nhắn riêng Messenger (anh cho tự gửi từ 25/12): mở 'Anh ơi/Chị ơi', không 'Chào', xin Zalo/SĐT để chuyển phòng Zalo chăm. KHÔNG nhắn riêng sales.",
-      today: S => [["Đã nhắn", S.fbIb]], err: S => S.fbp && S.fbp.filter(p => /^Nhắn riêng lỗi/.test(p.note || "")) } ] },
+      today: S => [["Đã nhắn", S.fbIb]], err: S => S.fbp && S.fbp.filter(p => /^(Nhắn riêng lỗi|Chưa nhắn riêng được)/.test(p.note || "")) } ] },
   { id: "web", name: "Web", icon: "🌐", vt: [
     { id: "web.gio", name: "Giỏ hàng", go: "cart", task: "Chỉ để hàng tốt, còn hàng. Xếp A→B→C→D. Căn hết/bán/cho thuê gỡ ngay. Nhập đúng căn, đúng VAY và GIÁ. Nguồn căn không chắc thì để trống, không lấy bừa. Không đăng ảnh sổ, giấy tờ, ảnh có SĐT.",
       today: S => [["Còn hàng", S.uOk], ["Căn mới", S.uNew], ["Đã hết", S.uDone], ["Thiếu ảnh", S.uNoPh], ["Tới hạn hỏi lại", S.uStale]], err: S => null },
@@ -239,7 +239,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
       toast?.("Đã xong"); return re(); }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { had.remove(); return; }
-      const { hoSo } = await import("./zalo-nhap.js?v=20261228o"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20261228p"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>

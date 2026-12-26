@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261228o";
-import { choAnh } from "./cho-anh.js?v=20261228o";
-import { isStale, unitHead } from "./data.js?v=20261228o";
+import { sb } from "./supa.js?v=20261228p";
+import { choAnh } from "./cho-anh.js?v=20261228p";
+import { isStale, unitHead } from "./data.js?v=20261228p";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -99,7 +99,7 @@ export function compute(D, from, to) {
   (D.zout || []).filter(o => o.status === "fail").forEach(o => E.push({ src: "Zalo", why: normErr(o.err), who: o.name || o.phone, at: o.created_at, fixed: (D.zout || []).some(x => x.phone === o.phone && x.status === "sent" && x.id !== o.id) }));
   (D.fbo || []).filter(x => x.status === "err").forEach(x => E.push({ src: "FB đăng", why: normErr(x.note), who: x.grp_name, at: x.at, fixed: (D.fbo || []).some(y => y.unit_id === x.unit_id && y.grp_name === x.grp_name && y.status === "ok") }));
   (D.fbp || []).filter(p => p.status === "err").forEach(p => E.push({ src: "FB nhóm", why: normErr(p.note), who: p.grp || p.author, at: p.created_at, fixed: false }));
-  (D.fbp || []).filter(p => /^Nhắn riêng lỗi/.test(p.note || "")).forEach(p => E.push({ src: "Messenger", why: normErr(p.note), who: p.author, at: p.created_at, fixed: false }));
+  (D.fbp || []).filter(p => /^(Nhắn riêng lỗi|Chưa nhắn riêng được)/.test(p.note || "")).forEach(p => E.push({ src: "Messenger", why: normErr(p.note), who: p.author, at: p.created_at, fixed: false }));
   (D.alog || []).filter(a => a.kind === "canh_bao" && inR(a.at)).forEach(a => E.push({ src: "Cảnh báo", why: normErr(a.body), who: "", at: a.at, fixed: !!a.done }));
   const EG = {}; E.forEach(e => { const k = e.src + "|" + e.why; (EG[k] = EG[k] || { src: e.src, why: e.why, list: [] }).list.push(e); });
   S.errs = (D.zout || D.fbo || D.fbp) ? Object.values(EG).sort((a, b) => b.list.length - a.list.length) : NA;

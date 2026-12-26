@@ -4,11 +4,11 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228o";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228o";
-import { sb } from "./supa.js?v=20261228o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228o";
+import { chotChan } from "./chot-chan.js?v=20261228p";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228p";
+import { sb } from "./supa.js?v=20261228p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1196,7 +1196,8 @@ async function onFbPosted(c) {
 async function onFbIb(c) {
   if (c.fit) { await onOutDone({ id: c.fit, ok: !!c.ok, err: c.note, conv: "fb:" + String(c.aid || "") }); return { ok: true }; }
   const { data: r } = await sb.from("fb_posts").select("note,status").eq("url", String(c.url || "")).maybeSingle();
-  const note = (c.ok ? "🤖 Đã nhắn riêng Messenger" : "Nhắn riêng lỗi: " + String(c.note || "").slice(0, 150)) + (r?.note && !/^(🤖 Đã nhắn riêng|Nhắn riêng lỗi)/.test(r.note) ? " · " + r.note : "");
+  // 26/12 13h37 anh: "tự xử lý đi chứ đợi anh cái gì" → nhắn riêng không được thì KHÔNG đưa lên "cần anh" (bình luận đã có dưới bài), tiện ích tự thử lại 1 lần
+  const note = (c.ok ? "🤖 Đã nhắn riêng Messenger" : "Chưa nhắn riêng được (đã bình luận dưới bài): " + String(c.note || "").slice(0, 150)) + (r?.note && !/^(🤖 Đã nhắn riêng|Nhắn riêng lỗi|Chưa nhắn riêng được)/.test(r.note) ? " · " + r.note : "");
   await sb.from("fb_posts").update({ note: note.slice(0, 300), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
   onChange(); return { ok: true };
 }

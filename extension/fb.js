@@ -259,7 +259,7 @@
     await bgsleep(rnd(4000, 6000));
     if (/checkpoint|login/.test(location.pathname)) return { ok: false, note: "FB đòi đăng nhập/xác minh" };
     const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))), 15000);
-    if (!ed) return { ok: false, note: "Không thấy ô nhắn tin (Messenger đòi mã PIN hoặc người này chặn tin lạ)" };
+    if (!ed) return { ok: false, note: /m[ãa] PIN|\bPIN\b|kh[ôo]i ph[ụu]c tin nh[ắa]n|restore/i.test(document.body.innerText.slice(0, 20000)) ? "Messenger đòi mã PIN" : "Không thấy ô nhắn tin (người này chặn tin người lạ?)" };
     ed.focus(); await bgsleep(rnd(800, 1500));
     paste(ed, job.inbox); await bgsleep(rnd(1200, 2000));
     if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ vào ô nhắn tin" };
@@ -470,7 +470,7 @@
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
-        if (sp.k === "ib") { const r = await doInbox(sp); if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
+        if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "notif") { const m = await doNotif(A); A.msg = "Thông báo FB: " + m; A.nAt = Date.now(); }
         if (sp.k === "ncmt") { const r = await doNcmt(A, sp); if (r.ok && !/^(Anh đã|Không cần)/.test(r.note || "")) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + rnd(60e3, 120e3); } A.kind = "ncmt"; A.msg = "Thông báo FB: " + (r.ok ? "đã " : "lỗi ") + (r.note || ""); }
