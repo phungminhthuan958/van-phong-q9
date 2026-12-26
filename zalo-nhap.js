@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229i";
-import { sb } from "./supa.js?v=20261229i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229i";
+import { chotChan } from "./chot-chan.js?v=20261229j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229j";
+import { sb } from "./supa.js?v=20261229j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -915,6 +915,20 @@ async function stopLead(it, ai) {
   await sb.from("leads").update({ status: "khong_nhu_cau", due_at: null, note: ((l?.note ? l.note + "\n" : "") + "Trợ lý Zalo " + vnDay() + ": " + ai.ly_do).slice(0, 2000), updated_at: new Date().toISOString() }).eq("id", it.ref.lead_id).then(() => {}, () => {});
 }
 // 1.9.8: tiện ích mở hội thoại, đọc TIN THẬT rồi hỏi lại web → web soạn lại theo đúng lịch sử + tên Zalo (xưng hô) hoặc bỏ không nhắn
+// bỏ đại từ khi chưa biết anh hay chị: "Anh ơi, căn X của anh hiện anh có cho thuê k a, cho e xin…" → "Căn X hiện có cho thuê k ạ, cho xin…"
+function trungTinh(t) {
+  const P = "(?:anh|chị|chi|em|a|c|e)";
+  return String(t).replace(new RegExp(`^\\s*(?:dạ\\s+)?${P}(?:\\s+[\\p{Lu}][\\p{L}]*){0,2}\\s+ơi\\s*[,!.]?\\s*`, "iu"), "")
+    .replace(new RegExp(`\\s+(?:của|bên)\\s+${P}(?=[\\s,.?!]|$)`, "giu"), "")
+    .replace(new RegExp(`\\b(hiện|giờ|còn)\\s+${P}\\s+(?=có|còn|cho|muốn|định|tính)`, "giu"), "$1 ")
+    .replace(new RegExp(`\\b(?:k|không|ko)\\s+${P}(?=[\\s,.?!]|$)`, "giu"), "k ạ")
+    .replace(new RegExp(`\\bcho\\s+${P}\\s+xin\\b`, "giu"), "cho xin")
+    .replace(new RegExp(`\\s+${P}\\s+(?=nha|nhé|ạ)`, "giu"), " ")
+    .replace(new RegExp(`(nha|nhé|ạ)\\s+${P}(?=[\\s,.?!]|$)`, "giu"), "$1")
+    .replace(new RegExp(`(\\s)(?:em|e)\\s+(?=thấy|xin|hỏi|muốn|gửi|check)`, "giu"), "$1")
+    .replace(/k ạ ạ/g, "k ạ").replace(/[ \t]{2,}/g, " ").replace(/^\p{Ll}/u, x => x.toUpperCase()).trim();
+}
+export { trungTinh };
 async function onOutCheck(c) {
   const id = +c.id; if (!id) return {};
   const { data: it } = await sb.from("zalo_out").select("*").eq("id", id).maybeSingle(); if (!it || it.kind === "duyet") return { go: 1 };
@@ -955,11 +969,15 @@ async function onOutCheck(c) {
     : "là SALES/môi giới đăng các căn này trong nhóm Zalo An Tín Gia, KHÔNG phải chủ nhà. Nhắn kiểu sales với sales: 'căn … chị đăng', 'căn … bên chị', KHÔNG nói 'căn của chị', không hỏi như hỏi chủ. Sales nói căn đó không liên kết/không chia thì thôi, không nài.")
     + " BẮT BUỘC ghi ĐỦ mã căn y như cột 'ma' (vd S3.05.12.08, không rút gọn thành S3.05 hay 'căn BS')."
     + (it.ref?.khach ? " Căn có co_khach=true là căn sổ đang có khách thật tìm đúng loại này: được hỏi kèm 'bên e đang có khách quan tâm căn này', hỏi giá còn thương lượng không, xem nhà trước bao lâu. Căn khác thì KHÔNG nhắc khách." : " KHÔNG nhắc tới khách (sổ chưa có khách thật cho căn này): hỏi giờ xem nhà, nội thất, giá còn thương lượng không.")
+  // 26/12 20h25: tin khai thác THẬT được soạn ở đây (sau khi mở Zalo), trước đó không xét xưng hô → 6/6 tin 19h38–20h23 vẫn "Anh ơi/chị ơi… của anh"
+  const ktMoi = it.kind === "khai_thac" && !it.ref?.moi_can && !(msgs || []).some(m => m.dir === "out");
+  if (ktMoi) known += " CHƯA BIẾT người này là anh hay chị: TUYỆT ĐỐI không dùng anh/chị/em/a/c/e, không gọi tên, không mở đầu “… ơi”. Mẫu: “Căn S203.0803 Rainbow hiện có cho thuê hay bán k ạ? Có thì cho xin giá, nội thất, cọc với lịch xem nha”.";
   let ai;
   try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message); ai = data; }
   catch (e) { return { go: 1 }; }   // lỗi soạn lại → dùng tin đã soạn (đã qua luật cứng ở máy chủ)
   let text = String(ai.send || "").trim().slice(0, 1800);
+  if (ktMoi && text) text = trungTinh(text);
   // 25/12: hỏi lại mà tin không có đủ mã căn (AI viết "S3.05", "căn BS") → chèn mã căn đầy đủ
   if (it.kind === "hoi_lai" && text) { const miss = (it.ref?.u || []).filter(u => u.ma && !/^Toà/.test(u.ma) && !text.replace(/\s/g, "").includes(String(u.ma).replace(/\s/g, "")));
     for (const u of miss) { let hit = false;   // mã rút gọn (S3.05) → thay bằng mã đủ
