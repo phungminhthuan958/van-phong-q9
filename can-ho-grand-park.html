@@ -309,8 +309,8 @@ aside.qc a.qz{background:rgba(255,255,255,.06);color:#fff;border-color:rgba(255,
 <script src="lib/supabase.js"></script>
 <script type="module">
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
-import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261228b";
-import { mountAdvisorFloat } from "./advisor.js?v=20261228b";
+import { zoneOf, FURN, furnLevel, unitHead } from "./data.js?v=20261228c";
+import { mountAdvisorFloat } from "./advisor.js?v=20261228c";
 const ADV = mountAdvisorFloat();
 document.querySelectorAll('a[href="#tu-van"]').forEach(a => a.addEventListener("click", e => { e.preventDefault(); ADV.open(true); }));
 const $ = s => document.querySelector(s);
@@ -413,6 +413,6 @@ try {
   hero(); render();
 } catch { $("#list").innerHTML = `<div class="empty">Chưa tải được danh sách. Gọi hoặc nhắn Zalo 0933 114 527 để được gửi căn.</div>`; }
 </script>
-<script type="module" src="lang.js?v=20261228b"></script>
+<script type="module" src="lang.js?v=20261228c"></script>
 </body>
 </html>

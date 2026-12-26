@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228b";
-import { sb } from "./supa.js?v=20261228b";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228b";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228b";
+import { chotChan } from "./chot-chan.js?v=20261228c";
+import { sb } from "./supa.js?v=20261228c";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228c";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228c";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -354,8 +354,13 @@ function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, 
 async function onChat(c) {
   ZCHAT.n++;
   const conv = String(c.conv || "").slice(0, 200); if (!conv) return {};
-  const msgs = (c.msgs || []).filter(m => m && (m.text || "").trim()).slice(-20);
+  let msgs = (c.msgs || []).filter(m => m && (m.text || "").trim()).slice(-20);
   if (!msgs.length) return {};
+  // 26/12 (Mai Bắc trả lời trích tin mình "Căn BS8.04.08 … giờ nào xem nhà" → bị hiểu là xin hẹn xem): bỏ phần TRÍCH DẪN tin của mình khỏi tin họ
+  { const outs = msgs.filter(m => m.dir === "out").map(m => String(m.text).replace(/\s+/g, " ").trim().toLowerCase()).filter(Boolean);
+    msgs = msgs.map(m => { if (m.dir !== "in") return m; const L = String(m.text).split("\n"); if (L.length < 2 || !/^(phùng\s*)?minh\s*thu[aậ]n$/i.test(L[0].trim())) return m;
+      let k = 1; while (k < L.length - 1 && (outs.some(o => o.includes(L[k].trim().toLowerCase()) && L[k].trim().length > 3) || /xem nhà|còn k|bên (anh|chị|em)/i.test(L[k]) && k === 1)) k++;
+      return { ...m, text: L.slice(k).join("\n").trim() || m.text }; }); }
   const { data: row } = await sb.from("zalo_chat").select("*").eq("conv", conv).maybeSingle();
   const lastIn = [...msgs].reverse().find(m => m.dir === "in");
   // ghi lịch sử (chống trùng theo mã tin)
@@ -457,7 +462,8 @@ async function onChat(c) {
   // 24/12 ANH CHỌN (thẻ quyết định): người quen tự gửi, NGƯỜI LẠ soạn sẵn chờ anh bấm Gửi.
   // Người quen = hội thoại có tin mình gửi, hoặc có tin cũ hơn 1 ngày, hoặc đã có trong sổ Khách & chủ.
   // 25/12 21h51 anh: Messenger (kể cả Tin nhắn chờ = người lạ) phải được trả lời, không chỉ soạn nháp
-  if (!c.fb && await isStranger(conv, msgs, upd.phone)) {
+  // 26/12 9h52 + 10h19 ANH ĐỔI: tin liên quan căn hộ/BĐS Vinhomes thì trợ lý XỬ LÝ LIỀN, kể cả người lạ ("sao k xử lý mà đợi a") → bỏ soạn nháp chờ duyệt
+  if (false && !c.fb && await isStranger(conv, msgs, upd.phone)) {
     await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
       why: "Người lạ: trợ lý đã soạn sẵn, anh bấm Gửi" }).eq("conv", conv);
     ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: "Người lạ: chờ anh duyệt" }; onChange();
@@ -998,7 +1004,7 @@ async function onFbIb(c) {
 // 2.0.24 (26/12): anh đang dùng Zalo nên trợ lý chưa vào được hội thoại → tin chờ quá 5 phút lên Việc chờ anh ngay (theo dòng xem trước)
 // 26/12 10h19: hội thoại đang treo "Đang đợi anh trả lời" mà không phải việc của anh → tiện ích mở lại cho trợ lý xử lý
 async function onRedo() {
-  const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).like("why", "Đang đợi%").not("conv", "like", "fb:%").limit(20);
+  const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%").not("conv", "like", "fb:%").limit(20);
   return { convs: (data || []).filter(r => !canAnh(r.last_in || r.why) && !/\bMTG\b/i.test(r.name || "")).map(r => r.conv) };
 }
 async function onWait(c) {
