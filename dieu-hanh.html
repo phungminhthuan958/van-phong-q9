@@ -35,8 +35,8 @@ svg{display:block;width:100%;height:auto}
 </div>
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, currentProfile } from "./supa.js?v=20261229q";
-import { choAnh } from "./cho-anh.js?v=20261229q";
+import { sb, currentProfile } from "./supa.js?v=20261229r";
+import { choAnh } from "./cho-anh.js?v=20261229r";
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
 const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
