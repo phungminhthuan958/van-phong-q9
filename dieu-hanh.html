@@ -30,27 +30,30 @@ svg{display:block;width:100%;height:auto}
 <div class="wrap" id="wrap" hidden>
   <div class="side"><h3><span id="lt">Việc đang chạy hôm nay</span><b id="all" hidden>Xem tất cả</b></h3><div id="jobs"></div>
     <div class="note">Thanh % = tiến độ theo bước: hàng chờ 15% → đang làm 55% → chờ anh 85% → xong 100%. Bấm vào 1 vị trí trên vòng để lọc việc của vị trí đó.</div></div>
-  <div class="stage"><svg id="sv" viewBox="0 0 760 560"></svg>
+  <div class="stage"><svg id="sv" viewBox="0 0 760 590"></svg>
     <div class="legend"><span><i style="background:var(--c1)"></i>Đang làm</span><span><i style="background:var(--c2)"></i>Hàng chờ</span><span><i style="background:var(--c3)"></i>Chờ anh</span><span><i style="background:var(--c5)"></i>Xong</span><span><i style="background:var(--c4)"></i>Bị chặn / bỏ</span></div></div>
 </div>
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, currentProfile } from "./supa.js?v=20261229w";
-import { choAnh } from "./cho-anh.js?v=20261229w";
+import { sb, currentProfile } from "./supa.js?v=20261229x";
+import { choAnh } from "./cho-anh.js?v=20261229x";
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
 const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
 const COL = { lam: "var(--c1)", cho: "var(--c2)", anh: "var(--c3)", xong: "var(--c5)", chan: "var(--c4)" }, PCT = { cho: 15, lam: 55, anh: 85, xong: 100, chan: 100 };
 const NODES = [
   { k: "nhap", t: "Nhập hàng", s: "3 NHÓM AN TÍN GIA" }, { k: "tra", t: "Trả lời tin", s: "ZALO + MESSENGER" }, { k: "chu", t: "Khai thác chủ", s: "NHÓM TTM" },
-  { k: "hoi", t: "Hỏi còn/hết", s: "CĂN TỚI HẠN" }, { k: "cham", t: "Chăm khách", s: "SỔ KHÁCH" }, { k: "fbd", t: "FB đăng căn", s: "NHÓM FB" }, { k: "fbn", t: "FB dạo nhóm", s: "BÀI KHÁCH/CHỦ" } ];
+  { k: "hoi", t: "Hỏi còn/hết", s: "CĂN TỚI HẠN" }, { k: "cham", t: "Chăm khách", s: "SỔ KHÁCH" }, { k: "fbd", t: "FB đăng căn", s: "NHÓM FB" }, { k: "fbn", t: "FB dạo nhóm", s: "BÀI KHÁCH/CHỦ" },
+  { k: "ghep", t: "Ghép căn → khách", s: "BƯỚC RA TIỀN" }, { k: "soat", t: "Rà soát căn", s: "2 TIẾNG/LẦN" } ];
+// 26/12 23h52 anh ok: mỗi vòng ghi KẾT QUẢ (số to) + phễu ngắn, không chỉ số lượt
+let KQ = {};
 let SEL = "", J = [], ST = {};
 const q = async p => { try { const { data, error } = await p; return error ? [] : data || []; } catch { return []; } };
 const zst = s => s === "sent" ? "xong" : s === "sending" ? "lam" : s === "queued" ? "cho" : "chan";
 async function load() {
   const day = vnDay(), F = new Date(day + "T00:00:00+07:00").toISOString(), now = Date.now();
   const [zo, zq, zin, zlog, fbo, fbp, anh] = await Promise.all([
-    q(sb.from("zalo_out").select("id,kind,status,name,phone,err,sent_at,created_at,ref").eq("day", day).limit(600)),
+    q(sb.from("zalo_out").select("id,kind,status,name,phone,err,sent_at,created_at,ref,conv").eq("day", day).limit(600)),
     q(sb.from("zalo_out").select("id,kind,status,name,phone,created_at,ref").in("status", ["queued", "sending"]).neq("day", day).gte("day", vnDay(new Date(now - 7 * 864e5))).limit(300)),
     q(sb.from("zalo_inbox").select("id,grp,sender,status,note,created_at,updated_at").gte("created_at", F).limit(800)),
     q(sb.from("zalo_chat_log").select("conv,at,ext,body").eq("dir", "out").like("ext", "bot:%").gte("at", F).order("at", { ascending: false }).limit(400)),
@@ -76,7 +79,36 @@ async function load() {
     const last = D?.at ? now - new Date(D.at) : 1e12;
     ST[n.k] = { tong: L.length, xong: c("xong"), cho: c("cho"), lam: c("lam"), chan: c("chan"), anh: c("anh"), song: last < 15 * 60e3, last: D?.at || L[0]?.at }; });
   ST.anh = { tong: (anh || []).length };
+  try { KQ = await ketQua(day, F, zo, zin, fbp); } catch (e) { console.warn(e); }
   draw(); list(); $("#t").textContent = "Cập nhật " + hm(new Date()) + " · tự làm mới 30 giây";
+}
+async function ketQua(day, F, zo, zin, fbp) {
+  const sent = zo.filter(o => o.status === "sent" && o.conv), convs = [...new Set(sent.map(o => o.conv))];
+  const IN = convs.length ? await q(sb.from("zalo_chat_log").select("conv,at").eq("dir", "in").in("conv", convs).gte("at", F).limit(2000)) : [];
+  const tl = k => { const S = sent.filter(o => o.kind === k); return { n: zo.filter(o => o.kind === k && o.status === "sent").length, r: S.filter(o => IN.some(m => m.conv === o.conv && m.at > o.sent_at)).length }; };
+  const [U, CK, LD, FIT, SO, UT] = await Promise.all([
+    q(sb.from("units").select("id", { count: "exact", head: false }).gte("created_at", F).limit(500)),
+    q(sb.from("unit_checks").select("unit_id,result").gte("at", F).in("result", ["con", "het", "ban", "thue"]).limit(500)),
+    q(sb.from("leads").select("id,who,dept,created_at,contacted_at").eq("who", "khach").gte("created_at", F).limit(500)),
+    q(sb.from("zalo_out").select("id,ref,status,conv,sent_at").eq("day", day).eq("kind", "cham").not("ref->>new_unit", "is", null).limit(300)),
+    q(sb.from("assist_log").select("body,at").eq("kind", "soat").order("at", { ascending: false }).limit(1)),
+    q(sb.from("units").select("id,type,area,dir,view,furnish,photos").eq("status", "ok").eq("pending", false).limit(1000)) ]);
+  const chu = tl("khai_thac"), hoi = tl("hoi_lai"), cham = tl("cham");
+  const fbC = fbp.filter(x => x.comment).length, fbI = fbp.filter(x => x.inbox).length, fbL = LD.filter(l => /face/i.test(l.dept || "")).length;
+  // ghép căn: khách mới có SĐT hôm nay → đã gửi căn chưa (lead đã có tin gửi căn = contacted_at)
+  const guiIds = new Set(FIT.filter(o => o.status === "sent").map(o => o.ref?.lead_id)), chuaGui = LD.filter(l => !l.contacted_at && !guiIds.has(l.id)).length;
+  const fitR = FIT.filter(o => o.status === "sent" && IN.some(m => m.conv === o.conv && m.at > o.sent_at)).length;
+  const thieu = UT.filter(u => !u.type || !(+u.area > 0) || !u.dir || !u.view || !u.furnish || !(u.photos || []).length).length;
+  return {
+    nhap: { v: U.length, l: `${zin.filter(x => /An Tín Gia/.test(x.grp || "")).length} bài → ${U.length} căn mới` },
+    tra: { v: ST.tra.xong, l: `${ST.tra.xong} người được trả lời` },
+    chu: { v: chu.r, l: `${chu.n} nhắn → ${chu.r} chủ trả lời` },
+    hoi: { v: CK.length, l: `${hoi.n} hỏi → ${CK.length} căn rõ còn/hết` },
+    cham: { v: cham.r, l: `${cham.n} nhắn → ${cham.r} khách trả lời` },
+    fbd: { v: ST.fbd.xong, l: `${ST.fbd.xong} lượt đăng nhóm` },
+    fbn: { v: fbL, l: `${fbp.length} bài → ${fbC} bình luận → ${fbL} SĐT` },
+    ghep: { v: guiIds.size, l: `${guiIds.size} gửi → ${fitR} trả lời`, red: chuaGui ? chuaGui + " KHÁCH CHƯA GỬI CĂN" : "" },
+    soat: { v: thieu, l: `${thieu} căn còn thiếu · ${SO[0] ? "rà lúc " + hm(SO[0].at) : "chưa rà"}` } };
 }
 function draw() {
   const W = 760, H = 560, cx = 380, cy = 250, R = 190, tot = s => NODES.reduce((a, n) => a + (ST[n.k]?.[s] || 0), 0);
@@ -94,11 +126,12 @@ function draw() {
     const lab = s.song ? "ĐANG LÀM" : s.cho ? s.cho + " CHỜ LÀM" : s.tong ? "NGHỈ · " + hm(s.last) : "CHƯA CÓ VIỆC";
     g += `<g class="node${SEL === p.k ? " sel" : ""}" data-k="${p.k}"><circle cx="${p.x}" cy="${p.y}" r="34" fill="${col}" opacity=".12" ${s.song ? 'class="pulse"' : ""}/>
       <circle class="ring" cx="${p.x}" cy="${p.y}" r="26" fill="#0d1631" stroke="${col}" stroke-width="1.6"/>
-      <text class="num" x="${p.x}" y="${p.y + 5}">${s.xong}</text><text x="${p.x}" y="${p.y + 46}">${p.t}</text>
-      <text class="s" x="${p.x}" y="${p.y + 59}" fill="${col}">${lab}</text></g>`; });
+      <text class="num" x="${p.x}" y="${p.y + 5}">${KQ[p.k] ? KQ[p.k].v : s.xong}</text><text x="${p.x}" y="${p.y + 46}">${p.t}</text>
+      <text class="s" x="${p.x}" y="${p.y + 59}" fill="#cfe3ff">${esc(KQ[p.k]?.l || "")}</text>
+      <text class="s" x="${p.x}" y="${p.y + 72}" fill="${KQ[p.k]?.red ? "#ff5d7a" : col}">${KQ[p.k]?.red || lab}</text></g>`; });
   // 5 trạng thái dưới đáy
   const B = [["cho", "Hàng chờ", tot("cho")], ["lam", "Đang làm", tot("lam")], ["anh", "Chờ anh", ST.anh.tong], ["xong", "Xong hôm nay", tot("xong")], ["chan", "Bị chặn / bỏ", tot("chan")]];
-  B.forEach(([k, t, v], i) => { const x = 95 + i * 142, y = 500; g += `<line x1="${cx}" y1="${cy + 40}" x2="${x}" y2="${y - 24}" stroke="${COL[k]}" stroke-opacity=".25"/>
+  B.forEach(([k, t, v], i) => { const x = 95 + i * 142, y = 530; g += `<line x1="${cx}" y1="${cy + 40}" x2="${x}" y2="${y - 24}" stroke="${COL[k]}" stroke-opacity=".25"/>
     <g class="node" data-st="${k}"><circle cx="${x}" cy="${y}" r="22" fill="#0b1328" stroke="${COL[k]}" stroke-width="1.6"/><text class="num" x="${x}" y="${y + 5}" style="fill:${COL[k]}">${v}</text>
     <text class="s" x="${x}" y="${y + 38}" fill="${COL[k]}">${t.toUpperCase()}</text></g>`; });
   $("#sv").innerHTML = g;
