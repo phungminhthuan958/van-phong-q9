@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228s";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228s";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228s";
-import { sb } from "./supa.js?v=20261228s";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228s";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228s";
+import { chotChan } from "./chot-chan.js?v=20261228t";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228t";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228t";
+import { sb } from "./supa.js?v=20261228t";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228t";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228t";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -196,11 +196,18 @@ async function handle(post) {
     const txt = String(post.text || "");
     const phones = [...new Set((txt.match(/(?:\+?84|0)[35789](?:[.\s-]?\d){8}/g) || []).map(nPhone).filter(x => x && x !== "0933114527"))];
     if (!phones.length) return fin("skip", "khac", "Nhóm MTGroup: tin không có SĐT chủ");
-    const { data: had } = await sb.from("zalo_out").select("phone").in("phone", phones);   // đã nhắn/xếp lịch rồi thì không nhắn lại
-    const fresh = phones.filter(ph => !(had || []).some(h => h.phone === ph));
+    // 26/12 15h38 anh: lấy đủ số, khai thác đủ từng căn, không sót tin nào/căn nào → không giới hạn số SĐT mỗi tin;
+    // SĐT đã khai thác rồi nhưng tin này có MÃ CĂN MỚI (chưa có trong lần khai thác trước) → khai thác tiếp căn đó
+    const codesOf = x => new Set((String(x || "").match(/\b[A-Z]{1,3}\d{0,2}\.?\d{2,4}(?:\.\d{1,4}){0,3}\b/gi) || []).filter(c => /\d{3,}|\.\d/.test(c)).map(c => c.toUpperCase().replace(/\./g, "")));
+    const { data: had } = await sb.from("zalo_out").select("phone,kind,status,ref,day").in("phone", phones);
+    const now0 = codesOf(txt);
+    const fresh = phones.filter(ph => { const H = (had || []).filter(h => h.phone === ph); if (!H.length) return true;
+      if (H.some(h => h.status === "queued" || h.status === "sending")) return false;
+      const old = new Set(H.flatMap(h => [...codesOf(h.ref?.need)])); return [...now0].some(c => !old.has(c)); });
     if (!fresh.length) return fin("done", "khac", "Nhóm MTGroup: SĐT đã khai thác trước đó");
-    const day = vnDay();
-    await sb.from("zalo_out").upsert(fresh.slice(0, 10).map(ph => ({ day, kind: "khai_thac", phone: ph, name: null, ref: { src: "MTGroup TTM Cty", need: txt.slice(0, 500) } })), { onConflict: "day,kind,phone", ignoreDuplicates: true });
+    const day = vnDay(), mai = vnDay(new Date(Date.now() + 864e5));
+    await sb.from("zalo_out").upsert(fresh.map(ph => { const H = (had || []).filter(h => h.phone === ph);
+      return { day: H.some(h => h.day === day && h.kind === "khai_thac") ? mai : day, kind: "khai_thac", phone: ph, name: null, ref: { src: "MTGroup TTM Cty", need: txt.slice(0, 500), ...(H.length ? { moi_can: [...now0].join(", ") } : {}) } }; }), { onConflict: "day,kind,phone", ignoreDuplicates: true });
     return fin("done", "khac", `🤖 Khai thác chủ: ${fresh.length} SĐT từ nhóm MTGroup, trợ lý nhắn trong giờ Zalo`);
   }
   let text = String(post.text || "").trim();
@@ -914,7 +921,7 @@ async function onOutCheck(c) {
       if (canAnh(last.text)) await sb.from("zalo_chat").update({ escalate: true, why: `Đang đợi anh (${canAnh(last.text)}): ${String(last.text).slice(0, 200)}` }).eq("phone", it.phone).then(() => {}, () => {});
       return skip("Họ đang đợi trả lời tin trước: trả lời trước, không nhắn chủ động chen vào"); }
     // khai thác chủ: tên Zalo kiểu sales/công ty, hoặc 1 SĐT đăng nhiều căn → là sales, không hỏi như chủ
-    if (it.kind === "khai_thac") {
+    if (it.kind === "khai_thac" && !/TTM/.test(it.ref?.src || "")) {   // số anh tự gửi vào nhóm TTM = chủ nhà, không đoán lại là sales
       if (/land|vinhome|bđs|bds|nhà đất|real|sales?\b|môi giới|an tín|mtg|group|invest|house|home/i.test(zt)) return skip("Tên Zalo là sales/công ty: không khai thác như chủ");
       const { count } = await sb.from("unit_private").select("unit_id", { count: "exact", head: true }).eq("poster_phone", it.phone);
       if ((count || 0) >= 3) return skip(`SĐT này đăng ${count} căn: là sales, không khai thác như chủ`);
@@ -980,7 +987,7 @@ async function onOut() {
   if (!it) return { why: "Hôm nay hết việc nhắn" };
   // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
   const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
-  if (rec?.length && !it.ref?.hen && !it.ref?.new_unit) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
+  if (rec?.length && !it.ref?.hen && !it.ref?.new_unit && !it.ref?.moi_can) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
   const r = await compose(it); if (r.id) r.phone = /^0\d{9}$/.test(it.phone || "") ? it.phone : ""; if (r.id && it.ref?.grp) { r.grp = it.ref.grp; r.name = ""; }   // khách chỉ có tên Zalo → tiện ích mở theo tên
   if (r.id && await holdIfNeeded(it, r)) return { why: "Soạn sẵn chờ anh: " + (it.name || it.phone) };
@@ -1017,10 +1024,11 @@ async function compose(it) {
     const f = fitNeed((await unitsForAI()).filter(u => u.anh >= 1), it.ref.need || "");
     units = f.units.map(({ p, dl, ...u }) => u).slice(0, 40);
     known = `Lần trước em đã hứa tìm căn cho người này. Nhu cầu họ nói: «${String(it.ref.need || "").slice(0, 300)}». ${f.note || ""} Giờ nhắn tiếp: gửi căn khớp nhất (tối đa 2), hoặc nếu không có thì nói thật chưa có căn đúng ý, có em báo liền. Không chào lại, không hỏi lại điều họ đã nói.`;
-  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}), mình CHƯA nhắn người này lần nào. Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
+  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}), ${it.ref.moi_can ? `mình ĐÃ nhắn người này về căn khác; giờ hỏi thêm căn mới ${it.ref.moi_can} (không chào lại, không hỏi lại căn cũ).` : "mình CHƯA nhắn người này lần nào."} Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "", co_khach: !!u.co_khach }));
   if (it.ref?.grp) known = `Đây là tin GỬI TRONG NHÓM Zalo «${it.ref.grp}» (nhiều người đọc), hỏi người đăng «${String(it.ref.poster || "").replace(/(?:\+?84|0)\d[\d\s.]{8,12}/g, "").trim()}» về căn họ đã đăng trong nhóm; em đã nhắn riêng hơn 12 tiếng chưa thấy trả lời. Viết 1 tin NGẮN như sales hỏi trong nhóm: "Căn <mã đủ> <loại> <giá> ${it.ref.role === "chu" ? "của" : "bên"} <tên người đăng, bỏ SĐT> còn k a, xem nhà giờ nào tiện a?" (đổi chữ tự nhiên). Không ghi SĐT, không chào, không "ơi".`
     + (it.ref.khach ? " Sổ có khách thật cần loại căn này: được nói 'bên e đang có khách quan tâm'." : " KHÔNG nhắc tới khách.");
+  if (it._fix) known += it._fix;   // lần soạn trước bị chốt chặn → soạn lại 1 lần
   let ai;
   // xưng hô: tính trên tin thật (bỏ tin trợ lý), hội thoại Zalo theo conv nếu có
   const gx = await goiOfConv(it.ref?.conv || ("u-" + String(zname || it.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "")), msgs).catch(() => ({ goi: "", mine: [], outs: [] }));
@@ -1038,6 +1046,8 @@ async function compose(it) {
     // 26/12 13h30: chủ mới chưa từng nhắn mà câu đầu nói "em gửi lại thông tin…", "như hôm trước" → sai (Kim Ngânn 11h14)
     const moi = !(gx.outs || []).length && !(gx.mine || []).length && /g[ửu]i l[ạa]i|nh[ắa]c l[ạa]i|nh[ưu] (đã|hôm|lúc)|h[ôo]m tr[ưu][ớo]c|l[úu]c n[ãa]y|nh[ưu] (e|em|a|anh) (đã )?n[óo]i/i.test(text) ? "Câu đầu với người mới mà nói như đã nhắn trước" : "";
     const bad = saiGoi(all, gx.goi) || trung(text, gx.outs) || moi || (it.ref?.hua ? chiHua(text, items.length) : "");
+    // 26/12 15h38 anh: "không được bỏ sót một cái tin nào, một cái căn nào" → bị chặn thì soạn lại 1 lần trước khi bỏ (4 chủ TTM 24/12 bị bỏ vì xưng hô)
+    if (bad && !it._fix) { it._fix = ` LẦN TRƯỚC BỊ CHẶN (${bad}): viết lại cho đúng${/xưng hô/.test(bad) ? ", KHÔNG dùng đại từ anh/chị/em (a/c/e), vào thẳng câu hỏi căn" : ""}.`; return compose(it); }
     if (bad) { await sb.from("zalo_out").update({ status: "skip", err: "Chặn: " + bad, body: all.slice(0, 4000) }).eq("id", it.id);
       if (it.ref?.conv && it.ref?.hua) await sb.from("zalo_chat").update({ escalate: true, why: `Trợ lý chưa làm được lời hứa (${bad}). Họ cần: ${String(it.ref.need || "").slice(0, 160)}` }).eq("conv", it.ref.conv).then(() => {}, () => {});
       return { why: "Chặn: " + bad }; } }
