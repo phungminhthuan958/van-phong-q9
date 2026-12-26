@@ -133,8 +133,14 @@
       if (Math.random() < 0.15) await bgsleep(rnd(3000, 7000));                       // dừng đọc 1 bài
       if (Math.random() < 0.08) { window.scrollBy({ top: -rnd(150, 350), behavior: "smooth" }); await bgsleep(rnd(1000, 2500)); }   // lướt ngược lại xíu
       $$('div[role="button"]').filter(b => /^(Xem thêm|See more)$/i.test(b.innerText.trim()) && vis(b)).slice(0, 3).forEach(b => b.click());
+      if (SEEN) { await warm().catch(() => {}); await bgsleep(400); for (const p of grab()) addSeen(p); }
     }
   }
+  // 2.0.56 (26/12 19h45 anh: "vô FB là thấy khách/sales đang tìm, em lướt mà không thấy"): FB chỉ giữ vài bài đang hiện trong trang,
+  // bài đã lướt qua bị gỡ khỏi trang → trước đây đọc SAU khi lướt xong chỉ còn 2–3 bài/lượt. Giờ gom bài TRONG LÚC lướt.
+  let SEEN = null;
+  const addSeen = p => { const k = p.text.replace(/\s+/g, " ").slice(0, 160), o = SEEN.get(k);   // cùng bài: giữ bản có link bài thật / chữ dài hơn
+    if (!o || (/\/posts\/\d/.test(p.url) && !/\/posts\/\d/.test(o.url)) || p.text.length > o.text.length) SEEN.set(k, o && !/\/posts\/\d/.test(p.url) && /\/posts\/\d/.test(o.url) ? { ...p, url: o.url } : p); };
   const artOf = url => { const id = new URL(url).pathname.split("/").filter(Boolean).pop() || ""; const a = id && $$(`a[href*="${id}"]`)[0]; return a?.closest('div[aria-posinset], [role="article"]') || null; };
   async function cmtInFeed(art, text) {
     art.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(3000, 6000));   // đọc bài trước khi bình luận
@@ -192,8 +198,10 @@
   const TIM = ["cần thuê căn hộ vinhomes grand park", "cần tìm căn hộ vinhomes grand park", "tìm căn 1pn vinhomes grand park", "cần thuê gấp vinhomes q9", "chủ nhà cần cho thuê căn hộ vinhomes grand park", "chính chủ cần bán căn hộ vinhomes grand park", "cần tìm khách thuê vinhomes grand park", "sale cần tìm căn vinhomes grand park", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
-    await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
-    await warm(); const posts = grab(); const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
+    SEEN = new Map(); for (const p of grab()) addSeen(p);
+    await humanScroll(sp.short ? rnd(25e3, 40e3) : rnd(40e3, 60e3));   // 1.9.1 anh dặn lướt nhanh hơn
+    await warm(); for (const p of grab()) addSeen(p);
+    const posts = [...SEEN.values()].slice(-30); SEEN = null; const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
     const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
       // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
