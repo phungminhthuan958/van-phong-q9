@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229m";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229m";
-import { sb } from "./supa.js?v=20261229m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229m";
+import { chotChan } from "./chot-chan.js?v=20261229n";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229n";
+import { sb } from "./supa.js?v=20261229n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -937,6 +937,16 @@ async function stopLead(it, ai) {
   await sb.from("leads").update({ status: "khong_nhu_cau", due_at: null, note: ((l?.note ? l.note + "\n" : "") + "Trợ lý Zalo " + vnDay() + ": " + ai.ly_do).slice(0, 2000), updated_at: new Date().toISOString() }).eq("id", it.ref.lead_id).then(() => {}, () => {});
 }
 // 1.9.8: tiện ích mở hội thoại, đọc TIN THẬT rồi hỏi lại web → web soạn lại theo đúng lịch sử + tên Zalo (xưng hô) hoặc bỏ không nhắn
+// 26/12 20h37 ANH CHỐT MẪU khai thác chủ (lần đầu): "Cho em hỏi căn (mã căn) có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha"
+// → dùng NGUYÊN câu này, không qua AI. Mã căn lấy y như trong tin TTM ("Mã căn : S205.1702"), nhiều căn thì nối bằng dấu phẩy.
+export function khaiTpl(it) {
+  const need = String(it?.ref?.need || "");
+  let codes = [...need.matchAll(/m[ãa]\s*c[ăa]n\s*[:：]?\s*([A-Za-z]{1,3}\d{0,3}(?:[.\s-]?\d{1,4}){1,3})/gi)].map(m => m[1].trim().toUpperCase().replace(/\s+/g, "."));
+  if (!codes.length) codes = (need.toUpperCase().match(/\b[A-Z]{1,3}\d{0,3}(?:\.\d{1,4}){1,3}\b/g) || []);
+  if (it?.ref?.moi_can) codes = String(it.ref.moi_can).split(/[,\s]+/).filter(Boolean);
+  codes = [...new Set(codes)].slice(0, 4); if (!codes.length) return "";
+  return `Cho em hỏi căn ${codes.join(", ")} có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha`;
+}
 // bỏ đại từ khi chưa biết anh hay chị: "Anh ơi, căn X của anh hiện anh có cho thuê k a, cho e xin…" → "Căn X hiện có cho thuê k ạ, cho xin…"
 function trungTinh(t) {
   const P = "(?:anh|chị|chi|em|a|c|e)";
@@ -998,6 +1008,8 @@ async function onOutCheck(c) {
     + (it.ref?.khach ? " Căn có co_khach=true là căn sổ đang có khách thật tìm đúng loại này: được hỏi kèm 'bên e đang có khách quan tâm căn này', hỏi giá còn thương lượng không, xem nhà trước bao lâu. Căn khác thì KHÔNG nhắc khách." : " KHÔNG nhắc tới khách (sổ chưa có khách thật cho căn này): hỏi giờ xem nhà, nội thất, giá còn thương lượng không.")
   // 26/12 20h25: tin khai thác THẬT được soạn ở đây (sau khi mở Zalo), trước đó không xét xưng hô → 6/6 tin 19h38–20h23 vẫn "Anh ơi/chị ơi… của anh"
   const ktMoi = it.kind === "khai_thac" && !it.ref?.moi_can && !(msgs || []).some(m => m.dir === "out");
+  if (it.kind === "khai_thac" && !(msgs || []).some(m => m.dir === "out")) { const tp = khaiTpl(it);
+    if (tp) { await sb.from("zalo_out").update({ body: tp }).eq("id", id); return { text: tp, items: [], ask: "" }; } }
   if (ktMoi) known += " ĐANG NHẮN THẲNG CHỦ NHÀ lần đầu, CHƯA BIẾT anh hay chị: KHÔNG dùng đại từ nào (anh/chị/em/a/c/e), không gọi tên, không mở đầu “… ơi”, KHÔNG nói “chủ” ở ngôi thứ ba (người này CHÍNH LÀ chủ), ghi mã căn ĐÚNG 1 lần y như trong tin gốc (vd S205.1702, không đổi thành S2.05.1702, không lặp mã). Mẫu: “Căn S205.1702 2PN Rainbow hiện có cho thuê hay bán k ạ? Có thì cho xin giá, nội thất, cọc với lịch xem nha”. Cấm “mình”, “bạn”, “không ạ”, cấm nói “chào khách/có khách”.";
   let ai;
   try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
@@ -1092,6 +1104,8 @@ async function compose(it) {
   const gx = await goiOfConv(it.ref?.conv || ("u-" + String(zname || it.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "")), msgs).catch(() => ({ goi: "", mine: [], outs: [] }));
   // 26/12 19h35: chủ TTM lần đầu nhắn (chưa từng nói chuyện) → chưa biết anh hay chị → KHÔNG dùng đại từ, vào thẳng câu hỏi căn
   // (9/14 tin khai thác hôm nay soạn "Chị ơi… căn của chị…" vì đoán xưng hô từ chữ đang hiện trên màn hình)
+  if (it.kind === "khai_thac" && !(gx.outs || []).length) { const tp = khaiTpl(it);
+    if (tp) { await sb.from("zalo_out").update({ body: tp }).eq("id", it.id); return { id: it.id, phone: it.phone, name: it.name, text: tp, items: [], ask: "", kind: it.kind }; } }
   if (it.kind === "khai_thac" && !it.ref?.moi_can && !(gx.outs || []).length) { gx.goi = ""; known += " ĐANG NHẮN THẲNG CHỦ NHÀ lần đầu, CHƯA BIẾT anh hay chị: KHÔNG dùng đại từ nào (anh/chị/em/a/c/e), không gọi tên, không mở đầu “… ơi”, KHÔNG nói “chủ” ở ngôi thứ ba (người này CHÍNH LÀ chủ), ghi mã căn ĐÚNG 1 lần y như trong tin gốc (vd S205.1702, không đổi thành S2.05.1702, không lặp mã). Mẫu: “Căn S205.1702 2PN Rainbow hiện có cho thuê hay bán k ạ? Có thì cho xin giá, nội thất, cọc với lịch xem nha”. Cấm “mình”, “bạn”, “không ạ”, cấm nói “chào khách/có khách”."; }
   try {
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname, known, msgs, units, goi: gx.goi, goi_so: 1, giong: [...gx.mine.slice(-15), ...(await anhVoice().catch(() => []))] } });
