@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227w";
-import { sb } from "./supa.js?v=20261227w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227w";
+import { chotChan } from "./chot-chan.js?v=20261227x";
+import { sb } from "./supa.js?v=20261227x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -963,14 +963,13 @@ async function onFbJob(c) {
     u.furnish ? `🛋 Nội thất: ${u.furnish}` : "",
     `💰 Giá: ${fmtPrice(u.price, u.deal)}`,
     !thue && legal ? `📜 Pháp lý: ${legal}` : "",
-    u.has_pass ? "🔑 Có pass, xem nhà dễ" : "",
-    ref ? `🔖 Mã tin: ${ref}` : ""],
+    u.has_pass ? "🔑 Có pass, xem nhà dễ" : ""],   // 26/12 10h09 anh: "mã tin lặp lại 2 lần a k muốn" → mã tin chỉ ở dòng đầu
     ["📞 Zalo/gọi Thuận 0933114527", "Xem thêm căn giá tốt: https://mtgroupq9.com"],
     [hashTags(u)]];
   // 25/12 22h22 anh: bài "AI quá" → thân bài do trợ lý viết như người thật (cảm xúc, ngắn, đủ ý); lỗi thì dùng mẫu dòng cũ
   try { const { data: w } = await sb.functions.invoke("ai-hoi", { body: { mode: "fbpost", u: { loai_gd: thue ? "cho thuê" : "bán", loai: u.type, khu: zn, dt: u.area + "m²", tang: fl, huong_ban_cong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), phap_ly: thue ? "" : legal, co_pass: !!u.has_pass, gia_tot: !!u.hot } } });
     const than = String(w?.than || "").trim();
-    if (than.length >= 40) L.splice(0, 2, [unitHead(u, { hide: true })], [than], [ref ? `🔖 Mã tin ${ref}` : ""]); } catch { /* giữ mẫu cũ */ }
+    if (than.length >= 40) L.splice(0, 2, [unitHead(u, { hide: true })], [than]); } catch { /* giữ mẫu cũ */ }
   const text = L.map(g => g.filter(Boolean).join("\n")).filter(Boolean).join("\n\n")
     .replace(/\b[A-Za-z]{1,3}\d{0,2}([.\-\/]\d{1,3}){2,3}\b/g, "").replace(/tầng\s*\d+/gi, "").replace(/(^|[^0-9])(0[35789]\d{8})(?!\d)/g, (m, a, ph) => a + (ph === "0933114527" ? ph : ""));
   return { text, photos };
