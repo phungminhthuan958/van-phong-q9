@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229t";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229t";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229t";
-import { sb } from "./supa.js?v=20261229t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229t";
+import { chotChan } from "./chot-chan.js?v=20261229u";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229u";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229u";
+import { sb } from "./supa.js?v=20261229u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -843,11 +843,14 @@ async function buildOut() {
   const { data: CHU } = await sb.from("leads").select("phone").eq("who", "chu").limit(3000);
   const chuSet = new Set((CHU || []).map(x => nPhone(x.phone)).filter(Boolean));
   const roleOf = (ph, nm) => (chuSet.has(ph) || /^\s*(cn|chủ|chu)\b/i.test(String(nm || ""))) ? "chu" : "sales";
-  const G = new Map();
+  const G = new Map(), NOPH = [];
   for (const f of F || []) {
     if (new Date(f.due_at) > now) continue;
     if (f.last_result && ["da_hoi", "khong_tra_loi"].includes(f.last_result) && new Date(f.last_result_at) > new Date(f.last_at) && now - new Date(f.last_result_at) < 2 * 864e5) continue;
-    const ph = nPhone(f.ask_phone); if (!ph || NO_MSG.test(f.ask_name || "")) continue;
+    // 26/12 22h34 anh: "web báo căn cần hỏi lại thì xử lý luôn" → người đăng thiếu SĐT: tìm SĐT theo tên (tin nhóm/sổ căn); vẫn không có → hỏi ngay trong nhóm (NOPH)
+    let ph = nPhone(f.ask_phone); if (NO_MSG.test(f.ask_name || "")) continue;
+    if (!ph && f.ask_name) ph = await phoneByName(f.ask_name).catch(() => null) || "";
+    if (!ph) { NOPH.push(f); continue; }
     if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [], role: roleOf(ph, f.ask_name) } });
     const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
   }
@@ -870,13 +873,14 @@ async function buildOut() {
     const { data: CHK } = await sb.from("unit_checks").select("unit_id,at,result").gte("at", new Date(now - 3 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000);
     const lastC = {}; (CHK || []).forEach(c => { if (!lastC[c.unit_id]) lastC[c.unit_id] = c; });
     const cand = (F || []).filter(f => { const c = lastC[f.id]; if (!c || c.result !== "da_hoi" || now - new Date(c.at) < 12 * 3600e3 || !f.code || new Date(f.due_at) > now) return false; f.last_result_at = c.at; return true; });
+    for (const f of NOPH) if (f.code && !cand.includes(f)) { f.last_result_at = new Date(now - 864e5).toISOString(); cand.push(f); }   // không có SĐT → hỏi trong nhóm luôn
     if (cand.length) {
       const { data: SRC } = await sb.from("units").select("id,source").in("id", cand.map(f => f.id));
       const SM = Object.fromEntries((SRC || []).map(x => [x.id, x.source]));
       const { data: OLD } = await sb.from("zalo_out").select("phone,day").like("phone", "grp:%").neq("status", "fail").gte("day", vnDay(new Date(now - 10 * 864e5)));
       const done = new Set((OLD || []).map(o => o.phone)), today = (OLD || []).filter(o => o.day === day).length;
       let n = today;
-      for (const f of cand) { if (n >= 6) break; const grp = SM[f.id]; if (!NHOM.includes(grp) || done.has("grp:" + f.id)) continue;
+      for (const f of cand) { if (n >= 12) break;   // 26/12 22h34: 6 → 12 tin nhóm/ngày vì căn thiếu SĐT người đăng cũng hỏi trong nhóm const grp = SM[f.id]; if (!NHOM.includes(grp) || done.has("grp:" + f.id)) continue;
         // người đăng đã trả lời riêng sau lần hỏi → thôi
         const { data: O } = await sb.from("zalo_out").select("conv").eq("phone", nPhone(f.ask_phone) || "-").eq("kind", "hoi_lai").eq("status", "sent").not("conv", "is", null).limit(3);
         const cv = [...new Set((O || []).map(o => o.conv))];
