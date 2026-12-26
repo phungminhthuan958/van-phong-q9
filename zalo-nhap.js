@@ -377,6 +377,7 @@ function fitNeed(U, raw) {
   return { units: L, note: `Đã lọc sẵn căn khớp nhu cầu khách (${crit.join(", ")})${soft.length ? `; CHƯA có căn khớp ${soft.join(", ")} → nếu gửi phải NÓI RÕ chỗ lệch (vd "căn này nhà trống, chưa có bếp rèm")` : ""}. Chỉ chọn trong danh sách này. KHÔNG hứa "để a check lại / tìm rồi gửi" khi đã có căn trong danh sách: gửi luôn.` };
 }
 // 26/12 12h: xưng hô chốt 1 lần mỗi người, lưu sổ (zalo_chat_log ext "goi"); tin trợ lý/lịch đã gửi KHÔNG tính là anh
+const TU_GUI = false;   // xem ghi chú 26/12 12h30 cuối onChat
 async function botTexts(conv) {
   const { data } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").order("at", { ascending: false }).limit(200);
   return (data || []).map(x => String(x.body || "").replace(/\s+/g, " ").trim()).filter(b => b.length > 3);
@@ -528,6 +529,11 @@ async function onChat(c) {
       ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: bad }; onChange();
       await sb.from("assist_log").insert({ kind: "chan", body: `Zalo ${c.name}: ${bad} · «${reply.slice(0, 120)}»` }).then(() => {}, () => {});
       return { why: "Chặn: " + bad }; } }
+  // 26/12 12h30: bộ thử 16 hội thoại thật — xưng hô đã đúng nhờ chốt chặn, nhưng NỘI DUNG chưa giống anh (gửi căn khi anh đang hẹn xem, chen chuyện riêng…)
+  // → TẠM chỉ soạn sẵn (anh 1 chạm Gửi ở Việc chờ anh), KHÔNG tự gửi tin trả lời cho tới khi bộ thử đạt. Bật lại: TU_GUI = true.
+  if (!TU_GUI && !c.fb) { await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
+      why: `Trợ lý soạn sẵn, anh xem rồi bấm Gửi. Họ cần: ${String(ai.need || burstT).slice(0, 160)}` }).eq("conv", conv);
+    ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: "Soạn sẵn chờ anh" }; onChange(); return { why: "Soạn sẵn, chờ anh bấm Gửi" }; }
   HOUR.push(now);
   return { send: reply, items, ask: ask2, wait: 6000 + Math.round(Math.random() * 14000) };
 }

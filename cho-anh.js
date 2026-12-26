@@ -11,7 +11,7 @@ export async function choAnh() {
   if (!CH || !LD || !LG) return null;
   const W = [];
   CH.forEach(c => W.push({ k: /hẹn xem/i.test(c.why || "") ? "hen" : "zalo", icon: /hẹn xem/i.test(c.why || "") ? "📅" : "💬", name: c.name || c.conv,
-    text: c.draft?.status === "draft" ? "Người lạ, trợ lý soạn sẵn, anh bấm Gửi" : c.why || "Cần anh trả lời", go: "zchat", at: c.updated_at, conv: c.conv }));
+    text: c.draft?.status === "draft" ? "Trợ lý soạn sẵn, anh xem rồi bấm Gửi" : c.why || "Cần anh trả lời", go: "zchat", at: c.updated_at, conv: c.conv }));
   LD.filter(l => l.status === "hen_xem").forEach(l => W.push({ k: "hen", icon: "🏠", name: l.name || l.phone, text: "Hẹn xem nhà" + (l.due_at ? " " + new Date(l.due_at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "") + (l.need ? ": " + l.need : ""), go: "leads", at: l.updated_at, lead: l.id }));
   LD.filter(l => l.call_me && l.status !== "hen_xem").forEach(l => W.push({ k: "goi", icon: "📞", name: l.name || l.phone, text: "Cần anh gọi: " + (l.next_step || l.need || ""), go: "leads", at: l.updated_at, lead: l.id }));
   const seen = new Set();
