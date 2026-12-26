@@ -827,7 +827,10 @@ async function buildOut() {
   // 26/12 15h13 anh: hỏi còn/hết có thể "nhắn trả lời trực tiếp ngay trong nhóm". Cách em chọn: nhắn riêng trước; quá 12 tiếng người đăng
   // chưa trả lời (và căn chưa được cập nhật) → hỏi 1 lần trong đúng nhóm An Tín Gia đã đăng căn, mỗi căn 1 lần, tối đa 6 tin nhóm/ngày.
   try { const NHOM = ["Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia"];
-    const cand = (F || []).filter(f => f.last_result === "da_hoi" && f.last_result_at && new Date(f.last_result_at) > new Date(f.last_at || 0) && now - new Date(f.last_result_at) > 12 * 3600e3 && now - new Date(f.last_result_at) < 3 * 864e5 && f.code);
+    // follow_list không trả "da_hoi" → đọc thẳng unit_checks: lần cuối là "da_hoi" cách 12 tiếng–3 ngày, sau đó chưa có kết quả nào khác
+    const { data: CHK } = await sb.from("unit_checks").select("unit_id,at,result").gte("at", new Date(now - 3 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000);
+    const lastC = {}; (CHK || []).forEach(c => { if (!lastC[c.unit_id]) lastC[c.unit_id] = c; });
+    const cand = (F || []).filter(f => { const c = lastC[f.id]; if (!c || c.result !== "da_hoi" || now - new Date(c.at) < 12 * 3600e3 || !f.code || new Date(f.due_at) > now) return false; f.last_result_at = c.at; return true; });
     if (cand.length) {
       const { data: SRC } = await sb.from("units").select("id,source").in("id", cand.map(f => f.id));
       const SM = Object.fromEntries((SRC || []).map(x => [x.id, x.source]));
