@@ -1,7 +1,7 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20261228x";
+import { sb } from "./supa.js?v=20261228y";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -76,14 +76,14 @@ export async function loadHoiThoai(el, { toast } = {}) {
   try { C = await load(); } catch (e) { el.innerHTML = `<div class="muted">Chưa tải được hội thoại: ${esc(e.message)}</div>`; return; }
   const paint = () => { el.innerHTML = `<h4>💬 Hội thoại 24 giờ qua <span class="muted" style="font-weight:500">— bấm 1 người để xem cả cuộc trò chuyện, nhắn thẳng từ đây</span></h4>
     ${C.length ? C.map(row).join("") : '<div class="muted">Chưa có hội thoại nào trong 24 giờ qua</div>'}
-    <style>.ht-r{border-top:1px solid var(--line)}.ht-h{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;width:100%;padding:10px 2px;cursor:pointer}
-    .ht-n{font-weight:600}.ht-t{margin-left:auto;color:var(--muted);font-size:12px}.ht-p{flex-basis:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    <style>#htBox{min-width:0;max-width:100%;overflow:hidden}.ht-r{border-top:1px solid var(--line);min-width:0;max-width:100%}.ht-h{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;width:100%;max-width:100%;min-width:0;padding:10px 2px;cursor:pointer}
+    .ht-n{font-weight:600}.ht-t{margin-left:auto;color:var(--muted);font-size:12px}.ht-p{flex-basis:100%;min-width:0;max-width:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ht-tag{font-size:11px;padding:2px 6px;border-radius:9px;background:#eef}.ht-tag.wait{background:#fde8c8}.ht-tag.bot{background:#ece4ff}.ht-tag.me{background:#dff3e4}
     .ht-b{padding:0 0 10px}.ht-ms{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;padding:4px 0}
     .ht-m{max-width:85%;padding:7px 10px;border-radius:12px;background:#f1f2f4;font-size:14px;line-height:1.4;align-self:flex-start;word-break:break-word}
     .ht-m.me{align-self:flex-end;background:#d9ecff}.ht-m.bot{align-self:flex-end;background:#ece4ff}.ht-m.err{align-self:flex-end;background:#ffe1e1}.ht-m.pend{opacity:.75;border:1px dashed #7aa7d9}
     .ht-w{font-size:11px;color:var(--muted);margin-bottom:2px}.ht-s{all:unset;cursor:pointer;font-size:12px;color:#6b4fd8;margin-top:4px;display:inline-block}.ht-ok{font-size:12px;color:var(--muted)}
-    .ht-c{display:flex;gap:6px;align-items:flex-end;margin-top:8px}.ht-c textarea{flex:1;font-size:15px}.ht-note{font-size:12px;margin-top:4px}.ht-why{font-size:13px;margin:4px 0;color:#a15c00}</style>`;
+    .ht-c{display:flex;gap:6px;align-items:flex-end;margin-top:8px}.ht-c textarea{flex:1;min-width:0;font-size:16px}.ht-note{font-size:12px;margin-top:4px}.ht-why{font-size:13px;margin:4px 0;color:#a15c00}</style>`;
     const ms = el.querySelector(".ht-ms"); if (ms) ms.scrollTop = ms.scrollHeight; };
   paint();
   el.oninput = e => { const i = e.target.dataset?.hdraft; if (i != null) UI.draft[C[+i].conv] = e.target.value; };
