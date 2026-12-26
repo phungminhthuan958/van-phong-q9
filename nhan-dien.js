@@ -39,7 +39,7 @@ export function noiRo(text) {
 export async function dauHieu(name, texts, phone) {
   const t = bo(texts).toLowerCase();
   const codes = new Set((String(texts).match(/\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b/gi) || []).map(x => x.toUpperCase()));
-  if (/chinh chu|nha (chi|anh|minh)\b|can (cua )?(chi|anh|minh)\b/.test(t)) return { who: "chu", chac: false, ly_do: "nói chính chủ / căn của mình" };
+  if (/chinh chu|can (cua )?(chi|anh|minh) (cho thue|ban)/.test(t)) return { who: "chu", chac: false, ly_do: "nói chính chủ / căn của mình" };
   if (codes.size >= 3) return { who: "sales", chac: false, ly_do: `nhắc tới ${codes.size} mã căn khác nhau` };
   if (/\b(sales?|bds|bat dong san|nha dat|dia oc|land|realty)\b/i.test(bo(name))) return { who: "sales", chac: false, ly_do: "tên kiểu sales/công ty" };
   const ph = nPhone(phone);
@@ -81,6 +81,11 @@ export async function laAi(conv, name, texts, phone) {
   const tt = tienTo(name); if (tt) return { ...tt, src: "ten" };
   const old = await daLuu(conv).catch(() => null);
   if (old?.chac) return old;   // anh đã gắn / họ đã nói rõ → không đoán lại
+  // Thử 26/12: sales cũng nói "khách cần thuê", "nhà anh…" → đếm SĐT/mã căn TRƯỚC: SĐT (sổ hoặc trong tên) đã đăng ≥3 căn, hay nhắc ≥3 mã căn → sales (chưa chắc, không tự đổi tên)
+  const ph = nPhone(phone) || nPhone((String(name).match(/(?:\+?84|0)\d[\d\s.]{8,12}/) || [])[0]);
+  const nPost = ph ? ((await sb.from("unit_private").select("unit_id", { count: "exact", head: true }).eq("poster_phone", ph)).count || 0) : 0;
+  const nCode = new Set((String(texts).match(/\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b/gi) || []).map(x => x.toUpperCase())).size;
+  if (nPost >= 3 || nCode >= 3) return { who: "sales", chac: false, ly_do: nPost >= 3 ? `SĐT này đã đăng ${nPost} căn trong nhóm` : `nhắc tới ${nCode} mã căn khác nhau`, src: "dau_hieu" };
   const nr = noiRo(texts); if (nr) return { ...nr, chac: true, src: "noi_ro" };
   const dh = await dauHieu(name, texts, phone).catch(() => null);
   return dh ? { ...dh, src: "dau_hieu" } : old || { who: "", chac: false, ly_do: "chưa có dấu hiệu", src: "" };
