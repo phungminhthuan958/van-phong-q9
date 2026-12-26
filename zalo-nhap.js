@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229u";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229u";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229u";
-import { sb } from "./supa.js?v=20261229u";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229u";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229u";
+import { chotChan } from "./chot-chan.js?v=20261229v";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229v";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229v";
+import { sb } from "./supa.js?v=20261229v";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229v";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229v";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -90,18 +90,42 @@ export function posterOf(x, post) {
   return { pname, pphone };
 }
 // Tên Zalo lần này không kèm SĐT (vd "Mai Bắc") → tìm SĐT ở tin trước cùng người ("Mai Bắc 0983…") hoặc căn khác cùng người đăng
+// 26/12 22h36 anh: anh đã gắn SĐT vào tên Zalo (vd "Lê Phương 092…") → căn chỉ có tên người đăng thì tự điền SĐT.
+// So tên KHÔNG dấu, không phân biệt hoa thường (dữ liệu cũ lẫn kiểu gõ dấu khác nhau nên ilike không khớp).
+const khongDau = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+let NAMEBOOK = null, nameBookAt = 0;
+async function nameBook() {
+  if (NAMEBOOK && Date.now() - nameBookAt < 20 * 60e3) return NAMEBOOK;
+  const re = /(?:\+?84|0)\d[\d .-]{7,12}\d/, M = new Map();
+  const add = (nm, ph) => { ph = nPhone(ph); const k = khongDau(String(nm || "").replace(new RegExp(re.source, "g"), " ")); if (!ph || k.length < 3) return; if (!M.has(k)) M.set(k, new Set()); M.get(k).add(ph); };
+  const { data: C } = await sb.from("zalo_chat").select("name").limit(5000);
+  (C || []).forEach(r => { const m = String(r.name || "").match(re); if (m) add(r.name, m[0]); });
+  const { data: A } = await sb.from("zalo_inbox").select("sender").neq("grp", "diag").order("id", { ascending: false }).limit(5000);
+  (A || []).forEach(r => { const m = String(r.sender || "").match(re); if (m) add(r.sender, m[0]); });
+  const { data: B } = await sb.from("unit_private").select("poster_name,poster_phone").not("poster_phone", "is", null).limit(5000);
+  (B || []).forEach(r => add(r.poster_name, r.poster_phone));
+  NAMEBOOK = M; nameBookAt = Date.now(); return M;
+}
 async function phoneByName(name) {
-  const nm = String(name || "").normalize("NFC").trim(); if (nm.length < 4) return null;
-  const like = nm.replace(/[%_,()]/g, " ");
-  const { data: a } = await sb.from("zalo_inbox").select("sender").ilike("sender", like + " %").neq("grp", "diag").order("id", { ascending:false }).limit(20);
-  const { data: b } = await sb.from("unit_private").select("poster_phone").ilike("poster_name", like).not("poster_phone", "is", null).limit(20);
-  const ph = new Set([...(a || []).map(r => posterOf({}, { sender: r.sender }).pphone), ...(b || []).map(r => nPhone(r.poster_phone))].filter(Boolean));
+  const k = khongDau(name); if (k.length < 4) return null;
+  const M = await nameBook(), ph = new Set();
+  for (const [nk, set] of M) if (nk === k || nk.startsWith(k + " ")) set.forEach(x => ph.add(x));   // "lam oanh" khớp "lam oanh vinhomes"
   return ph.size === 1 ? [...ph][0] : null;
+}
+// Điền SĐT cho mọi căn chỉ có tên người đăng (SĐT trống/"0"), chạy cùng buildOut
+async function fillPhones() {
+  const { data: P } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone,owner_phone").not("poster_name", "is", null).limit(3000);
+  let n = 0;
+  for (const r of P || []) { if (nPhone(r.poster_phone) || nPhone(r.owner_phone)) continue;
+    const ph = await phoneByName(r.poster_name); if (!ph) continue;
+    const { error } = await sb.from("unit_private").update({ poster_phone: ph }).eq("unit_id", r.unit_id); if (!error) n++; }
+  if (n) await sb.from("assist_log").insert({ kind: "sua", body: `Tự điền SĐT người đăng theo tên Zalo cho ${n} căn`, done: true });
+  return n;
 }
 async function fillPoster(id, x, post) {   // căn đã có trên giỏ: thiếu tên Zalo / SĐT người đăng thì điền (không ghi đè)
   let { pname, pphone } = posterOf(x, post); if (!pphone && pname) pphone = await phoneByName(pname).catch(() => null); if (!pname && !pphone) return "";
   const { data: pv } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone").eq("unit_id", id).maybeSingle();
-  const patch = {}; if (!pv?.poster_name && pname) patch.poster_name = pname; if (!pv?.poster_phone && pphone) patch.poster_phone = pphone;
+  const patch = {}; if (!pv?.poster_name && pname) patch.poster_name = pname; if (!nPhone(pv?.poster_phone) && pphone) patch.poster_phone = pphone;
   if (!Object.keys(patch).length) return "";
   const { error } = pv ? await sb.from("unit_private").update({ ...patch, updated_at: new Date().toISOString() }).eq("unit_id", id) : await sb.from("unit_private").insert({ unit_id: id, ...patch, updated_at: new Date().toISOString() });
   return error ? "" : (patch.poster_phone ? "thêm SĐT người đăng" : "thêm tên Zalo");
@@ -832,6 +856,7 @@ async function fitNew() {
 }
 async function buildOut() {
   if (Date.now() - builtAt < 30 * 60e3) return; builtAt = Date.now();
+  try { await fillPhones(); } catch {}
   const day = vnDay(), rows = [], now = Date.now();
   // 1. Hỏi còn/hết: căn tới hạn, chưa nhắn lượt này, có SĐT người nắm
   const { data: F } = await sb.rpc("follow_list");
@@ -849,7 +874,7 @@ async function buildOut() {
     if (f.last_result && ["da_hoi", "khong_tra_loi"].includes(f.last_result) && new Date(f.last_result_at) > new Date(f.last_at) && now - new Date(f.last_result_at) < 2 * 864e5) continue;
     // 26/12 22h34 anh: "web báo căn cần hỏi lại thì xử lý luôn" → người đăng thiếu SĐT: tìm SĐT theo tên (tin nhóm/sổ căn); vẫn không có → hỏi ngay trong nhóm (NOPH)
     let ph = nPhone(f.ask_phone); if (NO_MSG.test(f.ask_name || "")) continue;
-    if (!ph && f.ask_name) ph = await phoneByName(f.ask_name).catch(() => null) || "";
+    if (!ph && f.ask_name) { ph = await phoneByName(f.ask_name).catch(() => null) || ""; if (ph) f.ask_phone = ph; }
     if (!ph) { NOPH.push(f); continue; }
     if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [], role: roleOf(ph, f.ask_name) } });
     const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
@@ -983,7 +1008,7 @@ function trungTinh(t) {
     .replace(/\b([A-Z]{1,3}\d{1,2}(?:\.\d{1,4}){2,3})\s+([A-Z]{1,3}\d{3,4})\b/g, "$1")   // "S2.05.1702 S205" lặp mã
     .replace(/k ạ ạ/g, "k ạ").replace(/[ \t]{2,}/g, " ").replace(/^\p{Ll}/u, x => x.toUpperCase()).trim();
 }
-export { trungTinh };
+export { trungTinh, fillPhones, phoneByName };
 async function onOutCheck(c) {
   const id = +c.id; if (!id) return {};
   const { data: it } = await sb.from("zalo_out").select("*").eq("id", id).maybeSingle(); if (!it || it.kind === "duyet") return { go: 1 };
