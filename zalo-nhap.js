@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229h";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229h";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229h";
-import { sb } from "./supa.js?v=20261229h";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229h";
+import { chotChan } from "./chot-chan.js?v=20261229i";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229i";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229i";
+import { sb } from "./supa.js?v=20261229i";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229i";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229i";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1157,6 +1157,7 @@ async function onFb(c) {
   const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status").in("url", posts.map(p => p.url));
   const seen = new Map((old || []).map(r => [r.url, r]));
   const fresh = posts.filter(p => !seen.has(p.url) || seen.get(p.url).status === "err");   // 25/12: bài trợ lý lỡ không trả lời → đọc lại lần sau
+  sb.from("assist_log").insert({ kind: "fbread", body: `${String(c.grp || "").slice(0, 60)}: thấy ${(c.posts || []).length} bài, mới ${fresh.length}`, ref: { n: (c.posts || []).length, moi: fresh.length } }).then(() => {}, () => {});   // 26/12 20h15: đo mỗi lượt đọc được bao nhiêu bài
   // 25/12 anh ok: bài mới (dưới 2 tiếng) làm trước — "at" là chữ FB ghi kiểu "5 phút", "2 giờ", "Hôm qua"
   const age = t => { t = String(t || "").toLowerCase(); if (/vừa|just|now/.test(t)) return 0; const m = t.match(/(\d+)\s*(phút|p\b|m\b|min|giờ|h\b|hr|ngày|d\b|tuần|w\b)/); if (!m) return /hôm qua|yesterday/.test(t) ? 1440 : 9999;
     return +m[1] * (/phút|p|m/.test(m[2]) && !/^h/.test(m[2]) ? 1 : /giờ|h/.test(m[2]) ? 60 : /ngày|d/.test(m[2]) ? 1440 : 10080); };
