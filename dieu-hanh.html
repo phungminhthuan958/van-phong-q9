@@ -28,7 +28,8 @@ svg{display:block;width:100%;height:auto}
 <header><h1>🛰 Phòng điều hành</h1><span class="t" id="t">Đang tải…</span><a href="app.html">← Quản lý</a></header>
 <div id="msg" hidden></div>
 <div class="wrap" id="wrap" hidden>
-  <div class="side"><h3><span id="lt">Việc đang chạy hôm nay</span><b id="all" hidden>Xem tất cả</b></h3><div id="jobs"></div>
+  <div class="side"><h3><span>🧠 Não đề xuất</span><b id="dxr">Đề xuất lại</b></h3><div id="dx" class="note" style="margin:0 0 12px">Đang tải…</div>
+    <h3><span id="lt">Việc đang chạy hôm nay</span><b id="all" hidden>Xem tất cả</b></h3><div id="jobs"></div>
     <div class="note">Thanh % = tiến độ theo bước: hàng chờ 15% → đang làm 55% → chờ anh 85% → xong 100%. Bấm vào 1 vị trí trên vòng để lọc việc của vị trí đó.</div></div>
   <div class="stage"><form id="gf" style="display:flex;gap:8px;padding:12px 14px 0"><input id="gq" placeholder="📥 Anh giao việc cho não… (vd: rà lại ảnh các căn Beverly)" style="flex:1;background:#0b1328;border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:9px 12px;font:inherit">
     <button style="background:var(--c1);border:0;border-radius:10px;padding:0 16px;font-weight:700;cursor:pointer">Giao</button></form><div id="gr" class="note" style="padding:0 14px"></div>
@@ -37,9 +38,9 @@ svg{display:block;width:100%;height:auto}
 </div>
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, currentProfile } from "./supa.js?v=20261230d";
-import { choAnh } from "./cho-anh.js?v=20261230d";
-import { giaoNao, vtOf } from "./he-thong.js?v=20261230d";
+import { sb, currentProfile } from "./supa.js?v=20261230e";
+import { choAnh } from "./cho-anh.js?v=20261230e";
+import { giaoNao, vtOf, deXuat, VT_TEN } from "./he-thong.js?v=20261230e";
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
 const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
@@ -159,6 +160,18 @@ function list() {
   const me = await currentProfile().catch(() => null);
   if (!me || me.role !== "admin") { $("#msg").hidden = false; $("#msg").innerHTML = 'Trang này chỉ Admin xem. <a style="color:#3ee6c4" href="login.html">Đăng nhập</a>'; $("#t").textContent = ""; return; }
   $("#wrap").hidden = false; await load(); setInterval(load, 30e3);
+  // não đề xuất: lượt mới nhất; anh bấm Làm → thành việc giao cho não; Bỏ → ẩn
+  const dxShow = async () => { const { data: X } = await sb.from("assist_log").select("id,at,ref").eq("kind", "dexuat").order("id", { ascending: false }).limit(1);
+    const x = X?.[0], it = (x?.ref?.items || []).map((v, i) => ({ ...v, i })).filter(v => !v.st);
+    $("#dx").innerHTML = !x ? "Chưa có đề xuất. Bấm Đề xuất lại." : (`<div style="margin-bottom:6px">Lúc ${hm(x.at)}</div>` + (it.map(v => `<div class="job"><div class="n">${esc(VT_TEN[v.vt] || v.vt)}${v.duyet ? ' · <span style="color:var(--c2)">cần anh duyệt</span>' : ""}</div>
+      <div style="color:var(--tx);font-size:12.5px">${esc(v.viec)}</div><div class="m">${esc(v.vi)}</div>
+      <div style="margin-top:5px;display:flex;gap:6px"><button data-dl="${v.i}" style="background:var(--c1);border:0;border-radius:7px;padding:3px 10px;font-weight:700;cursor:pointer">Làm</button><button data-db="${v.i}" style="background:none;border:1px solid var(--line);color:var(--mut);border-radius:7px;padding:3px 10px;cursor:pointer">Bỏ</button></div></div>`).join("") || "Đã xử lý hết đề xuất lượt này."));
+    const mark = async (i, st) => { x.ref.items[i].st = st; await sb.from("assist_log").update({ ref: x.ref, done: x.ref.items.every(v => v.st) }).eq("id", x.id); };
+    $("#dx").querySelectorAll("[data-dl]").forEach(b => b.onclick = async () => { const v = x.ref.items[+b.dataset.dl]; b.disabled = true; b.textContent = "…";
+      await mark(+b.dataset.dl, "lam"); const d = await giaoNao(`${VT_TEN[v.vt]}: ${v.viec}`); $("#gr").textContent = d.nhan ? "✅ Não đã nhận: " + d.nhan : "💬 " + (d.reply || d.error || ""); dxShow(); load(); });
+    $("#dx").querySelectorAll("[data-db]").forEach(b => b.onclick = async () => { await mark(+b.dataset.db, "bo"); dxShow(); }); };
+  dxShow();
+  $("#dxr").onclick = async () => { $("#dx").textContent = "⏳ Não đang xem số liệu và đề xuất…"; try { await deXuat(); } catch (e) { $("#dx").textContent = "⚠ " + (e.message || e); return; } dxShow(); };
   $("#gf").onsubmit = async e => { e.preventDefault(); const v = $("#gq").value.trim(); if (!v) return;
     $("#gq").value = ""; $("#gr").textContent = "⏳ Não đang nhận việc…"; setTimeout(load, 800);
     const d = await giaoNao(v); const NN = Object.fromEntries(NODES.map(n => [n.k, n.t]));
