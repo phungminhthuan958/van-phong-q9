@@ -271,32 +271,43 @@
   // 2.0.38: đổi tên gợi nhớ người đang mở (bấm tên trên đầu khung chat → nút bút chì / "Đổi tên gợi nhớ" → nhập → Xác nhận). Chỉ bấm đúng các nút có chữ này.
   const findTxt = re => [...document.querySelectorAll("div,span,button,a,li")].filter(e => vis(e) && re.test((e.innerText || e.getAttribute("title") || e.getAttribute("aria-label") || "").trim()) && (e.children.length === 0 || /BUTTON|A|LI/.test(e.tagName))).pop();
   const dlgOf = () => [...document.querySelectorAll("[role='dialog'], .zl-modal, [class*='modal' i], [class*='popup' i]")].filter(vis).pop();
-  const DOITEN_ON = false;
-  // 2.0.46: đóng bảng nổi (Thông tin tài khoản…) bằng nút X của chính bảng; Escape gửi vào document không đóng được
+  // 2.0.47 (26/12 18h31 anh: "tên zalo có cây viết đó bấm vào là đổi dc"): tìm theo VỊ TRÍ trên màn hình, không đoán tên class.
+  // Bảng "Thông tin tài khoản" → cây viết ngay bên phải tên → ô nhập → Xác nhận → bấm X đóng bảng. Lỗi 1 lần → nghỉ đổi tên hết ngày, đóng bảng.
+  const DOITEN_ON = true;
+  const R = e => e.getBoundingClientRect();
+  const profDlg = () => [...document.querySelectorAll("div")].filter(e => vis(e) && /^\s*Thông tin tài khoản/i.test(e.innerText || "") && R(e).width > 280 && R(e).height > 250)
+    .sort((a, b) => R(a).width * R(a).height - R(b).width * R(b).height)[0];
+  const icons = (box, f) => [...box.querySelectorAll("*")].filter(e => { if (!vis(e)) return false; const r = R(e); return r.width >= 8 && r.width <= 44 && r.height >= 8 && r.height <= 44 && f(r); });
   async function closeDlg() {
-    for (let i = 0; i < 3; i++) { const d = dlgOf(); if (!d) return true;
-      const x = d.querySelector("[aria-label*='đóng' i], [title*='đóng' i], [aria-label*='close' i], [class*='close' i], [icon*='close' i], .fa-close");
+    for (let i = 0; i < 3; i++) { const d = profDlg() || dlgOf(); if (!d) return true; const b = R(d);
+      const x = icons(d, r => r.right <= b.right + 2 && r.left >= b.right - 70 && r.top >= b.top - 2 && r.bottom <= b.top + 75).pop()
+        || d.querySelector("[aria-label*='đóng' i], [title*='đóng' i], [aria-label*='close' i], [class*='close' i], [icon*='close' i]");
       if (x) clickEl(x); else (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true }));
-      await sleep(600); }
-    return !dlgOf();
+      await sleep(700); }
+    return !profDlg();
   }
   async function doRename(moi) {
-    const dbg = []; const old = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
-    let btn = findTxt(/^(đổi|đặt|chỉnh sửa|sửa) tên gợi nhớ$/i);
-    if (!btn) { const head = document.querySelector(".threadChat__avatar, .header-avatar, #header [class*='avatar' i]") || document.querySelector(".threadChat__title"); if (head) clickEl(head); await sleep(1800);
-      const d = dlgOf(); btn = findTxt(/^(đổi|đặt|chỉnh sửa|sửa) tên gợi nhớ$/i) || d?.querySelector("[class*='edit' i], [class*='pen' i], [data-id*='edit' i], [title*='tên gợi nhớ' i], [aria-label*='tên gợi nhớ' i]");
-      dbg.push("dlg:" + (d ? String(d.className).slice(0, 60) + "|" + (d.innerText || "").replace(/\s+/g, " ").slice(0, 200) : "none")); }
-    if (!btn) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return { ok: false, err: "không thấy nút đổi tên gợi nhớ", dbg: dbg.join(" ; ") }; }
-    clickEl(btn); await sleep(1300);
-    const inp = [...document.querySelectorAll("input[type='text'], input:not([type])")].filter(vis).find(i => /gợi nhớ|nhập tên|tên/i.test((i.placeholder || "") + (i.getAttribute("aria-label") || ""))) || dlgOf()?.querySelector("input");
-    if (!inp) { dbg.push("noinput:" + (dlgOf()?.innerText || "").replace(/\s+/g, " ").slice(0, 200)); document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return { ok: false, err: "không thấy ô nhập tên", dbg: dbg.join(" ; ") }; }
+    const dbg = [], old = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
+    const fail = async err => { await closeDlg(); S.dtOff = new Date().toDateString(); save(); return { ok: false, err, dbg: dbg.join(" ; ") }; };
+    let d = profDlg();
+    if (!d) { const head = document.querySelector(".threadChat__avatar, .header-avatar, #header [class*='avatar' i]") || document.querySelector(".threadChat__title"); if (head) clickEl(head); await sleep(1800); d = profDlg(); }
+    if (!d) return fail("không mở được bảng Thông tin tài khoản");
+    const nm = [...d.querySelectorAll("*")].filter(e => vis(e) && e.children.length === 0 && key(e.innerText || "") === key(old)).sort((a, b) => R(b).height - R(a).height)[0];
+    if (!nm) { dbg.push("noname:" + (d.innerText || "").replace(/\s+/g, " ").slice(0, 120)); return fail("không thấy tên trong bảng"); }
+    const n = R(nm), pen = icons(d, r => r.left >= n.right - 6 && r.left <= n.right + 70 && r.top + r.height / 2 >= n.top - 10 && r.top + r.height / 2 <= n.bottom + 10).sort((a, b) => R(a).left - R(b).left)[0];
+    if (!pen) return fail("không thấy cây viết cạnh tên");
+    clickEl(pen); pen.click?.(); await sleep(1500);
+    const inp = [...document.querySelectorAll("input")].filter(i => vis(i) && /^(text|search|)$/.test(i.type || "")).find(i => i === document.activeElement || /gợi nhớ/i.test(i.closest("div:not(:empty)")?.parentElement?.innerText || "") || /tên/i.test(i.placeholder || ""));
+    if (!inp) { dbg.push("noinput"); return fail("bấm cây viết mà không thấy ô nhập tên"); }
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set; inp.focus(); set.call(inp, moi); inp.dispatchEvent(new Event("input", { bubbles: true })); await sleep(700);
-    const ok = findTxt(/^(xác nhận|lưu|đồng ý|ok)$/i); if (!ok) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return { ok: false, err: "không thấy nút Xác nhận", dbg: dbg.join(" ; ") }; }
-    clickEl(ok); await sleep(1800);
-    for (let i = 0; i < 2 && dlgOf(); i++) { document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); await sleep(500); }
+    const ok = findTxt(/^(xác nhận|lưu|đồng ý|ok)$/i); if (!ok) return fail("không thấy nút Xác nhận");
+    clickEl(ok); await sleep(2000);
+    await closeDlg(); await sleep(800);
     const now = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
-    return key(now) === key(moi) ? { ok: true } : { ok: false, err: "bấm xong mà tên chưa đổi (" + now.slice(0, 30) + ")", dbg: dbg.concat("old:" + old).join(" ; ") };
+    if (key(now) === key(moi)) return { ok: true };
+    return fail("bấm xong mà tên chưa đổi (" + now.slice(0, 30) + ")");
   }
+
   // 18/12 (anh dặn): gửi khách TỪNG CĂN + ẢNH, rồi câu hỏi khơi gợi. Ảnh: chọn tệp qua ô chọn ảnh ẩn của Zalo, không được thì dán.
   const nMsgs = () => document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']").length;
   async function sendPhotos(urls) {
@@ -464,7 +475,7 @@
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) return await learnConv(L.find(x => x.id === lq.id));
         // 2.0.38 (26/12 anh chốt): đổi tên gợi nhớ theo tiền tố anh dặn (Sale / CN / KM / KT) — mỗi 3 phút 1 người, chỉ khi máy rảnh
         // 2.0.46 (26/12 18h29 anh: "mở zalo ng ta ra làm gì rồi để đó"): đổi tên gợi nhớ mở bảng Thông tin tài khoản rồi kẹt → TẠM TẮT tới khi thử đúng trên Zalo thật
-        if (DOITEN_ON && now - (S.dtAt || 0) > 3 * 60e3) { S.dtAt = now; const j = await ask("doiten", {});
+        if (DOITEN_ON && S.dtOff !== new Date().toDateString() && now - (S.dtAt || 0) > 3 * 60e3) { S.dtAt = now; const j = await ask("doiten", {});
           if (j?.id) { const cv = L.find(x => x.id === j.conv) || L.find(x => key(x.name) === key(j.cu));
             if (!cv) await ask("doitenxong", { id: j.id, ok: false, err: "không thấy hội thoại trong danh sách" });
             else if (await openConv(cv)) { const r = await doRename(j.moi); await ask("doitenxong", { id: j.id, ok: r.ok, err: r.err, dbg: r.dbg, newConv: r.ok && /^u-/.test(j.conv) ? "u-" + key(j.moi) : "" }); S.msg = r.ok ? "✏️ Đổi tên gợi nhớ: " + j.moi : "✏️ Chưa đổi được tên: " + r.err; }
@@ -522,7 +533,7 @@
     S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
     try {
       // 2.0.46: bảng "Thông tin tài khoản" do máy mở rồi kẹt → anh không đụng Zalo 1 phút thì tự đóng
-      if (Date.now() - lastAct > 60e3) { const d = dlgOf(); if (d && /^\s*Thông tin tài khoản/i.test(d.innerText || "")) await closeDlg(); }
+      if (Date.now() - lastAct > 60e3) { if (profDlg()) await closeDlg(); }
       if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
       await scan(); S.lastScan = Date.now();
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
