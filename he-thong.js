@@ -212,7 +212,7 @@ export async function loadCenter(box, { go, toast } = {}) {
         <ul>${[...memFor(open.id), ...memFor(open.phong.id), ...memFor("all").slice(0, 5)].map(m => `<li>${esc(m.body)} <span class="muted">· ${VN(m.created_at)}</span> <button class="btn sm ghost" type="button" data-mdel="${m.id}">Bỏ</button></li>`).join("")}</ul></div></div>` : ""}
     ${(() => { if (W == null) return '<div class="hp"><h4>📅 Việc chờ anh</h4><div class="na">chưa có số</div></div>';
       const C = W.filter(isCan), K = W.filter(x => !isCan(x));
-      const row = (x, i) => { const z = zLink(x); return `<div class="cw-r"><div class="cw-t">${x.icon} ${x.name ? `<b>${esc(x.name)}</b>: ` : ""}${esc(tomTat(x))}</div><div class="cw-b">${z ? `<a class="btn sm" href="${esc(z)}" target="_blank" rel="noopener">${z.includes("m.me") ? "Messenger" : "Zalo"}</a>` : ""}<button class="btn sm ghost" type="button" data-go="${x.go}">Xem</button><button class="btn sm ghost" type="button" data-cwok="${W.indexOf(x)}">Xong</button></div></div>`; };
+      const row = (x, i) => { const z = zLink(x); return `<div class="cw-r" data-cwr="${esc(x.conv || "")}"><div class="cw-t">${x.icon} ${x.name ? `<b>${esc(x.name)}</b>: ` : ""}${esc(tomTat(x))}</div><div class="cw-b">${z ? `<a class="btn sm" href="${esc(z)}" target="_blank" rel="noopener">${z.includes("m.me") ? "Messenger" : "Zalo"}</a>` : ""}${x.conv ? `<button class="btn sm ghost" type="button" data-hoso="${esc(x.conv)}">Hồ sơ</button>` : `<button class="btn sm ghost" type="button" data-go="${x.go}">Xem</button>`}<button class="btn sm ghost" type="button" data-cwok="${W.indexOf(x)}">Xong</button></div></div>`; };
       return `<div class="hp cw"><h4>🔴 Việc của anh <span class="muted" style="font-weight:500">(${C.length})</span><button class="btn sm" type="button" data-go="ops" style="margin-left:auto">📈</button></h4>
         ${C.length ? C.slice(0, 12).map(row).join("") : '<div class="muted">Không có hẹn xem / chốt / cọc nào chờ anh 👍</div>'}
         ${K.length ? `<details class="cw-k"><summary>Việc khác trợ lý đang lo (${K.length})</summary>${K.slice(0, 20).map(row).join("")}</details>` : ""}</div>`; })()}
@@ -238,6 +238,14 @@ export async function loadCenter(box, { go, toast } = {}) {
       else if (x.log) await sb.from("assist_log").update({ done: true }).eq("id", x.log.id);
       else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
       toast?.("Đã xong"); return re(); }
+    const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { had.remove(); return; }
+      const { hoSo } = await import("./zalo-nhap.js?v=20261228k"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
+      r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
+        <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
+        <b>Cần:</b> ${esc(h.need || "chưa rõ")}<br><b>Xưng hô:</b> ${esc(h.goi)}<br>
+        <b>Căn đã gửi/nhắc:</b> ${h.sent.length ? esc(h.sent.slice(-10).join(", ")) : "chưa có"}<br><b>Bước tiếp:</b> ${esc(h.buoc || "—")}
+        <div style="margin-top:6px">${h.recent.map(m => `<div>${m.dir === "in" ? "👤" : m.bot ? "🤖" : "🧑‍💼"} ${esc(m.text.slice(0, 140))}</div>`).join("")}</div></div>`); return; }
     const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }
     const bv = e.target.closest("[data-bsave]")?.dataset.bsave; if (bv != null) { const b = STATE.BOT[+bv], t = box.querySelector(`[data-bf="${bv}"] textarea`).value.trim(); if (!t) return toast?.("Anh gõ câu đúng trước");
       const cut = x => String(x).replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").replace(/"/g, "'").slice(0, 300);
@@ -299,7 +307,13 @@ export async function dailyReport() {
     `🌐 WEB: căn mới ${n(S.uNew)}, còn hàng ${n(S.uOk)}${Lt.web ? ` (đèn ${DOTN[Lt.web[0]]}: ${Lt.web[1]})` : ""}`,
     `💬 ZALO: tin chủ động đã gửi ${n((S.zout || []).filter(o => o.status === "sent"))} (hỏi lại ${hoi}), tự trả lời ${n(S.zBotConv)}, căn mới từ nhóm ${n(S.zNew)}, lỗi gửi ${n((S.zout || []).filter(o => o.status === "fail"))}${Lt.zalo ? ` (đèn ${DOTN[Lt.zalo[0]]})` : ""}`,
     `📘 FB: đăng ${n(S.fboOk)} bài, đọc ${fbp.length} bài (khách tìm ${k("khach_tim")}, chính chủ ${k("chu_dang")}, sales tìm ${k("sales_tim")}), bình luận ${n(S.fbCmt)}, SĐT ${n(S.fbPhone)}${Lt.fb ? ` (đèn ${DOTN[Lt.fb[0]]})` : ""}`,
+    `🔁 VÒNG LẶP hôm nay: Zalo nhập ${n(S.uNew)} căn mới → FB đăng ${n(S.fboOk)} bài → ghép gửi khách hợp ${n(S.fit)} lần → khách mới có SĐT ${n(S.newPhone)} → hẹn xem ${hen.length}.`,
     `🛡 Chốt chặn giữ lại ${CH} tin sai luật.`,
+    await (async () => { const { data: T } = await sb.from("assist_log").select("body,ref").eq("kind", "chamthu").gte("at", P.from.toISOString()).limit(200);   // đề xuất 2: trợ lý tự chấm
+      if (!T?.length) return "🎯 Trợ lý tự chấm: hôm nay chưa có lần anh tự trả lời trước để so.";
+      const g = T.filter(t => t.ref?.kq === "giong").length, l = T.filter(t => t.ref?.kq === "lech"), nh = T.filter(t => t.ref?.kq === "nhuong").length;
+      const why = {}; l.forEach(t => (t.ref?.loi || []).forEach(x => why[x] = (why[x] || 0) + 1));
+      return `🎯 Trợ lý tự chấm (so với câu anh tự trả lời): giống ${g}/${T.length}, nhường anh ${nh}, lệch ${l.length}${l.length ? " (" + Object.entries(why).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(", ") + ")" : ""}.${l[0] ? " Ví dụ lệch: " + l[0].body.slice(0, 260) : ""}`; })(),
     W && W.length ? `👉 Việc chờ anh: ${W.length} (${W.slice(0, 3).map(x => x.name).filter(Boolean).join(", ")}${W.length > 3 ? "…" : ""})` : "👉 Không có việc chờ anh."];
   return L.join("\n");
 }
