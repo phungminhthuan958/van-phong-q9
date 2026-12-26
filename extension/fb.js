@@ -202,7 +202,7 @@
     await humanScroll(sp.short ? rnd(25e3, 40e3) : rnd(40e3, 60e3));   // 1.9.1 anh dặn lướt nhanh hơn
     await warm(); for (const p of grab()) addSeen(p);
     const posts = [...SEEN.values()].slice(0, 30); SEEN = null; const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
-    const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
+    const grp = (sp.feed ? "Bảng tin nhóm FB" : sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
       // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
       if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
@@ -553,7 +553,11 @@
       if (!(A.noPost > Date.now()) && ((A.cq || []).length || (A.iq || []).length) && Date.now() - (A.lastRead || 0) < 8 * 60e3) { A.msg = `Đang xử lý bài vừa thấy (${A.cq.length} bình luận, ${A.iq.length} tin nhắn chờ) rồi mới lướt tiếp`; await store(A); return; }
       // 2.0.54 (26/12 19h31 anh: lướt mà không thấy bình luận cái nào): bài trong nhóm ~95% là sales đăng căn (bỏ qua theo luật),
       // tìm kiếm FB "cần thuê/cần mua/chính chủ" ra bài khách gấp ~3 lần → lượt đọc xen kẽ: 1 lượt tìm kiếm, 1 lượt nhóm
-      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && (A.mx = ((A.mx || 0) + 1)) % 3 !== 0;   // 2.0.55 anh 19h42: cần nhiều bài tìm thuê/mua + chủ đăng → 2 lượt tìm kiếm, 1 lượt nhóm
+      // 2.0.57 (26/12 20h40): BẢNG TIN NHÓM (facebook.com/groups/feed, FB tự đẩy bài mới của mọi nhóm) — thử thật: 3/10 bài là khách tìm căn,
+      // còn tìm kiếm FB toàn bài sales/quảng cáo → thứ tự: bảng tin nhóm, tìm kiếm, bảng tin nhóm, từng nhóm
+      const mxi = (A.mx = ((A.mx || 0) + 1)) % 4;
+      if (mxi % 2 === 1 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
+      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && mxi === 2;
       if ((A.strat === "tim" || mixTim) && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
         if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn
