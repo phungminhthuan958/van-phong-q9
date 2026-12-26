@@ -22,29 +22,30 @@ export function tienTo(name) {
   return null;
 }
 
-// Họ TỰ NÓI RÕ mình là ai (dùng để tự đổi tên gợi nhớ)
+// Họ TỰ NÓI RÕ mình là ai (dùng để tự đổi tên gợi nhớ). Thử trên 18 hội thoại chủ thật 26/12: chủ cũng hay nói "e có khách lên xem hông",
+// "hh cao quá", gửi tin theo mẫu "Mã căn: …" → những câu đó KHÔNG dùng để kết luận sales.
 export function noiRo(text) {
   const t = bo(text).toLowerCase();
-  const ME = "(anh|chi|em|minh|toi|e|a|c|nha|ben)";
-  if (/chinh chu/.test(t) || new RegExp(`(can|nha|can ho) (cua )?${ME} (dang )?(cho thue|ban|muon ban|muon cho thue|can ban|can cho thue)`).test(t) || new RegExp(`${ME} (gui|ky gui|can gui) (can|nha)`).test(t)) return { who: "chu", ly_do: "họ nói căn của họ / chính chủ" };
-  if (/khach (cua )?(em|minh|ben em|e)\b|ben (em|e) (co|dang co) khach|chu nho|phi (chia|hh|hoa hong)|an chia|chia phi/.test(t)) return { who: "sales", ly_do: "họ nói có khách / chia phí" };
-  if (new RegExp(`${ME} (dang |muon |can |dang can |dang tim |tim |can tim )+(thue|muon thue)\\b`).test(t) || /can thue (can|nha|studio|\dpn|1pn|2pn|3pn)/.test(t)) return { who: "khach", deal: "thue", ly_do: "họ nói cần thuê" };
-  if (new RegExp(`${ME} (dang |muon |can |dang can |dang tim |tim |can tim )+(mua|muon mua)\\b`).test(t) || /can mua (can|nha|studio|\dpn|1pn|2pn|3pn)/.test(t)) return { who: "khach", deal: "mua", ly_do: "họ nói cần mua" };
-  if (/tim (de )?o\b|de o\b|o that|gia dinh (em|minh|anh|chi) o/.test(t)) return { who: "khach", ly_do: "họ tìm để ở" };
-  if (/tim cho khach|kiem cho khach/.test(t)) return { who: "sales", ly_do: "họ tìm cho khách" };
+  const TA = "(chi|c|anh|a|minh|toi|tui)";   // không tính "em/e" (dễ là đang nói về mình)
+  if (/chinh chu|giao cho (nhieu )?(dau )?sale|ky gui (can|nha)/.test(t) || new RegExp(`(can|nha|can ho) (cua )?${TA}\\b (dang |muon |can )?(cho thue|ban)`).test(t) || new RegExp(`${TA} (muon |can |dang )?(cho thue|ban) (can|nha)`).test(t) || /hop dong thue (cua )?(chi|anh|minh)|khach dang thue (nha|can) (chi|anh|minh)/.test(t)) return { who: "chu", ly_do: "họ nói căn/nhà của họ" };
+  if (/tim cho khach|kiem cho khach|chia phi|an chia|phi chia|chia hh|ben (em|minh) (dang )?co khach (can|tim|muon|hoi)/.test(t)) return { who: "sales", ly_do: "họ nói tìm cho khách / chia phí" };
+  if (new RegExp(`${TA}|\\b(em|e)\\b`).test(t) && /(dang |muon |can |dang can |dang tim |tim |can tim )+thue (can|nha|studio|\dpn|1pn|2pn|3pn|o)\b|(can|muon|tim) thue (can|nha|studio|\dpn)/.test(t)) return { who: "khach", deal: "thue", ly_do: "họ nói cần thuê" };
+  if (/(dang |muon |can |dang can |dang tim |tim |can tim )+mua (can|nha|studio|\dpn|1pn|2pn|3pn)\b/.test(t)) return { who: "khach", deal: "mua", ly_do: "họ nói cần mua" };
+  if (/tim (de )?o\b|mua de o|thue de o|gia dinh (em|minh|anh|chi) o/.test(t)) return { who: "khach", ly_do: "họ tìm để ở" };
   return null;
 }
 
-// Dấu hiệu (chưa chắc): mẫu tin sales, SĐT đăng nhiều căn, hỏi tìm thuê/mua
+// Dấu hiệu (chưa chắc): SĐT đăng nhiều căn, nhiều mã căn khác nhau, tên kiểu sales, hỏi tìm thuê/mua
 export async function dauHieu(name, texts, phone) {
   const t = bo(texts).toLowerCase();
-  if (/chinh chu|can (cua )?(chi|em|anh|minh|toi) (cho thue|ban)/.test(t)) return { who: "chu", chac: false, ly_do: "nói chính chủ / căn của mình" };
-  if (/ma can\s*:|loai can\s*:|phi\s*:\s*\d|\bhh\b|hoa hong|phi chia|khach (em|minh)\b|chu nho/.test(t)) return { who: "sales", chac: false, ly_do: "tin theo mẫu sales / nói khách của họ" };
-  if (/\b(sales?|bds|bat dong san|nha dat|dia oc|land|realty|homes?)\b/i.test(bo(name))) return { who: "sales", chac: false, ly_do: "tên kiểu sales/công ty" };
+  const codes = new Set((String(texts).match(/\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b/gi) || []).map(x => x.toUpperCase()));
+  if (/chinh chu|nha (chi|anh|minh)\b|can (cua )?(chi|anh|minh)\b/.test(t)) return { who: "chu", chac: false, ly_do: "nói chính chủ / căn của mình" };
+  if (codes.size >= 3) return { who: "sales", chac: false, ly_do: `nhắc tới ${codes.size} mã căn khác nhau` };
+  if (/\b(sales?|bds|bat dong san|nha dat|dia oc|land|realty)\b/i.test(bo(name))) return { who: "sales", chac: false, ly_do: "tên kiểu sales/công ty" };
   const ph = nPhone(phone);
   if (ph) { const { count } = await sb.from("unit_private").select("unit_id", { count: "exact", head: true }).eq("poster_phone", ph);
     if ((count || 0) >= 3) return { who: "sales", chac: false, ly_do: `SĐT này đã đăng ${count} căn trong nhóm` }; }
-  if (/(can|tim|kiem|muon) (thue|mua)|ngan sach|vao o|may nguoi o|tam gia|gia tam|thue (can|studio|\dpn)|mua (can|studio|\dpn)/.test(t)) return { who: "khach", chac: false, deal: /mua/.test(t) && !/thue/.test(t) ? "mua" : /thue/.test(t) ? "thue" : "", ly_do: "hỏi tìm thuê/mua" };
+  if (!codes.size && /(can|tim|kiem|muon) (thue|mua)|ngan sach|vao o|may nguoi o|tam gia|gia tam/.test(t)) return { who: "khach", chac: false, deal: /mua/.test(t) && !/thue/.test(t) ? "mua" : /thue/.test(t) ? "thue" : "", ly_do: "hỏi tìm thuê/mua" };
   return null;
 }
 
