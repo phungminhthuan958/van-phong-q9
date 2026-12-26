@@ -62,8 +62,9 @@ async function load() {
   [...zo, ...zq].forEach(o => { const k = KN[o.kind] || "cham"; add(k, (o.ref?.grp ? "Hỏi trong nhóm " + o.ref.grp : o.name || (/^0\d{9}$/.test(o.phone || "") ? "SĐT …" + o.phone.slice(-3) : o.phone || "")) || "—",
     { khai_thac: "Khai thác chủ", hoi_lai: "Hỏi còn/hết", cham: o.ref?.hua ? "Làm tiếp lời hứa" : o.ref?.new_unit ? "Gửi căn mới hợp khách" : "Chăm khách", duyet: "Tin anh duyệt" }[o.kind] + (o.err ? " · " + String(o.err).slice(0, 60) : ""),
     zst(o.status), o.sent_at || o.created_at); });
-  zin.filter(x => /An Tín Gia|TTM/.test(x.grp || "")).forEach(x => add(/TTM/.test(x.grp) ? "chu" : "nhap", x.grp, String(x.note || "Đang đọc").slice(0, 80),
-    x.status === "done" ? "xong" : x.status === "wait" ? "anh" : x.status === "skip" ? "chan" : "lam", x.updated_at || x.created_at));
+  // bài nhóm: đã đọc xong (nhập / bỏ qua tin không phải căn) = xong; nhóm TTM chỉ là nguồn SĐT, việc thật tính ở zalo_out khai_thac
+  zin.filter(x => /An Tín Gia/.test(x.grp || "")).forEach(x => add("nhap", x.grp, String(x.note || "Đang đọc").slice(0, 80),
+    x.status === "wait" ? "anh" : x.status === "done" || x.status === "skip" ? "xong" : "lam", x.updated_at || x.created_at));
   const seenC = new Set(); zlog.forEach(m => { if (seenC.has(m.conv)) return; seenC.add(m.conv); add("tra", m.conv.replace(/^u-|^fb:/, ""), String(m.body || "").replace(/\s+/g, " ").slice(0, 70), "xong", m.at); });
   fbo.forEach(x => add("fbd", x.grp_name || "Nhóm FB", String(x.note || "").slice(0, 70) || "Đăng căn", /ok|done|posted/.test(x.status) ? "xong" : /err|fail/.test(x.status) ? "chan" : x.status === "skip" ? "chan" : "cho", x.at));
   fbp.forEach(x => add("fbn", x.grp || "Bài nhóm FB", (({ khach_tim: "Khách tìm căn", chu_dang: "Chủ đăng", sales_tim: "Sales tìm căn", sales_dang: "Sales chào căn" })[x.kind] || x.kind || "Bài") + (x.comment ? " · đã bình luận" : "") + (x.inbox ? " · đã nhắn riêng" : ""),
