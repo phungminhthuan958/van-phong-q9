@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229f";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229f";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229f";
-import { sb } from "./supa.js?v=20261229f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229f";
+import { chotChan } from "./chot-chan.js?v=20261229g";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229g";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229g";
+import { sb } from "./supa.js?v=20261229g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1125,7 +1125,7 @@ let FBMSG = "";
 async function onFbBeat(c) {   // 25/12: tình trạng tab FB (tiện ích 1.9.9)
   // 2.0.5: lưu lịch sử trạng thái tab FB (đổi mới ghi) để biết giờ FB không đạt vì đâu (chờ anh rời máy, tab bị che, không đọc được bài…)
   const m = String(c.msg || "").slice(0, 200); if (m && m !== FBMSG) { FBMSG = m; sb.from("assist_log").insert({ kind: "fbdiag", body: m, ref: { on: !!c.on, url: c.url, v: c.v } }).then(() => {}, () => {}); }
-  await sb.from("zalo_inbox").upsert({ ext: "diag-fb", grp: "diag-fb", sender: "tiện ích FB", body: JSON.stringify({ on: !!c.on, mine: !!c.mine, msg: String(c.msg || "").slice(0, 200), url: c.url, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Tình trạng tab FB" }, { onConflict: "ext" });
+  await sb.from("zalo_inbox").upsert({ ext: "diag-fb", grp: "diag-fb", sender: "tiện ích FB", body: JSON.stringify({ on: !!c.on, mine: !!c.mine, par: !!c.par, msg: String(c.msg || "").slice(0, 200), url: c.url, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Tình trạng tab FB" }, { onConflict: "ext" });
   return {};
 }
 async function onDiag(c) {

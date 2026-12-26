@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261229f";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261229f";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261229f";
+import { sb } from "./supa.js?v=20261229g";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261229g";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261229g";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -54,7 +54,10 @@ const ago = d => { const m = mins(d); return m > 1e8 ? "chưa có" : m < 1 ? "v�
 const parse = s => { try { return JSON.parse(s || "null"); } catch { return null; } };
 // Đèn từng bên: xanh = chạy đúng / đang nghỉ đúng lịch; vàng = đang chờ (anh dùng máy…); đỏ = không chạy được, kèm lý do
 function lights(D, S, W) {
-  const h = vnH(), t = turnNow(h), fd = parse(D.fbdiag?.[0]?.body), dg = parse(D.diag?.[0]?.body) || {};
+  const h = vnH(), fd = parse(D.fbdiag?.[0]?.body), dg = parse(D.diag?.[0]?.body) || {};
+  // 26/12 19h30 anh: Zalo + FB chạy SONG SONG (2 cửa sổ) → không còn "giờ FB / giờ Zalo", cả 2 cùng đang chạy
+  const par = h >= 8 && h < 22 && fd && fd.par !== false && mins(fd.t) <= 15, t0 = turnNow(h), t = par ? "both" : t0;
+  const tf = t === "fb" || t === "both", tz = t === "zalo" || t === "both";
   const lastZ = [...(D.zout || []).map(o => o.sent_at), ...(D.zlog || []).map(m => m.at), ...(D.zin || []).map(z => z.created_at)].filter(Boolean).sort().pop();
   const lastF = [...(D.fbp || []).map(x => x.created_at), ...(D.fbo || []).map(x => x.at)].filter(Boolean).sort().pop();
   const zt = dg.t || D.diag?.[0]?.updated_at;
@@ -62,15 +65,15 @@ function lights(D, S, W) {
   if (!fd) fb = ["r", "Tab FB chưa báo về lần nào (cần tiện ích 2.0)"];
   else if (mins(fd.t) > 15) fb = ["r", `Tab FB im ${ago(fd.t)}: Chrome tắt, máy ngủ hoặc tab Facebook đã đóng`];
   else if (!fd.on) fb = ["r", "Tự chạy FB đang TẮT: anh bấm “Tự chạy” trên thanh Q9 ở tab Facebook"];
-  else if (t === "fb" && /rời máy/.test(fd.msg || "")) fb = ["y", "Giờ FB nhưng anh đang dùng máy, FB chờ anh rời máy 2 phút"];
-  else if (t === "fb" && /hạn chế|xác minh|lỗi/i.test(fd.msg || "")) fb = ["r", fd.msg];
-  else if (t === "fb" && new Date().getMinutes() > 25 && mins(lastF) > 30) fb = ["r", "Giờ FB mà 30 phút chưa làm được việc nào" + (fd.msg ? ": " + fd.msg : "")];
-  else fb = ["g", t === "fb" ? "Đang chạy giờ FB" + (fd.msg ? ": " + fd.msg : "") : t === "off" ? "Ngoài giờ, nghỉ" : "Nghỉ đúng lịch, giờ chẵn chạy tiếp"];
+  else if (tf && /rời máy/.test(fd.msg || "")) fb = ["y", "Giờ FB nhưng anh đang dùng máy, FB chờ anh rời máy 2 phút"];
+  else if (tf && /hạn chế|xác minh|lỗi/i.test(fd.msg || "")) fb = ["r", fd.msg];
+  else if (tf && new Date().getMinutes() > 25 && mins(lastF) > 30) fb = ["r", "Giờ FB mà 30 phút chưa làm được việc nào" + (fd.msg ? ": " + fd.msg : "")];
+  else fb = ["g", t === "both" ? "Đang chạy song song với Zalo" + (fd.msg ? ": " + fd.msg : "") : tf ? "Đang chạy giờ FB" + (fd.msg ? ": " + fd.msg : "") : t === "off" ? "Ngoài giờ, nghỉ" : "Nghỉ đúng lịch, giờ chẵn chạy tiếp"];
   if (!zt) za = ["r", "Tiện ích Zalo chưa báo về"];
   else if (mins(zt) > 20) za = ["r", `Tiện ích Zalo im ${ago(zt)}: Chrome tắt, máy ngủ hoặc tab Zalo đã đóng`];
   else if (dg.hidden === true && t === "zalo") za = ["r", "Tab Zalo đang bị ẩn/che nên Zalo không làm được"];
-  else if (t === "zalo" && new Date().getMinutes() > 25 && mins(lastZ) > 30) za = ["y", "Giờ Zalo mà 30 phút chưa có việc nào xong (hết việc hoặc anh đang dùng máy)"];
-  else za = ["g", t === "zalo" ? "Đang chạy giờ Zalo" : t === "off" ? "Ngoài giờ: chỉ đọc nhóm, trực tin" : "Giờ FB: Zalo chỉ đọc nhóm, trực tin"];
+  else if (tz && new Date().getMinutes() > 25 && mins(lastZ) > 30) za = ["y", "Giờ Zalo mà 30 phút chưa có việc nào xong (hết việc hoặc anh đang dùng máy)"];
+  else za = ["g", t === "both" ? "Đang chạy song song với FB" : tz ? "Đang chạy giờ Zalo" : t === "off" ? "Ngoài giờ: chỉ đọc nhóm, trực tin" : "Giờ FB: Zalo chỉ đọc nhóm, trực tin"];
   const we = D.units == null || D.leads == null ? ["r", "Web không đọc được số liệu"] : S.uStale && S.uStale.length > 30 ? ["y", S.uStale.length + " căn tới hạn hỏi lại chưa hỏi"] : ["g", "Giỏ hàng và sổ khách cập nhật bình thường"];
   // 25/12 23h: đèn chỉ XANH khi không còn ai đợi (tối 25/12 web ghi "không có việc chờ anh" khi 3 người đang đợi trên Zalo)
   const wz = (W || []).filter(x => x.k === "zalo" || x.k === "hen"); if (wz.length && za[0] !== "r") za = ["y", `${wz.length} người đang đợi anh trả lời: ${wz.slice(0, 3).map(x => String(x.name || "").replace(/\s*\d{9,}.*/, "")).join(", ")}`];
@@ -84,8 +87,8 @@ function sideNums(id, S) {
 }
 // CHỈ TIÊU MỖI GIỜ (anh duyệt 25/12 13h30 trên thẻ; FB 10 bài + 2 SĐT anh duyệt 19/12). Đo giờ đang chạy hoặc giờ vừa xong của bên đó.
 const inH = (d, st, en) => d && +new Date(d) >= st && +new Date(d) < en;
-function hourOf(side) { const h = vnH(); let g = side === "fb" ? (h % 2 === 0 ? h : h - 1) : (h % 2 === 1 ? h : h - 1); g = Math.min(g, side === "fb" ? 20 : 21);
-  if (g < (side === "fb" ? 8 : 9)) return null; const st = +new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + `T${String(g).padStart(2, "0")}:00:00+07:00`); return { g, st, en: st + 3600e3, live: g === h }; }
+function hourOf(side) { const h = vnH(); const g = Math.min(h, 21);   // 26/12 19h30: Zalo + FB chạy song song → cả 2 đo đúng giờ đang chạy
+  if (g < 8) return null; const st = +new Date(new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }) + `T${String(g).padStart(2, "0")}:00:00+07:00`); return { g, st, en: st + 3600e3, live: g === h }; }
 export function goals(side, D) {
   const H = hourOf(side); if (!H) return null; const { st, en } = H;
   if (side === "fb") {
@@ -112,7 +115,7 @@ function goalBox(side, D) {
 }
 function factsFor(id, S, Lt, GIAO, D) {
   const p = PHONG.find(x => x.id === id), [c, why] = Lt[id];
-  const L = [`Bây giờ ${vnH()}h, ${Lt.t === "off" ? "ngoài giờ" : "giờ " + (Lt.t === "fb" ? "Facebook" : "Zalo")}. Lịch cố định: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h.`,
+  const L = [`Bây giờ ${vnH()}h, ${Lt.t === "off" ? "ngoài giờ" : Lt.t === "both" ? "Zalo và FB đang chạy song song" : "giờ " + (Lt.t === "fb" ? "Facebook" : "Zalo")}. 8h–22h: Zalo và FB chạy song song ở 2 cửa sổ (thiếu 1 cửa sổ thì quay lại FB giờ chẵn, Zalo giờ lẻ).`,
     `Đèn ${DOTN[c]}: ${why}.`, "Số hôm nay: " + sideNums(id, S).map(([l, a]) => `${l} ${len(a) ?? "chưa có số"}`).join(", ") + "."];
   p.vt.forEach(v => L.push(`Vị trí ${v.name}: ` + v.today(S).map(([l, a]) => `${l} ${len(a) ?? "?"}`).join(", ") + (len(v.err(S)) ? `; LỖI ${len(v.err(S))} (từng lỗi, giờ – ở đâu – lý do): ` + v.err(S).slice(0, 15).map(e => { const t = e.at || e.sent_at || e.updated_at || e.created_at; return `${t ? new Date(t).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }) : "?"} – ${String(e.grp_name || e.name || e.grp || e.phone || e.url || "").slice(0, 50)} – ${String(e.err || e.note || "").slice(0, 120)}`; }).join(" | ") : "")));
   // 26/12 9h anh chụp: trợ lý tổng ghi "chưa đạt" cả mục đã đạt (2/2 bài, 79/10) và "kèm 2 nhóm" khi thật ra 0 → ghi rõ ĐẠT/CHƯA ĐẠT từng mục + số nhóm thêm thật của từng bài
@@ -237,7 +240,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div class="hp" id="htBox"><div class="muted">Đang tải hội thoại…</div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20261229f").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  import("./hoi-thoai.js?v=20261229g").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
   box.onclick = async e => {
@@ -256,7 +259,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
       toast?.("Đã xong"); return re(); }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { had.remove(); return; }
-      const { hoSo } = await import("./zalo-nhap.js?v=20261229f"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20261229g"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -264,7 +267,7 @@ export async function loadCenter(box, { go, toast } = {}) {
         <b>Căn đã gửi/nhắc:</b> ${h.sent.length ? esc(h.sent.slice(-10).join(", ")) : "chưa có"}<br><b>Bước tiếp:</b> ${esc(h.buoc || "—")}
         <div style="margin-top:6px">${h.recent.map(m => `<div>${m.dir === "in" ? "👤" : m.bot ? "🤖" : "🧑‍💼"} ${esc(m.text.slice(0, 140))}</div>`).join("")}</div></div>`); return; }
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
-      const { ganLoai } = await import("./zalo-nhap.js?v=20261229f"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
+      const { ganLoai } = await import("./zalo-nhap.js?v=20261229g"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
       toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name); return re(); }
     if (e.target.closest("[data-zin]")) return go?.("zin");
     const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }

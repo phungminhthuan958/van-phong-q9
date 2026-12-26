@@ -189,7 +189,7 @@
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
   }
-  const TIM = ["cần thuê căn hộ vinhomes grand park", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
+  const TIM = ["cần thuê căn hộ vinhomes grand park", "cần tìm căn hộ vinhomes grand park", "tìm căn 1pn vinhomes grand park", "cần thuê gấp vinhomes q9", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
     await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
@@ -200,7 +200,7 @@
       if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
       window.__q9beat = 0;
       // tìm kiếm FB 2 lần không đọc được bài → đổi ngay sang săn bài mới cho hết giờ này
-      if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
+      if (sp.q && A.strat !== "tim" && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.timOff = Date.now() + 60 * 60e3; A.timFail = 0; A.msg += " → tạm bỏ tìm kiếm 1 tiếng"; } else if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
       return; }
     const res = await ask("fb", { grp, posts });
     let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment, inbox: d.inbox || "", aid: d.aid || "", kind: d.kind || "" }));
@@ -453,7 +453,7 @@
   async function autoTick() {
     if (BUSY) return; const A = await load(); paintAuto();
     // 1.9.9 (25/12): báo tình trạng tab FB về web mỗi 5 phút (trang Báo cáo vận hành hiện lý do FB không chạy)
-    if (!window.__q9beat || Date.now() - window.__q9beat > 5 * 60e3) { window.__q9beat = Date.now(); ask("fbbeat", { on: !!A.on, mine: A.tab === MY, msg: String(A.msg || "").slice(0, 200), url: location.pathname.slice(0, 80), v: chrome.runtime.getManifest().version }); }
+    if (!window.__q9beat || Date.now() - window.__q9beat > 5 * 60e3) { window.__q9beat = Date.now(); ask("fbbeat", { on: !!A.on, mine: A.tab === MY, par: !!A.par, msg: String(A.msg || "").slice(0, 200), url: location.pathname.slice(0, 80), v: chrome.runtime.getManifest().version }); }
     if (A.on && MY && A.tab !== MY) { const t = await new Promise(r => chrome.runtime.sendMessage({ type: "fbtab" }, v => { void chrome.runtime.lastError; r(v || 0); })); if (t === MY) return; }   // 2.0.0: tab cũ mất → bg tự nhận tab này, lượt sau chạy
     if (!A.on || !MY || A.tab !== MY) return;
     // 2.0.45 (anh chọn 26/12 đăng mỗi tiếng): lần đầu FB báo hạn chế → NGƯNG ĐĂNG + bình luận dạo 24h, vẫn đọc/trả lời thông báo, tin nhắn; báo lần 2 (sau ≥10 phút) → tắt hẳn
@@ -489,6 +489,7 @@
         if (turn === "zalo" && ((unread > 0 && since > 15 * 60e3) || since > 40 * 60e3) && Date.now() - (A.wantAt || 0) > 5 * 60e3) { A.wantAt = Date.now(); chrome.runtime.sendMessage({ type: "fbWant" }, ok => { void chrome.runtime.lastError; if (ok) { A.fovAt = Date.now(); A.fv = 0; store(A); } }); }
         await store(A); return; }
       const ti0 = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); }));
+      A.par = ti0.turn === "both" || ti0.base === "both";
       const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
       if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
       const go = async (step, url) => { A.step = step; await store(A); location.href = url; };
@@ -542,7 +543,10 @@
       // 2.0.49 (26/12 18h44 anh): lướt thấy bài tìm căn / chủ gửi căn thì DỪNG LẠI bình luận + nhắn tin xong mới lướt tiếp → còn bài chờ xử lý thì không mở nhóm mới
       // (chỉ chờ giãn cách giữa 2 lần bình luận; kẹt quá 8 phút thì cho lướt tiếp để khỏi đứng im)
       if (!(A.noPost > Date.now()) && ((A.cq || []).length || (A.iq || []).length) && Date.now() - (A.lastRead || 0) < 8 * 60e3) { A.msg = `Đang xử lý bài vừa thấy (${A.cq.length} bình luận, ${A.iq.length} tin nhắn chờ) rồi mới lướt tiếp`; await store(A); return; }
-      if (A.strat === "tim" && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
+      // 2.0.54 (26/12 19h31 anh: lướt mà không thấy bình luận cái nào): bài trong nhóm ~95% là sales đăng căn (bỏ qua theo luật),
+      // tìm kiếm FB "cần thuê/cần mua/chính chủ" ra bài khách gấp ~3 lần → lượt đọc xen kẽ: 1 lượt tìm kiếm, 1 lượt nhóm
+      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && (A.mx = ((A.mx || 0) + 1)) % 2 === 0;
+      if ((A.strat === "tim" || mixTim) && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
         if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn
         const f = btoa(JSON.stringify({ "recent_posts:0": JSON.stringify({ name: "recent_posts", args: "" }) }));
