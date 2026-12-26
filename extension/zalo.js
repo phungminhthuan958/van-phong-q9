@@ -271,6 +271,15 @@
   // 2.0.38: đổi tên gợi nhớ người đang mở (bấm tên trên đầu khung chat → nút bút chì / "Đổi tên gợi nhớ" → nhập → Xác nhận). Chỉ bấm đúng các nút có chữ này.
   const findTxt = re => [...document.querySelectorAll("div,span,button,a,li")].filter(e => vis(e) && re.test((e.innerText || e.getAttribute("title") || e.getAttribute("aria-label") || "").trim()) && (e.children.length === 0 || /BUTTON|A|LI/.test(e.tagName))).pop();
   const dlgOf = () => [...document.querySelectorAll("[role='dialog'], .zl-modal, [class*='modal' i], [class*='popup' i]")].filter(vis).pop();
+  const DOITEN_ON = false;
+  // 2.0.46: đóng bảng nổi (Thông tin tài khoản…) bằng nút X của chính bảng; Escape gửi vào document không đóng được
+  async function closeDlg() {
+    for (let i = 0; i < 3; i++) { const d = dlgOf(); if (!d) return true;
+      const x = d.querySelector("[aria-label*='đóng' i], [title*='đóng' i], [aria-label*='close' i], [class*='close' i], [icon*='close' i], .fa-close");
+      if (x) clickEl(x); else (document.activeElement || document.body).dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", code: "Escape", keyCode: 27, which: 27, bubbles: true }));
+      await sleep(600); }
+    return !dlgOf();
+  }
   async function doRename(moi) {
     const dbg = []; const old = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
     let btn = findTxt(/^(đổi|đặt|chỉnh sửa|sửa) tên gợi nhớ$/i);
@@ -454,7 +463,8 @@
       const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) return await learnConv(L.find(x => x.id === lq.id));
         // 2.0.38 (26/12 anh chốt): đổi tên gợi nhớ theo tiền tố anh dặn (Sale / CN / KM / KT) — mỗi 3 phút 1 người, chỉ khi máy rảnh
-        if (now - (S.dtAt || 0) > 3 * 60e3) { S.dtAt = now; const j = await ask("doiten", {});
+        // 2.0.46 (26/12 18h29 anh: "mở zalo ng ta ra làm gì rồi để đó"): đổi tên gợi nhớ mở bảng Thông tin tài khoản rồi kẹt → TẠM TẮT tới khi thử đúng trên Zalo thật
+        if (DOITEN_ON && now - (S.dtAt || 0) > 3 * 60e3) { S.dtAt = now; const j = await ask("doiten", {});
           if (j?.id) { const cv = L.find(x => x.id === j.conv) || L.find(x => key(x.name) === key(j.cu));
             if (!cv) await ask("doitenxong", { id: j.id, ok: false, err: "không thấy hội thoại trong danh sách" });
             else if (await openConv(cv)) { const r = await doRename(j.moi); await ask("doitenxong", { id: j.id, ok: r.ok, err: r.err, dbg: r.dbg, newConv: r.ok && /^u-/.test(j.conv) ? "u-" + key(j.moi) : "" }); S.msg = r.ok ? "✏️ Đổi tên gợi nhớ: " + j.moi : "✏️ Chưa đổi được tên: " + r.err; }
@@ -511,6 +521,8 @@
     if (!S.on || running) return; running = true;
     S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
     try {
+      // 2.0.46: bảng "Thông tin tài khoản" do máy mở rồi kẹt → anh không đụng Zalo 1 phút thì tự đóng
+      if (Date.now() - lastAct > 60e3) { const d = dlgOf(); if (d && /^\s*Thông tin tài khoản/i.test(d.innerText || "")) await closeDlg(); }
       if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
       await scan(); S.lastScan = Date.now();
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
