@@ -503,6 +503,9 @@ async function onChat(c) {
       if (lid) await sb.from("zalo_chat").update({ lead_id: lid }).eq("conv", conv); } catch {}
   }
   const items = unitItems(ai.ids, ai.mo_ta), ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  // 26/12 BƯỚC 1 "anh sẽ làm gì": im → không nhắn; để anh → Việc chờ anh; gửi căn mà không có căn → để anh
+  if (ai.viec === "im") return { why: "Trợ lý: không cần trả lời" };
+  if (ai.viec === "de_anh" || (ai.viec === "gui_can" && !items.length)) { if (waiting) await sb.from("zalo_chat").update({ escalate: true, why: `Để anh: ${String(ai.ly_do || ai.need || burstT).slice(0, 200)}` }).eq("conv", conv); return { why: "Để anh" }; }
   // 18/12 8h anh dặn: việc trợ lý không xử lý được (hẹn xem, trả giá, cọc, phí…) thì KHÔNG trả lời, để anh — chỉ báo 🔔
   if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
   if (ai.lienquan && (reply || items.length) && !(+ai.tu_tin >= 0.8)) { await sb.from("zalo_chat").update({ escalate: true, why: "Trợ lý chưa chắc (" + Math.round((+ai.tu_tin || 0) * 100) + "%), để anh trả lời: " + String(ai.ly_do || ai.need || "").slice(0, 150) }).eq("conv", conv); return { why: "Chưa chắc, để anh" }; }
@@ -531,7 +534,7 @@ async function onChat(c) {
       return { why: "Chặn: " + bad }; } }
   // 26/12 12h30: bộ thử 16 hội thoại thật — xưng hô đã đúng nhờ chốt chặn, nhưng NỘI DUNG chưa giống anh (gửi căn khi anh đang hẹn xem, chen chuyện riêng…)
   // → TẠM chỉ soạn sẵn (anh 1 chạm Gửi ở Việc chờ anh), KHÔNG tự gửi tin trả lời cho tới khi bộ thử đạt. Bật lại: TU_GUI = true.
-  if (!TU_GUI && !c.fb) { await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
+  if (!TU_GUI) { await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
       why: `Trợ lý soạn sẵn, anh xem rồi bấm Gửi. Họ cần: ${String(ai.need || burstT).slice(0, 160)}` }).eq("conv", conv);
     ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: "Soạn sẵn chờ anh" }; onChange(); return { why: "Soạn sẵn, chờ anh bấm Gửi" }; }
   HOUR.push(now);
@@ -763,7 +766,7 @@ async function onOutCheck(c) {
   return { text, items, ask };
 }
 async function onOut() {
-  { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").order("id").limit(1);
+  { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").not("phone", "like", "fb:%").order("id").limit(1);
     const it = A?.[0];
     if (it) { await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
       const d = it.ref?.draft || {};
@@ -787,7 +790,19 @@ async function onOut() {
   if (rec?.length && !it.ref?.hen && !it.ref?.new_unit) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
   const r = await compose(it); if (r.id) r.phone = /^0\d{9}$/.test(it.phone || "") ? it.phone : "";   // khách chỉ có tên Zalo → tiện ích mở theo tên
+  if (r.id && await holdIfNeeded(it, r)) return { why: "Soạn sẵn chờ anh: " + (it.name || it.phone) };
   return r;
+}
+// 26/12 12h45 (coordinator mục 2): chăm khách / căn mới hợp khách / lời hứa chọn căn bằng cùng cách soạn chưa đạt → khi TU_GUI tắt chỉ soạn sẵn cho anh 1 chạm Gửi.
+// Hỏi lại còn/hết + khai thác chủ vẫn tự gửi: câu theo mẫu anh đã duyệt (mã căn + 1 câu hỏi), qua chốt chặn xưng hô/trùng.
+async function holdIfNeeded(it, r) {
+  if (TU_GUI || !(it.kind === "cham" || it.ref?.hua || it.ref?.new_unit)) return false;
+  const fb = String(it.phone || "").startsWith("fb:");
+  const conv = it.ref?.conv || (fb ? it.phone : "u-" + String(it.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, ""));
+  await sb.from("zalo_chat").upsert({ conv, name: it.name || null, phone: /^0\d{9}$/.test(it.phone || "") ? it.phone : null, draft: { send: r.text, items: r.items || [], ask: r.ask || "", status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
+    why: `Trợ lý soạn sẵn tin ${it.ref?.hua ? "làm tiếp lời hứa" : it.ref?.new_unit ? "căn mới hợp khách" : "chăm khách"}, anh xem rồi bấm Gửi`, updated_at: new Date().toISOString() });
+  await sb.from("zalo_out").update({ status: "skip", err: "Soạn sẵn chờ anh duyệt (tạm ngưng tự gửi 26/12)" }).eq("id", it.id);
+  return true;
 }
 async function compose(it) {
   let msgs = [], known = "", units = [], zname = "";
@@ -840,7 +855,9 @@ async function onFbFit() {
   const { data: L } = await sb.from("zalo_out").select("*").eq("status", "queued").eq("ref->>fb", "true").gte("day", vnDay(new Date(Date.now() - 2 * 864e5))).order("id").limit(1);
   const it = L?.[0]; if (!it) return {};
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+  if (it.kind === "duyet") return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text: String(it.body || "").slice(0, 3500) };
   const r = await compose(it); if (!r.id) return {};
+  if (await holdIfNeeded(it, r)) return {};
   const text = [r.text, ...(r.items || []).map(x => x.text), r.ask].filter(Boolean).join("\n\n").slice(0, 3500);
   return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text };
 }

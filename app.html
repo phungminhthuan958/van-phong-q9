@@ -887,7 +887,8 @@ $("#zinList")?.addEventListener("click", async e => { const el = e.target.closes
     if (!r?.draft || r.draft.status !== "draft") { loadZin(); return; }
     if (e.target.closest("[data-zcdrop]")) { await sb.from("zalo_chat").update({ draft: { ...r.draft, status: "dropped" }, escalate: false, why: null }).eq("conv", conv); toast("Đã bỏ tin soạn sẵn"); loadZin(); return; }
     const body = [r.draft.send, ...(r.draft.items || []).map(x => x.text), r.draft.ask].filter(Boolean).join("\n\n").slice(0, 4000);
-    const { error } = await sb.from("zalo_out").insert({ kind: "duyet", phone: "duyet:" + conv + ":" + (r.draft_at || ""), name: r.name, body, ref: { conv, draft: r.draft, phone: r.phone || null } });
+    const fbc = String(conv).startsWith("fb:");   // 26/12: tin Messenger duyệt → tiện ích FB gửi (onFbFit), không qua Zalo
+    const { error } = await sb.from("zalo_out").insert({ kind: "duyet", phone: fbc ? conv : "duyet:" + conv + ":" + (r.draft_at || ""), name: r.name, body, ref: { conv, draft: r.draft, phone: r.phone || null, ...(fbc ? { fb: true } : {}) } });
     if (error && !/duplicate|unique/i.test(error.message)) { toast("Chưa gửi được: " + error.message); return; }
     await sb.from("zalo_chat").update({ draft: { ...r.draft, status: "approved" } }).eq("conv", conv);
     toast("Đã duyệt. Tiện ích Zalo sẽ gửi trong ít phút."); loadZin(); return; }

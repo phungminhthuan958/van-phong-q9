@@ -286,13 +286,16 @@ function byHour(D) {
   return Object.keys(M).map(Number).sort((a, b) => a - b).map(h => `${h}h: ` + Object.entries(M[h]).map(([k, v]) => `${k} ${v}`).join(", ")).join(" | ") || "chưa có";
 }
 /* 25/12 22h14 anh: "đào tạo Zalo, FB cách chăm khách & chủ nhà… phiên bản thứ 2 của anh" → đọc hội thoại Zalo anh TỰ nhắn, máy chủ rút sổ tay theo tình huống, anh duyệt ở Trung tâm */
-export async function buildSoTay() {
+export async function buildSoTay({ exclude = [], save = false } = {}) {
   const out = (await sb.from("zalo_chat_log").select("conv").eq("dir", "out").not("ext", "like", "bot:%").limit(5000)).data || [];
-  const C = [...new Set(out.map(x => x.conv))];
+  const C = [...new Set(out.map(x => x.conv))].filter(c => !exclude.includes(c) && !/^g-/.test(c));
+  // 26/12: tin trợ lý/lịch gửi qua zalo_out cũng là BOT (trước chỉ nhận ext bot:) → không học giọng máy
+  const ZB = ((await sb.from("zalo_out").select("body").eq("status", "sent").not("body", "is", null).limit(3000)).data || []).map(x => String(x.body).replace(/\s+/g, " ").trim()).filter(b => b.length > 8);
+  const isZB = t => { const k = String(t || "").replace(/\s+/g, " ").trim(); return k.length > 8 && ZB.some(b => b.includes(k) || k.includes(b.slice(0, 60))); };
   const meta = Object.fromEntries(((await sb.from("zalo_chat").select("conv,who,need").in("conv", C)).data || []).map(r => [r.conv, r]));
   const L = []; for (let i = 0; i < C.length; i += 20) { const { data } = await sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("conv", C.slice(i, i + 20)).in("dir", ["in", "out"]).order("at").limit(3000); L.push(...(data || [])); }
   const mask = t => String(t || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").slice(0, 220);
-  const blocks = C.map(c => { const m = meta[c] || {}; const rows = L.filter(x => x.conv === c).slice(-40).map(x => (x.dir === "in" ? "H: " : /^bot:/.test(x.ext || "") ? "BOT: " : "A: ") + mask(x.body));
+  const blocks = C.map(c => { const m = meta[c] || {}; const rows = L.filter(x => x.conv === c).slice(-40).map(x => (x.dir === "in" ? "H: " : /^bot:/.test(x.ext || "") || isZB(x.body) ? "BOT: " : "A: ") + mask(x.body));
     return `### ${m.who || "?"} | ${mask(m.need).slice(0, 80)}\n` + rows.join("\n"); });
   const parts = []; let cur = ""; for (const b of blocks) { if (cur.length + b.length > 42000 && cur) { parts.push(cur); cur = ""; } cur += b + "\n\n"; } if (cur) parts.push(cur);
   const R = []; for (const t of parts.slice(0, 3)) { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "sotay", text: t } }); if (!error && data && !data.error) R.push(data); }
@@ -300,7 +303,12 @@ export async function buildSoTay() {
   const muc = []; for (const r of R) for (const m of r.muc || []) if (!muc.some(x => x.doi_tuong === m.doi_tuong && x.tinh_huong === m.tinh_huong)) muc.push(m);
   const body = JSON.stringify({ n: C.length, giong: R.map(r => r.giong).filter(Boolean)[0] || "", muc: muc.slice(0, 24) });
   await sb.from("assist_log").insert({ kind: "sotay", body, done: false });
-  return { n: C.length, muc: muc.length };
+  if (save && muc.length) {   // 26/12 anh: "trợ lý tổng tự học được và thay thế anh" → sổ tay vào bộ nhớ chung (mọi lần soạn tin đều đọc); bản cũ tắt, không xoá
+    await sb.from("ai_memory").update({ active: false }).like("body", "[Sổ tay cách anh làm]%");
+    const G = R.map(r => r.giong).filter(Boolean)[0]; if (G) await sb.rpc("ai_mem_add", { p_body: "[Sổ tay cách anh làm] GIỌNG: " + String(G).slice(0, 600), p_kind: "luat", p_scope: "admin" });
+    for (const m of muc.slice(0, 24)) await sb.rpc("ai_mem_add", { p_body: `[Sổ tay cách anh làm] ${m.doi_tuong} · ${m.tinh_huong}: ${m.cach_lam}${(m.mau || []).length ? " | Anh nhắn: " + m.mau.slice(0, 2).map(x => "«" + x + "»").join(" ") : ""}`.slice(0, 700), p_kind: "luat", p_scope: "admin" });
+  }
+  return { n: C.length, muc: muc.length, list: muc };
 }
 export async function askTong(q, hist = [], page = "") {
   const P = period("hom_nay");
