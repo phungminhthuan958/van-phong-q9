@@ -417,6 +417,8 @@
       // mà trợ lý chưa vào được → báo web ngay (Việc chờ anh) bằng dòng xem trước, không mở hội thoại
       for (const c of L) { const P = S.pend[c.id]; if (P && !P.grp && !P.told && now - P.t > 5 * 60e3 && !idle) { P.told = 1; save(); ask("wait", { conv: c.id, name: c.name, prev: c.prev }); } }
       if (!idle) return;
+      // 2.0.26 (26/12 10h19 anh: "sao k xử lý mà đợi a"): mỗi 5 phút hỏi web hội thoại nào đang treo chờ anh mà trợ lý xử lý được → mở lại trả lời
+      if (now - (S.redoAt || 0) > 5 * 60e3) { S.redoAt = now; const r = await ask("redo", {}); (r?.convs || []).forEach(id => { if (L.some(x => x.id === id) && !S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; }); save(); }
       const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) await learnConv(L.find(x => x.id === lq.id)); return; }
       const P = S.pend[c.id]; delete S.pend[c.id]; save();

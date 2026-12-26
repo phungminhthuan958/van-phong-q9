@@ -1,7 +1,7 @@
 /* 25/12 anh duyệt (thẻ quyết định "App ntfy"): khách để SĐT hoặc xin hẹn xem → báo NGAY về điện thoại anh qua app ntfy.
    Tab web Admin (máy tính luôn mở) kiểm mỗi phút. Kênh ntfy lưu trong Bộ nhớ trợ lý (dòng NTFY_TOPIC, tắt, chỉ Admin), KHÔNG để trong mã nguồn công khai.
    Tin báo chỉ có tên + nhu cầu, KHÔNG có SĐT. Chống báo trùng bằng assist_log kind "ntfy". */
-import { sb } from "./supa.js?v=20261227z";
+import { sb } from "./supa.js?v=20261228a";
 
 let started = false;
 export async function startHotNotify() {
