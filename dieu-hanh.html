@@ -30,17 +30,20 @@ svg{display:block;width:100%;height:auto}
 <div class="wrap" id="wrap" hidden>
   <div class="side"><h3><span id="lt">Việc đang chạy hôm nay</span><b id="all" hidden>Xem tất cả</b></h3><div id="jobs"></div>
     <div class="note">Thanh % = tiến độ theo bước: hàng chờ 15% → đang làm 55% → chờ anh 85% → xong 100%. Bấm vào 1 vị trí trên vòng để lọc việc của vị trí đó.</div></div>
-  <div class="stage"><svg id="sv" viewBox="0 0 760 590"></svg>
+  <div class="stage"><form id="gf" style="display:flex;gap:8px;padding:12px 14px 0"><input id="gq" placeholder="📥 Anh giao việc cho não… (vd: rà lại ảnh các căn Beverly)" style="flex:1;background:#0b1328;border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:9px 12px;font:inherit">
+    <button style="background:var(--c1);border:0;border-radius:10px;padding:0 16px;font-weight:700;cursor:pointer">Giao</button></form><div id="gr" class="note" style="padding:0 14px"></div>
+    <svg id="sv" viewBox="0 0 760 590"></svg>
     <div class="legend"><span><i style="background:var(--c1)"></i>Đang làm</span><span><i style="background:var(--c2)"></i>Hàng chờ</span><span><i style="background:var(--c3)"></i>Chờ anh</span><span><i style="background:var(--c5)"></i>Xong</span><span><i style="background:var(--c4)"></i>Bị chặn / bỏ</span></div></div>
 </div>
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, currentProfile } from "./supa.js?v=20261230a";
-import { choAnh } from "./cho-anh.js?v=20261230a";
+import { sb, currentProfile } from "./supa.js?v=20261230b";
+import { choAnh } from "./cho-anh.js?v=20261230b";
+import { giaoNao, vtOf } from "./he-thong.js?v=20261230b";
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
 const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
-const COL = { lam: "var(--c1)", cho: "var(--c2)", anh: "var(--c3)", xong: "var(--c5)", chan: "var(--c4)" }, PCT = { cho: 15, lam: 55, anh: 85, xong: 100, chan: 100 };
+const COL = { nhan: "#ffe066", lam: "var(--c1)", cho: "var(--c2)", anh: "var(--c3)", xong: "var(--c5)", chan: "var(--c4)" }, PCT = { nhan: 5, cho: 15, lam: 55, anh: 85, xong: 100, chan: 100 };
 const NODES = [
   { k: "nhap", t: "Nhập hàng", s: "3 NHÓM AN TÍN GIA" }, { k: "tra", t: "Trả lời tin", s: "ZALO + MESSENGER" }, { k: "chu", t: "Khai thác chủ", s: "NHÓM TTM" },
   { k: "hoi", t: "Hỏi còn/hết", s: "CĂN TỚI HẠN" }, { k: "cham", t: "Chăm khách", s: "SỔ KHÁCH" }, { k: "fbd", t: "FB đăng căn", s: "NHÓM FB" }, { k: "fbn", t: "FB dạo nhóm", s: "BÀI KHÁCH/CHỦ" },
@@ -52,14 +55,15 @@ const q = async p => { try { const { data, error } = await p; return error ? [] 
 const zst = s => s === "sent" ? "xong" : s === "sending" ? "lam" : s === "queued" ? "cho" : "chan";
 async function load() {
   const day = vnDay(), F = new Date(day + "T00:00:00+07:00").toISOString(), now = Date.now();
-  const [zo, zq, zin, zlog, fbo, fbp, anh] = await Promise.all([
+  const [zo, zq, zin, zlog, fbo, fbp, anh, GI] = await Promise.all([
     q(sb.from("zalo_out").select("id,kind,status,name,phone,err,sent_at,created_at,ref,conv").eq("day", day).limit(600)),
     q(sb.from("zalo_out").select("id,kind,status,name,phone,created_at,ref").in("status", ["queued", "sending"]).neq("day", day).gte("day", vnDay(new Date(now - 7 * 864e5))).limit(300)),
     q(sb.from("zalo_inbox").select("id,grp,sender,status,note,created_at,updated_at").gte("created_at", F).limit(800)),
     q(sb.from("zalo_chat_log").select("conv,at,ext,body").eq("dir", "out").like("ext", "bot:%").gte("at", F).order("at", { ascending: false }).limit(400)),
     q(sb.from("fb_out").select("id,grp_name,status,note,at").gte("at", F).limit(800)),
     q(sb.from("fb_posts").select("id,grp,kind,comment,inbox,status,note,created_at,updated_at,phone").gte("created_at", F).limit(1500)),
-    choAnh().catch(() => []) ]);
+    choAnh().catch(() => []),
+    q(sb.from("assist_log").select("id,body,at,ref,done").eq("kind", "giao").gte("at", new Date(now - 7 * 864e5).toISOString()).order("id", { ascending: false }).limit(80)) ]);
   J = []; const add = (k, name, sub, st, at) => J.push({ k, name, sub, st, at });
   const KN = { khai_thac: "chu", hoi_lai: "hoi", cham: "cham", duyet: "tra" };
   [...zo, ...zq].forEach(o => { const k = KN[o.kind] || "cham"; add(k, (o.ref?.grp ? "Hỏi trong nhóm " + o.ref.grp : o.name || (/^0\d{9}$/.test(o.phone || "") ? "SĐT …" + o.phone.slice(-3) : o.phone || "")) || "—",
@@ -73,12 +77,17 @@ async function load() {
   fbp.forEach(x => add("fbn", x.grp || "Bài nhóm FB", (({ khach_tim: "Khách tìm căn", chu_dang: "Chủ đăng", sales_tim: "Sales tìm căn", sales_dang: "Sales chào căn" })[x.kind] || x.kind || "Bài") + (x.comment ? " · đã bình luận" : "") + (x.inbox ? " · đã nhắn riêng" : ""),
     x.status === "err" ? "chan" : x.comment || x.inbox || /skip|bo|done/.test(x.status || "") ? "xong" : "lam", x.updated_at || x.created_at));
   (anh || []).forEach(w => add("anh", w.name, String(w.text || "").slice(0, 80), "anh", w.at));
+  // việc anh giao cho não: chưa nhận = "nhan" (Chờ nhận việc); đã nhận → vào đúng vị trí, đang làm tới khi anh bấm Xong
+  GI.forEach(g => { if (g.ref?.khong_viec) return; const nh = !g.ref?.cho || g.ref?.nhan_at;
+    if (!nh) return add("nhan", "Anh giao", String(g.body || "").slice(0, 80), "nhan", g.at);
+    if (g.done && g.at < F) return;
+    add(g.ref?.vt || vtOf(g.body, g.ref?.side), "📥 Anh giao", String(g.body || "").slice(0, 80), g.done ? "xong" : "lam", g.at); });
   J.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
   ST = {}; NODES.forEach(n => { const L = J.filter(j => j.k === n.k), c = s => L.filter(j => j.st === s).length;
     const D = L.find(j => j.st === "xong" || j.st === "lam");   // "đang làm" = vừa làm xong/đang gửi thật trong 15 phút, không tính việc mới xếp hàng
     const last = D?.at ? now - new Date(D.at) : 1e12;
     ST[n.k] = { tong: L.length, xong: c("xong"), cho: c("cho"), lam: c("lam"), chan: c("chan"), anh: c("anh"), song: last < 15 * 60e3, last: D?.at || L[0]?.at }; });
-  ST.anh = { tong: (anh || []).length };
+  ST.anh = { tong: (anh || []).length }; ST.nhan = { tong: J.filter(j => j.st === "nhan").length };
   try { KQ = await ketQua(day, F, zo, zin, fbp); } catch (e) { console.warn(e); }
   draw(); list(); $("#t").textContent = "Cập nhật " + hm(new Date()) + " · tự làm mới 30 giây";
 }
@@ -130,8 +139,8 @@ function draw() {
       <text class="s" x="${p.x}" y="${p.y + 59}" fill="#cfe3ff">${esc(KQ[p.k]?.l || "")}</text>
       <text class="s" x="${p.x}" y="${p.y + 72}" fill="${KQ[p.k]?.red ? "#ff5d7a" : col}">${KQ[p.k]?.red || lab}</text></g>`; });
   // 5 trạng thái dưới đáy
-  const B = [["cho", "Hàng chờ", tot("cho")], ["lam", "Đang làm", tot("lam")], ["anh", "Chờ anh", ST.anh.tong], ["xong", "Xong hôm nay", tot("xong")], ["chan", "Bị chặn / bỏ", tot("chan")]];
-  B.forEach(([k, t, v], i) => { const x = 95 + i * 142, y = 530; g += `<line x1="${cx}" y1="${cy + 40}" x2="${x}" y2="${y - 24}" stroke="${COL[k]}" stroke-opacity=".25"/>
+  const B = [["nhan", "Chờ nhận việc", ST.nhan.tong], ["cho", "Hàng chờ", tot("cho")], ["lam", "Đang làm", tot("lam")], ["anh", "Chờ anh", ST.anh.tong], ["xong", "Xong hôm nay", tot("xong")], ["chan", "Bị chặn / bỏ", tot("chan")]];
+  B.forEach(([k, t, v], i) => { const x = 70 + i * 124, y = 530; g += `<line x1="${cx}" y1="${cy + 40}" x2="${x}" y2="${y - 24}" stroke="${COL[k]}" stroke-opacity=".25"/>
     <g class="node" data-st="${k}"><circle cx="${x}" cy="${y}" r="22" fill="#0b1328" stroke="${COL[k]}" stroke-width="1.6"/><text class="num" x="${x}" y="${y + 5}" style="fill:${COL[k]}">${v}</text>
     <text class="s" x="${x}" y="${y + 38}" fill="${COL[k]}">${t.toUpperCase()}</text></g>`; });
   $("#sv").innerHTML = g;
@@ -140,8 +149,8 @@ function draw() {
 }
 function list() {
   const L = !SEL ? J : SEL.startsWith("st:") ? J.filter(j => j.st === SEL.slice(3)) : J.filter(j => j.k === SEL);
-  const NN = Object.fromEntries(NODES.map(n => [n.k, n.t])); NN.anh = "Việc của anh";
-  $("#lt").textContent = !SEL ? "Việc đang chạy hôm nay" : SEL.startsWith("st:") ? { cho: "Hàng chờ", lam: "Đang làm", anh: "Chờ anh", xong: "Xong hôm nay", chan: "Bị chặn / bỏ" }[SEL.slice(3)] : NN[SEL];
+  const NN = Object.fromEntries(NODES.map(n => [n.k, n.t])); NN.anh = "Việc của anh"; NN.nhan = "Chờ não nhận";
+  $("#lt").textContent = !SEL ? "Việc đang chạy hôm nay" : SEL.startsWith("st:") ? { nhan: "Chờ nhận việc", cho: "Hàng chờ", lam: "Đang làm", anh: "Chờ anh", xong: "Xong hôm nay", chan: "Bị chặn / bỏ" }[SEL.slice(3)] : NN[SEL];
   $("#all").hidden = !SEL; $("#all").onclick = () => { SEL = ""; draw(); list(); };
   $("#jobs").innerHTML = L.slice(0, 60).map(j => `<div class="job"><div class="n">${esc(j.name)}</div><div class="m">${esc(NN[j.k])} · ${esc(j.sub)} · ${hm(j.at)}</div>
     <div class="bar"><i style="width:${PCT[j.st]}%;background:${COL[j.st]}"></i></div></div>`).join("") || `<div class="m" style="color:var(--mut)">Chưa có việc.</div>`;
@@ -150,5 +159,10 @@ function list() {
   const me = await currentProfile().catch(() => null);
   if (!me || me.role !== "admin") { $("#msg").hidden = false; $("#msg").innerHTML = 'Trang này chỉ Admin xem. <a style="color:#3ee6c4" href="login.html">Đăng nhập</a>'; $("#t").textContent = ""; return; }
   $("#wrap").hidden = false; await load(); setInterval(load, 30e3);
+  $("#gf").onsubmit = async e => { e.preventDefault(); const v = $("#gq").value.trim(); if (!v) return;
+    $("#gq").value = ""; $("#gr").textContent = "⏳ Não đang nhận việc…"; setTimeout(load, 800);
+    const d = await giaoNao(v); const NN = Object.fromEntries(NODES.map(n => [n.k, n.t]));
+    $("#gr").textContent = d.error ? "⚠ Não chưa nhận được: " + d.error : d.nhan ? `✅ Đã nhận → giao ${NN[vtOf(d.nhan + " " + v, d.ben)] || "vị trí phù hợp"}: ${d.nhan}` : "💬 " + (d.reply || "");
+    load(); };
 })();
 </script></body></html>
