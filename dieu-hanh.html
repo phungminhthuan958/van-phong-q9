@@ -1,0 +1,119 @@
+<!doctype html><html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
+<title>Phòng điều hành · Văn phòng Q9</title>
+<!-- 26/12 17h10 anh gửi video "Phòng điều hành Multi AI Agent", hỏi web làm vậy được không → bản MẪU để anh xem: số thật, tự cập nhật 30 giây/lần. Chỉ Admin. -->
+<style>
+:root{--bg:#070d1c;--card:#0e1730;--line:#1d2a4d;--tx:#dbe6ff;--mut:#7f8db3;--c1:#3ee6c4;--c2:#f2b544;--c3:#c86bff;--c4:#ff6b8a;--c5:#5aa9ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 30%,#14204a 0,#070d1c 70%);color:var(--tx);font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header{display:flex;align-items:center;gap:10px;padding:14px 16px 4px}header h1{font-size:17px;margin:0;letter-spacing:.3px}header .t{margin-left:auto;color:var(--mut);font-size:12px}
+header a{color:var(--mut);text-decoration:none;font-size:13px;border:1px solid var(--line);padding:5px 10px;border-radius:9px}
+.wrap{display:grid;grid-template-columns:320px 1fr;gap:14px;padding:10px 16px 20px}
+@media(max-width:820px){.wrap{grid-template-columns:1fr}.side{order:2}}
+.side{background:rgba(14,23,48,.75);border:1px solid var(--line);border-radius:16px;padding:12px 14px;max-height:78vh;overflow:auto}
+.side h3{margin:2px 0 8px;font-size:12px;letter-spacing:1px;color:var(--mut);text-transform:uppercase;display:flex;justify-content:space-between}
+.side h3 b{color:var(--c1);cursor:pointer;font-weight:600;text-transform:none;letter-spacing:0}
+.job{padding:8px 0;border-bottom:1px solid rgba(29,42,77,.7)}.job:last-child{border:0}
+.job .n{font-weight:600;font-size:13px}.job .m{color:var(--mut);font-size:12px}.bar{height:4px;border-radius:3px;background:#1a2547;margin-top:5px;overflow:hidden}.bar i{display:block;height:100%;border-radius:3px}
+.stage{position:relative;background:rgba(10,17,38,.6);border:1px solid var(--line);border-radius:18px;overflow:hidden}
+svg{display:block;width:100%;height:auto}
+.node{cursor:pointer}.node text{fill:var(--tx);font-size:12px;font-weight:600;text-anchor:middle}.node .s{fill:var(--mut);font-size:9.5px;font-weight:600;letter-spacing:.5px}
+.node .num{font-size:15px;font-weight:700}
+.legend{display:flex;flex-wrap:wrap;gap:12px;padding:8px 14px 12px;color:var(--mut);font-size:11.5px}.legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px;vertical-align:middle}
+.pulse{animation:p 2.4s ease-in-out infinite}@keyframes p{50%{opacity:.35}}
+.flow{stroke-dasharray:4 10;animation:f 1.6s linear infinite}@keyframes f{to{stroke-dashoffset:-28}}
+.sel circle.ring{stroke-width:3!important}
+#msg{padding:30px;text-align:center;color:var(--mut)}
+.note{color:var(--mut);font-size:11.5px;margin-top:10px;line-height:1.5}
+</style></head><body>
+<header><h1>🛰 Phòng điều hành</h1><span class="t" id="t">Đang tải…</span><a href="app.html">← Quản lý</a></header>
+<div id="msg" hidden></div>
+<div class="wrap" id="wrap" hidden>
+  <div class="side"><h3><span id="lt">Việc đang chạy hôm nay</span><b id="all" hidden>Xem tất cả</b></h3><div id="jobs"></div>
+    <div class="note">Thanh % = tiến độ theo bước: hàng chờ 15% → đang làm 55% → chờ anh 85% → xong 100%. Bấm vào 1 vị trí trên vòng để lọc việc của vị trí đó.</div></div>
+  <div class="stage"><svg id="sv" viewBox="0 0 760 560"></svg>
+    <div class="legend"><span><i style="background:var(--c1)"></i>Đang làm</span><span><i style="background:var(--c2)"></i>Hàng chờ</span><span><i style="background:var(--c3)"></i>Chờ anh</span><span><i style="background:var(--c5)"></i>Xong</span><span><i style="background:var(--c4)"></i>Bị chặn / bỏ</span></div></div>
+</div>
+<script src="lib/supabase.js"></script>
+<script type="module">
+import { sb, currentProfile } from "./supa.js?v=20261228v";
+import { choAnh } from "./cho-anh.js?v=20261228v";
+const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
+const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
+const COL = { lam: "var(--c1)", cho: "var(--c2)", anh: "var(--c3)", xong: "var(--c5)", chan: "var(--c4)" }, PCT = { cho: 15, lam: 55, anh: 85, xong: 100, chan: 100 };
+const NODES = [
+  { k: "nhap", t: "Nhập hàng", s: "3 NHÓM AN TÍN GIA" }, { k: "tra", t: "Trả lời tin", s: "ZALO + MESSENGER" }, { k: "chu", t: "Khai thác chủ", s: "NHÓM TTM" },
+  { k: "hoi", t: "Hỏi còn/hết", s: "CĂN TỚI HẠN" }, { k: "cham", t: "Chăm khách", s: "SỔ KHÁCH" }, { k: "fbd", t: "FB đăng căn", s: "NHÓM FB" }, { k: "fbn", t: "FB dạo nhóm", s: "BÀI KHÁCH/CHỦ" } ];
+let SEL = "", J = [], ST = {};
+const q = async p => { try { const { data, error } = await p; return error ? [] : data || []; } catch { return []; } };
+const zst = s => s === "sent" ? "xong" : s === "sending" ? "lam" : s === "queued" ? "cho" : "chan";
+async function load() {
+  const day = vnDay(), F = new Date(day + "T00:00:00+07:00").toISOString(), now = Date.now();
+  const [zo, zq, zin, zlog, fbo, fbp, anh] = await Promise.all([
+    q(sb.from("zalo_out").select("id,kind,status,name,phone,err,sent_at,created_at,ref").eq("day", day).limit(600)),
+    q(sb.from("zalo_out").select("id,kind,status,name,phone,created_at,ref").in("status", ["queued", "sending"]).neq("day", day).gte("day", vnDay(new Date(now - 7 * 864e5))).limit(300)),
+    q(sb.from("zalo_inbox").select("id,grp,sender,status,note,created_at,updated_at").gte("created_at", F).limit(800)),
+    q(sb.from("zalo_chat_log").select("conv,at,ext,body").eq("dir", "out").like("ext", "bot:%").gte("at", F).order("at", { ascending: false }).limit(400)),
+    q(sb.from("fb_out").select("id,grp_name,status,note,at").gte("at", F).limit(800)),
+    q(sb.from("fb_posts").select("id,grp,kind,comment,inbox,status,note,created_at,updated_at").gte("created_at", F).limit(1500)),
+    choAnh().catch(() => []) ]);
+  J = []; const add = (k, name, sub, st, at) => J.push({ k, name, sub, st, at });
+  const KN = { khai_thac: "chu", hoi_lai: "hoi", cham: "cham", duyet: "tra" };
+  [...zo, ...zq].forEach(o => { const k = KN[o.kind] || "cham"; add(k, (o.ref?.grp ? "Hỏi trong nhóm " + o.ref.grp : o.name || (/^0\d{9}$/.test(o.phone || "") ? "SĐT …" + o.phone.slice(-3) : o.phone || "")) || "—",
+    { khai_thac: "Khai thác chủ", hoi_lai: "Hỏi còn/hết", cham: o.ref?.hua ? "Làm tiếp lời hứa" : o.ref?.new_unit ? "Gửi căn mới hợp khách" : "Chăm khách", duyet: "Tin anh duyệt" }[o.kind] + (o.err ? " · " + String(o.err).slice(0, 60) : ""),
+    zst(o.status), o.sent_at || o.created_at); });
+  zin.filter(x => /An Tín Gia|TTM/.test(x.grp || "")).forEach(x => add(/TTM/.test(x.grp) ? "chu" : "nhap", x.grp, String(x.note || "Đang đọc").slice(0, 80),
+    x.status === "done" ? "xong" : x.status === "wait" ? "anh" : x.status === "skip" ? "chan" : "lam", x.updated_at || x.created_at));
+  const seenC = new Set(); zlog.forEach(m => { if (seenC.has(m.conv)) return; seenC.add(m.conv); add("tra", m.conv.replace(/^u-|^fb:/, ""), String(m.body || "").replace(/\s+/g, " ").slice(0, 70), "xong", m.at); });
+  fbo.forEach(x => add("fbd", x.grp_name || "Nhóm FB", String(x.note || "").slice(0, 70) || "Đăng căn", /ok|done|posted/.test(x.status) ? "xong" : /err|fail/.test(x.status) ? "chan" : x.status === "skip" ? "chan" : "cho", x.at));
+  fbp.forEach(x => add("fbn", x.grp || "Bài nhóm FB", (({ khach_tim: "Khách tìm căn", chu_dang: "Chủ đăng", sales_tim: "Sales tìm căn", sales_dang: "Sales chào căn" })[x.kind] || x.kind || "Bài") + (x.comment ? " · đã bình luận" : "") + (x.inbox ? " · đã nhắn riêng" : ""),
+    x.comment || x.inbox ? "xong" : x.status === "err" ? "chan" : /skip|bo/.test(x.status || "") ? "chan" : "lam", x.updated_at || x.created_at));
+  (anh || []).forEach(w => add("anh", w.name, String(w.text || "").slice(0, 80), "anh", w.at));
+  J.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+  ST = {}; NODES.forEach(n => { const L = J.filter(j => j.k === n.k), c = s => L.filter(j => j.st === s).length;
+    const last = L[0]?.at ? now - new Date(L[0].at) : 1e12;
+    ST[n.k] = { tong: L.length, xong: c("xong"), cho: c("cho"), lam: c("lam"), chan: c("chan"), anh: c("anh"), song: last < 15 * 60e3, last: L[0]?.at }; });
+  ST.anh = { tong: (anh || []).length };
+  draw(); list(); $("#t").textContent = "Cập nhật " + hm(new Date()) + " · tự làm mới 30 giây";
+}
+function draw() {
+  const W = 760, H = 560, cx = 380, cy = 250, R = 190, tot = s => NODES.reduce((a, n) => a + (ST[n.k]?.[s] || 0), 0);
+  let g = `<defs><radialGradient id="hub"><stop offset="0" stop-color="#2be0c0" stop-opacity=".55"/><stop offset="1" stop-color="#2be0c0" stop-opacity="0"/></radialGradient>
+    <filter id="gl"><feGaussianBlur stdDeviation="3"/></filter></defs>
+    <ellipse cx="${cx}" cy="${cy}" rx="${R + 20}" ry="${R - 25}" fill="none" stroke="#2a3a6b" stroke-width="1.2"/>
+    <ellipse cx="${cx}" cy="${cy}" rx="${R - 50}" ry="${R - 95}" fill="none" stroke="#1f2c55" stroke-width="1"/>`;
+  const P = NODES.map((n, i) => { const a = -Math.PI / 2 + i * 2 * Math.PI / NODES.length; return { ...n, x: cx + (R + 20) * Math.cos(a), y: cy + (R - 25) * Math.sin(a) }; });
+  P.forEach(p => { const s = ST[p.k]; g += `<line x1="${cx}" y1="${cy}" x2="${p.x}" y2="${p.y}" stroke="${s.song ? "#3ee6c4" : "#22305c"}" stroke-width="${s.song ? 2.2 : 1}" ${s.song ? 'class="flow"' : ""}/>`; });
+  // trạm giữa
+  g += `<circle cx="${cx}" cy="${cy}" r="70" fill="url(#hub)"/><g class="node" data-k=""><circle class="ring" cx="${cx}" cy="${cy}" r="40" fill="#0d1a38" stroke="#3ee6c4" stroke-width="2"/>
+    <text x="${cx}" y="${cy - 4}" style="font-size:22px">🧠</text><text x="${cx}" y="${cy + 58}">Web điều phối</text>
+    <text class="s" x="${cx}" y="${cy + 72}" fill="#3ee6c4">${ST.anh.tong ? ST.anh.tong + " VIỆC CHỜ ANH" : "KHÔNG CÓ VIỆC CHỜ ANH"}</text></g>`;
+  P.forEach(p => { const s = ST[p.k], col = s.anh ? COL.anh : s.lam || s.song ? COL.lam : s.cho ? COL.cho : s.xong ? COL.xong : "#3a4876";
+    const lab = s.song ? "ĐANG LÀM" : s.cho ? s.cho + " CHỜ LÀM" : s.tong ? "NGHỈ · " + hm(s.last) : "CHƯA CÓ VIỆC";
+    g += `<g class="node${SEL === p.k ? " sel" : ""}" data-k="${p.k}"><circle cx="${p.x}" cy="${p.y}" r="34" fill="${col}" opacity=".12" ${s.song ? 'class="pulse"' : ""}/>
+      <circle class="ring" cx="${p.x}" cy="${p.y}" r="26" fill="#0d1631" stroke="${col}" stroke-width="1.6"/>
+      <text class="num" x="${p.x}" y="${p.y + 5}">${s.xong}</text><text x="${p.x}" y="${p.y + 46}">${p.t}</text>
+      <text class="s" x="${p.x}" y="${p.y + 59}" fill="${col}">${lab}</text></g>`; });
+  // 5 trạng thái dưới đáy
+  const B = [["cho", "Hàng chờ", tot("cho")], ["lam", "Đang làm", tot("lam")], ["anh", "Chờ anh", ST.anh.tong], ["xong", "Xong hôm nay", tot("xong")], ["chan", "Bị chặn / bỏ", tot("chan")]];
+  B.forEach(([k, t, v], i) => { const x = 95 + i * 142, y = 500; g += `<line x1="${cx}" y1="${cy + 40}" x2="${x}" y2="${y - 24}" stroke="${COL[k]}" stroke-opacity=".25"/>
+    <g class="node" data-st="${k}"><circle cx="${x}" cy="${y}" r="22" fill="#0b1328" stroke="${COL[k]}" stroke-width="1.6"/><text class="num" x="${x}" y="${y + 5}" style="fill:${COL[k]}">${v}</text>
+    <text class="s" x="${x}" y="${y + 38}" fill="${COL[k]}">${t.toUpperCase()}</text></g>`; });
+  $("#sv").innerHTML = g;
+  $("#sv").querySelectorAll("[data-k]").forEach(e => e.onclick = () => { SEL = e.dataset.k; draw(); list(); });
+  $("#sv").querySelectorAll("[data-st]").forEach(e => e.onclick = () => { SEL = "st:" + e.dataset.st; draw(); list(); });
+}
+function list() {
+  const L = !SEL ? J : SEL.startsWith("st:") ? J.filter(j => j.st === SEL.slice(3)) : J.filter(j => j.k === SEL);
+  const NN = Object.fromEntries(NODES.map(n => [n.k, n.t])); NN.anh = "Việc của anh";
+  $("#lt").textContent = !SEL ? "Việc đang chạy hôm nay" : SEL.startsWith("st:") ? { cho: "Hàng chờ", lam: "Đang làm", anh: "Chờ anh", xong: "Xong hôm nay", chan: "Bị chặn / bỏ" }[SEL.slice(3)] : NN[SEL];
+  $("#all").hidden = !SEL; $("#all").onclick = () => { SEL = ""; draw(); list(); };
+  $("#jobs").innerHTML = L.slice(0, 60).map(j => `<div class="job"><div class="n">${esc(j.name)}</div><div class="m">${esc(NN[j.k])} · ${esc(j.sub)} · ${hm(j.at)}</div>
+    <div class="bar"><i style="width:${PCT[j.st]}%;background:${COL[j.st]}"></i></div></div>`).join("") || `<div class="m" style="color:var(--mut)">Chưa có việc.</div>`;
+}
+(async () => {
+  const me = await currentProfile().catch(() => null);
+  if (!me || me.role !== "admin") { $("#msg").hidden = false; $("#msg").innerHTML = 'Trang này chỉ Admin xem. <a style="color:#3ee6c4" href="login.html">Đăng nhập</a>'; $("#t").textContent = ""; return; }
+  $("#wrap").hidden = false; await load(); setInterval(load, 30e3);
+})();
+</script></body></html>
