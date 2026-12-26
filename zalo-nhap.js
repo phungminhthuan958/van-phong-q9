@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229o";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229o";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229o";
-import { sb } from "./supa.js?v=20261229o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229o";
+import { chotChan } from "./chot-chan.js?v=20261229p";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229p";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229p";
+import { sb } from "./supa.js?v=20261229p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -947,6 +947,17 @@ export function khaiTpl(it) {
   codes = [...new Set(codes)].slice(0, 4); if (!codes.length) return "";
   return `Cho em hỏi căn ${codes.join(", ")} có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha`;
 }
+function boDaiTu(t) {
+  if (!t) return t;
+  const L = "(?<!\\p{L})", R = "(?!\\p{L})";
+  t = String(t).replace(new RegExp(`${L}(?:anh\\s*\\/?\\s*chị|a\\s*\\/\\s*c|anh chị)${R}\\s*`, "giu"), "")
+    .replace(new RegExp(`${L}bên\\s+(?:em|e)${R}`, "giu"), "bên này")
+    .replace(new RegExp(`${L}(để|cho|rồi|thì)\\s+(?:em|e)\\s+(?=hẹn|gửi|check|báo|tìm|lấy|xin|sắp|giữ|dẫn)`, "giu"), "$1 ")
+    .replace(new RegExp(`(^|[.!?\\n]\\s*)(?:em|e)\\s+(?=hẹn|gửi|check|báo|tìm|lấy|xin|có)`, "giu"), "$1")
+    .replace(new RegExp(`${L}(?:anh|chị|em|a|c|e)\\s+(?=ưng|thích|cần|muốn|xem|coi|thấy|ok)`, "giu"), "")
+    .replace(new RegExp(`${L}nhé${R}`, "gu"), "nha");
+  return trungTinh(t).split("\n").map(x => x.trim().replace(/^\p{Ll}/u, c => c.toUpperCase())).join("\n");
+}
 // bỏ đại từ khi chưa biết anh hay chị: "Anh ơi, căn X của anh hiện anh có cho thuê k a, cho e xin…" → "Căn X hiện có cho thuê k ạ, cho xin…"
 function trungTinh(t) {
   const P = "(?:anh|chị|chi|em|a|c|e)";
@@ -1112,10 +1123,13 @@ async function compose(it) {
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }
-  const text = String(ai.send || "").trim().slice(0, 1800);
+  let text = String(ai.send || "").trim().slice(0, 1800);
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); await stopLead(it, ai); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
   if (it.ref?.new_unit && UCACHE?.some(u => u.id === it.ref.new_unit)) ai.ids = [it.ref.new_unit, ...(Array.isArray(ai.ids) ? ai.ids : []).filter(x => x !== it.ref.new_unit)];
-  const items = it.kind === "cham" || it.kind === "hua" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  const items = it.kind === "cham" || it.kind === "hua" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [];
+  let ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  // 26/12 21h15: khách FB để SĐT bị bỏ vì lần 2 AI vẫn viết "Anh chị ưng… để em hẹn" → chưa rõ xưng hô thì tự bỏ đại từ rồi gửi, không bỏ khách
+  if (!gx.goi && saiGoi([text, ask2].join("\n"), "")) { text = boDaiTu(text); ask2 = boDaiTu(ask2); }
   // 26/12 12h chốt chặn chung cho tin chủ động/lời hứa: đúng xưng hô đã chốt, không trùng tin cũ, không chỉ hứa
   { const all = [text, ask2, ...items.map(x => x.text)].filter(Boolean).join("\n");
     // 26/12 13h30: chủ mới chưa từng nhắn mà câu đầu nói "em gửi lại thông tin…", "như hôm trước" → sai (Kim Ngânn 11h14)
