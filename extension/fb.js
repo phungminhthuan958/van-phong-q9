@@ -401,7 +401,8 @@
     BUSY = true;
     try {
       // 2.0.3 (25/12 13h08 anh: "việc của thằng nào thằng đó chạy"): hết giờ FB thì bỏ luôn bước đang dở, không làm lấn sang giờ Zalo
-      if (A.step) { const tn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
+      if (A.step) { const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), tn = ti.turn || "zalo";
+        if (ti.ovr) { A.msg = "Đang nhường Zalo trả lời tin tới, xong quay lại làm tiếp"; await store(A); return; }   // 2.0.21: giữ bước đang dở
         if (tn !== "fb") { A.step = null; A.msg = "Hết giờ FB: dừng việc đang dở, giờ chẵn làm tiếp"; await store(A); return; } }
       // 1. Đang dở 1 bước (vừa chuyển trang) → làm nốt
       if (A.step) {
@@ -417,7 +418,7 @@
       // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
       const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
       if (turn === "off") { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }
-      if (turn !== "fb") { A.msg = "Giờ này là giờ Zalo, đầu giờ sau tới FB"; await store(A); return; }
+      if (turn !== "fb") { A.msg = "Giờ này là giờ Zalo (hoặc đang nhường Zalo trả lời tin tới)"; await store(A); return; }
       const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
       if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
       const go = async (step, url) => { A.step = step; await store(A); location.href = url; };

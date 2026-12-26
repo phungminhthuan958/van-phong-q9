@@ -358,7 +358,7 @@
       // đánh dấu đã xem để trực tin không trả lời lại chính tin mình vừa gửi
       const me = convs().find(c => key(c.name) === key(o.title)); if (me) { S.hs[me.id] = me.prev; save(); }
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
-    finally { outBusy = false; paint(); }
+    finally { outBusy = false; if (searchOpen()) await clearSearch().catch(() => {}); paint(); }   // 2.0.21: xong việc chủ động → về danh sách tin để thấy tin mới tới
   }
   // 1.9.3 (24/12 23h46 anh dặn): căn chưa rõ nguồn (chủ hay sales) → tìm trong Zalo bằng "[toà].[mã căn]" (vd S103.0413),
   // tên Zalo người anh làm việc có dạng "Sales Tên 09…" hoặc "CN S103.0413 1PN+ 09…" → gửi về web điền ô tương ứng. Không ra thì thôi, không đoán.
@@ -382,7 +382,7 @@
       await ask("srcdone", { id: r.id, q: r.q, items });
       S.msg = "🔎 Nguồn " + r.q + ": " + items.length + " kết quả";
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
-    finally { srcBusy = false; paint(); }
+    finally { srcBusy = false; if (searchOpen()) await clearSearch().catch(() => {}); paint(); }
   }
   let chatBusy = false;
   // 1.3.0 (18/12 7h anh dặn): tin tới → CHỜ 7–10 phút, anh chưa trả lời thì trợ lý mới trả lời; anh trả lời rồi thì trợ lý HỌC cách anh trả lời.
@@ -468,18 +468,25 @@
       await scan(); S.lastScan = Date.now();
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
       // 1.6.0: tới phiên FB (máy rảnh, Zalo/FB thay phiên) thì Zalo chỉ đọc, không chuyển nhóm / gửi tin
-      const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
+      const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), turn = ti.turn || "zalo";
       // 1.8.0 (anh chốt 24/12 21h): phiên đổi MỖI 1 TIẾNG theo giờ; giờ FB hoặc ngoài 8h–22h thì Zalo nghỉ (chỉ đọc nhóm đang mở)
       const pause = +(localStorage.getItem("q9zPause") || 0) > Date.now() || turn !== "zalo";
       const draft = [...document.querySelectorAll("#richInput, [contenteditable='true']")].some(e => (e.innerText || "").trim());
       S.msg = pause ? (turn === "fb" ? "⏸ Giờ này là giờ Facebook, đầu giờ sau quay lại Zalo" : turn === "off" ? "⏸ Ngoài giờ 8h–22h, Zalo nghỉ" : "⏸ Đang nhường Zalo cho lịch chăm khách") : S.msg.startsWith("⏸") ? "" : S.msg;
-      if (!pause && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
+      if (!pause && !ti.ovr && !draft && Date.now() - lastAct > IDLE_MS && Date.now() - S.lastRotate > ROTATE_MS / GROUPS.length) {
         S.lastRotate = Date.now(); S.gi = (S.gi + 1) % GROUPS.length;
         if (curGroup() !== GROUPS[S.gi]) { const ok = await openGroup(GROUPS[S.gi]); S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) await scan(); }
       }
       await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
-      if (!chatBusy) await outTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
-      if (!chatBusy && !outBusy) await srcTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
+      // 2.0.21 (26/12 anh: "sao tin nhắn tới k ưu tiên trả lời"): còn người nhắn riêng đang chờ trả lời thì KHÔNG làm việc chủ động (nhắn chủ động, tìm nguồn căn)
+      const waitIn = Object.values(S.pend || {}).some(p => !p.grp);
+      // 2.0.21: giờ FB mà có tin riêng tới hạn trả lời → xin nhường Zalo (máy rảnh); đang được nhường mà hết tin chờ → trả lại FB
+      const ready = Object.values(S.pend || {}).some(p => !p.grp && Date.now() - p.t >= p.w);
+      if (ti.base === "fb" && !ti.ovr && ready && Date.now() - (S.wantAt || 0) > 120e3) { S.wantAt = Date.now(); chrome.runtime.sendMessage({ type: "zaloWant" }, () => void chrome.runtime.lastError); }
+      if (ti.ovr && !waitIn && !chatBusy) chrome.runtime.sendMessage({ type: "zaloDone" }, () => void chrome.runtime.lastError);
+      if (waitIn && !pause) S.msg = "💬 Có tin tới đang chờ trả lời: làm trước, việc chủ động đợi";
+      if (!chatBusy && !waitIn && !ti.ovr) await outTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
+      if (!chatBusy && !outBusy && !waitIn && !ti.ovr) await srcTick(!pause && !draft && !document.hidden && Date.now() - lastAct > IDLE_MS);
       diag();
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     running = false; paint();

@@ -62,7 +62,11 @@ function clockTurn(t = Date.now()) {
   // 2.0.1 (25/12 12h49 ANH DUYỆT): giờ CỐ ĐỊNH, không đảo mỗi ngày: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h
   void d; return h % 2 === 0 ? "fb" : "zalo";
 }
-const getTurn = async () => ({ turn: clockTurn(), at: 0 });
+// 2.0.21 (26/12 anh: "sao tin nhắn tới k ưu tiên trả lời", "xếp lịch linh hoạt"): giờ FB mà Zalo có tin riêng chờ trả lời
+// → FB làm xong thao tác đang dở, nhường Zalo trả lời (tối đa 10 phút/lần), xong quay lại FB làm tiếp bước còn dở
+let ZOVR = 0;
+const turnNow = () => { const t = clockTurn(); return t === "fb" && ZOVR > Date.now() ? "zalo" : t; };
+const getTurn = async () => ({ turn: turnNow(), at: 0 });
 const setTurn = async () => {};
 // 2.0.0 (25/12 12h32 anh: "giờ FB mà nó cứ nhảy qua Zalo"): Chrome mở lại/tab FB mở lại thì số tab đổi → trước đây coi như
 // không có tab FB → đưa Zalo lên và FB đứng im cả ngày. Giờ tự nhận tab facebook.com đang mở làm tab tự chạy.
@@ -87,7 +91,12 @@ async function switchTurn(to) {
   if (to === "fb") raise(fb); else { const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); raise(z); }
 }
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (msg?.type === "turn") { reply(clockTurn()); return; }
+  if (msg?.type === "turn") { reply(turnNow()); return; }
+  if (msg?.type === "turnInfo") { reply({ turn: turnNow(), base: clockTurn(), ovr: ZOVR > Date.now() }); return; }
+  if (msg?.type === "zaloWant") { (async () => { if (clockTurn() !== "fb" || ZOVR > Date.now()) return reply(false);
+      const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return reply(false);   // anh đang dùng máy: không giành màn hình
+      ZOVR = Date.now() + 10 * 60e3; const [z] = await chrome.tabs.query({ url: "https://chat.zalo.me/*" }); await raise(z); reply(true); })(); return true; }
+  if (msg?.type === "zaloDone") { if (ZOVR) { ZOVR = 0; if (clockTurn() === "fb") fbTab().then(raise); } reply(true); return; }
   if (msg?.type === "turnDone") { reply(true); return; }   // phiên đổi theo giờ, không đổi theo việc nữa
 });
 // đầu mỗi giờ: máy đang rảnh thì đưa đúng tab của phiên lên màn hình
