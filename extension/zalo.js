@@ -385,7 +385,7 @@
     finally { srcBusy = false; if (searchOpen()) await clearSearch().catch(() => {}); paint(); }
   }
   let chatBusy = false;
-  // 1.3.0 (18/12 7h anh dặn): tin tới → CHỜ 7–10 phút, anh chưa trả lời thì trợ lý mới trả lời; anh trả lời rồi thì trợ lý HỌC cách anh trả lời.
+  // 1.3.0 (18/12 7h anh dặn): tin tới → CHỜ ~2 phút (anh đổi 26/12 9h51, trước 7–10 phút), anh chưa trả lời thì trợ lý mới trả lời; anh trả lời rồi thì trợ lý HỌC cách anh trả lời.
   // Nhóm: chỉ trả lời khi có người NHẮC TỚI anh (@Minh Thuận / @Thuận).
   const MENTION = /@\s*(minh\s*)?thu[aậ]n\b|nhắc (đến|tới) bạn|@bạn/i;
   function groupItems() { return [...document.querySelectorAll(".conv-item[id^='group-item-']")].map(e => { const name = (e.querySelector(".conv-item-title__name")?.innerText || "").trim(); return { el: e, id: e.id, name, prev: preview(e), grp: 1, mention: MENTION.test(e.innerText || "") || !!e.querySelector("[class*='mention'], [class*='Mention']") }; }).filter(c => c.name && !GROUPS.some(g => key(g) === key(c.name))); }
@@ -409,11 +409,11 @@
         if (S.hs[c.id] === c.prev) continue;
         S.hs[c.id] = c.prev;
         if (c.grp && !c.mention) continue;   // nhóm không nhắc tới anh → bỏ
-        if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (7 + Math.random() * 3) * 60e3, grp: c.grp ? 1 : 0 };
+        if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (100 + Math.random() * 40) * 1e3, grp: c.grp ? 1 : 0 };
       }
       S.learnQ = S.learnQ.slice(-10); save();
       if (!idle) return;
-      const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= S.pend[x.id].w);
+      const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) await learnConv(L.find(x => x.id === lq.id)); return; }
       const P = S.pend[c.id]; delete S.pend[c.id]; save();
       if (!(await openConv(c))) return;
