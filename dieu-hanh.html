@@ -35,8 +35,8 @@ svg{display:block;width:100%;height:auto}
 </div>
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, currentProfile } from "./supa.js?v=20261229x";
-import { choAnh } from "./cho-anh.js?v=20261229x";
+import { sb, currentProfile } from "./supa.js?v=20261229y";
+import { choAnh } from "./cho-anh.js?v=20261229y";
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
 const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
@@ -58,7 +58,7 @@ async function load() {
     q(sb.from("zalo_inbox").select("id,grp,sender,status,note,created_at,updated_at").gte("created_at", F).limit(800)),
     q(sb.from("zalo_chat_log").select("conv,at,ext,body").eq("dir", "out").like("ext", "bot:%").gte("at", F).order("at", { ascending: false }).limit(400)),
     q(sb.from("fb_out").select("id,grp_name,status,note,at").gte("at", F).limit(800)),
-    q(sb.from("fb_posts").select("id,grp,kind,comment,inbox,status,note,created_at,updated_at").gte("created_at", F).limit(1500)),
+    q(sb.from("fb_posts").select("id,grp,kind,comment,inbox,status,note,created_at,updated_at,phone").gte("created_at", F).limit(1500)),
     choAnh().catch(() => []) ]);
   J = []; const add = (k, name, sub, st, at) => J.push({ k, name, sub, st, at });
   const KN = { khai_thac: "chu", hoi_lai: "hoi", cham: "cham", duyet: "tra" };
@@ -94,7 +94,7 @@ async function ketQua(day, F, zo, zin, fbp) {
     q(sb.from("assist_log").select("body,at").eq("kind", "soat").order("at", { ascending: false }).limit(1)),
     q(sb.from("units").select("id,type,area,dir,view,furnish,photos").eq("status", "ok").eq("pending", false).limit(1000)) ]);
   const chu = tl("khai_thac"), hoi = tl("hoi_lai"), cham = tl("cham");
-  const fbC = fbp.filter(x => x.comment).length, fbI = fbp.filter(x => x.inbox).length, fbL = LD.filter(l => /face/i.test(l.dept || "")).length;
+  const fbC = fbp.filter(x => x.comment).length, fbI = fbp.filter(x => x.inbox).length, uq = k => new Set(fbp.filter(x => x.phone && x.kind === k).map(x => x.phone)).size, fbL = uq("khach_tim"), fbCh = uq("chu_dang");   // cùng cách đếm báo cáo 22h
   // ghép căn: khách mới có SĐT hôm nay → đã gửi căn chưa (lead đã có tin gửi căn = contacted_at)
   const guiIds = new Set(FIT.filter(o => o.status === "sent").map(o => o.ref?.lead_id)), chuaGui = LD.filter(l => !l.contacted_at && !guiIds.has(l.id)).length;
   const fitR = FIT.filter(o => o.status === "sent" && IN.some(m => m.conv === o.conv && m.at > o.sent_at)).length;
@@ -106,7 +106,7 @@ async function ketQua(day, F, zo, zin, fbp) {
     hoi: { v: CK.length, l: `${hoi.n} hỏi → ${CK.length} căn rõ còn/hết` },
     cham: { v: cham.r, l: `${cham.n} nhắn → ${cham.r} khách trả lời` },
     fbd: { v: ST.fbd.xong, l: `${ST.fbd.xong} lượt đăng nhóm` },
-    fbn: { v: fbL, l: `${fbp.length} bài → ${fbC} bình luận → ${fbL} SĐT` },
+    fbn: { v: fbL, l: `${fbp.length} bài → ${fbC} bình luận → ${fbL} SĐT khách + ${fbCh} chủ` },
     ghep: { v: guiIds.size, l: `${guiIds.size} gửi → ${fitR} trả lời`, red: chuaGui ? chuaGui + " KHÁCH CHƯA GỬI CĂN" : "" },
     soat: { v: thieu, l: `${thieu} căn còn thiếu · ${SO[0] ? "rà lúc " + hm(SO[0].at) : "chưa rà"}` } };
 }

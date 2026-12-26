@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261229x";
-import { choAnh } from "./cho-anh.js?v=20261229x";
-import { isStale, unitHead } from "./data.js?v=20261229x";
+import { sb } from "./supa.js?v=20261229y";
+import { choAnh } from "./cho-anh.js?v=20261229y";
+import { isStale, unitHead } from "./data.js?v=20261229y";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -83,7 +83,9 @@ export function compute(D, from, to) {
   S.fbErr = D.fbp && D.fbp.filter(p => p.status === "err");
   S.fbKhach = D.fbp && D.fbp.filter(p => p.kind === "khach_tim");
   S.fbChu = D.fbp && D.fbp.filter(p => p.kind === "chu_dang");
-  S.fbPhone = D.fbp && D.fbp.filter(p => p.phone && ["khach_tim", "chu_dang"].includes(p.kind));
+  // 26/12 23h55: đếm SĐT KHÔNG TRÙNG (trước đếm số bài → 15, thật ra 4 khách + 5 chủ). Báo cáo 22h, Trung tâm, Phòng điều hành dùng chung cách này.
+  const uq = k => D.fbp ? [...new Set(D.fbp.filter(p => p.phone && p.kind === k).map(p => p.phone))] : null;
+  S.fbPhoneK = uq("khach_tim"); S.fbPhoneC = uq("chu_dang"); S.fbPhone = S.fbPhoneK && [...new Set([...S.fbPhoneK, ...S.fbPhoneC])];
   if (D.fbp) { const g = {}; D.fbp.forEach(p => { const k = p.grp || "(không rõ nhóm)"; g[k] = g[k] || { grp: k, read: 0, khach: 0, chu: 0, phone: 0 }; g[k].read++; if (p.kind === "khach_tim") g[k].khach++; if (p.kind === "chu_dang") g[k].chu++; if (p.phone) g[k].phone++; });
     S.fbGroups = Object.values(g).sort((a, b) => (b.khach + b.chu) - (a.khach + a.chu) || b.phone - a.phone || b.read - a.read); } else S.fbGroups = NA;
   // Web + giỏ
@@ -225,7 +227,7 @@ export async function loadOps(box) {
       ${card("Bài nhóm đã đọc", N(S.fbp, ln.fbp, S0.fbp), S.fbWait ? S.fbWait.length + " chờ xử lý" : "")}
       ${card("Bình luận đã gửi", N(S.fbCmt, ln.fbp, S0.fbCmt))}
       ${card("Tin Messenger", N(S.fbIb, ln.fbp, S0.fbIb))}
-      ${card("Khách tìm căn", N(S.fbKhach, ln.fbp, S0.fbKhach), S.fbPhone ? S.fbPhone.length + " bài có SĐT" : "")}
+      ${card("Khách tìm căn", N(S.fbKhach, ln.fbp, S0.fbKhach), S.fbPhoneK ? S.fbPhoneK.length + " SĐT khách" : "")}
       ${card("Chủ đăng căn", N(S.fbChu, ln.fbp, S0.fbChu))}
     </div>
     ${S.fbGroups ? `<table class="opt"><tr><th>Nhóm FB (ra khách/chủ nhiều nhất)</th><th>Đọc</th><th>Khách</th><th>Chủ</th><th>SĐT</th></tr>${S.fbGroups.slice(0, 10).map(g => `<tr><td>${esc(g.grp)}</td><td>${g.read}</td><td>${g.khach}</td><td>${g.chu}</td><td>${g.phone}</td></tr>`).join("") || '<tr><td colspan="5" class="muted">Chưa đọc bài nhóm nào trong kỳ</td></tr>'}</table>` : '<div class="na">Nhóm FB: chưa có số</div>'}

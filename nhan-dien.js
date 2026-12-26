@@ -3,7 +3,7 @@
 // 2) Người lạ: đoán theo dấu hiệu (chính chủ, đăng nhiều căn, mẫu tin sales, hỏi tìm thuê/mua); chưa rõ → hỏi khéo + anh gắn loại.
 // 3) Họ tự nói rõ (cần mua / cần thuê / gửi căn) → chắc, trợ lý tự đổi tên gợi nhớ theo tiền tố.
 // Không lưu SĐT sales mới: chỉ đếm trên dữ liệu sẵn có (người đăng căn trong 3 nhóm).
-import { sb } from "./supa.js?v=20261229x";
+import { sb } from "./supa.js?v=20261229y";
 
 const bo = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
