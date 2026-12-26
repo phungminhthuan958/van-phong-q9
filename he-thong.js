@@ -3,7 +3,7 @@
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
 import { sb } from "./supa.js?v=20261228j";
-import { choAnh } from "./cho-anh.js?v=20261228j";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261228j";
 import { fetchAll, compute, period } from "./bao-cao.js?v=20261228j";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -126,6 +126,19 @@ function factsFor(id, S, Lt, GIAO, D) {
   return L.join("\n");
 }
 
+// 26/12 anh chọn đề xuất 1: tin trợ lý đã gửi 24h (kèm tin họ nhắn ngay trước) để anh bấm "Sửa câu này"
+async function tinTroLy() {
+  const { data: B } = await sb.from("zalo_chat_log").select("id,conv,body,at,ext").like("ext", "bot:%").gte("at", new Date(Date.now() - 864e5).toISOString()).order("at", { ascending: false }).limit(12);
+  if (!B?.length) return [];
+  const convs = [...new Set(B.map(b => b.conv))];
+  const [{ data: L }, { data: Z }, { data: SU }] = await Promise.all([
+    sb.from("zalo_chat_log").select("conv,dir,body,at").in("conv", convs).eq("dir", "in").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at").limit(600),
+    sb.from("zalo_chat").select("conv,name").in("conv", convs),
+    sb.from("zalo_chat_log").select("ext").in("conv", convs).like("ext", "sua:%")]);
+  const nm = Object.fromEntries((Z || []).map(z => [z.conv, z.name])), done = new Set((SU || []).map(x => x.ext.slice(4)));
+  return B.map(b => { const ins = (L || []).filter(x => x.conv === b.conv && x.at <= b.at).slice(-2).map(x => x.body).join(" / ");
+    return { id: b.id, conv: b.conv, name: nm[b.conv] || b.conv, body: String(b.body || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***"), ho: String(ins || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***"), sua: done.has(String(b.id)) }; });
+}
 export async function loadCenter(box, { go, toast } = {}) {
   if (!box) return;
   if (!box.innerHTML) box.innerHTML = '<div class="muted">Đang tải…</div>';
@@ -136,7 +149,8 @@ export async function loadCenter(box, { go, toast } = {}) {
     sb.from("assist_log").select("id,body,at,ref,done").eq("kind", "giao").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(60).then(r => r.error ? [] : r.data || [])]);
   const S = compute(D, P.from, P.to); S.fit = FIT;
   const Lt = lights(D, S, W);
-  STATE = { ...STATE, S, W, MEM, D, Lt, GIAO };
+  const BOT = await tinTroLy().catch(() => []);
+  STATE = { ...STATE, S, W, MEM, D, Lt, GIAO, BOT };
   // 25/12 22h08 anh hỏi "báo cáo tổng ở web cho a đâu": báo cáo ngày luôn nằm ĐẦU Trung tâm, mở sẵn (trước đây bị vẽ lại là mất)
   const BC = ((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(1)).data || [])[0];
   const ST = ((await sb.from("assist_log").select("id,body,at,done").eq("kind", "sotay").order("id", { ascending: false }).limit(1)).data || [])[0];
@@ -196,8 +210,17 @@ export async function loadCenter(box, { go, toast } = {}) {
       <div class="t" style="margin-top:6px"><b>Lỗi hôm nay:</b> ${(() => { const e = open.err(S); if (e == null) return '<span class="muted">không có lỗi được ghi</span>'; if (!e.length) return "không có 👍"; return `<ul>${e.slice(0, 8).map(x => `<li>${esc(x.name || x.grp || x.author || x.phone || "")}: ${esc(String(x.err || x.note || "").slice(0, 120))}</li>`).join("")}</ul>`; })()}</div>
       <div class="t" style="margin-top:6px"><b>Lời anh dạy${memFor(open.id).length + memFor(open.phong.id).length + memFor("all").length ? "" : ": chưa có"}</b>
         <ul>${[...memFor(open.id), ...memFor(open.phong.id), ...memFor("all").slice(0, 5)].map(m => `<li>${esc(m.body)} <span class="muted">· ${VN(m.created_at)}</span> <button class="btn sm ghost" type="button" data-mdel="${m.id}">Bỏ</button></li>`).join("")}</ul></div></div>` : ""}
-    <div class="hp"><h4>📅 Việc chờ anh <span class="muted" style="font-weight:500">(${W ? W.length : "chưa có số"})</span><button class="btn sm" type="button" data-go="ops" style="margin-left:auto">📈 Báo cáo chi tiết</button></h4>
-      ${W == null ? '<div class="na">chưa có số</div>' : W.length ? `<div class="hw">${W.slice(0, 15).map(x => `<div>${x.icon} ${x.name ? `<b>${esc(x.name)}</b>: ` : ""}${esc(String(x.text).slice(0, 180))} <button class="btn sm" type="button" data-go="${x.go}">Mở</button></div>`).join("")}${W.length > 15 ? `<div class="muted">… còn ${W.length - 15} việc</div>` : ""}</div>` : '<div class="muted">Không có việc nào cần anh 👍</div>'}</div>
+    ${(() => { if (W == null) return '<div class="hp"><h4>📅 Việc chờ anh</h4><div class="na">chưa có số</div></div>';
+      const C = W.filter(isCan), K = W.filter(x => !isCan(x));
+      const row = (x, i) => { const z = zLink(x); return `<div class="cw-r"><div class="cw-t">${x.icon} ${x.name ? `<b>${esc(x.name)}</b>: ` : ""}${esc(tomTat(x))}</div><div class="cw-b">${z ? `<a class="btn sm" href="${esc(z)}" target="_blank" rel="noopener">${z.includes("m.me") ? "Messenger" : "Zalo"}</a>` : ""}<button class="btn sm ghost" type="button" data-go="${x.go}">Xem</button><button class="btn sm ghost" type="button" data-cwok="${W.indexOf(x)}">Xong</button></div></div>`; };
+      return `<div class="hp cw"><h4>🔴 Việc của anh <span class="muted" style="font-weight:500">(${C.length})</span><button class="btn sm" type="button" data-go="ops" style="margin-left:auto">📈</button></h4>
+        ${C.length ? C.slice(0, 12).map(row).join("") : '<div class="muted">Không có hẹn xem / chốt / cọc nào chờ anh 👍</div>'}
+        ${K.length ? `<details class="cw-k"><summary>Việc khác trợ lý đang lo (${K.length})</summary>${K.slice(0, 20).map(row).join("")}</details>` : ""}</div>`; })()}
+    ${(STATE.BOT || []).length ? `<div class="hp"><h4>✍️ Tin trợ lý vừa gửi <span class="muted" style="font-weight:500">— câu nào chưa giống anh thì bấm Sửa, trợ lý học theo câu anh</span></h4>
+      ${STATE.BOT.map((b, i) => `<div class="cw-r"><div class="cw-t"><span class="muted">${esc(b.name)} nhắn:</span> ${esc(b.ho.slice(0, 120))}<br>🤖 ${esc(b.body.slice(0, 220))}</div>
+        <div class="cw-b">${b.sua ? '<span class="muted">✓ đã sửa</span>' : `<button class="btn sm" type="button" data-bsua="${i}">Sửa câu này</button>`}</div>
+        <div class="cw-f" data-bf="${i}" hidden><textarea rows="2" style="width:100%" placeholder="Anh sẽ nhắn thế nào? (gõ y như anh nhắn)"></textarea><button class="btn sm" type="button" data-bsave="${i}">Lưu cho trợ lý học</button></div></div>`).join("")}</div>` : ""}
+    <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
   const re = () => loadCenter(box, { go, toast });
   box.onclick = async e => {
@@ -210,6 +233,18 @@ export async function loadCenter(box, { go, toast } = {}) {
         for (const m of pick) await sb.rpc("ai_mem_add", { p_body: `[Trợ lý của anh] Sổ tay – ${({ khach: "khách", chu: "chủ nhà", sales: "sales" }[m.doi_tuong] || m.doi_tuong)} – ${m.tinh_huong}: ${m.cach_lam}${(m.mau || []).length ? " Mẫu: " + m.mau.join(" / ") : ""}`.slice(0, 1500), p_kind: "luat", p_scope: "admin" });
         toast?.(`Đã duyệt ${pick.length} mục: Zalo và FB làm theo từ tin kế tiếp`); }
       await sb.from("assist_log").update({ done: true, ref: { duyet: !!stOk } }).eq("id", +(stOk || stNo)); return re(); }
+    const ok = e.target.closest("[data-cwok]")?.dataset.cwok; if (ok != null) { const x = (STATE.W || [])[+ok]; if (!x) return;
+      if (x.conv) await sb.from("zalo_chat").update({ escalate: false, why: null }).eq("conv", x.conv);
+      else if (x.log) await sb.from("assist_log").update({ done: true }).eq("id", x.log.id);
+      else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
+      toast?.("Đã xong"); return re(); }
+    const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }
+    const bv = e.target.closest("[data-bsave]")?.dataset.bsave; if (bv != null) { const b = STATE.BOT[+bv], t = box.querySelector(`[data-bf="${bv}"] textarea`).value.trim(); if (!t) return toast?.("Anh gõ câu đúng trước");
+      const cut = x => String(x).replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").replace(/"/g, "'").slice(0, 300);
+      const { error } = await sb.rpc("ai_mem_add", { p_body: `Anh sửa câu trợ lý: HỌ nhắn "${cut(b.ho)}" → ANH trả lời "${cut(t)}" (trợ lý từng viết "${cut(b.body).slice(0, 160)}" là SAI, đừng viết vậy). Gặp tình huống giống thì làm y như anh.`, p_kind: "mau", p_scope: "admin" });
+      if (error) return toast?.("Chưa lưu được: " + error.message);
+      await sb.from("zalo_chat_log").upsert({ conv: b.conv, dir: "note", ext: "sua:" + b.id, at: new Date().toISOString(), body: "✍️ Anh sửa: " + t.slice(0, 500) }, { onConflict: "conv,ext" });
+      toast?.("Đã lưu. Lần sau tình huống giống, trợ lý nhắn theo câu anh"); return re(); }
     const vt = e.target.closest("[data-vt]")?.dataset.vt; if (vt) { STATE.open = STATE.open === vt ? "" : vt; await re(); box.querySelector("#hDet")?.scrollIntoView({ block: "nearest", behavior: "smooth" }); return; }
     const vtt = e.target.closest("[data-vtt]")?.dataset.vtt; if (vtt) { STATE.vtOpen = STATE.vtOpen === vtt ? "" : vtt; if (!STATE.vtOpen) STATE.open = ""; return re(); }
     const sdd = e.target.closest("[data-side]")?.dataset.side; if (sdd) { STATE.side = sdd; await re(); const c = box.querySelector("#hChat"); c?.scrollIntoView({ block: "nearest", behavior: "smooth" }); c?.querySelector("#hMsg")?.focus(); return; }

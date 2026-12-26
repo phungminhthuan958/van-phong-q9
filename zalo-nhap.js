@@ -401,7 +401,7 @@ export { goiOfConv, unitsForAI, fitNeed, anhVoice };
 // 26/12 12h35: "giống anh y như đúc" → lúc soạn đưa kèm các đoạn ANH TỰ TRẢ LỜI trong tình huống giống nhất (mọi hội thoại, bỏ tin máy)
 let PAIRS = null, PAIRS_AT = 0;
 async function anhPairs() {
-  if (PAIRS && Date.now() - PAIRS_AT < 30 * 60e3) return PAIRS;
+  if (PAIRS && Date.now() - PAIRS_AT < 10 * 60e3) return PAIRS;
   const since = new Date(Date.now() - 30 * 864e5).toISOString(), N = t => String(t || "").replace(/\s+/g, " ").trim();
   const [{ data: L }, { data: Z }, { data: WK }] = await Promise.all([
     sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("dir", ["in", "out"]).gte("at", since).not("conv", "like", "g-%").order("at", { ascending: false }).limit(4000),
@@ -419,12 +419,15 @@ async function anhPairs() {
     const cut = t => t.replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").slice(0, 160);
     out.push({ conv, ho: ho.map(cut).join(" / "), anh: anh.map(cut).join(" / ") });
   }
+  // câu anh SỬA trên Trung tâm (đề xuất 1, 26/12) → ưu tiên cao nhất
+  const { data: SU } = await sb.from("ai_memory").select("body").eq("kind", "mau").eq("active", true).like("body", "Anh sửa câu trợ lý%").order("id", { ascending: false }).limit(200);
+  for (const r of SU || []) { const m = String(r.body).match(/HỌ nhắn "(.*?)" → ANH trả lời "(.*?)"/); if (m) out.push({ conv: "sua", ho: m[1], anh: m[2] + " (anh tự sửa câu trợ lý)" }); }
   PAIRS = out; PAIRS_AT = Date.now(); return out;
 }
 function giongNhau(burst, conv, P, k = 8) {
   const g = t => { const w = String(t || "").toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N} ]+/gu, " ").split(/\s+/).filter(Boolean); const S = new Set(w); for (let i = 0; i < w.length - 1; i++) S.add(w[i] + " " + w[i + 1]); return S; };
   const a = g(burst); if (!a.size) return [];
-  return P.map(p => { const b = g(p.ho); let n = 0; for (const x of a) if (b.has(x)) n++; return { p, sc: n / Math.sqrt(a.size * b.size + 1) + (p.conv === conv ? 0.15 : 0) }; })
+  return P.map(p => { const b = g(p.ho); let n = 0; for (const x of a) if (b.has(x)) n++; return { p, sc: n / Math.sqrt(a.size * b.size + 1) + (p.conv === conv ? 0.15 : 0) + (p.conv === "sua" && n ? 0.25 : 0) }; })
     .filter(x => x.sc > 0.08).sort((x, y) => y.sc - x.sc).slice(0, k).map(x => `(tình huống giống) HỌ: ${x.p.ho} → ANH TỰ TRẢ LỜI: ${x.p.anh}`);
 }
 export { anhPairs, giongNhau };
