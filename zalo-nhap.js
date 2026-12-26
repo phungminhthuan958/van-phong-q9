@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229c";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229c";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229c";
-import { sb } from "./supa.js?v=20261229c";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229c";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229c";
+import { chotChan } from "./chot-chan.js?v=20261229d";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229d";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229d";
+import { sb } from "./supa.js?v=20261229d";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229d";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229d";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1087,7 +1087,7 @@ async function onAnhOut() {
   const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").not("phone", "like", "fb:%").order("id").limit(1);
   const it = A?.[0]; if (!it) return {};
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
-  return { id: it.id, phone: "", conv: it.ref?.conv || "", name: it.name, text: it.ref?.draft?.send || it.body || "", items: [], ask: "", kind: "duyet" };
+  return { id: it.id, phone: "", conv: it.ref?.conv || "", name: it.name, text: it.ref?.draft?.send || "", items: it.ref?.draft?.items || [], ask: "", kind: "duyet" };
 }
 async function onFbAnh() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").like("phone", "fb:%").lt("created_at", new Date(Date.now() - 5 * 60e3).toISOString());

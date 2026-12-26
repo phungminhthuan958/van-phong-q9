@@ -209,6 +209,8 @@
       let text = clean([...m.querySelectorAll(".text-message__container, [data-component='message-text-content']")].map(e => e.innerText).filter((v, i, a) => a.indexOf(v) === i).join("\n"));
       if (!text && m.querySelector("img[src^='blob:'], [data-id*='Photo']")) text = "[gửi ảnh]";
       if (!text && m.querySelector("[data-id*='Sticker'], .sticker")) text = "[sticker]";
+      // 2.0.52 (26/12 19h08 anh: web không biết đó là cuộc gọi): cuộc gọi thoại/video ghi rõ
+      if (!text) { const cl = (m.innerText || "").split("\n").map(x => x.trim()).find(x => /cuộc gọi|gọi thoại|gọi video|gọi nhỡ|bị nhỡ|missed call|voice call|video call/i.test(x)); if (cl) text = "[cuộc gọi: " + cl.slice(0, 60) + "]"; }
       // 2.0.29 (26/12 Thanh Van: tin THOẠI anh gửi bị bỏ sót → trợ lý tưởng anh chưa nhắn, chen vào): tin thoại / file / tin không chữ cũng ghi lại
       if (!text && m.querySelector("audio, [class*='voice'], [class*='Voice'], [class*='audio'], [data-id*='Voice'], [data-id*='Audio']")) text = "[tin thoại]";
       const out = isOut(m);
@@ -330,7 +332,7 @@
     for (const it of r.items || []) {
       await sleep(2500 + Math.random() * 2500);
       if (it.photos?.length) how.push(await sendPhotos(it.photos)), await sleep(1500);
-      await typing(it.text); how.push(await typeSend(it.text));
+      if ((it.text || "").trim()) { await typing(it.text); how.push(await typeSend(it.text)); }
     }
     if ((r.ask || "").trim()) { await sleep(2000 + Math.random() * 3000); await typing(r.ask); how.push(await typeSend(r.ask)); }
     return how.join(", ");

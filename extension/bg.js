@@ -9,7 +9,7 @@ let fixAt = 0;
 function fixTab(t) { if (Date.now() - fixAt < 120e3) return; fixAt = Date.now(); chrome.tabs.reload(t.id).catch(() => {}); }
 // Cài/cập nhật tiện ích: tải lại tab web + tab Zalo để nối lại ngay, anh khỏi F5
 chrome.runtime.onInstalled.addListener(async () => {
-  for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/app.html*", "https://chat.zalo.me/*", "https://www.facebook.com/*", "https://web.facebook.com/*"] })) chrome.tabs.reload(t.id).catch(() => {});
+  for (const t of await chrome.tabs.query({ url: ["https://mtgroupq9.com/*", "https://chat.zalo.me/*", "https://www.facebook.com/*", "https://web.facebook.com/*"] })) chrome.tabs.reload(t.id).catch(() => {});
 });
 // 1.9.7 (25/12 anh không ngồi máy, nhờ em cập nhật thay): thư mục tiện ích trên Desktop có bản mới (manifest khác số bản)
 // → tiện ích tự nạp lại, rồi onInstalled tải lại tab web/Zalo/FB. Từ bản này trở đi anh không cần bấm ↻ nữa.
