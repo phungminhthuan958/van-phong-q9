@@ -189,7 +189,7 @@
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
   }
-  const TIM = ["cần thuê căn hộ vinhomes grand park", "cần tìm căn hộ vinhomes grand park", "tìm căn 1pn vinhomes grand park", "cần thuê gấp vinhomes q9", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
+  const TIM = ["cần thuê căn hộ vinhomes grand park", "cần tìm căn hộ vinhomes grand park", "tìm căn 1pn vinhomes grand park", "cần thuê gấp vinhomes q9", "chủ nhà cần cho thuê căn hộ vinhomes grand park", "chính chủ cần bán căn hộ vinhomes grand park", "cần tìm khách thuê vinhomes grand park", "sale cần tìm căn vinhomes grand park", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
     await humanScroll(sp.short ? rnd(15e3, 30e3) : rnd(30e3, 55e3));   // 1.9.1 anh dặn lướt nhanh hơn
@@ -545,7 +545,7 @@
       if (!(A.noPost > Date.now()) && ((A.cq || []).length || (A.iq || []).length) && Date.now() - (A.lastRead || 0) < 8 * 60e3) { A.msg = `Đang xử lý bài vừa thấy (${A.cq.length} bình luận, ${A.iq.length} tin nhắn chờ) rồi mới lướt tiếp`; await store(A); return; }
       // 2.0.54 (26/12 19h31 anh: lướt mà không thấy bình luận cái nào): bài trong nhóm ~95% là sales đăng căn (bỏ qua theo luật),
       // tìm kiếm FB "cần thuê/cần mua/chính chủ" ra bài khách gấp ~3 lần → lượt đọc xen kẽ: 1 lượt tìm kiếm, 1 lượt nhóm
-      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && (A.mx = ((A.mx || 0) + 1)) % 2 === 0;
+      const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && (A.mx = ((A.mx || 0) + 1)) % 3 !== 0;   // 2.0.55 anh 19h42: cần nhiều bài tìm thuê/mua + chủ đăng → 2 lượt tìm kiếm, 1 lượt nhóm
       if ((A.strat === "tim" || mixTim) && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
         if (A.ti % 2 === 0) { const r = await ask("fbtimq", {}); if (r?.q) q = r.q; }   // 2.0.38: xen kẽ tìm bài chính chủ đúng nhu cầu khách đang chờ căn
