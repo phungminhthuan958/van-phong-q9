@@ -56,7 +56,7 @@ export async function run(convs, { per = 3, days = 10, model } = {}) {
       Object.assign(row, { loai: "so với anh", anh: hide(truth).slice(0, 220), tro_ly: hide(rep).slice(0, 220) + (items ? ` [+${items} căn]` : "") + (ai.escalate ? " [để anh: " + String(ai.ly_do || "").slice(0, 60) + "]" : ""),
         xung_ho: !tg ? "câu anh không xưng hô" : !G.goi ? "trợ lý không xưng (an toàn)" : tg === G.goi ? "ĐÚNG" : `SAI (anh: ${tg}, trợ lý: ${G.goi})`,
         chan: error ? "lỗi " + error.message : ai.escalate ? "để anh" : (!G.goi ? "chưa chắc xưng hô" : "") || sai(rep, G.goi) || trung(rep, outs3) || chiHua(rep, items) || "", chen: chen ? "anh vừa nhắn <20 phút: bản mới KHÔNG trả lời" : "" });
-      out.push(row);
+      out.push(row); globalThis.__P = out;
     }
   }
   return out;

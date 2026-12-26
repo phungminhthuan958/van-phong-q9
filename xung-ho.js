@@ -13,7 +13,7 @@ export function anhStyle(t0) {
   const goiChi = new RegExp(` ${CHI} (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè|${V.slice(1, -1)}) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|dạ) ${CHI} | ${CHI} $`).test(t);
   const goiAnh = / (anh) (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|dạ) anh /.test(t) && / (em|e) /.test(t) && !new RegExp(` (a|anh) ${V} `).test(t.replace(/ (cho|giúp|với|của|gửi|nhờ|hỏi|báo|dạ) anh /g, " "));
   const xungA = new RegExp(` a ${V} | để (a|anh) | (cho|giúp|với|gửi|nhờ|báo) (a|anh) `).test(t) || (new RegExp(` anh ${V} `).test(t) && / (e|em) /.test(t));
-  const goiE = new RegExp(` (e|em) (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|thôi|lại|ok) (e|em) | (e|em) $| (e|em) ${V} `).test(t);
+  const goiE = new RegExp(` (e|em) (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|thôi|ok) (e|em) (nha|nhé|nhe|ạ|à|nè|xem|với|coi|$)| (e|em) $`).test(t);   // "e/em + động từ" bỏ: "E đang hẹn" (anh tự xưng e) và "E gửi tiền chưa" (gọi e) giống nhau
   if (goiChi && !xungA) return "chị";
   if (goiAnh) return "anh";
   if (/^ (dạ|vâng|da) /.test(t) && / (em|e) /.test(t) && !xungA) return goiChi ? "chị" : "";   // "dạ e gửi…" mà không rõ gọi ai
