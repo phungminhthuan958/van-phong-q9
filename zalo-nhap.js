@@ -943,7 +943,7 @@ async function onOutCheck(c) {
     const f = fitNeed((await unitsForAI()).filter(u => u.anh >= 1), it.ref.need || "");
     units = f.units.map(({ p, dl, ...u }) => u).slice(0, 40);
     known = `Lần trước em đã hứa tìm căn cho người này. Nhu cầu họ nói: «${String(it.ref.need || "").slice(0, 300)}». ${f.note || ""} Giờ nhắn tiếp: gửi căn khớp nhất (tối đa 2), hoặc nếu không có thì nói thật chưa có căn đúng ý, có em báo liền. Không chào lại, không hỏi lại điều họ đã nói.`;
-  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}). Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
+  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}). Khai thác ĐỦ TỪNG căn trong tin gốc (có nhiều căn thì hỏi đủ các căn, ghi đủ mã): mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 1200)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "", co_khach: !!u.co_khach }));
   if (it.kind === "hoi_lai") known = (it.ref?.role === "chu"
     ? "là CHỦ NHÀ của các căn trong danh sách (được nói 'căn của anh/chị')."
@@ -1026,7 +1026,7 @@ async function compose(it) {
     const f = fitNeed((await unitsForAI()).filter(u => u.anh >= 1), it.ref.need || "");
     units = f.units.map(({ p, dl, ...u }) => u).slice(0, 40);
     known = `Lần trước em đã hứa tìm căn cho người này. Nhu cầu họ nói: «${String(it.ref.need || "").slice(0, 300)}». ${f.note || ""} Giờ nhắn tiếp: gửi căn khớp nhất (tối đa 2), hoặc nếu không có thì nói thật chưa có căn đúng ý, có em báo liền. Không chào lại, không hỏi lại điều họ đã nói.`;
-  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}), ${it.ref.moi_can ? `mình ĐÃ nhắn người này về căn khác; giờ hỏi thêm căn mới ${it.ref.moi_can} (không chào lại, không hỏi lại căn cũ).` : "mình CHƯA nhắn người này lần nào."} Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
+  } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}), ${it.ref.moi_can ? `mình ĐÃ nhắn người này về căn khác; giờ hỏi thêm căn mới ${it.ref.moi_can} (không chào lại, không hỏi lại căn cũ).` : "mình CHƯA nhắn người này lần nào."} Khai thác ĐỦ TỪNG căn trong tin gốc (có nhiều căn thì hỏi đủ các căn, ghi đủ mã): mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 1200)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "", co_khach: !!u.co_khach }));
   if (it.ref?.grp) known = `Đây là tin GỬI TRONG NHÓM Zalo «${it.ref.grp}» (nhiều người đọc), hỏi người đăng «${String(it.ref.poster || "").replace(/(?:\+?84|0)\d[\d\s.]{8,12}/g, "").trim()}» về căn họ đã đăng trong nhóm; em đã nhắn riêng hơn 12 tiếng chưa thấy trả lời. Viết 1 tin NGẮN như sales hỏi trong nhóm: "Căn <mã đủ> <loại> <giá> ${it.ref.role === "chu" ? "của" : "bên"} <tên người đăng, bỏ SĐT> còn k a, xem nhà giờ nào tiện a?" (đổi chữ tự nhiên). Không ghi SĐT, không chào, không "ơi".`
     + (it.ref.khach ? " Sổ có khách thật cần loại căn này: được nói 'bên e đang có khách quan tâm'." : " KHÔNG nhắc tới khách.");
