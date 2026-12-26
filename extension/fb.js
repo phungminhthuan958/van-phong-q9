@@ -472,6 +472,7 @@
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
+        if (sp.k === "ib" && sp.anh) { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit, aid: sp.aid }); A.msg = r.ok ? "Đã gửi tin anh gõ trên web" : "Chưa gửi được tin anh: " + (r.note || ""); await store(A); return; }   // 2.0.50: tin anh gõ trên web, không tính giãn cách
         if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "notif") { const m = await doNotif(A); A.msg = "Thông báo FB: " + m; A.nAt = Date.now(); }
@@ -491,6 +492,8 @@
       const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
       if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
       const go = async (step, url) => { A.step = step; await store(A); location.href = url; };
+      // 2.0.50 (26/12 19h03 anh: nhắn trên web chờ lâu): tin anh gõ trên web cho người Messenger → gửi NGAY, trước mọi việc, không chờ giãn cách
+      { const f = await ask("fbanh", {}); if (f?.aid && f.text) return go({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
       // 2.0.23: được Zalo cho mượn giờ (≤6 phút): CHỈ thông báo bình luận + inbox người bình luận + tin nhắn, xong trả lại Zalo
       if (ti0.fovr) { A.nq = A.nq || []; A.iq = A.iq || []; if (!A.fv) ask("nhuong", { ben: "fb", ev: "bat" });
         if (!A.fv) { A.fv = 1; return go({ k: "notif" }, "https://www.facebook.com/notifications"); }

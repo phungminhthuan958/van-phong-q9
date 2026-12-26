@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261229b";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229b";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229b";
-import { sb } from "./supa.js?v=20261229b";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229b";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229b";
+import { chotChan } from "./chot-chan.js?v=20261229c";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261229c";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261229c";
+import { sb } from "./supa.js?v=20261229c";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261229c";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261229c";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1081,8 +1081,24 @@ async function onFbFit() {
   const text = [r.text, ...(r.items || []).map(x => x.text), r.ask].filter(Boolean).join("\n\n").slice(0, 3500);
   return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text };
 }
+// 26/12 19h03 anh: tin anh gõ trên web gửi NGAY (tiện ích hỏi mỗi 5 giây), không qua hàng chờ nhắn chủ động
+async function onAnhOut() {
+  await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").lt("created_at", new Date(Date.now() - 3 * 60e3).toISOString());
+  const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").not("phone", "like", "fb:%").order("id").limit(1);
+  const it = A?.[0]; if (!it) return {};
+  await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+  return { id: it.id, phone: "", conv: it.ref?.conv || "", name: it.name, text: it.ref?.draft?.send || it.body || "", items: [], ask: "", kind: "duyet" };
+}
+async function onFbAnh() {
+  await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").like("phone", "fb:%").lt("created_at", new Date(Date.now() - 5 * 60e3).toISOString());
+  const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").like("phone", "fb:%").order("id").limit(1);
+  const it = A?.[0]; if (!it) return {};
+  await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+  return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text: String(it.body || "").slice(0, 3500) };
+}
 async function onOutDone(c) {
   const id = +c.id; if (!id) return {};
+  if (!c.ok && c.retry) { await sb.from("zalo_out").update({ status: "queued", err: String(c.err || "").slice(0, 300) }).eq("id", id); return {}; }
   const { data: it } = await sb.from("zalo_out").select("*").eq("id", id).maybeSingle(); if (!it) return {};
   if (!c.ok) { ZOUT.fail++; await sb.from("zalo_out").update({ status: "fail", err: String(c.err || "").slice(0, 300) }).eq("id", id); ZOUT.last = { at: Date.now(), ok: false, name: it.name, err: c.err }; onChange(); return {}; }
   ZOUT.sent++;
@@ -1488,7 +1504,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));

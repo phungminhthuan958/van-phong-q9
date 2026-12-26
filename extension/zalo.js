@@ -529,6 +529,24 @@
     ask("diag", { d });
   }
   let running = false;
+  // 2.0.50 (26/12 19h03 anh: nhắn trên web chờ máy gửi lâu quá): tin ANH gõ trên web gửi NGAY, hỏi web mỗi 5 giây,
+  // không chờ máy rảnh 90 giây / giãn cách / tin tới khác. Chỉ hoãn khi anh đang gõ trên chính Zalo máy tính.
+  let anhAt = 0;
+  async function anhTick() {
+    if (!S.on || running || outBusy || chatBusy || document.hidden || Date.now() - anhAt < 5e3) return; anhAt = Date.now();
+    const r = await ask("anhout", {}); if (!r?.id) return;
+    running = true; outBusy = true;
+    try {
+      S.msg = "✉️ Gửi tin anh gõ trên web cho " + r.name; paint();
+      if (Date.now() - lastAct < 10e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang gõ trên Zalo máy tính, thử lại sau", retry: 1 }); return; }
+      const o = await openByName(r.name);
+      if (o.err) { await ask("outdone", { id: r.id, ok: false, err: o.err }); S.msg = "⚠ " + r.name + ": " + o.err; return; }
+      await sleep(1200);
+      await sendSeq(r); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "✉️ Đã gửi tin anh cho " + o.title;
+      const me = convs().find(c => key(c.name) === key(o.title)); if (me) { S.hs[me.id] = me.prev; save(); }
+    } catch (e) { await ask("outdone", { id: r.id, ok: false, err: String(e.message || e) }); }
+    finally { running = false; outBusy = false; paint(); }
+  }
   async function tick() {
     if (!S.on || running) return; running = true;
     S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
@@ -581,5 +599,6 @@
   chrome.storage.local.get("q9z", ({ q9z }) => { Object.assign(S, q9z || {}); document.body.appendChild(box); paint();
     // 2.0.35 (26/12 13h: hôm nay 3 nhóm chỉ đọc được 3 bài) → đọc bù 1 lần từ 21h48 tối 25/12 (giữ danh sách bài đã gửi nên không nhập trùng)
     if (!S.cu2612) { S.cu2612 = 1; S.since = Math.min(S.since || Date.now(), Date.parse("2026-12-25T14:48:00Z")); S.gOpen = {}; S.lastRotate = 0; save(); }
-    (async () => { await sleep(4000); for (;;) { await tick(); await sleep(SCAN_MS); } })(); });
+    (async () => { await sleep(4000); for (;;) { await tick(); await sleep(SCAN_MS); } })();
+    (async () => { await sleep(6000); for (;;) { await anhTick().catch(() => {}); await sleep(5000); } })(); });
 })();
