@@ -474,7 +474,7 @@
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "notif") { const m = await doNotif(A); A.msg = "Thông báo FB: " + m; A.nAt = Date.now(); }
         if (sp.k === "ncmt") { const r = await doNcmt(A, sp); if (r.ok && !/^(Anh đã|Không cần)/.test(r.note || "")) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + rnd(60e3, 120e3); } A.kind = "ncmt"; A.msg = "Thông báo FB: " + (r.ok ? "đã " : "lỗi ") + (r.note || ""); }
-        if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); if (!r.ok) { A.hpTry = A.hpTry || {}; const dk = sp.deal || "thue"; A.hpTry[dk] = (A.hpTry[dk] || 0) + 1; if (A.hpTry[dk] < 3) A.hp[dk] = 0; }   /* 2.0.9: đăng lỗi thì thử căn khác (tối đa 3 lần/giờ) cho đủ 1 thuê + 1 bán */ A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
+        if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; (A.pAt = A.pAt || {})[sp.deal || "thue"] = Date.now(); const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); if (!r.ok) { A.hpTry = A.hpTry || {}; const dk = sp.deal || "thue"; A.hpTry[dk] = (A.hpTry[dk] || 0) + 1; if (A.hpTry[dk] < 3) A.hp[dk] = 0; }   /* 2.0.9: đăng lỗi thì thử căn khác (tối đa 3 lần/giờ) cho đủ 1 thuê + 1 bán */ A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
       // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
@@ -508,6 +508,10 @@
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
       A.iq = (A.iq || []).slice(-30);
       // 2.0.16: mỗi 10 phút trong giờ FB xem Hộp thư rồi Tin nhắn chờ (xen kẽ), trả lời tin căn hộ trước việc khác
+      // 2.0.44 (26/12 18h07 anh: ưu tiên thông báo, tin nhắn trước): tab FB có số chưa đọc "(N)" → vào xem ngay (cách nhau ≥3 phút), thông báo rồi tin nhắn xen kẽ
+      { const un = +((document.title.match(/^\((\d+)\)/) || [])[1] || 0), last = Math.max(A.nAt || 0, A.mAt || 0);
+        if (un > 0 && Date.now() - last > 3 * 60e3) { if ((A.nAt || 0) <= (A.mAt || 0)) { A.nAt = Date.now(); return go({ k: "notif" }, "https://www.facebook.com/notifications"); }
+          A.mAt = Date.now(); A.mi = ((A.mi || 0) + 1) % 2; return go({ k: "msgs" }, A.mi ? "https://www.facebook.com/messages/requests/" : "https://www.facebook.com/messages/"); } }
       if (Date.now() - (A.mAt || 0) > 10 * 60e3) { A.mAt = Date.now(); A.mi = ((A.mi || 0) + 1) % 2; return go({ k: "msgs" }, A.mi ? "https://www.facebook.com/messages/requests/" : "https://www.facebook.com/messages/"); }
       // 2.0.23: giờ FB cứ 10 phút xem bảng thông báo; bình luận mới dưới bài mình / phản hồi mình → trả lời + inbox TRƯỚC việc khác
       if (Date.now() - (A.nAt || 0) > 10 * 60e3) { A.nAt = Date.now(); return go({ k: "notif" }, "https://www.facebook.com/notifications"); }
@@ -521,10 +525,10 @@
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
       if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
       if (canAct && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
-      // 2.0.43 song song: đăng căn GIỮ như cũ (chỉ giờ chẵn, 1 thuê + 1 bán/giờ, ~7 lượt/ngày), giờ lẻ chỉ dạo nhóm, Messenger, thông báo → không đăng dày hơn
-      const evenH = new Date(Date.now() + 7 * 3600e3).getUTCHours() % 2 === 0;
+      // 2.0.44 (anh 26/12 18h07: linh động, không chia giờ): đăng căn mỗi loại cách nhau ≥2 tiếng (vẫn ~1 thuê + 1 bán mỗi 2 tiếng như cũ, không đăng dày hơn)
+      A.pAt = A.pAt || {};
       for (const deal of ["thue", "ban"]) {
-        if (!canAct || A.hp[deal] || !evenH) continue;
+        if (!canAct || A.hp[deal] || Date.now() - (A.pAt[deal] || 0) < 2 * 3600e3) continue;
         const p = await ask("fbplan", { groups: A.groups, deal });
         if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [], spare: p.spare || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
