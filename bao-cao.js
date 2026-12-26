@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261228l";
-import { choAnh } from "./cho-anh.js?v=20261228l";
-import { isStale, unitHead } from "./data.js?v=20261228l";
+import { sb } from "./supa.js?v=20261228m";
+import { choAnh } from "./cho-anh.js?v=20261228m";
+import { isStale, unitHead } from "./data.js?v=20261228m";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -75,7 +75,7 @@ export function compute(D, from, to) {
   S.zGia = D.zin && D.zin.filter(z => z.action === "gia" && z.status === "done");
   S.zHet = D.zin && D.zin.filter(z => z.action === "het" && z.status === "done");
   // FB
-  S.fbo = D.fbo; S.fboOk = D.fbo && D.fbo.filter(x => x.status === "ok"); S.fboErr = D.fbo && D.fbo.filter(x => x.status === "err");
+  S.fbo = D.fbo; S.fboOk = D.fbo && D.fbo.filter(x => x.status === "ok"); S.fboErr = D.fbo && D.fbo.filter(x => x.status === "err"); S.fbPost = S.fboOk && S.fboOk.filter(x => !/^Thêm nhóm cùng bài/.test(x.note || ""));   // 26/12: 1 bài = nhóm chính; các nhóm kèm là "lượt nhóm"
   S.fbp = D.fbp;
   S.fbCmt = D.fbp && D.fbp.filter(p => p.comment && p.status === "done");
   S.fbIb = D.fbp && D.fbp.filter(p => /Messenger/.test(p.note || "") && !/lỗi/i.test(p.note || ""));
