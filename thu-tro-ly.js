@@ -3,9 +3,9 @@
    xưng hô (so với cách anh xưng trong câu thật), đúng ý (người chấm đọc), trùng, chỉ hứa, có chen không.
    Thêm: phát lại các tin trợ lý ĐÃ gửi → bản mới có chặn không.
    Chạy trong tab app.html (Admin): const T = await import('/thu-tro-ly.js?v=…'); await T.run(['u-aathanhvan', …]) */
-import { sb } from "./supa.js?v=20261229d";
-import { goiSo, anhStyle, sai, trung, chiHua } from "./xung-ho.js?v=20261229d";
-import { unitsForAI, fitNeed, anhVoice, anhPairs, giongNhau } from "./zalo-nhap.js?v=20261229d";
+import { sb } from "./supa.js?v=20261229e";
+import { goiSo, anhStyle, sai, trung, chiHua } from "./xung-ho.js?v=20261229e";
+import { unitsForAI, fitNeed, anhVoice, anhPairs, giongNhau } from "./zalo-nhap.js?v=20261229e";
 
 const norm = t => String(t || "").replace(/\s+/g, " ").trim();
 const hide = t => String(t || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");

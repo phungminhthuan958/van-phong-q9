@@ -1,8 +1,8 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20261229d";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20261229d";
+import { sb } from "./supa.js?v=20261229e";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20261229e";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -60,7 +60,7 @@ function row(c, i) {
       ${c.esc && c.why ? `<div class="ht-why">🔔 ${esc(c.why.slice(0, 160))}</div>` : ""}
       <div class="ht-ms">${c.msgs.map(m => `<div class="ht-m ${WHO[m.who][0]}"><div class="ht-w">${WHO[m.who][1]} · ${hhmm(m.at)}</div>${body(m.body)}
         ${m.who === "bot" ? (UI.sua[m.id] ? '<div class="ht-ok">✓ đã sửa</div>' : `<button class="ht-s" type="button" data-hsua="${i}:${m.id}">Sửa câu này</button>`) : ""}</div>`).join("")}
-        ${c.pend.map(p => `<div class="ht-m me pend"><div class="ht-w">Anh (gửi từ web) · ${p.status === "fail" ? "⚠ chưa gửi được: " + esc(String(p.err || "").slice(0, 80)) : "⏳ đang gửi…"}</div>${p.ref?.draft?.items?.[0]?.photos?.[0] ? `<img src="${esc(p.ref.draft.items[0].photos[0])}" style="max-width:120px;border-radius:8px;display:block">` : ""}${esc(p.ref?.draft?.send || "")}</div>`).join("")}</div>
+        ${c.pend.map(p => `<div class="ht-m me pend"><div class="ht-w">Anh (gửi từ web) · ${p.status === "fail" || p.status === "skip" ? "⚠ chưa gửi được: " + esc(String(p.err || "").slice(0, 80)) : "⏳ đang gửi…"}</div>${p.ref?.draft?.items?.[0]?.photos?.[0] ? `<img src="${esc(p.ref.draft.items[0].photos[0])}" style="max-width:120px;border-radius:8px;display:block">` : ""}${esc(p.ref?.draft?.send || "")}</div>`).join("")}</div>
       ${UI.img[c.conv] ? `<div class="ht-pv"><img src="${UI.img[c.conv].url}" alt=""><button class="ht-x" type="button" data-himgx="${i}">✕</button></div>` : ""}
       ${UI.emo === c.conv ? `<div class="ht-emo">${EMO.map(e => `<button type="button" data-hemo="${i}">${e}</button>`).join("")}</div>` : ""}
       <div class="ht-c"><button class="ht-ib" type="button" data-hemot="${i}" title="Biểu tượng cảm xúc">😊</button>

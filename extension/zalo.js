@@ -346,7 +346,7 @@
     const t = (n?.innerText || "").trim(); if (t && !/^[A-ZĐ0-9]{1,3}$/.test(t)) return t;
     return (e.innerText || "").split("\n").map(x => x.trim()).find(x => x && !/^[A-ZĐ0-9]{1,3}$/.test(x) && !/^\d+\s*(phút|giờ|ngày)/.test(x)) || "";
   }
-  async function openByPhone(phone) {
+  async function openByPhone(phone, want) {
     const inp = document.querySelector("#contact-search-input"); if (!inp) return { err: "không thấy ô tìm" };
     const before = (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0];
     const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
@@ -360,6 +360,7 @@
       const seen = new Set(); cand = top.filter(e => { const k = key(candName(e)); if (!k || seen.has(k)) return false; seen.add(k); return true; });
       if (cand.length) break; }
     const dbg = cand.slice(0, 4).map(e => (e.id || "") + "." + String(e.className).slice(0, 60) + ":" + (e.innerText || "").split("\n")[0].slice(0, 30));
+    if (cand.length > 1 && want) { const k = key(want), m = cand.filter(e => key(candName(e)) === k); if (m.length === 1) cand = m; }   // 2.0.53: tìm theo tên → chọn đúng tên
     if (cand.length !== 1) { await clearSearch(); return { err: cand.length ? `tìm SĐT ra ${cand.length} kết quả` : "tìm SĐT không ra ai", dbg }; }
     const nm = candName(cand[0]);
     clickEl(cand[0]);
@@ -541,7 +542,10 @@
     try {
       S.msg = "✉️ Gửi tin anh gõ trên web cho " + r.name; paint();
       if (Date.now() - lastAct < 10e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang gõ trên Zalo máy tính, thử lại sau", retry: 1 }); return; }
-      const o = await openByName(r.name);
+      // 2.0.53 (26/12 19h14: Shironeko không nằm trong danh sách đang hiện → lỗi): không thấy trong danh sách thì tìm bằng SĐT, rồi bằng tên
+      let o = await openByName(r.name);
+      if (o.err && r.phone2) o = await openByPhone(r.phone2);
+      if (o.err) o = await openByPhone(String(r.name || "").slice(0, 40), r.name);
       if (o.err) { await ask("outdone", { id: r.id, ok: false, err: o.err }); S.msg = "⚠ " + r.name + ": " + o.err; return; }
       await sleep(1200);
       await sendSeq(r); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "✉️ Đã gửi tin anh cho " + o.title;
