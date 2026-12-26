@@ -56,18 +56,27 @@
     if (n) await new Promise(r => setTimeout(r, 2500));
   }
   function grab() {
-    const arts = $$('[role="feed"] > div, div[aria-posinset]').filter(a => a.offsetHeight > 80);
+    let arts = $$('[role="feed"] > div, div[aria-posinset]').filter(a => a.offsetHeight > 80);
+    arts = arts.filter(a => !arts.some(b => b !== a && a.contains(b)));   // trang tìm kiếm lồng 2 lớp → lấy lớp trong
     const out = [], seen = new Set();
     for (const a of arts) {
-      const ln = $$('a[href*="/posts/"], a[href*="/permalink/"], a[href*="story_fbid"]', a)[0]; if (!ln) continue;
-      let url; try { const u = new URL(ln.href, location.href); url = u.origin + u.pathname + (u.searchParams.get("story_fbid") ? "?story_fbid=" + u.searchParams.get("story_fbid") + "&id=" + (u.searchParams.get("id") || "") : ""); } catch { continue; }
+      const ln = $$('a[href*="/posts/"], a[href*="/permalink/"], a[href*="story_fbid"]', a)[0];
+      let url;
+      if (ln) { try { const u = new URL(ln.href, location.href); url = u.origin + u.pathname + (u.searchParams.get("story_fbid") ? "?story_fbid=" + u.searchParams.get("story_fbid") + "&id=" + (u.searchParams.get("id") || "") : ""); } catch { continue; } }
+      else {   // 2.0.28 (26/12): trang Tìm kiếm FB không có link bài (rê chuột cũng không ra) → lấy mã bài từ ảnh (set=pcb.<id>) + mã nhóm; bài chữ thì mã tạm theo nội dung
+        const gid = (($$('a[href*="/groups/"]', a)[0]?.getAttribute("href") || "").match(/groups\/([^/?#]+)/) || [])[1]; if (!gid) continue;
+        let pcb = ""; for (const ph of $$('a[href*="/photo"]', a)) { try { const st = new URL(ph.href, location.href).searchParams.get("set") || ""; if (/^pcb\.\d+$/.test(st)) { pcb = st.slice(4); break; } } catch {} }
+        if (pcb) url = "https://www.facebook.com/groups/" + gid + "/posts/" + pcb + "/";
+        else { const tx = ($('[data-ad-rendering-role="story_message"]', a)?.innerText || "").trim(); if (tx.length < 15) continue; let h = 0; for (const ch of tx.slice(0, 300)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; url = "https://www.facebook.com/groups/" + gid + "/?q9post=" + h.toString(36); }
+      }
       url = url.replace("://web.", "://www.").replace("://m.", "://www."); if (seen.has(url)) continue; seen.add(url);
       const msg = $('[data-ad-rendering-role="story_message"], [data-ad-preview="message"], [data-ad-comet-preview="message"]', a);
       const text = (msg ? msg.innerText : $$('div[dir="auto"]', a).map(x => x.innerText).sort((x, y) => y.length - x.length)[0] || "").trim();
       if (text.length < 15) continue;
-      const al = $('h2 a, h3 a, h4 a, strong a', a), author = (al?.innerText || "").trim().slice(0, 80);
+      const al = (!ln && $$('a[href*="/user/"]', a).find(x => (x.innerText || "").trim())) || $('h2 a, h3 a, h4 a, strong a', a), author = (al?.innerText || "").trim().slice(0, 80);   // tìm kiếm: h2 là tên nhóm, người đăng ở link /user/
       const ah = al?.href || "", aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || "";   // 25/12: id người đăng để nhắn riêng
-      out.push({ url, aid, text: text.slice(0, 3000), author, at: (ln.innerText || ln.getAttribute("aria-label") || "").trim().slice(0, 40) });
+      const atT = ln ? (ln.innerText || ln.getAttribute("aria-label") || "") : ($$("span", a).map(x => x.innerText.trim()).find(x => /^(\d+\s*(phút|giờ|ngày|tuần)|Hôm qua|Vừa xong)/.test(x)) || "");
+      out.push({ url, aid, text: text.slice(0, 3000), author, at: atT.trim().slice(0, 40) });
     }
     return out;
   }
@@ -370,7 +379,7 @@
       const op2 = await wait(() => $$('div[role="button"]').find(b => /^(Bạn viết gì đi|Write something)/i.test(b.innerText.trim()) && vis(b)), 8000); op2?.click();
       d = await wait(findD, 12000); if (!d) return { ok: false, note: "Không mở lại được khung đăng bài (bản nháp cũ)" }; }
     // 24/12 21h anh dặn: dùng "Thêm nhóm" của FB để 1 bài lên nhiều nhóm (FB cho tối đa 9)
-    const added = []; let addWhy = "";
+    const added = []; let addWhy = "", miss = [];
     if ((st0.extra || []).length) {
       // 2.0.15 (25/12 giờ FB 20h: bài thứ 2 cùng nhóm "không thấy nút Thêm nhóm"): chờ nút hiện tới 10s, tìm cả trong mọi khung đăng đang mở
       const findAdd = () => [d, ...$$('div[role="dialog"]')].flatMap(x => $$('[role="button"]', x)).find(e => /Thêm nhóm|Add group|Đăng lên nhóm khác|Share to more groups/i.test(e.getAttribute("aria-label") || e.innerText || ""));
@@ -382,13 +391,15 @@
           const norm = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
           const same = (a, b) => { a = norm(a); b = norm(b); return !!a && !!b && (a === b || (a.length >= 18 && b.startsWith(a.slice(0, 30))) || (b.length >= 18 && a.startsWith(b.slice(0, 30)))); };
           let seenRows = 0;
-          for (const g of st0.extra) {
+          const want = Math.max(5, st0.extra.length); miss = [];
+          for (const g of [...st0.extra, ...(st0.spare || [])]) {
+            if (added.length >= want) break;
             q.focus(); set.call(q, g.name.slice(0, 60)); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(rnd(1800, 2800));
             const rows = $$("input[type=checkbox]").filter(c => c.getClientRects().length).map(c => { let r = c; for (let i = 0; i < 10 && r && !/Lần truy cập|Last visited/i.test(r.innerText || ""); i++) r = r.parentElement; return { c, name: (r?.innerText || "").split("\n")[0] }; });
             seenRows += rows.length;
             const hit = rows.find(x => !x.c.checked && same(x.name, g.name));
-            if (hit) { hit.c.click(); added.push(g); await bgsleep(rnd(600, 1200)); }
-            if (added.length >= 8) break;
+            if (hit) { hit.c.click(); added.push(g); await bgsleep(rnd(600, 1200)); } else miss.push(g.name);
+            if (added.length >= 9) break;
           }
           set.call(q, ""); q.dispatchEvent(new Event("input", { bubbles: true })); await bgsleep(800);
           if (!added.length) addWhy = seenRows ? "tìm ra nhóm nhưng tên không khớp" : "ô tìm nhóm không ra kết quả"; }
@@ -436,7 +447,7 @@
     if (!gone) { const bs = $$('[role="button"]', d).filter(vis).map(b => (b.getAttribute("aria-label") || b.innerText || "").trim()).filter(Boolean).slice(0, 8).join(", ");
       const dis = btn.getAttribute("aria-disabled") === "true";
       await closeComposer(d); return { ok: false, note: `Đăng không xong sau 3 phút (${dis ? "nút Đăng đang mờ, FB vẫn tải" : "nút Đăng còn bấm được"}${document.hidden ? ", tab FB bị che" : ""}; khung có: ${bs.slice(0, 160)})` }; }
-    const addNote = (st0.extra || []).length ? `thêm ${added.length}/${st0.extra.length} nhóm${addWhy ? " (" + addWhy + ")" : ""}` : "";
+    const addNote = (st0.extra || []).length ? `thêm ${added.length}/${st0.extra.length} nhóm${addWhy ? " (" + addWhy + ")" : ""}${miss.length ? " · không thấy: " + miss.map(x => String(x).slice(0, 40)).join("; ") : ""}` : "";
     return { ok: true, extra: added, note: [noPhoto.trim(), addNote, (job.photos || []).length && !noPhoto ? "có ảnh" : ""].filter(Boolean).join(" · ") };
   }
   async function autoTick() {
@@ -479,12 +490,12 @@
       if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
       const go = async (step, url) => { A.step = step; await store(A); location.href = url; };
       // 2.0.23: được Zalo cho mượn giờ (≤6 phút): CHỈ thông báo bình luận + inbox người bình luận + tin nhắn, xong trả lại Zalo
-      if (ti0.fovr) { A.nq = A.nq || []; A.iq = A.iq || [];
+      if (ti0.fovr) { A.nq = A.nq || []; A.iq = A.iq || []; if (!A.fv) ask("nhuong", { ben: "fb", ev: "bat" });
         if (!A.fv) { A.fv = 1; return go({ k: "notif" }, "https://www.facebook.com/notifications"); }
         if (A.nq.length && A.fv < 5) { A.fv++; const j = A.nq.shift(); return go({ k: "ncmt", ...j }, j.url); }
         const ni = A.iq.findIndex(q => /comment_id=/.test(q.url)); if (ni >= 0 && A.fv < 7) { A.fv++; const [j] = A.iq.splice(ni, 1); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); }
         if (Date.now() - (A.mAt || 0) > 10 * 60e3) { A.mAt = Date.now(); return go({ k: "msgs" }, "https://www.facebook.com/messages/"); }
-        A.fv = 0; A.msg = "Xử lý xong thông báo FB, trả lại Zalo"; await store(A); chrome.runtime.sendMessage({ type: "fbDone" }, () => void chrome.runtime.lastError); return; }
+        ask("nhuong", { ben: "fb", ev: "het", buoc: A.fv }); A.fv = 0; A.msg = "Xử lý xong thông báo FB, trả lại Zalo"; await store(A); chrome.runtime.sendMessage({ type: "fbDone" }, () => void chrome.runtime.lastError); return; }
       if (!A.groups.length || Date.now() - A.gAt > 3 * 864e5) return go({ k: "groups" }, "https://www.facebook.com/groups/joins/?nav_source=tab");
       // đầu mỗi giờ FB: 1 căn thuê + 1 căn bán chưa đăng, danh sách nhóm dạo trước (nhóm anh chỉ định + nhóm tương tác mạnh)
       const hk = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 13);
@@ -513,7 +524,7 @@
       for (const deal of ["thue", "ban"]) {
         if (!canAct || A.hp[deal]) continue;
         const p = await ask("fbplan", { groups: A.groups, deal });
-        if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
+        if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [], spare: p.spare || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
       }
       if (canAct && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }

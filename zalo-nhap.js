@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228c";
-import { sb } from "./supa.js?v=20261228c";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228c";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228c";
+import { chotChan } from "./chot-chan.js?v=20261228d";
+import { sb } from "./supa.js?v=20261228d";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228d";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228d";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -302,7 +302,7 @@ async function unitsForAI() {
   const { data: SCR } = await sb.from("unit_scores").select("unit_id,grade"); const GR = Object.fromEntries((SCR || []).map(x => [x.unit_id, x.grade]));
   UCACHE = (data || []).map(u => ({ id: u.id, hang: GR[u.id] || "", ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
-    chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true, zone: true }), plink: unitLink(u, true), anh: (u.photos || []).length }));
+    p: +u.price || 0, dl: u.deal, chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true, zone: true }), plink: unitLink(u, true), anh: (u.photos || []).length }));
   PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
   UCACHE_AT = Date.now(); return UCACHE;
 }
@@ -350,6 +350,30 @@ function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, 
   if (/\bcọc\b|đặt cọc|\bpass\b|chuyển nhượng hđ|ký (hđ|hợp đồng)|hợp đồng/i.test(T)) return "Cọc / hợp đồng";
   if (/giá (chốt|cuối|thương lượng)|bớt|fix giá|trả giá|giảm (giá|được)|\bphí\b|hoa hồng|\bhh\b|gồm phí/i.test(T)) return "Giá / phí";
   return "";
+}
+// 26/12 (Sam Sam cần 2PN bếp rèm 7tr GH/BS hướng Đông mà trợ lý gửi căn nhà trống): lọc căn KHỚP nhu cầu khách nêu trước khi đưa trợ lý chọn.
+// Trả { units, note } — note nói rõ đã lọc theo gì / lệch chỗ nào để trợ lý nói thật, không gửi căn lệch mà không nói.
+const KHU_ALIAS = [[/\bgh\d?\b|glory/i, /glory/i], [/\bbs\d*\b|solari/i, /solari/i], [/\bbe\d*\b|beverly(?!\s*solari)/i, /^the beverly$|beverly$/i], [/rainbow|\bs[1-5]\b/i, /rainbow/i], [/origami|\bs([6-9]|10)\b/i, /origami/i], [/masteri/i, /masteri/i], [/lumi[eè]re/i, /lumi/i], [/opus/i, /opus/i]];
+function fitNeed(U, raw) {
+  const t = String(raw || "").normalize("NFC").toLowerCase(); if (t.length < 6) return { units: U, note: "" };
+  const crit = [], soft = [];
+  let L = U;
+  const deal = /thuê|thue/.test(t) || /\d\s*(tr|triệu)\b/.test(t) ? "Cho thuê" : /(^|[^\p{L}])mua([^\p{L}]|$)/u.test(t) || /\d\s*(tỷ|ty)\b/.test(t) ? "Bán" : "";   // không nói thuê/mua thì đoán theo giá (tr = thuê, tỷ = mua)
+  if (deal) { L = L.filter(u => u.loai_gd === deal); crit.push(deal === "Bán" ? "mua" : "thuê"); }
+  const tm = t.match(/studio|\b(\d)\s*pn\s*(\+|plus)?/i);
+  if (tm) { const want = /studio/.test(tm[0]) ? "studio" : tm[1] + "pn" + (tm[2] ? "+" : ""); L = L.filter(u => { const lo = String(u.loai || "").toLowerCase().replace(/\s/g, ""); return lo.startsWith(want.replace("+", "")) && (!want.endsWith("+") || lo.includes("+")); }); crit.push(want.toUpperCase()); }
+  const khu = KHU_ALIAS.filter(([q]) => q.test(t)).map(([, z]) => z);
+  if (khu.length) { L = L.filter(u => khu.some(z => z.test(u.phan_khu || ""))); crit.push("đúng khu"); }
+  const base = L;
+  const pm = deal !== "Bán" ? t.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu)/) : t.match(/(\d+(?:[.,]\d+)?)\s*(tỷ|ty)/);
+  if (pm) { const v = parseFloat(pm[1].replace(",", ".")), lo = /tầm|khoảng|tầm giá|cỡ/.test(t) ? v * 0.7 : 0; const L2 = L.filter(u => u.p && u.p <= v * 1.1 && u.p >= lo); if (L2.length) { L = L2; crit.push("giá ≤ " + pm[0]); } else soft.push("giá " + pm[0]); }
+  const nt = /bếp\s*(\+|,|và)?\s*rèm|bếp rèm|ntcb|nội thất cơ bản|cơ bản/.test(t) ? /bếp|rèm|cơ bản|ntcb|full|đầy đủ|cao cấp/i : /full|đầy đủ|đủ nội thất/.test(t) ? /full|đầy đủ|cao cấp/i : /nhà trống|không nội thất/.test(t) ? /trống/i : null;
+  if (nt) { const L2 = L.filter(u => nt.test((u.noi_that || "") + " " + (u.chi_tiet || ""))); if (L2.length) { L = L2; crit.push("nội thất đúng ý"); } else soft.push("nội thất (" + (t.match(/bếp\s*rèm|ntcb|nội thất cơ bản|full|đầy đủ|nhà trống/) || [""])[0] + ")"); }
+  const hm = t.match(/hướng\s*(đông nam|đông bắc|tây nam|tây bắc|đông|tây|nam|bắc)/);
+  if (hm) { const h = hm[1]; const L2 = L.filter(u => String(u.huong || "").toLowerCase().includes(h)); if (L2.length) { L = L2; crit.push("hướng " + h); } else soft.push("hướng " + h); }
+  if (!crit.length && !soft.length) return { units: U, note: "" };
+  if (!base.length) return { units: [], note: `KHÔNG có căn nào đúng ${crit.join(", ")} trong giỏ. Nói thật là hiện chưa có căn đúng nhu cầu, có căn hợp em gửi liền. KHÔNG gửi căn khác loại/khác khu.` };
+  return { units: L, note: `Đã lọc sẵn căn khớp nhu cầu khách (${crit.join(", ")})${soft.length ? `; CHƯA có căn khớp ${soft.join(", ")} → nếu gửi phải NÓI RÕ chỗ lệch (vd "căn này nhà trống, chưa có bếp rèm")` : ""}. Chỉ chọn trong danh sách này. KHÔNG hứa "để a check lại / tìm rồi gửi" khi đã có căn trong danh sách: gửi luôn.` };
 }
 async function onChat(c) {
   ZCHAT.n++;
@@ -423,7 +447,9 @@ async function onChat(c) {
   if (AU.length) known += (known ? ". " : "") + "EM ĐÃ HỎI CÒN/HẾT các căn (id|mã|loại|giá|còn thiếu): " + AU.map(u => [u.id, u.ma, u.loai, u.gia, u.thieu || ""].join("|")).join("; ");
   let ai;
   try {
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known, units: await unitsForAI(), giong: await anhVoice().catch(() => []) } });
+    const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
+    const known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: fit.units.map(({ p, dl, ...u }) => u), giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
@@ -509,6 +535,14 @@ async function onSent(c) {
     const { data: row } = await sb.from("zalo_chat").select("n_reply").eq("conv", conv).maybeSingle();
     await sb.from("zalo_chat").update({ last_reply: String(c.text || "").slice(0, 1800), last_reply_at: new Date().toISOString(), n_reply: (row?.n_reply || 0) + 1, updated_at: new Date().toISOString() }).eq("conv", conv);
     await sb.from("zalo_chat_log").insert({ conv, dir: "out", body: String(c.text || "").slice(0, 2000), ext: "bot:" + Date.now() });
+    // 26/12: trợ lý hứa "để a check lại / tìm rồi gửi" → tự tạo việc làm tiếp (zalo_out kind "hua"), không để lời hứa treo
+    if (/(để|đợi|chờ)\s*(a|anh|e|em|mình)?\s*(check|kiểm|tìm|xem|lọc|coi)\s*(lại|thêm)?|(tìm|check|kiểm)\s*(thêm|lại)\s*(rồi|r)?\s*(gửi|báo)|có căn (hợp|phù hợp|đúng)[^.\n]{0,30}(gửi|báo)/i.test(String(c.text || ""))) {
+      const { data: zc } = await sb.from("zalo_chat").select("phone,name,last_in,need").eq("conv", conv).maybeSingle();
+      const { data: ins } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).eq("dir", "in").order("at", { ascending: false }).limit(4);
+      const need = [zc?.need, ...(ins || []).map(x => x.body)].filter(Boolean).join(" | ").slice(0, 600);
+      const ph = conv.startsWith("fb:") ? conv : nPhone(zc?.phone);
+      if (ph) await sb.from("zalo_out").upsert({ day: vnDay(), kind: "hua", phone: ph, name: zc?.name || c.name || "", ref: { hua: true, need, conv, ...(conv.startsWith("fb:") ? { fb: true } : {}) } }, { onConflict: "day,kind,phone", ignoreDuplicates: true });
+    }
   } else await sb.from("zalo_chat_log").insert({ conv, dir: "fail", body: ("Chưa gửi được: " + (c.err || "") + "\n" + String(c.text || "")).slice(0, 2000) });
   ZCHAT.last = { at: Date.now(), ok: !!c.ok, name: c.name, text: c.text }; onChange(); return {};
 }
@@ -661,6 +695,12 @@ async function onOutCheck(c) {
     msgs = mergeHist((M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })), msgs);
     if (it.kind === "cham") { UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 1); }
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
+  } else if (it.ref?.hua) {   // 26/12: trợ lý đã hứa "để a check lại / có căn gửi" → làm tiếp: gửi căn khớp, không có thì nói thật
+    const H = String(it.phone).startsWith("fb:") ? { msgs: [], name: "" } : await zaloHist(it.phone); msgs = H.msgs || []; zname = H.name || "";
+    if (it.ref.conv && !msgs.length) { const { data: M } = await sb.from("zalo_chat_log").select("dir,body,at").eq("conv", it.ref.conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(16); msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })); }
+    const f = fitNeed((await unitsForAI()).filter(u => u.anh >= 1), it.ref.need || "");
+    units = f.units.map(({ p, dl, ...u }) => u).slice(0, 40);
+    known = `Lần trước em đã hứa tìm căn cho người này. Nhu cầu họ nói: «${String(it.ref.need || "").slice(0, 300)}». ${f.note || ""} Giờ nhắn tiếp: gửi căn khớp nhất (tối đa 2), hoặc nếu không có thì nói thật chưa có căn đúng ý, có em báo liền. Không chào lại, không hỏi lại điều họ đã nói.`;
   } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}). Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
   if (it.kind === "hoi_lai") known = (it.ref?.role === "chu"
@@ -668,7 +708,7 @@ async function onOutCheck(c) {
     : "là SALES/môi giới đăng các căn này trong nhóm Zalo An Tín Gia, KHÔNG phải chủ nhà. Nhắn kiểu sales với sales: 'căn … chị đăng', 'căn … bên chị', KHÔNG nói 'căn của chị', không hỏi như hỏi chủ. Sales nói căn đó không liên kết/không chia thì thôi, không nài.")
     + " BẮT BUỘC ghi ĐỦ mã căn y như cột 'ma' (vd S3.05.12.08, không rút gọn thành S3.05 hay 'căn BS')."
   let ai;
-  try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
+  try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message); ai = data; }
   catch (e) { return { go: 1 }; }   // lỗi soạn lại → dùng tin đã soạn (đã qua luật cứng ở máy chủ)
   let text = String(ai.send || "").trim().slice(0, 1800);
@@ -679,7 +719,7 @@ async function onOutCheck(c) {
     const still = miss.filter(u => !u._ok);
     if (still.length && still.length === (it.ref?.u || []).length) text = text.replace(/^([^,\n]{0,25},\s*)?/, (m) => m + `căn ${still.map(u => u.ma).join(", ")}: `); }
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: "Đọc Zalo thật: " + String(ai.ly_do || "không cần nhắn").slice(0, 280) }).eq("id", id); await stopLead(it, ai); return { skip: 1, why: ai.ly_do }; }
-  const items = it.kind === "cham" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  const items = it.kind === "cham" || it.kind === "hua" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", id);
   return { text, items, ask };
 }
@@ -724,18 +764,24 @@ async function compose(it) {
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit);
       if (nu) { units = [nu, ...units.filter(u => u !== nu)];
         known += `. CĂN MỚI VỀ (id ${nu.id}) hợp nhu cầu của họ, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Gửi căn này và giải thích ngắn vì sao hợp với họ.`; } }
+  } else if (it.ref?.hua) {   // 26/12: trợ lý đã hứa "để a check lại / có căn gửi" → làm tiếp: gửi căn khớp, không có thì nói thật
+    const H = String(it.phone).startsWith("fb:") ? { msgs: [], name: "" } : await zaloHist(it.phone); msgs = H.msgs || []; zname = H.name || "";
+    if (it.ref.conv && !msgs.length) { const { data: M } = await sb.from("zalo_chat_log").select("dir,body,at").eq("conv", it.ref.conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(16); msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })); }
+    const f = fitNeed((await unitsForAI()).filter(u => u.anh >= 1), it.ref.need || "");
+    units = f.units.map(({ p, dl, ...u }) => u).slice(0, 40);
+    known = `Lần trước em đã hứa tìm căn cho người này. Nhu cầu họ nói: «${String(it.ref.need || "").slice(0, 300)}». ${f.note || ""} Giờ nhắn tiếp: gửi căn khớp nhất (tối đa 2), hoặc nếu không có thì nói thật chưa có căn đúng ý, có em báo liền. Không chào lại, không hỏi lại điều họ đã nói.`;
   } else if (it.ref?.src) known = `là chủ nhà (SĐT lấy từ tin trong nhóm ${it.ref.src}), mình CHƯA nhắn người này lần nào. Khai thác căn: mã căn, giá, nội thất, cọc, pháp lý. Tin gốc: ${String(it.ref.need || "").replace(/(?:\+?84|0)[35789][\d.\s-]{8,12}/g, "***").slice(0, 400)}`;
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "" }));
   let ai;
   try {
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind, name: it.name, zname, known, msgs, units, giong: await anhVoice().catch(() => []) } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname, known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_out").update({ status: "queued", err: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }).eq("id", it.id); return { why: "Trợ lý lỗi, thử lại sau" }; }
   const text = String(ai.send || "").trim().slice(0, 1800);
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: String(ai.ly_do || "Trợ lý bỏ qua").slice(0, 300) }).eq("id", it.id); await stopLead(it, ai); return { why: "Trợ lý bỏ qua " + (it.name || it.phone) }; }
   if (it.ref?.new_unit && UCACHE?.some(u => u.id === it.ref.new_unit)) ai.ids = [it.ref.new_unit, ...(Array.isArray(ai.ids) ? ai.ids : []).filter(x => x !== it.ref.new_unit)];
-  const items = it.kind === "cham" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  const items = it.kind === "cham" || it.kind === "hua" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask2].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", it.id);
   return { id: it.id, phone: it.phone, name: it.name, text, items, ask: ask2, kind: it.kind };
 }
@@ -943,8 +989,9 @@ async function onFbPlan(c) {
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm
   const named = free.filter(x => x.id !== g.id && x.name && !/^xem nhóm$/i.test(x.name));
   // phủ đủ nhóm: nhóm lâu chưa được đăng nhất trước, 3 nhóm top tương tác luôn có
-  const extra = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))].slice(0, nX);
-  return { unit_id: unit.id, deal, gid: g.id, gname: g.name || "", extra: extra.map(x => ({ id: x.id, name: x.name })) };
+  const order = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))];
+  const extra = order.slice(0, nX), spare = order.slice(nX, nX + 8);   // 26/12: nhóm không tìm thấy trong ô Thêm nhóm → lấy nhóm dự phòng bù cho đủ
+  return { unit_id: unit.id, deal, gid: g.id, gname: g.name || "", extra: extra.map(x => ({ id: x.id, name: x.name })), spare: spare.map(x => ({ id: x.id, name: x.name })) };
 }
 async function onFbJob(c) {
   const { data: u } = await sb.from("units").select("*").eq("id", String(c.unit_id || "")).maybeSingle();
@@ -1006,6 +1053,13 @@ async function onFbIb(c) {
 async function onRedo() {
   const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%").not("conv", "like", "fb:%").limit(20);
   return { convs: (data || []).filter(r => !canAnh(r.last_in || r.why) && !/\bMTG\b/i.test(r.name || "")).map(r => r.conv) };
+}
+// 26/12: nhật ký nhường giờ giữa Zalo và FB (assist_log kind "nhuong")
+async function onNhuong(c) {
+  const z = c.ben === "zalo", bat = c.ev === "bat";
+  const body = z ? (bat ? "Giờ FB nhường Zalo: có tin tới cần trả lời" : `Zalo trả lại FB sau ${c.phut || 0} phút, trả lời ${c.tl || 0} tin`)
+                 : (bat ? "Giờ Zalo nhường FB: xem thông báo bình luận + tin nhắn" : `FB trả lại Zalo (${c.buoc || 0} bước)`);
+  await sb.from("assist_log").insert({ kind: "nhuong", body }).then(() => {}, () => {}); return {};
 }
 async function onWait(c) {
   const conv = String(c.conv || "").slice(0, 200), prev = String(c.prev || "").normalize("NFC").slice(0, 300); if (!conv || !prev) return {};
@@ -1140,7 +1194,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));

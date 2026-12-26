@@ -489,6 +489,9 @@
       // 2.0.21: giờ FB mà có tin riêng tới hạn trả lời → xin nhường Zalo (máy rảnh); đang được nhường mà hết tin chờ → trả lại FB
       const ready = Object.values(S.pend || {}).some(p => !p.grp && Date.now() - p.t >= p.w);
       chrome.runtime.sendMessage({ type: "zstate", wait: waitIn }, () => void chrome.runtime.lastError);
+      // 2.0.28: ghi nhật ký mỗi lần FB nhường Zalo (để kiểm được)
+      if (ti.ovr && !S.ovrAt) { S.ovrAt = Date.now(); S.ovrRn = S.rn || 0; save(); ask("nhuong", { ben: "zalo", ev: "bat" }); }
+      if (!ti.ovr && S.ovrAt) { ask("nhuong", { ben: "zalo", ev: "het", phut: Math.round((Date.now() - S.ovrAt) / 6e4), tl: (S.rn || 0) - (S.ovrRn || 0) }); S.ovrAt = 0; save(); }
       if (((ti.base === "fb" && !ti.ovr) || ti.fovr) && ready && Date.now() - (S.wantAt || 0) > (ti.fovr ? 20e3 : 120e3)) { S.wantAt = Date.now(); chrome.runtime.sendMessage({ type: "zaloWant" }, () => void chrome.runtime.lastError); }
       if (ti.ovr && !waitIn && !chatBusy) chrome.runtime.sendMessage({ type: "zaloDone" }, () => void chrome.runtime.lastError);
       if (waitIn && !pause) S.msg = "💬 Có tin tới đang chờ trả lời: làm trước, việc chủ động đợi";
