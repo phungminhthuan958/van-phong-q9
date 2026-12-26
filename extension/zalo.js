@@ -235,6 +235,11 @@
       }
     }
     await sleep(900);
+    // 2.0.20 (26/12 anh chụp: căn gửi khách chỉ hiện dòng đầu, mất dòng mô tả): dán nhiều dòng mà ô soạn thiếu chữ → xoá, gõ lại từng dòng (Shift+Enter)
+    { const k = t => String(t || "").replace(/\s+/g, ""), have = k(composer()?.innerText), want = k(text);
+      if (want && have.length < want.length * 0.85) { const cc = composer(); cc.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); await sleep(200);
+        const L = text.split("\n"); for (let i = 0; i < L.length; i++) { if (i) { cc.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", keyCode: 13, which: 13, shiftKey: true, bubbles: true, cancelable: true })); document.execCommand("insertLineBreak", false); } if (L[i]) document.execCommand("insertText", false, L[i]); await sleep(80); }
+        await sleep(600); } }
     { const k = t => String(t || "").replace(/\s+/g, ""), have = k(composer()?.innerText), want = k(text);
       if (want && have.length > want.length * 1.4 && have.indexOf(want) !== have.lastIndexOf(want)) {   // lỡ dán + gõ cả 2 → xoá, dán lại 1 lần
         const cc = composer(); cc.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); await sleep(200);

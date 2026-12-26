@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261227t";
-import { sb } from "./supa.js?v=20261227t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227t";
+import { chotChan } from "./chot-chan.js?v=20261227u";
+import { sb } from "./supa.js?v=20261227u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261227u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261227u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -315,7 +315,11 @@ function unitItems(ids, mota) {
   return (Array.isArray(ids) ? ids : []).slice(0, 3).map(id => UCACHE?.find(u => u.id === id)).filter(u => u && u.anh >= 1).sort((a, b) => (b.gia_tot ? 1 : 0) - (a.gia_tot ? 1 : 0)).map(u => {
     let t = String(mota?.[u.id] || "").replace(/https?:\/\/\S+/g, "").trim();
     if (t.length < 25) t = `${u.ma} ${u.phan_khu}, ${u.loai} ${u.dt}${u.huong ? ", BC " + u.huong : ""}${u.view ? ", view " + u.view.toLowerCase() : ""}${u.noi_that ? ", " + u.noi_that.toLowerCase() : ""}, giá ${u.gia}${u.gia_tot ? " đang là giá tốt" : ""} nha`;
-    t = "🏠 " + u.head + "\n☘️ " + t.replace(/^[\s☘️🍀]+/u, "");   // 24/12: dòng đầu chuẩn Mã căn - Giá - Pháp lý
+    // 26/12 9h22 anh: "Zalo vầy cũng ok, mà a muốn có link và nội dung bài gửi kèm cho đầy đủ và ngắn gọn"
+    // → mỗi căn: album ảnh + 1 tin 3 dòng: Mã | Giá | Pháp lý · mô tả ngắn (≤140 chữ) · link xem căn
+    t = t.replace(/^[\s☘️🍀]+/u, "").replace(new RegExp("^" + String(u.ma || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "[\\s,·:-]*"), "");
+    if (t.length > 140) t = t.slice(0, 140).replace(/[\s,·][^\s,·]*$/, "") + "…";
+    t = "🏠 " + u.head + "\n" + t.replace(/^\p{Ll}/u, c => c.toUpperCase()) + "\n👉 Ảnh + thông tin: " + (u.link || "https://mtgroupq9.com/can.html?id=" + u.id);
     return { text: t, photos: PHOTOS[u.id] || [] };
   });
 }
