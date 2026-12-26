@@ -1,8 +1,8 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20261229e";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20261229e";
+import { sb } from "./supa.js?v=20261229f";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20261229f";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -87,7 +87,7 @@ export async function loadHoiThoai(el, { toast } = {}) {
   let C = [];
   try { C = await load(); } catch (e) { el.innerHTML = `<div class="muted">Chưa tải được hội thoại: ${esc(e.message)}</div>`; return; }
   const paint = () => { el.innerHTML = `<h4>💬 Hội thoại 24 giờ qua <span class="muted" style="font-weight:500">— bấm 1 người để xem cả cuộc trò chuyện, nhắn thẳng từ đây</span></h4>
-    ${C.length ? C.map(row).join("") : '<div class="muted">Chưa có hội thoại nào trong 24 giờ qua</div>'}
+    ${C.length ? C.slice(0, UI.all ? 20 : 6).map(row).join("") + (C.length > 6 && !UI.all ? `<button class="btn sm ghost" type="button" data-hall="1" style="margin-top:8px;width:100%">Xem thêm ${C.length - 6} hội thoại</button>` : "") : '<div class="muted">Chưa có hội thoại nào trong 24 giờ qua</div>'}
     <style>#htBox{min-width:0;max-width:100%;overflow:hidden}.ht-r{border-top:1px solid var(--line);min-width:0;max-width:100%}.ht-h{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;width:100%;max-width:100%;min-width:0;padding:10px 2px;cursor:pointer}
     .ht-n{font-weight:600;display:inline-flex;gap:6px;align-items:center;min-width:0}.ht-t{margin-left:auto;color:var(--muted);font-size:12px}.ht-p{flex-basis:100%;min-width:0;max-width:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ht-tag{font-size:11px;padding:2px 6px;border-radius:9px;background:#eef}.ht-tag.wait{background:#fde8c8}.ht-tag.bot{background:#ece4ff}.ht-tag.me{background:#dff3e4}
@@ -118,6 +118,7 @@ export async function loadHoiThoai(el, { toast } = {}) {
       if (error) return toast?.("Chưa lưu được: " + error.message);
       await sb.from("zalo_chat_log").upsert({ conv: c.conv, dir: "note", ext: "sua:" + m.id, at: new Date().toISOString(), body: "✍️ Anh sửa: " + t.slice(0, 500) }, { onConflict: "conv,ext" });
       UI.sua[m.id] = 1; paint(); toast?.("Đã lưu. Lần sau tình huống giống, trợ lý nhắn theo câu anh"); return; }
+    if (e.target.closest("[data-hall]")) { UI.all = 1; paint(); return; }
     const et = e.target.closest("[data-hemot]")?.dataset.hemot; if (et != null) { UI.emo = UI.emo === C[+et].conv ? "" : C[+et].conv; paint(); return; }
     const em = e.target.closest("[data-hemo]")?.dataset.hemo; if (em != null) { const c = C[+em], ta = el.querySelector(`[data-hdraft="${em}"]`), v = UI.draft[c.conv] || "", p = ta ? ta.selectionStart ?? v.length : v.length, x = e.target.closest("button").textContent;
       UI.draft[c.conv] = v.slice(0, p) + x + v.slice(p); if (ta) { ta.value = UI.draft[c.conv]; ta.focus(); ta.selectionStart = ta.selectionEnd = p + x.length; } swap(em); return; }
