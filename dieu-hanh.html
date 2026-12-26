@@ -72,8 +72,9 @@ async function load() {
   (anh || []).forEach(w => add("anh", w.name, String(w.text || "").slice(0, 80), "anh", w.at));
   J.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
   ST = {}; NODES.forEach(n => { const L = J.filter(j => j.k === n.k), c = s => L.filter(j => j.st === s).length;
-    const last = L[0]?.at ? now - new Date(L[0].at) : 1e12;
-    ST[n.k] = { tong: L.length, xong: c("xong"), cho: c("cho"), lam: c("lam"), chan: c("chan"), anh: c("anh"), song: last < 15 * 60e3, last: L[0]?.at }; });
+    const D = L.find(j => j.st === "xong" || j.st === "lam");   // "đang làm" = vừa làm xong/đang gửi thật trong 15 phút, không tính việc mới xếp hàng
+    const last = D?.at ? now - new Date(D.at) : 1e12;
+    ST[n.k] = { tong: L.length, xong: c("xong"), cho: c("cho"), lam: c("lam"), chan: c("chan"), anh: c("anh"), song: last < 15 * 60e3, last: D?.at || L[0]?.at }; });
   ST.anh = { tong: (anh || []).length };
   draw(); list(); $("#t").textContent = "Cập nhật " + hm(new Date()) + " · tự làm mới 30 giây";
 }
