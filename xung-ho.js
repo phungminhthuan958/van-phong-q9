@@ -8,16 +8,20 @@ export const low = t => " " + String(t || "").toLowerCase().normalize("NFC").rep
 const V = "(gửi|gui|hỏi|hoi|xem|coi|check|báo|bao|có|co|đang|dang|để|de|nhờ|nho|thấy|thay|cần|can|muốn|muon|tìm|tim|thuê|thue|mua|bán|ban|làm|lam|bên|ben|sẽ|se|mới|moi|vừa|vua|đi|di|qua|ok|oke|chốt|chot|hẹn|hen|lấy|lay|ưng|ung|nói|noi|nghĩ|nghi|thích|thich|định|dinh|đặt|dat|cọc|coc|ở|o|k|ko|không|khong|chưa|chua|cũng|cung|thì|thi|hiểu|biết|biet|cảm ơn|cám ơn|nhận|nhan|kêu|keu|dẫn|dan|đợi|doi|chờ|cho)";
 const CHI = "(chị|chij|chi|chế|ch|c)";
 // ---- 1. anh tự gõ: anh xưng gì, gọi họ gì ----
+// Viết tắt "a gửi e" / "e đang hỏi" vừa có thể là tự xưng vừa có thể là gọi người kia → CHỈ tin dấu hiệu chắc: lời gọi có tiểu từ (ơi, nha, ạ, k a, ok e…), "để a/e", "cho e xin".
+const P = "(ơi|oi|nha|nhé|nhe|ạ|à|nè|ne|ha|hen|nhâ|ak|á|hả|ha)";
+const voc = (t, w) => new RegExp(` ${w} ${P} | (ok|oke|okie|dạ|da|vâng|k|ko|không|chưa|nha|nhé|ạ|đó|nè|ak|á|hả|rồi|r|luôn|với|nhé|giúp|nữa) ${w} $|^ ${w} ${P} |^ ${w} [a-zà-ỹđ]+ (ơi|oi) `).test(t);
+export function marks(t0) {
+  const t = low(t0);
+  return { t, callC: new RegExp(` ${CHI} `).test(t) && !/ (c|ch) (\d|tỷ|ty|tr|triệu)/.test(t), callA: voc(t, "(anh|a)"), callE: voc(t, "(em|e)"),
+    selfA: / (để|cho|giúp) (a|anh) (xem|check|coi|hỏi|tìm|báo|lo|xin|gửi) | a (cảm ơn|cám ơn) /.test(t), selfE: / (để|cho) (e|em) (xem|check|coi|hỏi|tìm|báo|lo|xin|gửi) | (e|em) (xin|cảm ơn|cám ơn) /.test(t) };
+}
 export function anhStyle(t0) {
-  const t = low(t0); if (t.trim().length < 2 || /^\s*\[/.test(t0 || "")) return "";
-  const goiChi = new RegExp(` ${CHI} (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè|${V.slice(1, -1)}) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|dạ) ${CHI} | ${CHI} $`).test(t);
-  const goiAnh = / (anh) (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|dạ) anh /.test(t) && / (em|e) /.test(t) && !new RegExp(` (a|anh) ${V} `).test(t.replace(/ (cho|giúp|với|của|gửi|nhờ|hỏi|báo|dạ) anh /g, " "));
-  const xungA = new RegExp(` a ${V} | để (a|anh) | (cho|giúp|với|gửi|nhờ|báo) (a|anh) `).test(t) || (new RegExp(` anh ${V} `).test(t) && / (e|em) /.test(t));
-  const goiE = new RegExp(` (e|em) (ơi|nha|nhé|nhe|ạ|à|ha|hen|nè) | (cho|giúp|với|của|gửi|nhờ|hỏi|báo|thôi|ok) (e|em) (nha|nhé|nhe|ạ|à|nè|xem|với|coi|$)| (e|em) $`).test(t);   // "e/em + động từ" bỏ: "E đang hẹn" (anh tự xưng e) và "E gửi tiền chưa" (gọi e) giống nhau
-  if (goiChi && !xungA) return "chị";
-  if (goiAnh) return "anh";
-  if (/^ (dạ|vâng|da) /.test(t) && / (em|e) /.test(t) && !xungA) return goiChi ? "chị" : "";   // "dạ e gửi…" mà không rõ gọi ai
-  if (xungA || (goiE && !goiChi)) return "em";
+  if (/^\s*\[/.test(t0 || "")) return "";
+  const m = marks(t0); if (m.t.trim().length < 2) return "";
+  if (m.callC && !m.selfA) return "chị";
+  if ((m.callA || m.selfE) && !m.callE && !m.selfA) return "anh";
+  if ((m.callE || m.selfA) && !m.callA && !m.selfE) return "em";
   return "";
 }
 // ---- 2. họ tự xưng / gọi mình ----
@@ -55,13 +59,11 @@ export function goiSo(msgs, isBot = () => false) {
 }
 // ---- 3. câu soạn có đúng xưng hô không ----
 export function sai(text, goi) {
-  const t = low(text); if (t.trim().length < 2) return "";
-  const xungA = new RegExp(` để (a|anh) | (a|anh) (gửi|xem|check|báo|kiểm|hỏi|tìm|lọc|coi|có|đang|thấy|nghĩ|lo|bên) `).test(t);
-  const coChi = new RegExp(` ${CHI} `).test(t), coAnh = / (anh|a) /.test(t), coE = / (e|em) /.test(t);
-  if (goi === "chị") { if (coAnh) return "người này là chị (mình xưng em) mà câu có anh/a"; }
-  else if (goi === "anh") { if (coChi) return "người này là anh mà câu gọi chị"; if (xungA) return "người này là anh (mình xưng em) mà câu xưng a"; }
-  else if (goi === "em") { if (coChi) return "người này mình xưng a gọi e, mà câu gọi chị"; if (/ (em|e) (gửi|xem|check|báo|hỏi|tìm) (anh|chị|a|c) /.test(t)) return "người này mình xưng a, mà câu xưng em"; }
-  else if (coChi || coAnh || coE) return "chưa chắc xưng hô mà câu có anh/chị/em";
+  const m = marks(text); if (m.t.trim().length < 2) return "";
+  if (goi === "chị") { if (m.callA || m.selfA || / anh /.test(m.t)) return "người này là chị (mình xưng em) mà câu có anh/a"; if (m.callE) return "người này là chị mà câu gọi e"; }
+  else if (goi === "anh") { if (m.callC) return "người này là anh mà câu gọi chị"; if (m.selfA || m.callE) return "người này là anh (mình xưng em) mà câu xưng a / gọi e"; }
+  else if (goi === "em") { if (m.callC) return "người này mình xưng a gọi e, mà câu gọi chị"; if (m.callA || m.selfE || / (em|e) (gửi|xem|check|báo|hỏi|tìm) (anh|chị|a|c) /.test(m.t)) return "người này mình xưng a, mà câu xưng em / gọi anh"; }
+  else if (m.callC || / (anh|a|em|e|bạn|mình) /.test(m.t)) return "chưa chắc xưng hô mà câu có anh/chị/em";
   return "";
 }
 // ---- 4. trùng / gần trùng ----

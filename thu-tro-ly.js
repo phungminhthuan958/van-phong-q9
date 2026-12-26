@@ -20,6 +20,8 @@ export async function load(conv) {
 export async function run(convs, { per = 3, days = 10, model } = {}) {
   const units = await unitsForAI(), voice = await anhVoice().catch(() => []), out = [];
   for (const conv of convs) {
+    const { data: zr } = await sb.from("zalo_chat").select("name,who,need").eq("conv", conv).maybeSingle();
+    const known = zr ? [zr.who && "là " + zr.who, zr.need && "nhu cầu/căn: " + zr.need].filter(Boolean).join(", ") : "";
     const M = await load(conv); if (!M.length) { out.push({ conv, err: "không có lịch sử" }); continue; }
     const cut = Date.now() - days * 864e5, pts = [];
     for (let i = M.length - 2; i >= 0 && pts.length < per * 2; i--) {
@@ -47,8 +49,8 @@ export async function run(convs, { per = 3, days = 10, model } = {}) {
         out.push(row); nBot++; continue;
       }
       nAnh++;
-      const fit = fitNeed(units, burst.join(" "));
-      const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: conv, msgs: hist.slice(-20).map(m => ({ dir: m.dir, text: m.text, at: m.at })), known: fit.note || "",
+      const fit = fitNeed(units, hist.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ") + " " + (zr?.need || ""));
+      const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: zr?.name || conv, msgs: hist.slice(-20).map(m => ({ dir: m.dir, text: m.text, at: m.at })), known: [known, fit.note].filter(Boolean).join(". "),
         units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...mine, ...voice], ...(model ? { model } : {}) } });
       const ai = data || {}, rep = String(ai.reply || "").trim();
       const items = (ai.ids || []).length;
