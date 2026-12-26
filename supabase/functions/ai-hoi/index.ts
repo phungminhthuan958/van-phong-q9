@@ -431,14 +431,14 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
     if (b?.mode === "reply") {   // trực tin Zalo (chỉ Admin: tab web của anh)
       if (prof?.role !== "admin") return J({ error: "LOGIN" }, 403);
       const msgs = (Array.isArray(b?.msgs) ? b.msgs : []).slice(-20).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 800)}`).join("\n");
-      const RM0: Msg[] = (Array.isArray(b?.msgs) ? b.msgs : []); const rgoi = goiOf([String(b?.name || "")], RM0), rdeal = dealOf(String(b?.known || ""), RM0);
+      const RM0: Msg[] = (Array.isArray(b?.msgs) ? b.msgs : []); const rgoi = b?.goi_so ? (["em", "anh", "chị"].includes(String(b?.goi)) ? String(b.goi) : "") : goiOf([String(b?.name || "")], RM0), rdeal = dealOf(String(b?.known || ""), RM0);
       const units = Array.isArray(b?.units) ? b.units.slice(0, 500) : [];
       const head = units[0] ? Object.keys(units[0]).join("|") : "";
       const list = units.map((u: Record<string, unknown>) => Object.values(u).map(v => String(v ?? "").replace(/[\n|]+/g, " ").slice(0, 160)).join("|")).join("\n");
       let mem = "";
       try { const mr = await fetch(`${SU}/rest/v1/ai_memory?active=eq.true&select=kind,body&order=kind,id&limit=300`, { headers: { Authorization: auth, apikey: AK } });
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 20000); } catch { /* bỏ qua */ }
-      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nGỌI HỌ: ${rgoi === "em" ? "EM: anh Thuận lâu nay xưng \"a/anh\", gọi họ \"e/em\" → giữ y vậy, không xưng em với họ" : rgoi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}\nHỌ CẦN: ${rdeal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : rdeal === "ban" ? "MUA → chỉ gửi căn Bán" : "chưa rõ thuê hay mua (khách thì hỏi trước khi gửi căn)"}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 400)}\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
+      const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nGỌI HỌ: ${rgoi === "em" ? "EM: anh Thuận lâu nay xưng \"a/anh\", gọi họ \"e/em\" → giữ y vậy, không xưng em với họ" : rgoi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}\nHỌ CẦN: ${rdeal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : rdeal === "ban" ? "MUA → chỉ gửi căn Bán" : "chưa rõ thuê hay mua (khách thì hỏi trước khi gửi căn)"}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 900)}\nLUẬT CỨNG 26/12: (1) KHÔNG gửi câu chỉ hứa kiểu "để a xem rồi báo lại": làm được thì gửi kết quả ngay (chọn căn trong GIỎ HÀNG khớp yêu cầu, ghi ids), không làm được thì escalate=true, ly_do tóm tắt họ cần gì. (2) KHÔNG lặp lại câu/ý mình đã nhắn trong LỊCH SỬ. (3) Xưng hô ĐÚNG dòng GỌI HỌ, không tự đổi. (4) Viết y như các tin anh tự gõ ở mục GIỌNG ANH THUẬN (độ dài, viết tắt, chữ thường, không emoji thừa).\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
       const sys = REPLY + await anhDan(auth, SU!, AK!, "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
@@ -460,7 +460,7 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
       const M0: Msg[] = (Array.isArray(b?.msgs) ? b.msgs : []).filter((m: Msg) => m && String(m.text || "").trim()).sort((x: Msg, y: Msg) => String(x.at || "").localeCompare(String(y.at || ""))).slice(-30);
       const kind = String(b?.kind || "");
       const stop = outGuard(kind, M0); if (stop) return J({ skip: true, stop: true, ly_do: stop });
-      const goi = (b?.goi === "anh" || b?.goi === "chị") ? b.goi : goiOf([String(b?.zname || ""), String(b?.name || "")], M0);
+      const goi = b?.goi_so ? (["em", "anh", "chị"].includes(String(b?.goi)) ? String(b.goi) : "") : (b?.goi === "anh" || b?.goi === "chị") ? b.goi : goiOf([String(b?.zname || ""), String(b?.name || "")], M0);
       const deal = kind === "hoi_lai" ? "" : dealOf(String(b?.known || ""), M0);
       const msgs = M0.slice(-14).map((m: { dir?: string; text?: string; at?: string }) => `${m.dir === "out" ? "EM (mình)" : m.dir === "note" ? "GHI CHÚ" : "HỌ"}${m.at ? " [" + new Date(m.at).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) + "]" : ""}: ${String(m.text || "").slice(0, 600)}`).join("\n");
       const units = Array.isArray(b?.units) ? b.units.slice(0, 300) : [];

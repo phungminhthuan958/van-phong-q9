@@ -209,7 +209,11 @@
       let text = clean([...m.querySelectorAll(".text-message__container, [data-component='message-text-content']")].map(e => e.innerText).filter((v, i, a) => a.indexOf(v) === i).join("\n"));
       if (!text && m.querySelector("img[src^='blob:'], [data-id*='Photo']")) text = "[gửi ảnh]";
       if (!text && m.querySelector("[data-id*='Sticker'], .sticker")) text = "[sticker]";
-      return { id, dir: isOut(m) ? "out" : "in", text, at: ts ? new Date(ts).toISOString() : null };
+      // 2.0.29 (26/12 Thanh Van: tin THOẠI anh gửi bị bỏ sót → trợ lý tưởng anh chưa nhắn, chen vào): tin thoại / file / tin không chữ cũng ghi lại
+      if (!text && m.querySelector("audio, [class*='voice'], [class*='Voice'], [class*='audio'], [data-id*='Voice'], [data-id*='Audio']")) text = "[tin thoại]";
+      const out = isOut(m);
+      if (!text && out) text = "[tin khác]";
+      return { id, dir: out ? "out" : "in", text, at: ts ? new Date(ts).toISOString() : null };
     }).filter(m => m.text);
   }
   const composer = () => document.querySelector("#richInput") || [...document.querySelectorAll("[contenteditable='true']")].find(e => e.offsetParent && !e.closest("#q9z"));
