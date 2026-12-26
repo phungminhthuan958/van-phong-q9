@@ -4,11 +4,11 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228n";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228n";
-import { sb } from "./supa.js?v=20261228n";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228n";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228n";
+import { chotChan } from "./chot-chan.js?v=20261228o";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228o";
+import { sb } from "./supa.js?v=20261228o";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228o";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228o";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -926,7 +926,9 @@ async function compose(it) {
   const items = it.kind === "cham" || it.kind === "hua" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   // 26/12 12h chốt chặn chung cho tin chủ động/lời hứa: đúng xưng hô đã chốt, không trùng tin cũ, không chỉ hứa
   { const all = [text, ask2, ...items.map(x => x.text)].filter(Boolean).join("\n");
-    const bad = saiGoi(all, gx.goi) || trung(text, gx.outs) || (it.ref?.hua ? chiHua(text, items.length) : "");
+    // 26/12 13h30: chủ mới chưa từng nhắn mà câu đầu nói "em gửi lại thông tin…", "như hôm trước" → sai (Kim Ngânn 11h14)
+    const moi = !(gx.outs || []).length && !(gx.mine || []).length && /g[ửu]i l[ạa]i|nh[ắa]c l[ạa]i|nh[ưu] (đã|hôm|lúc)|h[ôo]m tr[ưu][ớo]c|l[úu]c n[ãa]y|nh[ưu] (e|em|a|anh) (đã )?n[óo]i/i.test(text) ? "Câu đầu với người mới mà nói như đã nhắn trước" : "";
+    const bad = saiGoi(all, gx.goi) || trung(text, gx.outs) || moi || (it.ref?.hua ? chiHua(text, items.length) : "");
     if (bad) { await sb.from("zalo_out").update({ status: "skip", err: "Chặn: " + bad, body: all.slice(0, 4000) }).eq("id", it.id);
       if (it.ref?.conv && it.ref?.hua) await sb.from("zalo_chat").update({ escalate: true, why: `Trợ lý chưa làm được lời hứa (${bad}). Họ cần: ${String(it.ref.need || "").slice(0, 160)}` }).eq("conv", it.ref.conv).then(() => {}, () => {});
       return { why: "Chặn: " + bad }; } }
@@ -1205,8 +1207,14 @@ async function onFbIb(c) {
 // 26/12 10h19: hội thoại đang treo "Đang đợi anh trả lời" mà không phải việc của anh → tiện ích mở lại cho trợ lý xử lý
 async function onRedo() {
   const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%").not("conv", "like", "fb:%").limit(20);
-  return { convs: (data || []).filter(r => !canAnh(r.last_in || r.why) && !/\bMTG\b/i.test(r.name || "")).map(r => r.conv) };
+  // 26/12 13h30: FB nhường Zalo 3 lần mà trả lời 0 tin (anh đang tự nhắn Kim Phụng MTG) → bỏ hội thoại anh tự nhắn trong 20 phút, và mỗi hội thoại chỉ mở lại tối đa 30 phút/lần
+  const C = (data || []).filter(r => !canAnh(r.last_in || r.why) && !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 30 * 60e3).map(r => r.conv);
+  if (!C.length) return { convs: [] };
+  const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 20 * 60e3).toISOString());
+  const anh = new Set((o || []).filter(m => !/^bot:/.test(m.ext || "")).map(m => m.conv));
+  const out = C.filter(c => !anh.has(c)); out.forEach(c => REDO_AT[c] = Date.now()); return { convs: out };
 }
+const REDO_AT = {};
 // 26/12: nhật ký nhường giờ giữa Zalo và FB (assist_log kind "nhuong")
 async function onNhuong(c) {
   const z = c.ben === "zalo", bat = c.ev === "bat";

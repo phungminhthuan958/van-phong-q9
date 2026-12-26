@@ -495,7 +495,7 @@
       // 2.0.21 (26/12 anh: "sao tin nhắn tới k ưu tiên trả lời"): còn người nhắn riêng đang chờ trả lời thì KHÔNG làm việc chủ động (nhắn chủ động, tìm nguồn căn)
       const waitIn = Object.values(S.pend || {}).some(p => !p.grp);
       // 2.0.21: giờ FB mà có tin riêng tới hạn trả lời → xin nhường Zalo (máy rảnh); đang được nhường mà hết tin chờ → trả lại FB
-      const ready = Object.values(S.pend || {}).some(p => !p.grp && Date.now() - p.t >= p.w);
+      const ready = Object.values(S.pend || {}).some(p => !p.grp && p.t > 0 && Date.now() - p.t >= p.w);   // 2.0.36: hội thoại "mở lại" (t=0) không đủ lý do để FB nhường
       chrome.runtime.sendMessage({ type: "zstate", wait: waitIn }, () => void chrome.runtime.lastError);
       // 2.0.28: ghi nhật ký mỗi lần FB nhường Zalo (để kiểm được)
       if (ti.ovr && !S.ovrAt) { S.ovrAt = Date.now(); S.ovrRn = S.rn || 0; save(); ask("nhuong", { ben: "zalo", ev: "bat" }); }
