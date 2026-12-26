@@ -629,7 +629,7 @@ export async function hoSo(conv) {
     sent, buoc, status: lead?.status || "", note: lead?.note || "", recent: M.slice(-6).map(m => ({ dir: m.dir, bot: /^bot:/.test(m.ext || ""), text: String(m.body).slice(0, 200), at: m.at })) };
 }
 // 26/12 đề xuất 2 (anh "Ok"): mỗi lần ANH tự trả lời trước, trợ lý soạn thử (KHÔNG gửi) rồi so với câu anh → assist_log kind "chamthu"; báo cáo 22h đếm
-async function chamThu(conv, name, ctx, ho, anh) {
+export async function chamThu(conv, name, ctx, ho, anh) {
   const day = vnDay();
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chamthu").gte("at", new Date(Date.now() - 864e5).toISOString());
   if ((count || 0) >= 40) return;   // tối đa 40 lần chấm/ngày cho đỡ tốn
