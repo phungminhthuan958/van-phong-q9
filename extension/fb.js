@@ -201,7 +201,7 @@
     SEEN = new Map(); for (const p of grab()) addSeen(p);
     await humanScroll(sp.short ? rnd(25e3, 40e3) : rnd(40e3, 60e3));   // 1.9.1 anh dặn lướt nhanh hơn
     await warm(); for (const p of grab()) addSeen(p);
-    const posts = [...SEEN.values()].slice(-30); SEEN = null; const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
+    const posts = [...SEEN.values()].slice(0, 30); SEEN = null; const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
     const grp = (sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
       // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
