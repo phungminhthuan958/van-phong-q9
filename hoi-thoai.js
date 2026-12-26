@@ -1,7 +1,8 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20261229a";
+import { sb } from "./supa.js?v=20261229b";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20261229b";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -46,7 +47,7 @@ function row(c, i) {
   const open = UI.open === c.conv, l = c.last || {};
   const tag = l.who === "ho" ? '<span class="ht-tag wait">đang chờ trả lời</span>' : l.who === "bot" ? '<span class="ht-tag bot">trợ lý vừa trả lời</span>' : l.who === "anh" ? '<span class="ht-tag me">anh vừa nhắn</span>' : "";
   return `<div class="ht-r${open ? " open" : ""}">
-    <button class="ht-h" type="button" data-ht="${i}"><span class="ht-n">${c.fb ? "📘" : "💬"} ${esc(c.name)}</span>${tag}<span class="ht-t">${l.at ? hhmm(l.at) : ""}</span>
+    <button class="ht-h" type="button" data-ht="${i}"><span class="ht-n">${c.fb ? ICO_FB : ICO_ZALO} ${esc(c.name)}</span>${tag}<span class="ht-t">${l.at ? hhmm(l.at) : ""}</span>
       <span class="ht-p">${esc((WHO[l.who]?.[1] || "") + ": " + norm(l.body).slice(0, 90))}</span></button>
     ${open ? `<div class="ht-b">
       ${c.esc && c.why ? `<div class="ht-why">🔔 ${esc(c.why.slice(0, 160))}</div>` : ""}
@@ -77,7 +78,7 @@ export async function loadHoiThoai(el, { toast } = {}) {
   const paint = () => { el.innerHTML = `<h4>💬 Hội thoại 24 giờ qua <span class="muted" style="font-weight:500">— bấm 1 người để xem cả cuộc trò chuyện, nhắn thẳng từ đây</span></h4>
     ${C.length ? C.map(row).join("") : '<div class="muted">Chưa có hội thoại nào trong 24 giờ qua</div>'}
     <style>#htBox{min-width:0;max-width:100%;overflow:hidden}.ht-r{border-top:1px solid var(--line);min-width:0;max-width:100%}.ht-h{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;width:100%;max-width:100%;min-width:0;padding:10px 2px;cursor:pointer}
-    .ht-n{font-weight:600}.ht-t{margin-left:auto;color:var(--muted);font-size:12px}.ht-p{flex-basis:100%;min-width:0;max-width:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ht-n{font-weight:600;display:inline-flex;gap:6px;align-items:center;min-width:0}.ht-t{margin-left:auto;color:var(--muted);font-size:12px}.ht-p{flex-basis:100%;min-width:0;max-width:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .ht-tag{font-size:11px;padding:2px 6px;border-radius:9px;background:#eef}.ht-tag.wait{background:#fde8c8}.ht-tag.bot{background:#ece4ff}.ht-tag.me{background:#dff3e4}
     .ht-b{padding:0 0 10px}.ht-ms{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;padding:4px 0}
     .ht-m{max-width:85%;padding:7px 10px;border-radius:12px;background:#f1f2f4;font-size:14px;line-height:1.4;align-self:flex-start;word-break:break-word}
