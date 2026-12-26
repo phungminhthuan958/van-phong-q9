@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Q9 Trợ lý Zalo",
-  "version": "2.0.37",
+  "version": "2.0.38",
   "description": "Trợ lý web Q9: đọc tin 3 nhóm Zalo An Tín Gia để tự nhập hàng, trực tin riêng, và đọc bài nhóm Facebook anh đang mở để soạn sẵn bình luận (không tự đăng).",
   "permissions": [
     "storage",
