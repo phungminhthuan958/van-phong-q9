@@ -395,7 +395,7 @@ async function goiOfConv(conv, msgs) {
   return { ...r, mine: H.filter(m => m.dir === "out" && !m.bot && !/^\[/.test(m.text)).map(m => String(m.text).slice(0, 280)),
     outs: H.filter(m => m.dir === "out" && (!m.at || +new Date(m.at) > cut)).map(m => String(m.text)) };
 }
-export { goiOfConv };
+export { goiOfConv, unitsForAI, fitNeed, anhVoice };
 async function onChat(c) {
   ZCHAT.n++;
   const conv = String(c.conv || "").slice(0, 200); if (!conv) return {};
