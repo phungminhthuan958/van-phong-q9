@@ -442,7 +442,7 @@
         if (S.hs[c.id] === c.prev) continue;
         S.hs[c.id] = c.prev;
         if (c.grp && !c.mention) continue;   // nhóm không nhắc tới anh → bỏ
-        if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (100 + Math.random() * 40) * 1e3, grp: c.grp ? 1 : 0 };
+        if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (100 + Math.random() * 40) * 1e3, grp: c.grp ? 1 : 0, n: String(c.name || "").slice(0, 60), p: String(c.prev || "").slice(0, 200) };
       }
       S.learnQ = S.learnQ.slice(-10); save();
       // 2.0.24 (26/12: tin Hoàng Thiên 9h20 không ai biết vì anh đang dùng Zalo nên trợ lý không vào được): tin riêng chờ quá 5 phút
@@ -491,7 +491,7 @@
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, pend: Object.entries(S.pend || {}).map(([k, p]) => k.slice(0, 20) + ":" + (p.t ? Math.round((Date.now() - p.t) / 6e4) + "p" : "redo") + (p.grp ? "g" : "")).slice(0, 8), gOpen: Object.fromEntries(Object.entries(S.gOpen || {}).map(([g, t]) => [g.slice(0, 14), Math.round((Date.now() - t) / 6e4) + "p trước, " + ((S.gRead || {})[g] || 0) + " bài"])), since: new Date(S.since).toISOString(), hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, kept: S.kept || [], pend: Object.entries(S.pend || {}).map(([k, p]) => k.slice(0, 20) + ":" + (p.t ? Math.round((Date.now() - p.t) / 6e4) + "p" : "redo") + (p.grp ? "g" : "")).slice(0, 8), gOpen: Object.fromEntries(Object.entries(S.gOpen || {}).map(([g, t]) => [g.slice(0, 14), Math.round((Date.now() - t) / 6e4) + "p trước, " + ((S.gRead || {})[g] || 0) + " bài"])), since: new Date(S.since).toISOString(), hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,
@@ -531,7 +531,10 @@
       // 2.0.41 (26/12 17h34 anh: khai thác chủ không chạy): tin chờ của hội thoại đã trôi khỏi danh sách đang hiện (không mở được nữa) bị kẹt mãi
       // → waitIn luôn đúng → chặn hết nhắn chủ động từ 15h52. Dọn tin chờ kẹt >10 phút không còn trong danh sách; hội thoại "mở lại" (t=0) không chặn việc chủ động.
       { const ids = new Set([...convs(), ...groupItems()].map(c => c.id)), nw = Date.now(); let ch = 0;
-        for (const id of Object.keys(S.pend || {})) { const p = S.pend[id]; if (!ids.has(id) && (!p.t || nw - p.t > 10 * 60e3)) { delete S.pend[id]; ch = 1; } }
+        for (const id of Object.keys(S.pend || {})) { const p = S.pend[id]; if (!ids.has(id) && (!p.t || nw - p.t > 10 * 60e3)) {
+          // không để ai mất hút: tin riêng kẹt → đưa lên Việc của anh (web "wait"), web onRedo sẽ mở lại khi hội thoại hiện lại trong danh sách
+          if (p.t && !p.grp && !p.told) ask("wait", { conv: id, name: p.n || "", prev: p.p || "(tin chưa đọc được)" });
+          S.kept = [...(S.kept || []), (p.n || id).slice(0, 30) + " " + new Date().toTimeString().slice(0, 5)].slice(-10); delete S.pend[id]; ch = 1; } }
         if (ch) save(); S.pendN = Object.keys(S.pend || {}).length; }
       const waitIn = Object.values(S.pend || {}).some(p => !p.grp && p.t > 0);
       // 2.0.21: giờ FB mà có tin riêng tới hạn trả lời → xin nhường Zalo (máy rảnh); đang được nhường mà hết tin chờ → trả lại FB
