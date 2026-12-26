@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228y";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228y";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228y";
-import { sb } from "./supa.js?v=20261228y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228y";
+import { chotChan } from "./chot-chan.js?v=20261228z";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228z";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228z";
+import { sb } from "./supa.js?v=20261228z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -986,7 +986,13 @@ async function onOut() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 10 * 60e3).toISOString());
   await buildOut(); await fitNew().catch(() => {});
   // 26/12: việc khai thác chủ từ nhóm TTM xếp hôm trước mà chưa kịp nhắn (12 số 24/12 bị kẹt) → vẫn làm tiếp trong 7 ngày
-  const { data: L0 } = await sb.from("zalo_out").select("*").eq("status", "queued").or(`day.eq.${vnDay()},and(kind.eq.khai_thac,day.gte.${vnDay(new Date(Date.now() - 7 * 864e5))})`).order("id").limit(40);
+  // 26/12 18h41 anh: khai thác chủ CHỈ 25 chủ/ngày, còn lại để mai làm tiếp (giữ hàng chờ 30 ngày). Tách 2 truy vấn để 170 việc khai thác cũ không đè mất việc hỏi còn/hết hôm nay.
+  const d0 = new Date(vnDay() + "T00:00:00+07:00").toISOString();
+  const [{ data: Lo }, { count: ktN }] = await Promise.all([
+    sb.from("zalo_out").select("*").eq("status", "queued").eq("day", vnDay()).neq("kind", "khai_thac").order("id").limit(40),
+    sb.from("zalo_out").select("id", { count: "exact", head: true }).eq("kind", "khai_thac").eq("status", "sent").gte("sent_at", d0)]);
+  const { data: Lk } = (ktN || 0) < 25 ? await sb.from("zalo_out").select("*").eq("status", "queued").eq("kind", "khai_thac").gte("day", vnDay(new Date(Date.now() - 30 * 864e5))).order("id").limit(20) : { data: [] };
+  const L0 = [...(Lo || []), ...(Lk || [])];
   const L = (L0 || []).filter(x => !x.ref?.fb);   // 25/12: việc nhắn Messenger (ref.fb) là của tiện ích FB
   // 25/12 anh duyệt: đầu giờ Zalo làm VIỆC ĐƯỢC GIAO trước (FB tìm được khách/chủ có SĐT, căn mới hợp khách) rồi mới việc thường ngày
   const pri = it => it.ref?.src === "FB" || it.ref?.new_unit || it.ref?.hua ? -1 : it.ref?.hen ? 0 : { hoi_lai: 1, cham: 2, khai_thac: 3 }[it.kind];
