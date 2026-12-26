@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228w";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228w";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228w";
-import { sb } from "./supa.js?v=20261228w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228w";
+import { chotChan } from "./chot-chan.js?v=20261228x";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228x";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228x";
+import { sb } from "./supa.js?v=20261228x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1084,7 +1084,7 @@ async function onOutDone(c) {
   await sb.from("zalo_out").update({ status: "sent", sent_at: new Date().toISOString(), conv: String(c.conv || "").slice(0, 200) || null, err: null }).eq("id", id);
   if (it.kind === "duyet" && it.ref?.conv) {   // tin người lạ anh đã duyệt: ghi lịch sử, tắt 🔔
     await sb.from("zalo_chat").update({ draft: { ...(it.ref.draft || {}), status: "sent" }, escalate: false, why: null, last_reply: String(it.body || "").slice(0, 1800), last_reply_at: new Date().toISOString() }).eq("conv", it.ref.conv);
-    await sb.from("zalo_chat_log").insert({ conv: it.ref.conv, dir: "out", body: String(it.body || "").slice(0, 2000), ext: "bot:duyet:" + id }).then(() => {}, () => {});
+    await sb.from("zalo_chat_log").insert({ conv: it.ref.conv, dir: "out", body: String(it.body || "").slice(0, 2000), ext: (it.ref.tu_anh ? "anh:web:" : "bot:duyet:") + id })   /* 26/12: tin anh gõ trên web = tin ANH (trợ lý học, không chen), không phải tin trợ lý */.then(() => {}, () => {});
   }
   if (it.kind === "hoi_lai") for (const u of it.ref?.u || []) await sb.rpc("check_result", { p_id: u.id, p_result: "da_hoi", p_note: "Trợ lý Zalo đã nhắn hỏi" });
   if (it.ref?.lead_id) {

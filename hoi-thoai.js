@@ -1,0 +1,105 @@
+// 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
+// ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
+// anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
+import { sb } from "./supa.js?v=20261228x";
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
+const norm = s => String(s || "").replace(/\s+/g, " ").trim();
+const hhmm = t => { const d = new Date(t), v = new Date(+d + 7 * 3600e3), now = new Date(Date.now() + 7 * 3600e3);
+  const hm = v.toISOString().slice(11, 16); return v.toISOString().slice(0, 10) === now.toISOString().slice(0, 10) ? hm : v.toISOString().slice(8, 10) + "/" + v.toISOString().slice(5, 7) + " " + hm; };
+const vnDay = (d = new Date()) => new Date(+d + 7 * 3600e3).toISOString().slice(0, 10);
+const UI = { open: "", draft: {}, sua: {} };
+
+async function load() {
+  const since = new Date(Date.now() - 864e5).toISOString();
+  const { data: R } = await sb.from("zalo_chat_log").select("conv,at").in("dir", ["in", "out"]).gte("at", since).order("at", { ascending: false }).limit(1500);
+  const convs = [...new Set((R || []).map(r => r.conv).filter(c => /^(u-|fb:)/.test(c || "")))].slice(0, 20);
+  if (!convs.length) return [];
+  const [{ data: L }, { data: Z }, { data: P }] = await Promise.all([
+    sb.from("zalo_chat_log").select("id,conv,dir,body,at,ext").in("conv", convs).in("dir", ["in", "out", "fail"]).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at").limit(2500),
+    sb.from("zalo_chat").select("conv,name,escalate,why").in("conv", convs),
+    sb.from("zalo_out").select("id,status,err,body,ref,created_at").eq("kind", "duyet").eq("ref->>tu_anh", "true").gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id")]);
+  const Zm = Object.fromEntries((Z || []).map(z => [z.conv, z]));
+  return convs.map(conv => {
+    const all = (L || []).filter(m => m.conv === conv);
+    const bot = all.filter(m => /^bot:/.test(m.ext || "")).map(m => norm(m.body)), anhW = all.filter(m => /^anh:/.test(m.ext || "")).map(m => norm(m.body));
+    const seen = new Set(), msgs = [];
+    for (const m of all) {
+      const b = norm(m.body); if (!b) continue;
+      let who = m.dir === "in" ? "ho" : m.dir === "fail" ? "loi" : /^bot:/.test(m.ext || "") ? "bot" : /^anh:/.test(m.ext || "") ? "anh" : null;
+      if (!who) { // tin "out" tiện ích đọc lại từ màn hình: trùng tin trợ lý đã gửi → của trợ lý, còn lại là anh tự nhắn
+        if (bot.some(x => x && (x.includes(b) || b.includes(x)))) continue;
+        if (anhW.some(x => x && (x.includes(b) || b.includes(x)))) continue;
+        who = "anh"; }
+      const k = who + "|" + b.slice(0, 200); if (seen.has(k)) continue; seen.add(k);
+      msgs.push({ id: m.id, who, body: hidePhone(m.body), at: m.at });
+    }
+    const pend = (P || []).filter(p => p.ref?.conv === conv && p.status !== "sent");
+    const z = Zm[conv] || {};
+    return { conv, name: z.name || conv.replace(/^u-/, ""), fb: conv.startsWith("fb:"), msgs: msgs.slice(-40), pend, esc: !!z.escalate, why: z.why || "", last: msgs[msgs.length - 1] };
+  }).filter(c => c.msgs.length);
+}
+
+const WHO = { ho: ["", "Họ"], anh: ["me", "Anh"], bot: ["bot", "🤖 Trợ lý"], loi: ["err", "⚠ Lỗi gửi"] };
+function row(c, i) {
+  const open = UI.open === c.conv, l = c.last || {};
+  const tag = l.who === "ho" ? '<span class="ht-tag wait">đang chờ trả lời</span>' : l.who === "bot" ? '<span class="ht-tag bot">trợ lý vừa trả lời</span>' : l.who === "anh" ? '<span class="ht-tag me">anh vừa nhắn</span>' : "";
+  return `<div class="ht-r${open ? " open" : ""}">
+    <button class="ht-h" type="button" data-ht="${i}"><span class="ht-n">${c.fb ? "📘" : "💬"} ${esc(c.name)}</span>${tag}<span class="ht-t">${l.at ? hhmm(l.at) : ""}</span>
+      <span class="ht-p">${esc((WHO[l.who]?.[1] || "") + ": " + norm(l.body).slice(0, 90))}</span></button>
+    ${open ? `<div class="ht-b">
+      ${c.esc && c.why ? `<div class="ht-why">🔔 ${esc(c.why.slice(0, 160))}</div>` : ""}
+      <div class="ht-ms">${c.msgs.map(m => `<div class="ht-m ${WHO[m.who][0]}"><div class="ht-w">${WHO[m.who][1]} · ${hhmm(m.at)}</div>${esc(m.body).replace(/\n/g, "<br>")}
+        ${m.who === "bot" ? (UI.sua[m.id] ? '<div class="ht-ok">✓ đã sửa</div>' : `<button class="ht-s" type="button" data-hsua="${i}:${m.id}">Sửa câu này</button>`) : ""}</div>`).join("")}
+        ${c.pend.map(p => `<div class="ht-m me pend"><div class="ht-w">Anh (gửi từ web) · ${p.status === "fail" ? "⚠ chưa gửi được: " + esc(String(p.err || "").slice(0, 80)) : "⏳ chờ máy tính gửi"}</div>${esc(p.body)}</div>`).join("")}</div>
+      <div class="ht-c"><textarea rows="2" data-hdraft="${i}" placeholder="Anh nhắn ${esc(c.name)}… (gửi nguyên văn qua ${c.fb ? "Messenger" : "Zalo"} trên máy tính)">${esc(UI.draft[c.conv] || "")}</textarea>
+        <button class="btn sm primary" type="button" data-hsend="${i}">Gửi</button></div>
+      <div class="muted ht-note">Tin thoại, ảnh, sticker chưa hiện ở đây. Máy tính phải đang mở Zalo/FB thì tin anh gõ mới đi.</div>
+    </div>` : ""}</div>`;
+}
+
+async function sendFromWeb(c, text) {
+  const fb = c.fb, ref = { conv: c.conv, tu_anh: true, draft: { send: text }, ...(fb ? { fb: true } : {}) };
+  let d = new Date();
+  for (let k = 0; k < 6; k++) {   // bảng có khoá (day,kind,phone): FB cùng người nhiều tin 1 ngày → lùi ngày (onFbFit lấy cả ngày sau)
+    const { error } = await sb.from("zalo_out").insert({ day: vnDay(d), kind: "duyet", phone: fb ? c.conv : "anh:" + Date.now(), name: c.name, body: text, status: "queued", ref });
+    if (!error) return null; if (!/duplicate|unique/i.test(error.message)) return error.message;
+    d = new Date(+d + 864e5);
+  }
+  return "trùng tin chờ gửi, đợi tin trước đi xong";
+}
+
+export async function loadHoiThoai(el, { toast } = {}) {
+  if (!el) return;
+  let C = [];
+  try { C = await load(); } catch (e) { el.innerHTML = `<div class="muted">Chưa tải được hội thoại: ${esc(e.message)}</div>`; return; }
+  const paint = () => { el.innerHTML = `<h4>💬 Hội thoại 24 giờ qua <span class="muted" style="font-weight:500">— bấm 1 người để xem cả cuộc trò chuyện, nhắn thẳng từ đây</span></h4>
+    ${C.length ? C.map(row).join("") : '<div class="muted">Chưa có hội thoại nào trong 24 giờ qua</div>'}
+    <style>.ht-r{border-top:1px solid var(--line)}.ht-h{all:unset;box-sizing:border-box;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center;width:100%;padding:10px 2px;cursor:pointer}
+    .ht-n{font-weight:600}.ht-t{margin-left:auto;color:var(--muted);font-size:12px}.ht-p{flex-basis:100%;color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ht-tag{font-size:11px;padding:2px 6px;border-radius:9px;background:#eef}.ht-tag.wait{background:#fde8c8}.ht-tag.bot{background:#ece4ff}.ht-tag.me{background:#dff3e4}
+    .ht-b{padding:0 0 10px}.ht-ms{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto;padding:4px 0}
+    .ht-m{max-width:85%;padding:7px 10px;border-radius:12px;background:#f1f2f4;font-size:14px;line-height:1.4;align-self:flex-start;word-break:break-word}
+    .ht-m.me{align-self:flex-end;background:#d9ecff}.ht-m.bot{align-self:flex-end;background:#ece4ff}.ht-m.err{align-self:flex-end;background:#ffe1e1}.ht-m.pend{opacity:.75;border:1px dashed #7aa7d9}
+    .ht-w{font-size:11px;color:var(--muted);margin-bottom:2px}.ht-s{all:unset;cursor:pointer;font-size:12px;color:#6b4fd8;margin-top:4px;display:inline-block}.ht-ok{font-size:12px;color:var(--muted)}
+    .ht-c{display:flex;gap:6px;align-items:flex-end;margin-top:8px}.ht-c textarea{flex:1;font-size:15px}.ht-note{font-size:12px;margin-top:4px}.ht-why{font-size:13px;margin:4px 0;color:#a15c00}</style>`;
+    const ms = el.querySelector(".ht-ms"); if (ms) ms.scrollTop = ms.scrollHeight; };
+  paint();
+  el.oninput = e => { const i = e.target.dataset?.hdraft; if (i != null) UI.draft[C[+i].conv] = e.target.value; };
+  el.onclick = async e => {
+    const h = e.target.closest("[data-ht]")?.dataset.ht; if (h != null) { UI.open = UI.open === C[+h].conv ? "" : C[+h].conv; paint(); return; }
+    const su = e.target.closest("[data-hsua]")?.dataset.hsua; if (su) { const [i, id] = su.split(":"), c = C[+i], k = c.msgs.findIndex(m => String(m.id) === id), m = c.msgs[k];
+      const ho = c.msgs.slice(0, k).filter(x => x.who === "ho").slice(-2).map(x => x.body).join(" / ");
+      const t = prompt("Anh sẽ nhắn thế nào? (gõ y như anh nhắn)\n\nTrợ lý đã viết: " + m.body.slice(0, 200)); if (!t?.trim()) return;
+      const cut = x => hidePhone(x).replace(/\s+/g, " ").replace(/"/g, "'").slice(0, 300);
+      const { error } = await sb.rpc("ai_mem_add", { p_body: `Anh sửa câu trợ lý: HỌ nhắn "${cut(ho)}" → ANH trả lời "${cut(t)}" (trợ lý từng viết "${cut(m.body).slice(0, 160)}" là SAI, đừng viết vậy). Gặp tình huống giống thì làm y như anh.`, p_kind: "mau", p_scope: "admin" });
+      if (error) return toast?.("Chưa lưu được: " + error.message);
+      await sb.from("zalo_chat_log").upsert({ conv: c.conv, dir: "note", ext: "sua:" + m.id, at: new Date().toISOString(), body: "✍️ Anh sửa: " + t.slice(0, 500) }, { onConflict: "conv,ext" });
+      UI.sua[m.id] = 1; paint(); toast?.("Đã lưu. Lần sau tình huống giống, trợ lý nhắn theo câu anh"); return; }
+    const sd = e.target.closest("[data-hsend]")?.dataset.hsend; if (sd != null) { const c = C[+sd], t = String(UI.draft[c.conv] || "").trim(); if (!t) return toast?.("Anh gõ tin trước");
+      e.target.disabled = true; const err = await sendFromWeb(c, t.slice(0, 3000));
+      if (err) { e.target.disabled = false; return toast?.("Chưa gửi được: " + err); }
+      UI.draft[c.conv] = ""; toast?.("Đã chuyển máy tính gửi cho " + c.name); return loadHoiThoai(el, { toast }); }
+  };
+}
