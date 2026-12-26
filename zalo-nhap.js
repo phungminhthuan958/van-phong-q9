@@ -4,10 +4,10 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228d";
-import { sb } from "./supa.js?v=20261228d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228d";
+import { chotChan } from "./chot-chan.js?v=20261228e";
+import { sb } from "./supa.js?v=20261228e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -535,13 +535,13 @@ async function onSent(c) {
     const { data: row } = await sb.from("zalo_chat").select("n_reply").eq("conv", conv).maybeSingle();
     await sb.from("zalo_chat").update({ last_reply: String(c.text || "").slice(0, 1800), last_reply_at: new Date().toISOString(), n_reply: (row?.n_reply || 0) + 1, updated_at: new Date().toISOString() }).eq("conv", conv);
     await sb.from("zalo_chat_log").insert({ conv, dir: "out", body: String(c.text || "").slice(0, 2000), ext: "bot:" + Date.now() });
-    // 26/12: trợ lý hứa "để a check lại / tìm rồi gửi" → tự tạo việc làm tiếp (zalo_out kind "hua"), không để lời hứa treo
+    // 26/12: trợ lý hứa "để a check lại / tìm rồi gửi" → tự tạo việc làm tiếp (zalo_out kind "cham" + ref.hua; bảng chỉ cho các kind cũ), không để lời hứa treo
     if (/(để|đợi|chờ)\s*(a|anh|e|em|mình)?\s*(check|kiểm|tìm|xem|lọc|coi)\s*(lại|thêm)?|(tìm|check|kiểm)\s*(thêm|lại)\s*(rồi|r)?\s*(gửi|báo)|có căn (hợp|phù hợp|đúng)[^.\n]{0,30}(gửi|báo)/i.test(String(c.text || ""))) {
       const { data: zc } = await sb.from("zalo_chat").select("phone,name,last_in,need").eq("conv", conv).maybeSingle();
       const { data: ins } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).eq("dir", "in").order("at", { ascending: false }).limit(4);
       const need = [zc?.need, ...(ins || []).map(x => x.body)].filter(Boolean).join(" | ").slice(0, 600);
       const ph = conv.startsWith("fb:") ? conv : nPhone(zc?.phone);
-      if (ph) await sb.from("zalo_out").upsert({ day: vnDay(), kind: "hua", phone: ph, name: zc?.name || c.name || "", ref: { hua: true, need, conv, ...(conv.startsWith("fb:") ? { fb: true } : {}) } }, { onConflict: "day,kind,phone", ignoreDuplicates: true });
+      if (ph) await sb.from("zalo_out").upsert({ day: vnDay(), kind: "cham", phone: ph, name: zc?.name || c.name || "", ref: { hua: true, need, conv, ...(conv.startsWith("fb:") ? { fb: true } : {}) } }, { onConflict: "day,kind,phone", ignoreDuplicates: true });
     }
   } else await sb.from("zalo_chat_log").insert({ conv, dir: "fail", body: ("Chưa gửi được: " + (c.err || "") + "\n" + String(c.text || "")).slice(0, 2000) });
   ZCHAT.last = { at: Date.now(), ok: !!c.ok, name: c.name, text: c.text }; onChange(); return {};

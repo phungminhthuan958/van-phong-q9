@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20261228d";
-import { choAnh } from "./cho-anh.js?v=20261228d";
-import { isStale, unitHead } from "./data.js?v=20261228d";
+import { sb } from "./supa.js?v=20261228e";
+import { choAnh } from "./cho-anh.js?v=20261228e";
+import { isStale, unitHead } from "./data.js?v=20261228e";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
