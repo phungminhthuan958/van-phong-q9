@@ -543,7 +543,8 @@ export function menuFor(me) {
     G("g_lead", "📇", "Khách & chủ nhà", [I("leads", "📇", "Sổ khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận")]),
     // 25/12 12h49 anh duyệt: menu còn 4 mục; phần kỹ thuật cất hết vào Cài đặt, bỏ mục Trợ lý Zalo – FB cũ
     // 25/12 23h anh chưa hài lòng "web nhiều mục": Cài đặt gộp 12 mục còn 4; mục con mở bằng thanh chọn trên đầu trang (SUBNAV)
-    G("g_adm", "⚙️", "Cài đặt", [I("zchat", "📒", "Nhật ký", "Trực tin, nhắn chủ động, tin nhóm Zalo, bài FB"), I("aimem", "🧠", "Dạy trợ lý", "Lời dặn, luật, bài mẫu"), I("ops", "📈", "Báo cáo", "Vận hành từng giờ, tuần, ai vào web"), I("people", "👤", "Tài khoản", "Tài khoản, link giới thiệu, xem như, kho riêng")]),
+    G("g_adm", "⚙️", "Cài đặt", [   // 26/12 18h49 anh: bỏ mục Nhật ký (Trung tâm đã có hội thoại + việc của anh, Phòng điều hành có việc từng vị trí; tin nhóm chưa chắc hiện ở Trung tâm)
+      I("aimem", "🧠", "Dạy trợ lý", "Lời dặn, luật, bài mẫu"), I("ops", "📈", "Báo cáo", "Vận hành từng giờ, tuần, ai vào web"), I("people", "👤", "Tài khoản", "Tài khoản, link giới thiệu, xem như, kho riêng")]),
     "-", I("logout", "⎋", "Đăng xuất")];
   if (STAFF_KINDS.includes(k)) return [
     I("cart", "🛒", "Giỏ hàng"), I("mine", "🏠", "Căn của tôi", "Căn bạn nhập lên"), I("clients", "👥", "Khách của tôi"),
@@ -671,7 +672,7 @@ export function attachVoice(input, before, onDone) {
             for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] || 0)) * 32767, true);
             send = new Blob([buf], { type: "audio/wav" }); sendType = "audio/wav"; ac.close?.(); } catch {}
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(send); });
-          const { sb } = await import("./supa.js?v=20261228z");
+          const { sb } = await import("./supa.js?v=20261229a");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: sendType, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -933,7 +934,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20261228z";
+export const APP_VER = "20261229a";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
