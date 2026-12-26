@@ -1,6 +1,6 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20261227y";
+import { sb } from "./supa.js?v=20261227z";
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -39,6 +39,32 @@ async function xet(t, ctx) {
   return "";
 }
 const ghi = (why, ctx, t) => sb.from("assist_log").insert({ kind: "chan", body: `Chốt chặn giữ lại tin ${ctx.ch === "fb" ? "FB" : "Zalo"} tới ${ctx.name || ctx.phone || ctx.url || "?"}: ${why}`, ref: { ...ctx, text: String(t || "").slice(0, 300) }, done: true }).then(() => {}, () => {});
+
+// 26/12 10h15 (trợ lý web bịa GH2.28.04 từ căn GH1.15.05): tin gửi RA NGOÀI mà ghi mã căn không có thật, hoặc giá ghi ngay sau mã
+// lệch giá căn đó trong giỏ → KHÔNG gửi, đưa lên Việc chờ anh.
+let UC = null, UC_AT = 0;
+const cp = x => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+async function giỏ() {
+  if (UC && Date.now() - UC_AT < 10 * 60e3) return UC;
+  const { data } = await sb.from("units").select("code,price,deal").limit(5000);
+  UC = new Map(); (data || []).forEach(u => { if (u.code) UC.set(cp(u.code), u); }); UC_AT = Date.now(); return UC;
+}
+const giaOf = t => { t = String(t || "").toLowerCase();
+  let m = t.match(/(\d+)\s*t[ỷy]\s*(\d{1,3})(?![\d.,]|\s*(?:tr|triệu|m²|m2|%))/); if (m) return { v: +m[1] + +m[2] / Math.pow(10, m[2].length), u: "ty" };
+  m = t.match(/(\d+(?:[.,]\d+)?)\s*(t[ỷy]|tr\b|triệu|tr\/)/); if (!m) return null; return { v: parseFloat(m[1].replace(",", ".")), u: /t[ỷy]/.test(m[2]) ? "ty" : "tr" }; };
+export async function saiCan(t) {
+  const txt = String(t || ""); if (!txt) return "";
+  const U = await giỏ(); if (!U.size) return "";
+  const re = /\b([A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3})\b/g; let m;
+  while ((m = re.exec(txt))) {
+    const u = U.get(cp(m[1])); if (!u) return `Mã căn ${m[1]} không có trong giỏ`;
+    const g = giaOf(txt.slice(m.index + m[1].length, m.index + m[1].length + 40).split("\n")[0]); if (!g || !+u.price) continue;
+    const want = +u.price, got = g.u === "ty" ? (u.deal === "ban" ? g.v : g.v * 1000) : (u.deal === "ban" ? g.v / 1000 : g.v);
+    if (Math.abs(got - want) / want > 0.02) return `Giá căn ${m[1]} ghi ${g.v} ${g.u === "ty" ? "tỷ" : "tr"} nhưng giỏ là ${want}`;
+  }
+  return "";
+}
+const leoAnh = (conv, why) => conv && sb.from("zalo_chat").update({ escalate: true, why: ("Chốt chặn giữ tin: " + why).slice(0, 300), updated_at: new Date().toISOString() }).eq("conv", conv).then(() => {}, () => {});
 const coAnh = it => !it || !("photos" in it) || (it.photos || []).length > 0;   // căn gửi khách phải có ảnh
 
 /* Gọi cho MỌI câu trả lời web gửi về tiện ích (zalo-nhap.js startZaloInbox). Trả về câu trả lời đã sửa/chặn. */
@@ -48,7 +74,8 @@ export async function chotChan(kind, pay, res) {
     if ((kind === "chat" || kind === "fbchat") && res.send !== undefined) {
       const ctx = { ch: kind === "fbchat" ? "fb_ib" : "zalo", kind: "reply", name: pay.name, phone: "" };
       res.send = sua(res.send, ctx.ch); res.ask = sua(res.ask, ctx.ch); res.items = (res.items || []).filter(coAnh).map(x => ({ ...x, text: sua(x.text, ctx.ch) }));
-      const why = await xet([res.send, res.ask].join("\n"), ctx); if (why) { ghi(why, ctx, res.send); return { why: "Chốt chặn: " + why }; }
+      const why = await xet([res.send, res.ask].join("\n"), ctx) || await saiCan([res.send, ...(res.items || []).map(x => x.text), res.ask].filter(Boolean).join("\n"));
+      if (why) { ghi(why, ctx, res.send); if (/Mã căn|Giá căn/.test(why)) leoAnh(kind === "fbchat" ? "fb:" + String(pay.aid || "").replace(/\D/g, "") : pay.conv, why); return { why: "Chốt chặn: " + why }; }
       return res;
     }
     if ((kind === "out" || kind === "outcheck" || kind === "fbfit") && (res.text !== undefined) && (res.id || pay.id)) {
@@ -57,8 +84,9 @@ export async function chotChan(kind, pay, res) {
       if (!it || it.kind === "duyet") return res;   // tin anh đã tự duyệt thì để nguyên
       const ctx = { ch: kind === "fbfit" ? "fb_ib" : "zalo", kind: it.kind, name: it.name, phone: /^0\d{9}$/.test(it.phone || "") ? it.phone : "", khach: !!(it.ref?.khach || it.ref?.lead_id && it.kind !== "hoi_lai"), id };
       res.text = sua(res.text, "zalo"); if (res.ask) res.ask = sua(res.ask, "zalo"); if (res.items) res.items = res.items.filter(coAnh).map(x => ({ ...x, text: sua(x.text, "zalo") }));
-      const why = await xet([res.text, res.ask].filter(Boolean).join("\n"), ctx);
-      if (why) { ghi(why, ctx, res.text); await sb.from("zalo_out").update({ status: "skip", err: "Chốt chặn: " + why }).eq("id", id);
+      const why = await xet([res.text, res.ask].filter(Boolean).join("\n"), ctx) || await saiCan([res.text, ...(res.items || []).map(x => x.text), res.ask].filter(Boolean).join("\n"));
+      if (why) { ghi(why, ctx, res.text); if (/Mã căn|Giá căn/.test(why)) sb.from("assist_log").insert({ kind: "anh", body: `Tin Zalo tới ${it.name || it.phone || "?"} bị giữ lại: ${why}. Anh xem lại căn trước khi gửi.` }).then(() => {}, () => {});
+        await sb.from("zalo_out").update({ status: "skip", err: "Chốt chặn: " + why }).eq("id", id);
         return kind === "outcheck" ? { skip: 1, why: "Chốt chặn: " + why } : kind === "fbfit" ? {} : { why: "Chốt chặn: " + why }; }
       return res;
     }
