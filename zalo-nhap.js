@@ -377,7 +377,7 @@ function fitNeed(U, raw) {
   return { units: L, note: `Đã lọc sẵn căn khớp nhu cầu khách (${crit.join(", ")})${soft.length ? `; CHƯA có căn khớp ${soft.join(", ")} → nếu gửi phải NÓI RÕ chỗ lệch (vd "căn này nhà trống, chưa có bếp rèm")` : ""}. Chỉ chọn trong danh sách này. KHÔNG hứa "để a check lại / tìm rồi gửi" khi đã có căn trong danh sách: gửi luôn.` };
 }
 // 26/12 12h: xưng hô chốt 1 lần mỗi người, lưu sổ (zalo_chat_log ext "goi"); tin trợ lý/lịch đã gửi KHÔNG tính là anh
-const TU_GUI = false;   // xem ghi chú 26/12 12h30 cuối onChat
+const TU_GUI = true;   // 26/12 12h19 anh: "phải thay anh trả lời để anh còn làm việc khác" → tự gửi, chỉ giữ chốt chặn lỗi rõ ràng
 async function botTexts(conv) {
   const { data } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").order("at", { ascending: false }).limit(200);
   return (data || []).map(x => String(x.body || "").replace(/\s+/g, " ").trim()).filter(b => b.length > 3);
@@ -465,6 +465,7 @@ async function onChat(c) {
       return { why: "Tin chào căn: đưa vào nguồn hàng" }; } }
   if (/nhắn (lộn|nhầm)|gửi (lộn|nhầm)|nhầm người|lộn người/i.test(String(lastIn?.text || ""))) { await sb.from("zalo_chat").upsert({ ...base, escalate: true, why: "Họ nói mình nhắn lộn: để anh trả lời" }); return { why: "Nhắn lộn: để anh" }; }
   let known = row ? [row.who && "là " + row.who, row.need && "nhu cầu/căn: " + row.need, row.phone && "SĐT " + row.phone].filter(Boolean).join(", ") : "";
+  if (c.retry) known = `LẦN TRƯỚC EM VIẾT SAI (${c.retry}). Đọc lại toàn bộ hội thoại, viết lại đúng như anh Thuận sẽ nhắn (đúng xưng hô dòng GỌI HỌ, không lặp câu cũ, không hứa suông: làm luôn hoặc chọn de_anh). ` + known;
   if (c.group) known = "ĐÂY LÀ NHÓM ZALO, có người NHẮC TỚI anh Thuận: chỉ trả lời đúng câu nhắc tới anh, 1–2 câu, không gửi căn nếu họ không hỏi căn. " + known;
   // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
   const { data: asked } = await sb.from("zalo_out").select("ref").eq("conv", conv).eq("kind", "hoi_lai").eq("status", "sent").gte("sent_at", new Date(now - 4 * 864e5).toISOString());
@@ -526,7 +527,8 @@ async function onChat(c) {
   }
   // 26/12 12h CHỐT CHẶN XƯNG HÔ / TRÙNG / CHỈ HỨA — sai thì không gửi, để anh (kèm nháp để anh 1 chạm gửi)
   { const all = [reply, ask2, ...items.map(x => x.text)].filter(Boolean).join("\n");
-    const bad = (!G.goi && !c.fb ? "chưa chắc xưng hô (" + G.why + ")" : "") || saiGoi(all, G.goi) || trung(reply, G.outs) || chiHua(reply, items.length);
+    const bad = saiGoi(all, G.goi) || trung(reply, G.outs) || chiHua(reply, items.length);
+    if (bad && !c.retry) return onChat({ ...c, retry: bad });   // 26/12 12h19: bị chặn thì SOẠN LẠI 1 lần (nói rõ lỗi), không để khách chờ im
     if (bad) { await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
         why: `Trợ lý không gửi (${bad}). Họ cần: ${String(ai.need || burstT).slice(0, 160)}` }).eq("conv", conv);
       ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: bad }; onChange();
