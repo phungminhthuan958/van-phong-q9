@@ -462,7 +462,7 @@
         return; }
       const P = S.pend[c.id]; delete S.pend[c.id]; save();
       // 2.0.31 (26/12 12h28 anh): tin HẸN XEM / CHỐT / CỌC → KHÔNG mở (để nguyên CHƯA ĐỌC cho anh thấy), chỉ báo web lên Việc chờ anh
-      if (!P.grp && /hẹn|xem nhà|đi xem|qua xem|coi nhà|xem căn|dẫn khách|chốt|cọc|ký h[đd]|hợp đồng|giá cuối|bớt|thương lượng/i.test(c.prev || "")) { await ask("henpeek", { conv: c.id, name: c.name, prev: c.prev }); S.msg = "📅 " + c.name + ": hẹn/chốt, để chưa đọc cho anh"; paint(); return; }
+      if (!P.grp && /hẹn|xem nhà|đi xem|qua xem|coi nhà|xem căn|dẫn khách|chốt|cọc|ký h[đd]|hợp đồng|giá cuối|bớt|thương lượng/i.test(c.prev || "")) { await ask("henpeek", { conv: c.id, name: c.name, prev: c.prev }); S.msg = "📅 " + c.name + ": hẹn/chốt → Việc của anh, trợ lý trả lời phần thông tin"; paint(); }   // 2.0.40 (26/12 16h06 anh "để a làm là sao"): vẫn báo anh, nhưng mở ra trả lời phần thông tin (ảnh, toà, WC, cọc)
       if (!(await openConv(c))) return;
       const grp = P.grp || (S.grpConv || {})[c.id] || isGroupChat(); if (grp && !P.grp) { S.grpConv = { ...(S.grpConv || {}), [c.id]: 1 }; save(); }
       if (grp && !mentionedInChat()) { S.msg = "💬 Nhóm " + c.name + ": không ai nhắc tới anh"; return; }   // KHÔNG trả lời nhóm khi không nhắc tới anh

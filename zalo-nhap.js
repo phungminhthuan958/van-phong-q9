@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261228u";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228u";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228u";
-import { sb } from "./supa.js?v=20261228u";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228u";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228u";
+import { chotChan } from "./chot-chan.js?v=20261228v";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261228v";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261228v";
+import { sb } from "./supa.js?v=20261228v";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261228v";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261228v";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -527,6 +527,10 @@ async function onChat(c) {
   const W = c.group ? { who: "", chac: false } : await laAi(conv, c.name, allIn, row?.phone).catch(() => ({ who: "", chac: false }));
   if (!c.group) known = (W.who ? `NGƯỜI NÀY LÀ: ${nhanAi(W)}${W.chac ? " (chắc chắn)" : " (đoán, chưa chắc: " + W.ly_do + ")"}. ` : "CHƯA RÕ người này là khách, chủ hay sales. ") + (LAM[W.who] || LAM[""]) + (known ? " " + known : "");
   if (c.retry) known = `LẦN TRƯỚC EM VIẾT SAI (${c.retry}). Đọc lại toàn bộ hội thoại, viết lại đúng như anh Thuận sẽ nhắn (đúng xưng hô dòng GỌI HỌ, không lặp câu cũ, không hứa suông: làm luôn hoặc chọn de_anh). ` + known;
+  // 26/12 16h06 anh hỏi "để a làm là sao" (Mogivi xin ảnh/toà/WC/cọc + hẹn xem, 3 tin không ai trả lời): tin có phần việc của anh
+  // (hẹn xem, giá, cọc, phí) → trợ lý VẪN trả lời phần THÔNG TIN, còn giờ xem / giá / chốt để anh (Việc của anh)
+  const HEN = !c.group && waiting && canAnh(burstT) ? canAnh(burstT) : "";
+  if (HEN) known = `TIN NÀY CÓ PHẦN VIỆC CỦA ANH THUẬN (${HEN}): anh tự lo giờ xem, giá/bớt giá, cọc chốt, phí. Em KHÔNG trả lời giờ xem, KHÔNG nhận hẹn, KHÔNG hứa/bớt giá, không escalate vì phần đó. Em CHỈ trả lời phần THÔNG TIN họ hỏi (còn căn, ảnh căn, toà, mấy WC, nội thất, hướng, cọc mấy tháng theo dữ liệu căn): họ xin ảnh/thông tin căn cụ thể thì viec = gui_can đúng căn đó; hỏi thông tin thì tra_loi. Hẹn đã qua giờ thì đừng nói như hẹn còn đó. Cuối tin 1 câu ngắn: giờ xem với giá e hỏi chủ rồi báo lại. Họ KHÔNG hỏi thông tin gì (chỉ hẹn/giá) thì viec = de_anh. ` + known;
   if (c.group) known = "ĐÂY LÀ NHÓM ZALO, có người NHẮC TỚI anh Thuận: chỉ trả lời đúng câu nhắc tới anh, 1–2 câu, không gửi căn nếu họ không hỏi căn. " + known;
   // 18/12: hôm trước em đã nhắn hỏi còn/hết người này → cho trợ lý biết danh sách căn để ghi kết quả họ trả lời
   const { data: asked } = await sb.from("zalo_out").select("ref").eq("conv", conv).eq("kind", "hoi_lai").eq("status", "sent").gte("sent_at", new Date(now - 4 * 864e5).toISOString());
@@ -569,20 +573,21 @@ async function onChat(c) {
   // 26/12 BƯỚC 1 "anh sẽ làm gì": im → không nhắn; để anh → Việc chờ anh; gửi căn mà không có căn → để anh
   if (ai.viec === "im") return { why: "Trợ lý: không cần trả lời" };
   // gửi căn CHỈ khi họ đang hỏi/tìm căn; đang làm việc với 1 căn cụ thể (pass, chìa khoá, chủ, đi xem) hoặc khách nói chưa gấp → không chào căn
-  if (ai.viec === "gui_can" && (!/(tìm|tim|cần|can|kiếm|kiem|có căn|co can|còn căn|con can|có k|co k|có không|\?|thuê|thue|mua|giá tầm|tầm giá|ngân sách)/i.test(burstT) || /chưa (cần|gấp)|chua (can|gap)|pass|chìa|chia khoa|đi xem|lên xem|gọi.{0,6}chủ|goi.{0,6}chu/i.test(burstT))) ai.viec = "de_anh";
+  if (ai.viec === "gui_can" && !HEN && (!/(tìm|tim|cần|can|kiếm|kiem|có căn|co can|còn căn|con can|có k|co k|có không|\?|thuê|thue|mua|giá tầm|tầm giá|ngân sách)/i.test(burstT) || /chưa (cần|gấp)|chua (can|gap)|pass|chìa|chia khoa|đi xem|lên xem|gọi.{0,6}chủ|goi.{0,6}chu/i.test(burstT))) ai.viec = "de_anh";
   // 26/12 anh chốt: KHÁCH cần mà giỏ không có căn hợp → không bỏ cho anh: nói thật chưa có căn đúng, đang tìm thêm (FB săn chính chủ theo nhu cầu này), có là gửi liền
   if (ai.viec === "gui_can" && !items.length && upd.who === "khach" && !c.retry && !c.khongCan) {
     await choCan(conv, c.name, upd.need || burstT).catch(() => {});
     return onChat({ ...c, khongCan: 1, retry: "GIỎ KHÔNG CÓ CĂN HỢP nhu cầu này: KHÔNG gửi căn (viec = tra_loi). Nói thật ngắn gọn là hiện chưa có căn đúng ý, bên e đang tìm thêm, có căn hợp là gửi liền; nếu nhu cầu còn thiếu ý gì (khu, giá, nội thất, ngày vào) thì hỏi thêm 1 ý" }); }
   if (ai.viec === "de_anh" || (ai.viec === "gui_can" && !items.length)) { if (waiting) await sb.from("zalo_chat").update({ escalate: true, why: `Để anh: ${String(ai.ly_do || ai.need || burstT).slice(0, 200)}` }).eq("conv", conv); return { why: "Để anh" }; }
   // 18/12 8h anh dặn: việc trợ lý không xử lý được (hẹn xem, trả giá, cọc, phí…) thì KHÔNG trả lời, để anh — chỉ báo 🔔
-  if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
+  if (HEN && (reply || items.length)) { await sb.from("zalo_chat").update({ escalate: true, why: `Xin hẹn xem · ${HEN} (trợ lý đã trả lời phần thông tin, giờ xem/giá anh lo): ${burstT.slice(0, 180)}` }).eq("conv", conv); }
+  else if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
   if (ai.lienquan && (reply || items.length) && !(+ai.tu_tin >= 0.8)) { await sb.from("zalo_chat").update({ escalate: true, why: "Trợ lý chưa chắc (" + Math.round((+ai.tu_tin || 0) * 100) + "%), để anh trả lời: " + String(ai.ly_do || ai.need || "").slice(0, 150) }).eq("conv", conv); return { why: "Chưa chắc, để anh" }; }
   if (!ai.lienquan || (!reply && !items.length)) {
     if (waiting && (ai.lienquan || canAnh(burstT))) { await sb.from("zalo_chat").update({ escalate: true, why: `Đang đợi anh${canAnh(burstT) ? " (" + canAnh(burstT) + ")" : ""}: ${burstT.slice(0, 200)}` }).eq("conv", conv); return { why: "Đang đợi anh" }; }
     return { why: ai.lienquan ? "Không cần trả lời" : "Không liên quan căn hộ" }; }
   // tin họ hỏi giá chốt/cọc/phí/hẹn mà AI định tự trả lời → để anh
-  if (waiting && canAnh(burstT) && !ai.escalate) { await sb.from("zalo_chat").update({ escalate: true, why: `${canAnh(burstT)}: ${burstT.slice(0, 200)}` }).eq("conv", conv); return { why: "Việc của anh: " + canAnh(burstT) }; }
+  if (waiting && canAnh(burstT) && !ai.escalate && !HEN) { await sb.from("zalo_chat").update({ escalate: true, why: `${canAnh(burstT)}: ${burstT.slice(0, 200)}` }).eq("conv", conv); return { why: "Việc của anh: " + canAnh(burstT) }; }
   // 24/12 ANH CHỌN (thẻ quyết định): người quen tự gửi, NGƯỜI LẠ soạn sẵn chờ anh bấm Gửi.
   // Người quen = hội thoại có tin mình gửi, hoặc có tin cũ hơn 1 ngày, hoặc đã có trong sổ Khách & chủ.
   // 25/12 21h51 anh: Messenger (kể cả Tin nhắn chờ = người lạ) phải được trả lời, không chỉ soạn nháp
@@ -1328,9 +1333,9 @@ async function onFbIb(c) {
 // 2.0.24 (26/12): anh đang dùng Zalo nên trợ lý chưa vào được hội thoại → tin chờ quá 5 phút lên Việc chờ anh ngay (theo dòng xem trước)
 // 26/12 10h19: hội thoại đang treo "Đang đợi anh trả lời" mà không phải việc của anh → tiện ích mở lại cho trợ lý xử lý
 async function onRedo() {
-  const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%").not("conv", "like", "fb:%").limit(20);
+  const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%,why.like.Xin hẹn xem%").not("conv", "like", "fb:%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
   // 26/12 13h30: FB nhường Zalo 3 lần mà trả lời 0 tin (anh đang tự nhắn Kim Phụng MTG) → bỏ hội thoại anh tự nhắn trong 20 phút, và mỗi hội thoại chỉ mở lại tối đa 30 phút/lần
-  const C = (data || []).filter(r => !canAnh(r.last_in || r.why) && !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 30 * 60e3).map(r => r.conv);
+  const C = (data || []).filter(r => !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 30 * 60e3).map(r => r.conv);
   if (!C.length) return { convs: [] };
   const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 20 * 60e3).toISOString());
   const anh = new Set((o || []).filter(m => !/^bot:/.test(m.ext || "")).map(m => m.conv));
