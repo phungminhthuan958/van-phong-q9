@@ -285,8 +285,11 @@
       const res = await ask("fbchat", { aid, name, msgs, req: /requests/.test(x.href), bot: !!(A.ibAids || {})[aid] });
       const text = [res.send, ...((res.items || []).map(i => i.text)), res.ask].filter(Boolean).join("\n\n").trim();
       if (!text) continue;
-      const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /Viết cho|tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))), 8000);
-      if (!ed) { await ask("fbchatsent", { aid, name, ok: false, err: "Không thấy ô nhắn tin", text }); continue; }
+      const edF = () => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /Viết cho|tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || "")));
+      // 2.0.19 (26/12 giờ FB 8h: "Không thấy ô nhắn tin"): Tin nhắn chờ phải bấm "Chấp nhận" thì mới có ô nhắn (chỉ bấm khi web đã soạn câu trả lời)
+      if (!edF()) { const acc = $$('[role="button"]').find(b => vis(b) && /^(Chấp nhận|Accept)$/i.test((b.innerText || b.getAttribute("aria-label") || "").trim())); if (acc) { acc.click(); await bgsleep(rnd(2500, 4000)); } }
+      const ed = await wait(edF, 8000);
+      if (!ed) { delete A.mseen[x.href]; await ask("fbchatsent", { aid, name, ok: false, err: "Không thấy ô nhắn tin", text }); continue; }   // lỗi thì lượt sau thử lại
       await bgsleep(res.wait ? Math.min(res.wait, 15000) : rnd(4000, 8000));
       paste(ed, text); await bgsleep(rnd(1200, 2000));
       ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
@@ -308,9 +311,16 @@
     const opener = await wait(() => $$('div[role="button"]').find(b => /^(Bạn viết gì đi|Write something)/i.test(b.innerText.trim()) && vis(b)), 12000);
     if (!opener) return { ok: false, note: "Nhóm không có ô đăng bài (chưa được phép đăng?)" };
     opener.click();
-    const d = await wait(() => $$('div[role="dialog"]').find(x => x.querySelector('[contenteditable="true"]') && x.querySelector('[aria-label="Đăng"], [aria-label="Post"]')), 12000);
+    const findD = () => $$('div[role="dialog"]').find(x => x.querySelector('[contenteditable="true"]') && x.querySelector('[aria-label="Đăng"], [aria-label="Post"]'));
+    let d = await wait(findD, 12000);
     if (!d) return { ok: false, note: "Không mở được khung đăng bài" };
-    paste(d.querySelector('[contenteditable="true"]'), job.text); await bgsleep(1200);
+    // 2.0.19 (26/12 giờ FB 8h: 2 bài "thêm 0 nhóm"): FB ẨN nút "Thêm nhóm" ngay khi khung đăng có chữ (kể cả bản nháp FB tự giữ từ lần trước)
+    // → khung còn chữ cũ thì xoá, đóng, mở lại; chọn nhóm TRƯỚC, dán chữ SAU
+    if ((d.querySelector('[contenteditable="true"]').innerText || "").trim()) {
+      const ed0 = d.querySelector('[contenteditable="true"]'); ed0.focus(); const rg = document.createRange(); rg.selectNodeContents(ed0); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(rg);
+      document.execCommand("delete"); await bgsleep(1200); await closeComposer(d); await bgsleep(1500);
+      const op2 = await wait(() => $$('div[role="button"]').find(b => /^(Bạn viết gì đi|Write something)/i.test(b.innerText.trim()) && vis(b)), 8000); op2?.click();
+      d = await wait(findD, 12000); if (!d) return { ok: false, note: "Không mở lại được khung đăng bài (bản nháp cũ)" }; }
     // 24/12 21h anh dặn: dùng "Thêm nhóm" của FB để 1 bài lên nhiều nhóm (FB cho tối đa 9)
     const added = []; let addWhy = "";
     if ((st0.extra || []).length) {
@@ -338,6 +348,8 @@
         $$('[aria-label="Quay lại"], [aria-label="Back"]').at(-1)?.click(); await bgsleep(1500); }
       else addWhy = "không thấy nút Thêm nhóm";
     }
+    d = findD() || d;
+    paste(d.querySelector('[contenteditable="true"]'), job.text); await bgsleep(1200);
     let inp = null;
     let noPhoto = "";
     if ((job.photos || []).length) {   // 2.0.4: căn thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11, nạp bộ não 25/12)

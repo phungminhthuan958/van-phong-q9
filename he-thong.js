@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261227s";
-import { choAnh } from "./cho-anh.js?v=20261227s";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261227s";
+import { sb } from "./supa.js?v=20261227t";
+import { choAnh } from "./cho-anh.js?v=20261227t";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261227t";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -115,7 +115,11 @@ function factsFor(id, S, Lt, GIAO, D) {
   const L = [`Bây giờ ${vnH()}h, ${Lt.t === "off" ? "ngoài giờ" : "giờ " + (Lt.t === "fb" ? "Facebook" : "Zalo")}. Lịch cố định: FB giờ chẵn 8h–20h, Zalo giờ lẻ 9h–21h.`,
     `Đèn ${DOTN[c]}: ${why}.`, "Số hôm nay: " + sideNums(id, S).map(([l, a]) => `${l} ${len(a) ?? "chưa có số"}`).join(", ") + "."];
   p.vt.forEach(v => L.push(`Vị trí ${v.name}: ` + v.today(S).map(([l, a]) => `${l} ${len(a) ?? "?"}`).join(", ") + (len(v.err(S)) ? `; LỖI ${len(v.err(S))} (từng lỗi, giờ – ở đâu – lý do): ` + v.err(S).slice(0, 15).map(e => { const t = e.at || e.sent_at || e.updated_at || e.created_at; return `${t ? new Date(t).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" }) : "?"} – ${String(e.grp_name || e.name || e.grp || e.phone || e.url || "").slice(0, 50)} – ${String(e.err || e.note || "").slice(0, 120)}`; }).join(" | ") : "")));
-  if (id !== "web") L.push(goalBox(id, D).replace(/<\/span>/g, "; ").replace(/<[^>]+>/g, " ").replace(/\s+/g, " "));
+  // 26/12 9h anh chụp: trợ lý tổng ghi "chưa đạt" cả mục đã đạt (2/2 bài, 79/10) và "kèm 2 nhóm" khi thật ra 0 → ghi rõ ĐẠT/CHƯA ĐẠT từng mục + số nhóm thêm thật của từng bài
+  if (id !== "web") { const G = goals(id, D); if (G) { const ok = r => r[2] < 0 ? r[1] <= -r[2] : r[1] >= r[2];
+    L.push(`Chỉ tiêu giờ ${G.g}h${G.live ? " (đang chạy)" : ""} — mục nào ghi ĐẠT là đã đạt, chỉ nói "chưa đạt" cho mục ghi CHƯA ĐẠT: ` + G.rows.map(r => `${r[0]} ${r[1]}/${r[2] < 0 ? "tối đa " + -r[2] : r[2]} ${ok(r) ? "ĐẠT" : "CHƯA ĐẠT"}`).join("; ") + "."); } }
+  if (id === "fb") { const B = (D.fbo || []).filter(x => x.note !== "Thêm nhóm cùng bài").sort((a, b) => String(a.at).localeCompare(String(b.at))).slice(-6);
+    if (B.length) L.push("Từng bài đăng gần nhất (giờ – nhóm chính – kết quả, 'thêm X/Y nhóm' là số nhóm kèm thật): " + B.map(x => `${new Date(x.at).toLocaleTimeString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit" })} – ${String(x.grp_name || "").slice(0, 40)} – ${x.status === "ok" ? "đã đăng" : "lỗi"}: ${String(x.note || "").slice(0, 120)}`).join("; ") + "."); }
   if (id === "fb" && Lt.fd) L.push(`Tab FB báo lúc ${ago(Lt.fd.t)}: tự chạy ${Lt.fd.on ? "BẬT" : "TẮT"}, bản ${Lt.fd.v || "?"}, trạng thái “${Lt.fd.msg || ""}”. Việc FB cuối: ${ago(Lt.lastF)}.`);
   if (id === "zalo") { L.push(`Việc Zalo cuối: ${ago(Lt.lastZ)}. Đang xếp hàng chờ gửi: ${(D.zout || []).filter(o => ["queued", "sending"].includes(o.status)).length}.`); }
   const g = (GIAO || []).filter(x => x.ref?.side === id && !x.done); if (g.length) L.push("Việc anh đã giao, chưa xong: " + g.map(x => `“${String(x.body).slice(0, 160)}” (${ago(x.at)})`).join("; "));
