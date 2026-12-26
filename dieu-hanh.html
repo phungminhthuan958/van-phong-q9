@@ -28,7 +28,7 @@ svg{display:block;width:100%;height:auto}
 <header><h1>🛰 Phòng điều hành</h1><span class="t" id="t">Đang tải…</span><a href="app.html">← Quản lý</a></header>
 <div id="msg" hidden></div>
 <div class="wrap" id="wrap" hidden>
-  <div class="side"><h3><span>🧠 Não đề xuất</span><b id="dxr">Đề xuất lại</b></h3><div id="dx" class="note" style="margin:0 0 12px">Đang tải…</div>
+  <div class="side"><h3 hidden><span>🧠 Não đề xuất</span><b id="dxr">Đề xuất lại</b></h3><div id="dx" class="note" style="margin:0 0 12px" hidden>Đang tải…</div>
     <h3><span id="lt">Việc đang chạy hôm nay</span><b id="all" hidden>Xem tất cả</b></h3><div id="jobs"></div>
     <div class="note">Thanh % = tiến độ theo bước: hàng chờ 15% → đang làm 55% → chờ anh 85% → xong 100%. Bấm vào 1 vị trí trên vòng để lọc việc của vị trí đó.</div></div>
   <div class="stage"><form id="gf" style="display:flex;gap:8px;padding:12px 14px 0"><input id="gq" placeholder="📥 Anh giao việc cho não… (vd: rà lại ảnh các căn Beverly)" style="flex:1;background:#0b1328;border:1px solid var(--line);border-radius:10px;color:var(--tx);padding:9px 12px;font:inherit">
@@ -38,9 +38,9 @@ svg{display:block;width:100%;height:auto}
 </div>
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, currentProfile } from "./supa.js?v=20261230g";
-import { choAnh } from "./cho-anh.js?v=20261230g";
-import { giaoNao, vtOf, deXuat, VT_TEN } from "./he-thong.js?v=20261230g";
+import { sb, currentProfile } from "./supa.js?v=20261230h";
+import { choAnh } from "./cho-anh.js?v=20261230h";
+import { giaoNao, vtOf, deXuat, VT_TEN } from "./he-thong.js?v=20261230h";
 const $ = s => document.querySelector(s), esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh", vnDay = (d = new Date()) => d.toLocaleDateString("en-CA", { timeZone: VN });
 const hm = d => d ? new Date(d).toLocaleTimeString("vi-VN", { timeZone: VN, hour: "2-digit", minute: "2-digit" }) : "";
