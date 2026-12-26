@@ -161,3 +161,12 @@ async function splitWins() {
   } else if (wz.state === "minimized") await chrome.windows.update(wz.id, { state: "normal", focused: false }).catch(() => {});
 }
 setInterval(() => splitWins().catch(() => {}), 60e3);
+// 2.0.51 (26/12 19h): web sửa xong mà tab Admin (bộ não) vẫn chạy bản cũ tới khi có người bấm F5 → mỗi 3 phút xem số bản web,
+// đổi bản thì tự tải lại tab Admin (zalo-nhap ghi bài vào DB trước khi báo nhận nên tải lại không mất việc)
+async function webVer() {
+  try { const t = await (await fetch(APP + "?t=" + Date.now(), { cache: "no-store" })).text(); const v = (t.match(/he-thong\.js\?v=(\w+)/) || [])[1]; if (!v) return;
+    const { q9webV } = await chrome.storage.local.get("q9webV");
+    if (q9webV !== v) { const tab = await appTab(); if (tab) await chrome.tabs.reload(tab.id).catch(() => {}); await chrome.storage.local.set({ q9webV: v }); }
+  } catch {}
+}
+setInterval(webVer, 3 * 60e3); setTimeout(webVer, 20e3);
