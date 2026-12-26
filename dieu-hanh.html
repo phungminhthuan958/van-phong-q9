@@ -68,7 +68,7 @@ async function load() {
   const seenC = new Set(); zlog.forEach(m => { if (seenC.has(m.conv)) return; seenC.add(m.conv); add("tra", m.conv.replace(/^u-|^fb:/, ""), String(m.body || "").replace(/\s+/g, " ").slice(0, 70), "xong", m.at); });
   fbo.forEach(x => add("fbd", x.grp_name || "Nhóm FB", String(x.note || "").slice(0, 70) || "Đăng căn", /ok|done|posted/.test(x.status) ? "xong" : /err|fail/.test(x.status) ? "chan" : x.status === "skip" ? "chan" : "cho", x.at));
   fbp.forEach(x => add("fbn", x.grp || "Bài nhóm FB", (({ khach_tim: "Khách tìm căn", chu_dang: "Chủ đăng", sales_tim: "Sales tìm căn", sales_dang: "Sales chào căn" })[x.kind] || x.kind || "Bài") + (x.comment ? " · đã bình luận" : "") + (x.inbox ? " · đã nhắn riêng" : ""),
-    x.comment || x.inbox ? "xong" : x.status === "err" ? "chan" : /skip|bo/.test(x.status || "") ? "chan" : "lam", x.updated_at || x.created_at));
+    x.status === "err" ? "chan" : x.comment || x.inbox || /skip|bo|done/.test(x.status || "") ? "xong" : "lam", x.updated_at || x.created_at));
   (anh || []).forEach(w => add("anh", w.name, String(w.text || "").slice(0, 80), "anh", w.at));
   J.sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
   ST = {}; NODES.forEach(n => { const L = J.filter(j => j.k === n.k), c = s => L.filter(j => j.st === s).length;
