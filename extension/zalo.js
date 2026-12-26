@@ -489,11 +489,12 @@
       if (grp && !mentionedInChat()) { S.msg = "💬 Nhóm " + c.name + ": không ai nhắc tới anh"; return; }   // KHÔNG trả lời nhóm khi không nhắc tới anh
       const msgs = readChat();
       if (!msgs.length) return;
-      if (msgs[msgs.length - 1].dir === "out") { S.learnQ.push({ id: c.id, name: c.name }); save(); return; }   // anh đã trả lời
+      if (msgs[msgs.length - 1].dir === "out") { S.learnQ.push({ id: c.id, name: c.name }); S.anhBusy = { ...(S.anhBusy || {}), [c.id]: Date.now() }; save(); return; }   // anh đã trả lời
 
       S.msg = "💬 Đang soạn trả lời " + c.name; paint();
       const r = await ask("chat", { conv: c.id, name: c.name, msgs, group: grp ? 1 : 0 });
-      if (!r?.send) { S.msg = r?.why ? "💬 " + c.name + ": " + r.why : ""; return; }
+      if (!r?.send) { if (/Anh vừa nhắn|không chen|Anh đang nói/i.test(r?.why || "")) { S.anhBusy = Object.fromEntries(Object.entries({ ...(S.anhBusy || {}), [c.id]: Date.now() }).filter(([, t]) => Date.now() - t < 3600e3)); save(); }
+        S.msg = r?.why ? "💬 " + c.name + ": " + r.why : ""; return; }
       await sleep(r.wait || 8000);
       // kiểm lại: vẫn đúng người, không có tin mới chen, anh không đang gõ
       const now2 = readChat();
@@ -559,7 +560,9 @@
           if (p.t && !p.grp && !p.told) ask("wait", { conv: id, name: p.n || "", prev: p.p || "(tin chưa đọc được)" });
           S.kept = [...(S.kept || []), (p.n || id).slice(0, 30) + " " + new Date().toTimeString().slice(0, 5)].slice(-10); delete S.pend[id]; ch = 1; } }
         if (ch) save(); S.pendN = Object.keys(S.pend || {}).length; }
-      const waitIn = Object.values(S.pend || {}).some(p => !p.grp && p.t > 0);
+      // 2.0.48 (26/12 18h39 anh: "Zalo rảnh quá… việc chưa làm thì cho nó làm"): anh đang tự nói chuyện với 2 người → tin tới liên tục → waitIn luôn đúng, 25 phút không nhắn chủ động.
+      // Giờ chỉ chặn việc chủ động khi có tin TỚI HẠN trả lời (đã chờ đủ ~2 phút cho anh) và hội thoại đó anh KHÔNG đang tự nói chuyện (20 phút).
+      const anhB = S.anhBusy || {}, waitIn = Object.entries(S.pend || {}).some(([id, p]) => !p.grp && p.t > 0 && Date.now() - p.t >= Math.min(p.w || 0, 140e3) && !(Date.now() - (anhB[id] || 0) < 20 * 60e3));
       // 2.0.21: giờ FB mà có tin riêng tới hạn trả lời → xin nhường Zalo (máy rảnh); đang được nhường mà hết tin chờ → trả lại FB
       const ready = Object.values(S.pend || {}).some(p => !p.grp && p.t > 0 && Date.now() - p.t >= p.w);   // 2.0.36: hội thoại "mở lại" (t=0) không đủ lý do để FB nhường
       chrome.runtime.sendMessage({ type: "zstate", wait: waitIn }, () => void chrome.runtime.lastError);
