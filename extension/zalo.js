@@ -469,12 +469,13 @@
       if (S.hsInit !== 2) { S.hs = {}; L.forEach(c => S.hs[c.id] = c.prev); S.hsInit = 2; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
       for (const c of L) {
         if (/^Bạn\s*:/i.test(c.prev)) {   // tin cuối là của mình
+          if (S.hs[c.id] !== c.prev && !c.grp) ask("peek", { conv: c.id, name: c.name, prev: c.prev });   // 2.0.72 (27/12 anh: anh nhắn rồi mà web chưa hiện): báo web ngay, không chờ mở hội thoại
           if (S.pend[c.id] && !S.learnQ.some(x => x.id === c.id)) S.learnQ.push({ id: c.id, name: c.name, grp: c.grp });   // anh tự trả lời trong lúc trợ lý chờ → học
           if (S.pend[c.id]?.told) ask("waitdone", { conv: c.id });   // 2.0.24: anh đã trả lời → gỡ khỏi Việc chờ anh
           delete S.pend[c.id]; S.hs[c.id] = c.prev; continue;
         }
         if (S.hs[c.id] === c.prev) continue;
-        S.hs[c.id] = c.prev;
+        S.hs[c.id] = c.prev; if (!c.grp) ask("peek", { conv: c.id, name: c.name, prev: c.prev });   // 2.0.72: tin tới hiện lên web ngay
         if (c.grp && !c.mention) continue;   // nhóm không nhắc tới anh → bỏ
         if (!S.pend[c.id]) S.pend[c.id] = { t: now, w: (100 + Math.random() * 40) * 1e3, grp: c.grp ? 1 : 0, n: String(c.name || "").slice(0, 60), p: String(c.prev || "").slice(0, 200) };
       }

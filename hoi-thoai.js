@@ -1,8 +1,8 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20270101c";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270101c";
+import { sb } from "./supa.js?v=20270101d";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270101d";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -98,6 +98,9 @@ export async function loadHoiThoai(el, { toast } = {}) {
     .ht-c{display:flex;gap:6px;align-items:flex-end;margin-top:8px}.ht-c textarea{flex:1;min-width:0;font-size:16px;border:1px solid #d5dce6;border-radius:18px;padding:8px 12px;resize:none;max-height:120px}.ht-ib{all:unset;cursor:pointer;font-size:22px;line-height:1;padding:6px 4px}.ht-emo{display:flex;flex-wrap:wrap;gap:2px;margin-top:6px;padding:6px;border:1px solid #e3e8f0;border-radius:12px}.ht-emo button{all:unset;cursor:pointer;font-size:24px;padding:4px}.ht-pv{position:relative;display:inline-block;margin-top:6px}.ht-pv img{max-width:140px;max-height:140px;border-radius:10px}.ht-x{position:absolute;top:2px;right:2px;all:unset;cursor:pointer;background:#0008;color:#fff;border-radius:50%;width:22px;height:22px;text-align:center}.ht-k{font-style:italic;color:#475467}.ht-m a{color:#0b5bd3;word-break:break-all}.ht-note{font-size:12px;margin-top:4px}.ht-why{font-size:13px;margin:4px 0;color:#a15c00}</style>`;
     const ms = el.querySelector(".ht-ms"); if (ms) ms.scrollTop = ms.scrollHeight; };
   paint();
+  // 27/12 anh: tin lên web chậm → tự tải lại 30 giây/lần khi đang xem, trừ lúc anh đang gõ/có bản nháp
+  clearInterval(window.__htT); window.__htT = setInterval(() => { if (!el.isConnected) return clearInterval(window.__htT); if (document.hidden || el.closest("section")?.hidden) return;
+    const a = document.activeElement; if (a && el.contains(a) && /TEXTAREA|INPUT/.test(a.tagName)) return; if (Object.values(UI.draft).some(Boolean)) return; loadHoiThoai(el, { toast }); }, 30e3);
   const swap = i => { const c = C[+i], has = (UI.draft[c.conv] || "").trim() || UI.img[c.conv];
     el.querySelector(`[data-hsend="${i}"]`)?.toggleAttribute("hidden", !has); el.querySelector(`[data-hlike="${i}"]`)?.toggleAttribute("hidden", !!has); };
   el.oninput = e => { const i = e.target.dataset?.hdraft; if (i != null) { UI.draft[C[+i].conv] = e.target.value; e.target.style.height = "auto"; e.target.style.height = Math.min(120, e.target.scrollHeight) + "px"; swap(i); } };
