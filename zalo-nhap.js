@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230u";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230u";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230u";
-import { sb } from "./supa.js?v=20261230u";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230u";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230u";
+import { chotChan } from "./chot-chan.js?v=20261230v";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230v";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230v";
+import { sb } from "./supa.js?v=20261230v";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230v";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230v";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -877,6 +877,22 @@ async function fitNew() {
 // 26/12 22h50 anh: "cứ 2 tiếng xem lại tất cả các căn nhập mới, rà soát toàn bộ thông tin, căn nào thiếu thì đối chiếu rồi bổ sung;
 // căn cũ cũng nhập lại cho đầy đủ, không biết thì hỏi lại" → soatCan(): mỗi 2 tiếng rà MỌI căn còn hàng (căn mới trước):
 // 1) tự điền theo sổ mặt bằng / căn cùng trục (loại, DT, hướng, view), 2) SĐT người đăng theo tên, 3) còn thiếu → hỏi người đăng (zalo_out hoi_lai kèm "còn thiếu").
+/* ===== XÁC MINH NGƯỜI ĐĂNG (27/12 9h35 anh: Tuân Phạm "Căn này a k có nắm" GH3.02.28 — nhập sai người đăng → hỏi lại sai người) =====
+   Gốc: trước tiện ích 2.0.59 tin ANH tự đăng trong nhóm (bên phải, Zalo không hiện tên) bị gán tên người nhắn ngay trước → người đăng sai,
+   rồi 26/12 22h tự điền SĐT theo tên đó, sáng 27/12 hỏi theo. Luật: chỉ nhắn NGƯỜI ĐĂNG khi đã xác minh (tìm mã căn trong Zalo thấy đúng
+   người đó gửi bài, hoặc bài nhập sau 2.0.59); chưa xác minh thì giữ lại, không nhắn riêng, không hỏi trong nhóm. Chủ nhà (owner_phone) vẫn hỏi. */
+const XM_CUT = "2026-12-27T01:30:00Z";
+let XMC = null, XMC_AT = 0;
+async function xacMinhSet() {
+  if (XMC && Date.now() - XMC_AT < 5 * 60e3) return XMC;
+  const ok = new Set(), da = new Set();
+  const { data: X } = await sb.from("assist_log").select("ref").eq("kind", "xacminh").limit(3000);
+  (X || []).forEach(x => { const id = x.ref?.unit; if (!id) return; da.add(id); if (["dung", "sua"].includes(x.ref?.kq)) ok.add(id); });
+  const { data: I } = await sb.from("zalo_inbox").select("unit_ids").gte("created_at", XM_CUT).not("unit_ids", "is", null).neq("sender", "ANH").limit(2000);
+  (I || []).forEach(x => (x.unit_ids || []).forEach(id => ok.add(id)));
+  XMC = { ok, da }; XMC_AT = Date.now(); return XMC;
+}
+const tenK = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/(\+?84|0)[\d.\s]{6,}.*$/, "").replace(/\.{2,}.*$/, "").replace(/^(sales?|sl)\s+/, "").replace(/[^a-z]/g, "");
 let soatAt = 0;
 async function soatCan() {
   if (Date.now() - soatAt < 2 * 3600e3) return; soatAt = Date.now();
@@ -885,7 +901,7 @@ async function soatCan() {
   const { data: U } = await sb.from("units").select("id,code,tower,deal,type,area,price,dir,view,furnish,photos,details,created_at").eq("status", "ok").eq("pending", false).order("created_at", { ascending: false }).limit(1000);
   const { data: PV } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone,owner_phone").in("unit_id", (U || []).map(u => u.id));
   const PM = Object.fromEntries((PV || []).map(x => [x.unit_id, x]));
-  let dien = 0, sdt = 0; const can = [];
+  let dien = 0, sdt = 0, giu = 0; const can = []; const XM = await xacMinhSet();
   for (const u of U || []) {
     if (u.code && (!u.type || !u.area || !u.dir || !u.view)) { const row = { ...u }; const got = await fillStack(row).catch(() => []);
       if (got.length) { const patch = {}; ["type", "area", "dir", "view"].forEach(k => { if (!u[k] && row[k]) patch[k] = row[k]; });
@@ -893,6 +909,7 @@ async function soatCan() {
     const pv = PM[u.id] || {}; let ph = nPhone(pv.owner_phone) || nPhone(pv.poster_phone);
     if (!ph && pv.poster_name) { ph = await phoneByName(pv.poster_name).catch(() => null); if (ph) { await sb.from("unit_private").update({ poster_phone: ph }).eq("unit_id", u.id); sdt++; } }
     const thieu = [!u.type && "loại căn", !(+u.area > 0) && "diện tích", !(+u.price > 0) && "giá", !u.dir && "hướng ban công", !u.view && "view", !u.furnish && "nội thất", !(u.photos || []).length && "ảnh", !u.details && (u.deal === "ban" ? "pháp lý" : "cọc mấy tháng")].filter(Boolean);
+    if (thieu.length && ph && u.code && !nPhone(pv.owner_phone) && !XM.ok.has(u.id)) { giu++; continue; }   // 27/12: người đăng chưa xác minh → chưa hỏi
     if (thieu.length && ph && u.code && !NO_MSG.test(pv.poster_name || "")) can.push({ u, ph, name: pv.owner_phone ? null : pv.poster_name, thieu: thieu.join(", "), chu: !!nPhone(pv.owner_phone) });
   }
   // hỏi bổ sung: gộp theo người đăng, người đã được hỏi 3 ngày qua thì thôi; mỗi lượt tối đa 15 người (Zalo vẫn giãn cách như cũ)
@@ -909,7 +926,7 @@ async function soatCan() {
       await sb.from("zalo_out").update({ ref: { ...(q.ref || {}), u: u2, bo_sung: true } }).eq("id", q.id); }
     else { const { error } = await sb.from("zalo_out").insert(g); if (error) continue; }
     hoi++; }
-  await sb.from("assist_log").insert({ kind: "soat", body: `Rà soát ${(U || []).length} căn: tự điền ${dien} căn theo mặt bằng/căn cùng trục, điền SĐT ${sdt} căn, xếp hỏi bổ sung ${hoi} người đăng (${can.length} căn còn thiếu có SĐT)`, done: true });
+  await sb.from("assist_log").insert({ kind: "soat", body: `Rà soát ${(U || []).length} căn: tự điền ${dien} căn theo mặt bằng/căn cùng trục, điền SĐT ${sdt} căn, xếp hỏi bổ sung ${hoi} người đăng (${can.length} căn còn thiếu có SĐT; ${giu} căn chờ xác minh người đăng, chưa hỏi)`, done: true });
 }
 async function buildOut() {
   if (Date.now() - builtAt < 30 * 60e3) return; builtAt = Date.now();
@@ -927,8 +944,12 @@ async function buildOut() {
   const chuSet = new Set((CHU || []).map(x => nPhone(x.phone)).filter(Boolean));
   const roleOf = (ph, nm) => (chuSet.has(ph) || /^\s*(cn|chủ|chu)\b/i.test(String(nm || ""))) ? "chu" : "sales";
   const G = new Map(), NOPH = [];
+  const XM = await xacMinhSet(); let XMg = 0;
+  const { data: FPV } = (F || []).length ? await sb.from("unit_private").select("unit_id,owner_phone").in("unit_id", (F || []).map(f => f.id)) : { data: [] };
+  const OWN = new Set((FPV || []).filter(x => nPhone(x.owner_phone)).map(x => x.unit_id));
   for (const f of F || []) {
     if (new Date(f.due_at) > now) continue;
+    if (!OWN.has(f.id) && !XM.ok.has(f.id)) { XMg++; continue; }   // 27/12: người đăng chưa xác minh → không hỏi riêng, không hỏi nhóm
     if (f.last_result && ["da_hoi", "khong_tra_loi"].includes(f.last_result) && new Date(f.last_result_at) > new Date(f.last_at) && now - new Date(f.last_result_at) < 2 * 864e5) continue;
     // 26/12 22h34 anh: "web báo căn cần hỏi lại thì xử lý luôn" → người đăng thiếu SĐT: tìm SĐT theo tên (tin nhóm/sổ căn); vẫn không có → hỏi ngay trong nhóm (NOPH)
     let ph = nPhone(f.ask_phone); if (NO_MSG.test(f.ask_name || "")) continue;
@@ -1176,6 +1197,14 @@ async function onOut() {
   const pri = it => it.ref?.src === "FB" || it.ref?.new_unit || it.ref?.hua ? -1 : it.ref?.hen ? 0 : it.kind === "hoi_lai" && it.ref?.bo_sung ? 1.5 : it.kind === "khai_thac" ? (ktTurn ? 1.4 : 1.6) : { hoi_lai: 1, cham: 2 }[it.kind];
   const it = (L || []).sort((a, b) => pri(a) - pri(b) || a.id - b.id)[0];
   if (!it) return { why: "Hôm nay hết việc nhắn" };
+  // 27/12 9h35: việc hỏi lại đã xếp trước khi có luật xác minh → lọc lại căn, người đăng chưa xác minh thì không hỏi
+  if (it.kind === "hoi_lai" && (it.ref?.u || []).length) {
+    const XM = await xacMinhSet(), uids = it.ref.u.map(x => x.id);
+    const { data: PO } = await sb.from("unit_private").select("unit_id,owner_phone").in("unit_id", uids);
+    const ownOk = new Set((PO || []).filter(x => nPhone(x.owner_phone) && nPhone(x.owner_phone) === nPhone(it.phone)).map(x => x.unit_id));
+    const keep = it.ref.u.filter(x => XM.ok.has(x.id) || ownOk.has(x.id));
+    if (!keep.length) { await sb.from("zalo_out").update({ status: "skip", err: "Chờ xác minh người đăng (tìm mã căn trong Zalo)" }).eq("id", it.id); return { why: "Giữ lại: người đăng chưa xác minh" }; }
+    if (keep.length < it.ref.u.length) { it.ref = { ...it.ref, u: keep }; await sb.from("zalo_out").update({ ref: it.ref }).eq("id", it.id); } }
   // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
   const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
   if (rec?.length && !it.ref?.hen && !it.ref?.new_unit && !it.ref?.moi_can) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
@@ -1655,6 +1684,10 @@ async function onSrcNext() {
   const has = new Set((P || []).filter(x => x.poster_phone || x.owner_phone || String(x.holder || "").replace(/\D/g, "").length >= 9).map(x => x.unit_id));
   const { data: T } = await sb.from("assist_log").select("ref,at").eq("kind", "src").gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).limit(2000);
   const tried = new Set((T || []).filter(x => x.ref?.found || x.ref?.n || Date.now() - new Date(x.at || 0) < 864e5 || x.ref?.v2).map(x => x.ref?.unit));   // 25/12: lần tìm cũ ra 0 kết quả thì thử lại bằng cách mới
+  // 27/12: XÁC MINH người đăng trước (căn còn hàng có người đăng mà chưa xác minh) → tìm đúng mã căn chấm, xem ai thật sự gửi bài
+  { const XM = await xacMinhSet(), PST = new Set((P || []).filter(x => x.poster_phone && !x.owner_phone).map(x => x.unit_id));
+    const v = (U || []).find(x => PST.has(x.id) && !XM.ok.has(x.id) && !XM.da.has(x.id) && /\./.test(String(x.code || "")));
+    if (v) return { id: v.id, q: String(v.code).trim(), mode: "nhom" }; }
   const u = (U || []).find(x => !has.has(x.id) && !tried.has(x.id) && srcKey(x.code));
   // 24/12 23h52 anh dặn: căn từ 3 nhóm An Tín Gia → tìm đúng mã chấm như trong nhóm (S1.03.04.13), tên Zalo người đăng anh đã sửa "Tên + SĐT";
   // hàng của anh (không từ nhóm) → tìm "[toà].[mã căn]" (S103.0413) ra tên "CN … SĐT" / "Sales Tên SĐT"
@@ -1662,12 +1695,40 @@ async function onSrcNext() {
   const nhom = /an\s*t[ií]n\s*gia/i.test(String(u.source || "").normalize("NFC")) || /an tin gia/i.test(String(u.source || "").normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
   return { id: u.id, q: nhom ? String(u.code).trim() : srcKey(u.code), mode: nhom ? "nhom" : "anh" };
 }
+// đọc kết quả tìm mã căn: dòng tên nhóm "… An Tín Gia" rồi các dòng "Người gửi: nội dung"; "Bạn: …" là ANH
+async function xacMinh(id, code, items) {
+  const { data: pv } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone,owner_phone,note").eq("unit_id", id).maybeSingle();
+  if (!pv?.poster_phone || pv.owner_phone) return null;
+  const XM = await xacMinhSet(); if (XM.ok.has(id) || XM.da.has(id)) return null;
+  const K = String(code || "").toLowerCase().replace(/[^a-z0-9]/g, ""), NOI = s => String(s || "").normalize("NFC");
+  let grp = false; const sen = [];
+  for (const x of items) { const t = NOI(x.text || x.name);
+    if (!/:/.test(t) || /^\d{1,2}[/:]/.test(t)) { if (!/^\d/.test(t)) grp = /an\s*t[ií]n\s*gia/i.test(t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/i/g, "i")) || /an tin gia/i.test(t.normalize("NFD").replace(/[\u0300-\u036f]/g, "")); continue; }
+    const m = t.match(/^([^:\n]{1,60}?)\s*:\s*([\s\S]*)$/); if (!m || !grp) continue;
+    const body = m[2].toLowerCase().replace(/[^a-z0-9]/g, ""); if (!body.includes(K)) continue;
+    if (!/mã căn|loại căn|\dpn|studio|tr\/|tỷ|ty\d|triệu|giá/i.test(m[2])) continue;   // chỉ tính bài đăng căn, không tính tin hỏi/nhắc
+    sen.push(m[1].trim()); }
+  const ban = sen.some(n => /^bạn$/i.test(n)), khac = [...new Set(sen.filter(n => !/^bạn$/i.test(n)))];
+  const mine = khac.some(n => tenK(n) && tenK(n) === tenK(pv.poster_name)) || khac.some(n => phoneIn(n) && phoneIn(n) === nPhone(pv.poster_phone));
+  let kq = "chua_ro", note = "";
+  if (mine) { kq = "dung"; note = "đúng " + pv.poster_name + " đăng"; }
+  else if (ban && !khac.length) { kq = "anh";
+    await sb.from("unit_private").update({ poster_name: null, poster_phone: null, note: [pv.note, "🔎 27/12 xác minh: bài do ANH đăng (trước ghi nhầm " + (pv.poster_name || "") + "), cần tìm chủ"].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }).eq("unit_id", id);
+    note = "anh tự đăng, đã bỏ tên " + (pv.poster_name || "") + ", chờ tìm chủ"; }
+  else if (khac.length === 1 && !ban) { const ph = phoneIn(khac[0]) || await phoneByName(khac[0]).catch(() => null);
+    if (ph) { kq = "sua"; await sb.from("unit_private").update({ poster_name: khac[0].replace(/\s*(\+?84|0)[\d.\s]{6,}.*$/, "").trim(), poster_phone: ph, updated_at: new Date().toISOString() }).eq("unit_id", id); note = `người đăng thật là ${khac[0]} (trước ghi ${pv.poster_name})`; }
+    else note = `người đăng có vẻ là ${khac[0]} (trước ghi ${pv.poster_name}), chưa có SĐT`; }
+  else note = sen.length ? `nhiều người cùng đăng (${[ban && "anh", ...khac].filter(Boolean).join(", ")})` : "không tìm thấy bài đăng trong 3 nhóm";
+  await sb.from("assist_log").insert({ kind: "xacminh", body: `Xác minh ${code}: ${note}`, ref: { unit: id, kq, cu: pv.poster_name, sen: sen.slice(0, 6) } });
+  XMC = null; return { ok: 1, xm: kq };
+}
 async function onSrcDone(c) {
   const id = String(c.id || ""), q = String(c.q || ""); if (!id || !q) return {};
   const { data: uu } = await sb.from("units").select("code,source").eq("id", id).maybeSingle();
   const nhom = !!uu && q === String(uu.code || "").trim();
   const K = q.toLowerCase().replace(/[^a-z0-9]/g, "");
   const items = (Array.isArray(c.items) ? c.items : []).filter(x => x && !x.group).slice(0, 30);
+  try { const r = await xacMinh(id, uu?.code || q, c.items || []); if (r) return r; } catch (e) { console.warn("xacminh", e); }
   const own = new Map(), sal = new Map();
   // 25/12: kết quả tìm ra TIN NHẮN trong nhóm dạng "Hoang Khai 0934…: Mã căn: BS11.15.16 …" → người gửi tin đó là người đăng căn
   for (const x of items) { const t = String(x.text || "").normalize("NFC"), m = t.match(/(?:^|\s)([^:\n]{2,60}?(?:\+?84|0)[35789][\d.\s]{7,10}\d)\s*:\s*(.*)$/);
