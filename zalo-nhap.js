@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101k";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101k";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101k";
-import { sb } from "./supa.js?v=20270101k";
-import { xet as naoXet } from "./nao.js?v=20270101k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101k";
+import { chotChan } from "./chot-chan.js?v=20270101m";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101m";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101m";
+import { sb } from "./supa.js?v=20270101m";
+import { xet as naoXet } from "./nao.js?v=20270101m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1077,7 +1077,7 @@ async function buildOut() {
   const OWN = new Set((FPV || []).filter(x => nPhone(x.owner_phone)).map(x => x.unit_id));
   for (const f of F || []) {
     if (new Date(f.due_at) > now) continue;
-    if (!OWN.has(f.id) && !XM.ok.has(f.id)) { XMg++; continue; }   // 27/12: người đăng chưa xác minh → không hỏi riêng, không hỏi nhóm
+    if (!OWN.has(f.id) && !XM.ok.has(f.id)) XMg++;   // 27/12 20h13 anh: căn tới hạn thì nhắn thẳng người gửi hàng / chủ, KHÔNG giữ lại chờ xác minh (người trả lời "không nắm" thì naoSuaSai tự sửa nguồn)
     if (f.last_result && ["da_hoi", "khong_tra_loi"].includes(f.last_result) && new Date(f.last_result_at) > new Date(f.last_at) && now - new Date(f.last_result_at) < 2 * 864e5) continue;
     // 26/12 22h34 anh: "web báo căn cần hỏi lại thì xử lý luôn" → người đăng thiếu SĐT: tìm SĐT theo tên (tin nhóm/sổ căn); vẫn không có → hỏi ngay trong nhóm (NOPH)
     let ph = nPhone(f.ask_phone); if (NO_MSG.test(f.ask_name || "")) continue;
@@ -1797,12 +1797,29 @@ async function onFbIb(c) {
    Anh đã tự trả lời bình luận đó rồi thì thôi. Việc ngoài khả năng (giá chốt, cọc, hẹn xem, phí) → onChat tự đưa Việc chờ anh. */
 // 2.0.24 (26/12): anh đang dùng Zalo nên trợ lý chưa vào được hội thoại → tin chờ quá 5 phút lên Việc chờ anh ngay (theo dòng xem trước)
 // 26/12 10h19: hội thoại đang treo "Đang đợi anh trả lời" mà không phải việc của anh → tiện ích mở lại cho trợ lý xử lý
+// 27/12 20h13 anh: "web phải sạch, gọn, xử lý xong hết, không tồn động". Việc chờ anh chỉ giữ việc THẬT của anh (hẹn xem, cọc, chốt, giảm phí, tin thoại, gọi điện).
+const VIEC_ANH = /tho[ạa]i|g[ọo]i\s*(điện|đt|lại)|h[ẹe]n|xem nh[àa]|đi xem|c[ọo]c|ch[ốo]t|gi[ảa]m ph[íi]|b[ớo]t|th[ươ]ng l[ượ]ng|k[ýy] h[đd]|h[ợo]p đ[ồo]ng/i;
+const XA_GIAO = /^\s*(ok(e|ê|ay)?|okie|oki|dạ|vâng|ừ|uh?m?|được|đc|cảm ơn|cám ơn|thanks?|tks|thank you|kk+|haha+|hihi+|👍|🙏|❤️?|😊|😁|ok em( nhé| nha| nhá)?|ok a(nh)?( nhé| nha)?|dạ (ok|vâng|được)( ạ)?)[\s.!,ạ]*$/i;
+const REDO_N = {};
+async function donTon() {
+  const { data: T } = await sb.from("zalo_chat").select("conv,name,why,last_in").eq("escalate", true).like("why", "Để anh:%").limit(100);
+  let n = 0;
+  for (const r of T || []) { const li = String(r.last_in || "").trim();
+    let xong = "";
+    if (XA_GIAO.test(li) || XA_GIAO.test(String(r.why).replace(/^Để anh:\s*/, ""))) xong = "Xong: tin xã giao, không cần trả lời";
+    else if (/sales?\s*(chào|gửi|đăng)\s*căn/i.test(r.why) && !VIEC_ANH.test(r.why)) xong = "Xong: sales chào căn (anh chỉ lấy hàng chủ; đủ mã căn thì đã ghi nhận)";
+    if (xong) { await sb.from("zalo_chat").update({ escalate: false, why: xong }).eq("conv", r.conv); n++; } }
+  if (n) sb.from("assist_log").insert({ kind: "nao", body: `[dọn tồn] ${n} việc Zalo không phải việc của anh → xong`, done: true }).then(() => {}, () => {});
+}
 async function onRedo() {
-  let { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%,why.like.Xin hẹn xem%").not("conv", "like", "fb:%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
+  try { await donTon(); } catch (e) { console.warn("donTon", e); }
+  let { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%,why.like.Xin hẹn xem%,why.like.Để anh:%,why.like.Trợ lý không gửi%").not("conv", "like", "fb:%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
   // 26/12 13h30: FB nhường Zalo 3 lần mà trả lời 0 tin (anh đang tự nhắn Kim Phụng MTG) → bỏ hội thoại anh tự nhắn trong 20 phút, và mỗi hội thoại chỉ mở lại tối đa 30 phút/lần
   // 27/12 12h14 anh: "người ta tương tác lại quá chừng mà sao mình không trả lời" → hội thoại bị gác vì "anh đang nói chuyện" (anh nhắn <20 phút)
   // trước đây KHÔNG ai mở lại sau 20 phút → treo cả buổi (14 người sáng 27/12). Giờ: tin cuối là của họ, anh im ≥20 phút → mở lại cho trợ lý trả lời.
   const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%,why.is.null").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).order("last_in_at", { ascending: false }).limit(15);
+  // 27/12 20h13: "Để anh"/"không gửi vì chưa chắc" mà không phải việc của anh (giá, phí, thông tin căn…) → bộ não mới xét lại 1 lần
+  data = (data || []).filter(r => !/^(Để anh:|Trợ lý không gửi)/.test(r.why || "") || (!VIEC_ANH.test(r.why || "") && !REDO_N[r.conv]));
   data = [...(gac || []).filter(r => r.why || /^cn\b/i.test(r.name || "")), ...(data || [])];   // 27/12 18h45: chủ (tên CN…) trả lời khai thác rồi bỏ lửng (why trống) → mở lại để khai thác tiếp   // người bị gác (chưa ai trả lời) trước, việc hẹn xem (đã báo anh) sau
   const C = (data || []).filter(r => !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 10 * 60e3).map(r => r.conv);   // 27/12: khoá 30 → 10 phút (chen tin sau 4 phút)
   if (!C.length) { sb.from("assist_log").insert({ kind: "nao", body: `[redo] 0 hội thoại (ứng viên ${(data || []).length}, đều vừa mở lại <30 phút)`, done: true }).then(() => {}, () => {}); return { convs: [] }; }
@@ -1811,7 +1828,7 @@ async function onRedo() {
   // 27/12 15h: người đã được trả lời (tin cuối là của mình) cứ bị chọn lại mãi → chiếm chỗ, 8 người thật sự chờ không tới lượt. Chỉ trả người có tin cuối là của HỌ.
   const { data: lg } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", C).neq("dir", "note").gte("at", new Date(Date.now() - 2 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000);
   const lastDir = {}; (lg || []).forEach(m => { if (!(m.conv in lastDir)) lastDir[m.conv] = m.dir; });
-  const out = C.filter(c => !anh.has(c) && lastDir[c] === "in").slice(0, 2); out.forEach(c => REDO_AT[c] = Date.now());   // 27/12: mỗi lượt Zalo chỉ tìm được 1–2 người → trả 2, người khác chưa bị khoá 30 phút
+  const out = C.filter(c => !anh.has(c) && lastDir[c] === "in").slice(0, 2); out.forEach(c => { REDO_AT[c] = Date.now(); REDO_N[c] = 1; });   // 27/12: mỗi lượt Zalo chỉ tìm được 1–2 người → trả 2, người khác chưa bị khoá 30 phút
   sb.from("assist_log").insert({ kind: "nao", body: `[redo] trả ${out.length} hội thoại cho Zalo mở lại (ứng viên ${C.length}, anh đang nhắn ${anh.size})`, ref: { convs: out.slice(0, 15) }, done: true }).then(() => {}, () => {});
   return { convs: out };
 }
