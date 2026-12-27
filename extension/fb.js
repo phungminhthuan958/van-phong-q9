@@ -362,7 +362,8 @@
     const author = ((lab.match(/(?:dưới tên|của)\s+(.+?)\s+vào\s/i) || [])[1] || el.querySelector('a[role="link"] span')?.innerText || "").trim().slice(0, 80);
     const text = $$('div[dir="auto"]', el).map(d => d.innerText.trim()).sort((p, q) => q.length - p.length)[0] || "";
     const prof = $$('a[href]', el).map(a => a.getAttribute("href") || "").find(h => /\/user\/\d+|profile\.php\?id=\d+/.test(h)) || "";
-    const aid = (prof.match(/\/user\/(\d+)/) || prof.match(/id=(\d+)/) || [])[1] || "";
+    // 2.0.68: người phản hồi có link dạng facebook.com/ten.nguoi → lấy tên tài khoản (link đầu tiên trong bình luận là tên người viết)
+    const aid = (prof.match(/\/user\/(\d+)/) || prof.match(/id=(\d+)/) || [])[1] || vanity($$('a[href]', el).map(a => a.href).find(h => vanity(h)) || "");
     const D = $$('div[role="dialog"]').filter(d => d.contains(el)).pop() || $('[role="main"]') || document.body, arts = $$('[role="article"]', D);
     const post = $$('div[dir="auto"], span[dir="auto"]', D).filter(d => !arts.some(x => x.contains(d))).map(d => d.innerText.trim()).filter(t => t.length > 40).sort((p, q) => q.length - p.length)[0] || document.title;
     // anh đã tự trả lời bình luận này rồi → thôi
