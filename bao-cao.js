@@ -1,9 +1,9 @@
 /* 📊 Báo cáo vận hành Zalo – web – FB (25/12/2026, anh duyệt qua Quản lý tổng: "A muốn web có hệ thống báo cáo và cập nhật rõ ràng chi tiết số liệu vận hành Zalo-web-fb").
    Chỉ Admin. Kỳ: hôm nay / hôm qua / 7 ngày / 30 ngày, so với kỳ trước. Số lấy thẳng từ dữ liệu, tự tải lại mỗi phút khi đang mở.
    Mục nào không đọc được dữ liệu thì ghi "chưa có số" (không ghi 0). Bấm vào con số ra danh sách chi tiết. */
-import { sb } from "./supa.js?v=20270101v";
-import { choAnh } from "./cho-anh.js?v=20270101v";
-import { isStale, unitHead } from "./data.js?v=20270101v";
+import { sb } from "./supa.js?v=20270101w";
+import { choAnh } from "./cho-anh.js?v=20270101w";
+import { isStale, unitHead } from "./data.js?v=20270101w";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = "Asia/Ho_Chi_Minh";
@@ -37,7 +37,7 @@ export async function fetchAll(from, to) {
     rows(sb.from("fb_out").select("id,unit_id,grp_name,status,note,at").gte("at", F).lt("at", T).limit(2000)),
     rows(sb.from("units").select("id,code,ref,zone,tower,type,area,price,deal,status,tier,photos,created_at,updated_at,checked_at,posted_at,pending,details,furnish").limit(3000)),
     (async () => { try { const { data, error } = await sb.rpc("deals_list"); return error ? NA : data || []; } catch { return NA; } })(),
-    rows(sb.from("assist_log").select("id,at,kind,body,done").gte("at", new Date(Math.min(+from, Date.now() - 7 * 864e5)).toISOString()).limit(2000)),
+    rows(sb.from("assist_log").select("id,at,kind,body,done").neq("kind", "ai_dung").gte("at", new Date(Math.min(+from, Date.now() - 7 * 864e5)).toISOString()).limit(2000)),
     rows(sb.from("zalo_inbox").select("body,created_at,updated_at").eq("grp", "diag").order("id", { ascending: false }).limit(1)),
     rows(sb.from("zalo_inbox").select("body").eq("ext", "diag-fb").limit(1)),
     rows(sb.from("activity_log").select("user_id,action,page,at").gte("at", F).lt("at", T).limit(5000)),

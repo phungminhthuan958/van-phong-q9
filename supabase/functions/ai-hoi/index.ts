@@ -224,12 +224,57 @@ async function anhDan(auth: string, SU: string, AK: string, side = "") {
       return L ? "\n\nBỘ NÃO CHUNG – LỜI DẶN CỦA ANH THUẬN cho cả hệ thống Zalo + FB + Web" + (nm ? ` và riêng bên ${nm}` : "") + " (ưu tiên cao nhất, làm đúng; việc anh giao hôm nay thì làm trước):\n" + L.slice(0, 7000) : ""; } } catch { /* bỏ qua */ }
   return "";
 }
-async function claude(key: string, sys: string, user: string, img: Img | Img[] = null) {
-  const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST",
-    headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-    body: JSON.stringify({ model: Deno.env.get("CLAUDE_MODEL") || "claude-haiku-5-5", max_tokens: 3000, system: sys, messages: [{ role: "user", content: imgsOf(img).length ? [...imgsOf(img).map(i => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: user }] : user }] }) });
-  const d = await r.json(); if (!r.ok) throw new Error(d?.error?.message || "Claude lỗi " + r.status);
-  return (d?.content || []).map((c: { text?: string }) => c.text || "").join("");
+// 27/12 23h anh duyệt: Claude làm bộ não chính (Haiku tin thường, Sonnet câu ra tiền), Gemini làm việc phía sau + dự phòng.
+// Haiku 5.5 / Sonnet 5.6: không gửi temperature (khác mặc định là 400), thinking không tắt được → chỉnh bằng effort; đọc riêng khối "text".
+const HAIKU = Deno.env.get("CLAUDE_HAIKU") || "claude-haiku-5-5", SONNET = Deno.env.get("CLAUDE_SONNET") || "claude-sonnet-5-6";
+const GIA: Record<string, [number, number]> = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-6": [2, 10] };   // đô / 1 triệu token vào, ra (prompt ≤100k)
+let LAST_USE: Record<string, unknown> | null = null;
+async function claude(key: string, sys: string, user: string, img: Img | Img[] = null, model = "", effort = "") {
+  model = model || Deno.env.get("CLAUDE_MODEL") || HAIKU; LAST_USE = null;
+  const content = imgsOf(img).length ? [...imgsOf(img).map(i => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: user }] : user;
+  const body: Record<string, unknown> = { model, max_tokens: 16000, system: [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content }],
+    output_config: { effort: effort || (model === SONNET ? "medium" : "low") } };
+  const hd: Record<string, string> = { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" };
+  const fb = model.startsWith("claude-sonnet-5");
+  const call = async (withFb: boolean) => fetch("https://api.anthropic.com/v1/messages", { method: "POST",
+    headers: withFb ? { ...hd, "anthropic-beta": "server-side-fallback-2026-07-01" } : hd, body: JSON.stringify(withFb ? { ...body, fallbacks: "default" } : body) });
+  let r = await call(fb), d = await r.json();
+  if (!r.ok && fb && r.status === 400 && /fallback/i.test(String(d?.error?.message || ""))) { r = await call(false); d = await r.json(); }
+  if (!r.ok) throw new Error("CLAUDE " + r.status + ": " + String(d?.error?.message || "lỗi").slice(0, 200));
+  if (d?.stop_reason === "refusal") throw new Error("CLAUDE refusal");
+  const u = d?.usage || {}, g = GIA[model] || GIA[HAIKU];
+  const usd = ((+u.input_tokens || 0) + (+u.cache_creation_input_tokens || 0) * 1.25 + (+u.cache_read_input_tokens || 0) * 0.1) * g[0] / 1e6 + (+u.output_tokens || 0) * g[1] / 1e6;
+  LAST_USE = { m: d?.model || model, in: +u.input_tokens || 0, out: +u.output_tokens || 0, cw: +u.cache_creation_input_tokens || 0, cr: +u.cache_read_input_tokens || 0, usd: Math.round(usd * 1e6) / 1e6 };
+  usedModel = String(d?.model || model); TRACE.push("claude " + usedModel + " ok");
+  return (d?.content || []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("");
+}
+// Cài đặt bộ não (dòng ai_memory TẮT, chỉ Admin đọc được, không vào lời nhắc): "AI_BAN: claude|gemini".
+async function aiBan(auth: string, SU: string, AK: string) {
+  try { const r = await fetch(`${SU}/rest/v1/ai_memory?body=like.AI_BAN:*&select=body&order=id.desc&limit=1`, { headers: { Authorization: auth, apikey: AK } });
+    if (r.ok) { const j = await r.json(); return /claude/i.test(String(j?.[0]?.body || "")) ? "claude" : "gemini"; } } catch { /* bỏ qua */ }
+  return "gemini";
+}
+async function ghiDung(auth: string, SU: string, AK: string, ref: Record<string, unknown>) {
+  try { await fetch(`${SU}/rest/v1/assist_log`, { method: "POST", headers: { Authorization: auth, apikey: AK, "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ kind: "ai_dung", body: `${ref.m || "?"} · ${ref.viec || ""}${ref.err ? " · lỗi: " + ref.err : ""}`, ref, done: true }) });
+    if (/credit balance|billing|402/i.test(String(ref.err || ""))) {   // hết tiền: báo anh 1 lần/ngày
+      const d0 = new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+07:00";
+      const q = await fetch(`${SU}/rest/v1/assist_log?kind=eq.anh&body=like.*H%E1%BA%BFt%20ti%E1%BB%81n%20Claude*&at=gte.${encodeURIComponent(d0)}&select=id&limit=1`, { headers: { Authorization: auth, apikey: AK } });
+      if (q.ok && !(await q.json()).length) await fetch(`${SU}/rest/v1/assist_log`, { method: "POST", headers: { Authorization: auth, apikey: AK, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ kind: "anh", body: "🤖 Hết tiền Claude: web đã tự chuyển về Gemini, tin khách vẫn được trả lời. Anh nạp thêm ở console.anthropic.com rồi báo em." }) }); }
+  } catch { /* bỏ qua */ }
+}
+// Gọi não theo việc: bậc "haiku" / "sonnet" dùng Claude khi anh bật và có khoá; lỗi hoặc hết tiền → Gemini y như cũ (không im tin khách).
+async function nao(o: { tier: "haiku" | "sonnet"; viec: string; gk?: string; ck?: string; auth: string; SU: string; AK: string; sys: string; user: string; img?: Img | Img[]; temp: number; RM: string; thu?: boolean }) {
+  if (o.ck && (o.thu || await aiBan(o.auth, o.SU, o.AK) === "claude")) {
+    const model = o.tier === "sonnet" ? SONNET : HAIKU;
+    try { const t = await claude(o.ck, o.sys, o.user, o.img || null, model); await ghiDung(o.auth, o.SU, o.AK, { ...(LAST_USE || { m: model }), viec: o.viec, thu: !!o.thu }); return t; }
+    catch (e) { await ghiDung(o.auth, o.SU, o.AK, { m: model, viec: o.viec, err: String((e as Error)?.message || e).slice(0, 200), thu: !!o.thu }); if (!o.gk) throw e; }
+  }
+  if (o.gk) { try { return await gemini(o.gk, o.sys, o.user, o.img || null, o.temp, o.RM); } catch (e) {
+      if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
+      await new Promise(r => setTimeout(r, 3000)); return await gemini(o.gk, o.sys, o.user, o.img || null, o.temp, o.RM); } }
+  return await claude(o.ck!, o.sys, o.user, o.img || null);
 }
 
 
@@ -451,11 +496,10 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
       TRACE = [];
       const sys = REPLY + await anhDan(auth, SU!, AK!, "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
-      let raw = "";
-      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.75, RM); } catch (e) {
-        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.75, RM); } }
-      else raw = await claude(ck!, sys, user);
+      // câu ra tiền (xin xem nhà, trả giá, cọc, chủ lưỡng lự) → Sonnet; tin thường → Haiku
+      const lastIn = RM0.slice().reverse().filter((m: Msg) => m.dir !== "out").slice(0, 3).map((m: Msg) => String(m.text || "")).join(" ");
+      const tien = /xem (nhà|căn|thực tế)|qua xem|đi xem|hẹn|bớt|giảm (giá|chút|xíu)|thương lượng|trả giá|giá (chốt|cuối)|cọc|chốt|suy nghĩ|phân vân|lăn tăn|để (chị|anh|em|e|a|c) (xem|tính)|cân nhắc|\d+\s*(tr|triệu|tỷ)\S*\s*(được|đc|ok) (không|k|ko)/i.test(lastIn);
+      let raw = await nao({ tier: tien ? "sonnet" : "haiku", viec: "reply", gk, ck, auth, SU: SU!, AK: AK!, sys, user, temp: 0.75, RM, thu: !!b?.thu_claude && prof?.role === "admin" });
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       { const ids = (Array.isArray(out.ids) ? out.ids : []).map(String).filter(id => { const u = units.find((x: Record<string, unknown>) => String(x.id) === id) as Record<string, unknown> | undefined; if (!u) return false;
@@ -482,11 +526,7 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
       TRACE = [];
       const sys = OUT + await anhDan(auth, SU!, AK!, b?.side === "fb" ? "fb" : "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
       const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
-      let raw = "";
-      if (gk) { try { raw = await gemini(gk, sys, user, null, 0.8, RM); } catch (e) {
-        if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-        await new Promise(r => setTimeout(r, 3000)); raw = await gemini(gk, sys, user, null, 0.8, RM); } }
-      else raw = await claude(ck!, sys, user);
+      let raw = await nao({ tier: "haiku", viec: "out:" + String(b?.kind || ""), gk, ck, auth, SU: SU!, AK: AK!, sys, user, temp: 0.8, RM, thu: !!b?.thu_claude && prof?.role === "admin" });
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       { const ids = (Array.isArray(out.ids) ? out.ids : []).map(String).filter(id => { const u = units.find((x: Record<string, unknown>) => String(x.id) === id) as Record<string, unknown> | undefined;
