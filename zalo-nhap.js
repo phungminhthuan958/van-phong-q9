@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230s";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230s";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230s";
-import { sb } from "./supa.js?v=20261230s";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230s";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230s";
+import { chotChan } from "./chot-chan.js?v=20261230t";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230t";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230t";
+import { sb } from "./supa.js?v=20261230t";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230t";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230t";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -436,7 +436,10 @@ function fitNeed(U, raw) {
   const khu = KHU_ALIAS.filter(([q]) => q.test(t)).map(([, z]) => z);
   if (khu.length) { L = L.filter(u => khu.some(z => z.test(u.phan_khu || ""))); crit.push("đúng khu"); }
   const base = L;
-  const pm = deal !== "Bán" ? t.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu)/) : t.match(/(\d+(?:[.,]\d+)?)\s*(tỷ|ty)/);
+  let pm = deal !== "Bán" ? t.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu)/) : t.match(/(\d+(?:[.,]\d+)?)\s*(tỷ|ty)/);
+  // 27/12: khoảng giá "6.5-9tr" / "7 đến 9 triệu" → lấy mức trên
+  const rg = t.match(deal !== "Bán" ? /(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tr|triệu)/ : /(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tỷ|ty)/);
+  if (rg) pm = [rg[0], rg[2]];
   if (pm) { const v = parseFloat(pm[1].replace(",", ".")), lo = /tầm|khoảng|tầm giá|cỡ/.test(t) ? v * 0.7 : 0; const L2 = L.filter(u => u.p && u.p <= v * 1.1 && u.p >= lo); if (L2.length) { L = L2; crit.push("giá ≤ " + pm[0]); } else soft.push("giá " + pm[0]); }
   const nt = /bếp\s*(\+|,|và)?\s*rèm|bếp rèm|ntcb|nội thất cơ bản|cơ bản/.test(t) ? /bếp|rèm|cơ bản|ntcb|full|đầy đủ|cao cấp/i : /full|đầy đủ|đủ nội thất/.test(t) ? /full|đầy đủ|cao cấp/i : /nhà trống|không nội thất/.test(t) ? /trống/i : null;
   if (nt) { const L2 = L.filter(u => nt.test((u.noi_that || "") + " " + (u.chi_tiet || ""))); if (L2.length) { L = L2; crit.push("nội thất đúng ý"); } else soft.push("nội thất (" + (t.match(/bếp\s*rèm|ntcb|nội thất cơ bản|full|đầy đủ|nhà trống/) || [""])[0] + ")"); }
@@ -1315,6 +1318,14 @@ async function onDiag(c) {
 // 24/12 spec mục 16: tiện ích đọc bài nhóm FB anh đang mở → phân loại + chọn căn → Draft bình luận/tin nhắn (fb_posts).
 // KHÔNG tự đăng: anh bấm "Chép + mở bài" ở tiện ích hoặc ☰ Trợ lý Zalo > 📘 Bài nhóm FB.
 const FB_REL = /(vinhome|grand\s*park|vhgp|rainbow|origami|beverly|glory|lumi[eè]re|masteri|\bs\d{1,2}\.\d|\b[123]\s*pn|studio|căn\s*hộ|can\s*ho|cho thuê|cần thuê|can thue|cần mua|cần bán|sang nhượng)/i;
+function chonCan(U, text, ids) {
+  const t = String(text || "").normalize("NFC").toLowerCase(), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
+  const cut = [...t.matchAll(/studio|\b\d\s*pn/g)].map(m => m.index), seg = cut.length > 1 ? cut.map((k, i) => t.slice(k, cut[i + 1] ?? t.length)) : [t];
+  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg); if (!f.note || /CHƯA có căn khớp/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
+  if (!ok.size) return [];
+  const keep = (ids || []).filter(id => ok.has(id)); for (const id of ok.keys()) { if (keep.length >= 3) break; if (!keep.includes(id)) keep.push(id); }
+  return keep.slice(0, 3);
+}
 function fbComment(r, U) {
   const us = (r.ids || []).map(id => U.find(u => u.id === id)).filter(Boolean).slice(0, 3);   // 25/12: bình luận ngắn, tối đa 3 căn đúng nhất
   if (r.loai === "khach_tim" || r.loai === "sales_tim") {
@@ -1364,6 +1375,9 @@ async function onFb(c) {
       if (r.loai === "chu_dang" && !/ch[íi]nh\s*ch[ủu]|\bcc\b|\bcchu\b/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       // 26/12 22h24 anh: dạo nhóm toàn vào bài SEO/sales xin thông tin → bài ghi "chính chủ" mà có dấu hiệu môi giới (hỗ trợ tìm căn, ký gửi, tư vấn, nhiều căn) thì coi là sales
       if (r.loai === "chu_dang" && /h[ỗo]\s*tr[ợo]\s*(tìm|xem|khách)|nh[ậa]n\s*(ký|kí)\s*g[ửu]i|k[ýí]\s*g[ửu]i|t[ưu]\s*v[ấa]n|nhiều căn|giỏ hàng|em nhận|chuyên (cho thuê|mua bán)/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
+      // 27/12 9h30 soát: AI chọn căn lệch bài (tìm thuê 3PN 8tr → gửi 3PN 10tr + 1 căn BÁN; cần TV máy giặt bếp rèm → gửi nhà trống; mua 2 tỷ → 2,5 tỷ + studio)
+      // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
+      if ((r.loai === "khach_tim" || r.loai === "sales_tim") && (r.ids || []).length) r.ids = chonCan(U, String(p.text || "") + " " + String(r.can || ""), r.ids);
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
       return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
