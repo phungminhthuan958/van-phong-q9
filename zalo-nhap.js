@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101h";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101h";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101h";
-import { sb } from "./supa.js?v=20270101h";
-import { xet as naoXet } from "./nao.js?v=20270101h";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101h";
+import { chotChan } from "./chot-chan.js?v=20270101i";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101i";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101i";
+import { sb } from "./supa.js?v=20270101i";
+import { xet as naoXet } from "./nao.js?v=20270101i";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101i";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101i";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1022,13 +1022,18 @@ async function soatCan() {
   const { data: PV } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone,owner_phone").in("unit_id", (U || []).map(u => u.id));
   const PM = Object.fromEntries((PV || []).map(x => [x.unit_id, x]));
   let dien = 0, sdt = 0, giu = 0; const can = []; const XM = await xacMinhSet();
+  // 27/12 19h51 anh: ảnh phải rõ nét. Đo ảnh đầu của từng căn (nhớ kết quả theo link), ảnh < 600px cạnh ngắn = mờ → hỏi người đăng xin ảnh gốc rõ.
+  const SZ = (() => { try { return JSON.parse(localStorage.getItem("q9AnhSz") || "{}"); } catch { return {}; } })();
+  const doAnh = url => SZ[url] != null ? Promise.resolve(SZ[url]) : new Promise(r => { const i = new Image(); const t = setTimeout(() => r(-1), 15e3); i.onload = () => { clearTimeout(t); r(SZ[url] = Math.min(i.naturalWidth, i.naturalHeight)); }; i.onerror = () => { clearTimeout(t); r(-1); }; i.src = url; });
+  const MO = new Set(); await Promise.all((U || []).filter(u => (u.photos || []).length).map(async u => { const s = await doAnh(u.photos[0]); if (s > 0 && s < 600) MO.add(u.id); }));
+  try { localStorage.setItem("q9AnhSz", JSON.stringify(SZ)); } catch {}
   for (const u of U || []) {
     if (u.code && (!u.type || !u.area || !u.dir || !u.view)) { const row = { ...u }; const got = await fillStack(row).catch(() => []);
       if (got.length) { const patch = {}; ["type", "area", "dir", "view"].forEach(k => { if (!u[k] && row[k]) patch[k] = row[k]; });
         const { error } = await sb.from("units").update(patch).eq("id", u.id); if (!error) { Object.assign(u, patch); dien++; } } }
     const pv = PM[u.id] || {}; let ph = nPhone(pv.owner_phone) || nPhone(pv.poster_phone);
     if (!ph && pv.poster_name) { ph = await phoneByName(pv.poster_name).catch(() => null); if (ph) { await sb.from("unit_private").update({ poster_phone: ph }).eq("unit_id", u.id); sdt++; } }
-    const thieu = [!u.type && "loại căn", !(+u.area > 0) && "diện tích", !(+u.price > 0) && "giá", !u.dir && "hướng ban công", !u.view && "view", !u.furnish && "nội thất", !(u.photos || []).length && "ảnh", !u.details && (u.deal === "ban" ? "pháp lý" : "cọc mấy tháng")].filter(Boolean);
+    const thieu = [!u.type && "loại căn", !(+u.area > 0) && "diện tích", !(+u.price > 0) && "giá", !u.dir && "hướng ban công", !u.view && "view", !u.furnish && "nội thất", !(u.photos || []).length && "ảnh", MO.has(u.id) && "ảnh gốc rõ nét (ảnh đang có bị mờ)", !u.details && (u.deal === "ban" ? "pháp lý" : "cọc mấy tháng")].filter(Boolean);
     if (thieu.length && ph && u.code && !nPhone(pv.owner_phone) && !XM.ok.has(u.id)) { giu++; continue; }   // 27/12: người đăng chưa xác minh → chưa hỏi
     if (thieu.length && ph && u.code && !NO_MSG.test(pv.poster_name || "")) can.push({ u, ph, name: pv.owner_phone ? null : pv.poster_name, thieu: thieu.join(", "), chu: !!nPhone(pv.owner_phone) });
   }
@@ -1046,7 +1051,7 @@ async function soatCan() {
       await sb.from("zalo_out").update({ ref: { ...(q.ref || {}), u: u2, bo_sung: true } }).eq("id", q.id); }
     else { const { error } = await sb.from("zalo_out").insert(g); if (error) continue; }
     hoi++; }
-  await sb.from("assist_log").insert({ kind: "soat", body: `Rà soát ${(U || []).length} căn: tự điền ${dien} căn theo mặt bằng/căn cùng trục, điền SĐT ${sdt} căn, xếp hỏi bổ sung ${hoi} người đăng (${can.length} căn còn thiếu có SĐT; ${giu} căn chờ xác minh người đăng, chưa hỏi)`, done: true });
+  await sb.from("assist_log").insert({ kind: "soat", body: `Rà soát ${(U || []).length} căn: tự điền ${dien} căn theo mặt bằng/căn cùng trục, điền SĐT ${sdt} căn, ${MO.size} căn ảnh mờ (xin ảnh gốc), xếp hỏi bổ sung ${hoi} người đăng (${can.length} căn còn thiếu có SĐT; ${giu} căn chờ xác minh người đăng, chưa hỏi)`, done: true });
 }
 async function buildOut() {
   if (Date.now() - builtAt < 30 * 60e3) return; builtAt = Date.now();
