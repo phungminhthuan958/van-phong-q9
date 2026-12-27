@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230t";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230t";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230t";
-import { sb } from "./supa.js?v=20261230t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230t";
+import { chotChan } from "./chot-chan.js?v=20261230u";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230u";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230u";
+import { sb } from "./supa.js?v=20261230u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -425,7 +425,7 @@ function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, 
 // 26/12 (Sam Sam cần 2PN bếp rèm 7tr GH/BS hướng Đông mà trợ lý gửi căn nhà trống): lọc căn KHỚP nhu cầu khách nêu trước khi đưa trợ lý chọn.
 // Trả { units, note } — note nói rõ đã lọc theo gì / lệch chỗ nào để trợ lý nói thật, không gửi căn lệch mà không nói.
 const KHU_ALIAS = [[/\bgh\d?\b|glory/i, /glory/i], [/\bbs\d*\b|solari/i, /solari/i], [/\bbe\d*\b|beverly(?!\s*solari)/i, /^the beverly$|beverly$/i], [/rainbow|\bs[1-5]\b/i, /rainbow/i], [/origami|\bs([6-9]|10)\b/i, /origami/i], [/masteri/i, /masteri/i], [/lumi[eè]re/i, /lumi/i], [/opus/i, /opus/i]];
-function fitNeed(U, raw) {
+function fitNeed(U, raw, { tol = 1.1 } = {}) {
   const t = String(raw || "").normalize("NFC").toLowerCase(); if (t.length < 6) return { units: U, note: "" };
   const crit = [], soft = [];
   let L = U;
@@ -440,7 +440,7 @@ function fitNeed(U, raw) {
   // 27/12: khoảng giá "6.5-9tr" / "7 đến 9 triệu" → lấy mức trên
   const rg = t.match(deal !== "Bán" ? /(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tr|triệu)/ : /(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tỷ|ty)/);
   if (rg) pm = [rg[0], rg[2]];
-  if (pm) { const v = parseFloat(pm[1].replace(",", ".")), lo = /tầm|khoảng|tầm giá|cỡ/.test(t) ? v * 0.7 : 0; const L2 = L.filter(u => u.p && u.p <= v * 1.1 && u.p >= lo); if (L2.length) { L = L2; crit.push("giá ≤ " + pm[0]); } else soft.push("giá " + pm[0]); }
+  if (pm) { const v = parseFloat(pm[1].replace(",", ".")), lo = /tầm|khoảng|tầm giá|cỡ/.test(t) ? v * 0.7 : 0; const L2 = L.filter(u => u.p && u.p <= v * tol && u.p >= lo); if (L2.length) { L = L2; crit.push("giá ≤ " + pm[0]); } else soft.push("giá " + pm[0]); }
   const nt = /bếp\s*(\+|,|và)?\s*rèm|bếp rèm|ntcb|nội thất cơ bản|cơ bản/.test(t) ? /bếp|rèm|cơ bản|ntcb|full|đầy đủ|cao cấp/i : /full|đầy đủ|đủ nội thất/.test(t) ? /full|đầy đủ|cao cấp/i : /nhà trống|không nội thất/.test(t) ? /trống/i : null;
   if (nt) { const L2 = L.filter(u => nt.test((u.noi_that || "") + " " + (u.chi_tiet || ""))); if (L2.length) { L = L2; crit.push("nội thất đúng ý"); } else soft.push("nội thất (" + (t.match(/bếp\s*rèm|ntcb|nội thất cơ bản|full|đầy đủ|nhà trống/) || [""])[0] + ")"); }
   const hm = t.match(/hướng\s*(đông nam|đông bắc|tây nam|tây bắc|đông|tây|nam|bắc)/);
@@ -1170,7 +1170,10 @@ async function onOut() {
   const L0 = [...(Lo || []), ...(Lk || [])];
   const L = (L0 || []).filter(x => !x.ref?.fb);   // 25/12: việc nhắn Messenger (ref.fb) là của tiện ích FB
   // 25/12 anh duyệt: đầu giờ Zalo làm VIỆC ĐƯỢC GIAO trước (FB tìm được khách/chủ có SĐT, căn mới hợp khách) rồi mới việc thường ngày
-  const pri = it => it.ref?.src === "FB" || it.ref?.new_unit || it.ref?.hua ? -1 : it.ref?.hen ? 0 : { hoi_lai: 1, cham: 2, khai_thac: 3 }[it.kind];
+  // 27/12 9h33: hỏi BỔ SUNG thông tin (ref.bo_sung) chiếm hết lượt, khai thác chủ TTM ra 0 → xen kẽ: vừa gửi bổ sung thì lượt sau khai thác (vẫn ≤25 chủ/ngày); hỏi căn tới hạn vẫn trước
+  const { data: LS } = await sb.from("zalo_out").select("kind,ref").eq("status", "sent").in("kind", ["hoi_lai", "khai_thac"]).order("sent_at", { ascending: false }).limit(1);
+  const ktTurn = !!(LS?.[0] && LS[0].kind === "hoi_lai" && LS[0].ref?.bo_sung);
+  const pri = it => it.ref?.src === "FB" || it.ref?.new_unit || it.ref?.hua ? -1 : it.ref?.hen ? 0 : it.kind === "hoi_lai" && it.ref?.bo_sung ? 1.5 : it.kind === "khai_thac" ? (ktTurn ? 1.4 : 1.6) : { hoi_lai: 1, cham: 2 }[it.kind];
   const it = (L || []).sort((a, b) => pri(a) - pri(b) || a.id - b.id)[0];
   if (!it) return { why: "Hôm nay hết việc nhắn" };
   // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
@@ -1318,10 +1321,15 @@ async function onDiag(c) {
 // 24/12 spec mục 16: tiện ích đọc bài nhóm FB anh đang mở → phân loại + chọn căn → Draft bình luận/tin nhắn (fb_posts).
 // KHÔNG tự đăng: anh bấm "Chép + mở bài" ở tiện ích hoặc ☰ Trợ lý Zalo > 📘 Bài nhóm FB.
 const FB_REL = /(vinhome|grand\s*park|vhgp|rainbow|origami|beverly|glory|lumi[eè]re|masteri|\bs\d{1,2}\.\d|\b[123]\s*pn|studio|căn\s*hộ|can\s*ho|cho thuê|cần thuê|can thue|cần mua|cần bán|sang nhượng)/i;
+// mức tiền tối đa khách nói (thuê: triệu, mua: tỷ) để bình luận nói rõ căn chênh giá (anh duyệt 19/12: chênh ≤15% vẫn gửi, nói rõ chênh)
+function nganSach(text) {
+  const t = String(text || "").toLowerCase(), rg = t.match(/(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tr|triệu|tỷ|ty)/), one = t.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu|tỷ|ty)(?![a-z])/);
+  const v = rg ? rg[2] : one?.[1], u = rg ? rg[3] : one?.[2]; return v ? { v: parseFloat(v.replace(",", ".")), ty: /t/.test(u) && /ỷ|y/.test(u) } : null;
+}
 function chonCan(U, text, ids) {
   const t = String(text || "").normalize("NFC").toLowerCase(), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
   const cut = [...t.matchAll(/studio|\b\d\s*pn/g)].map(m => m.index), seg = cut.length > 1 ? cut.map((k, i) => t.slice(k, cut[i + 1] ?? t.length)) : [t];
-  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg); if (!f.note || /CHƯA có căn khớp/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
+  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg, { tol: 1.15 }); if (!f.note || /CHƯA có căn khớp/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
   if (!ok.size) return [];
   const keep = (ids || []).filter(id => ok.has(id)); for (const id of ok.keys()) { if (keep.length >= 3) break; if (!keep.includes(id)) keep.push(id); }
   return keep.slice(0, 3);
@@ -1333,7 +1341,7 @@ function fbComment(r, U) {
     // 24/12 20h50 anh dặn: bình luận NGẮN GỌN nhưng đủ ý (loại, DT, khu, giá, nội thất), không link
     const mo = String(r.mo || "").split(/(?<=[.!?])\s/)[0].slice(0, 70) || "Em có căn hợp nè";
     // 26/12 22h24 anh: bình luận phải có link web để khách bấm xem ảnh căn (h=1: ẩn mã căn, tầng vì FB công khai)
-    const L = [mo, ...us.map(u => `🏠 ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}\n👉 https://mtgroupq9.com/can.html?id=${u.id}&h=1`), "Zalo 0933114527 em gửi thêm ảnh + hẹn xem nha"];
+    const L = [mo, ...us.map(u => `🏠 ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}${r.ngan && (u.dl === "ban") === r.ngan.ty && u.p > r.ngan.v * 1.02 ? ` · cao hơn tầm giá ~${Math.round((u.p / r.ngan.v - 1) * 100)}%` : ""}\n👉 https://mtgroupq9.com/can.html?id=${u.id}&h=1`), "Zalo 0933114527 em gửi thêm ảnh + hẹn xem nha"];
     if (r.moi) L.push(r.moi);   // 24/12 21h51 anh dặn: thêm câu mời vào web (luật cũ 29/11: 3–5 bình luận có link/ngày)
     return L.join("\n");
   }
@@ -1377,7 +1385,7 @@ async function onFb(c) {
       if (r.loai === "chu_dang" && /h[ỗo]\s*tr[ợo]\s*(tìm|xem|khách)|nh[ậa]n\s*(ký|kí)\s*g[ửu]i|k[ýí]\s*g[ửu]i|t[ưu]\s*v[ấa]n|nhiều căn|giỏ hàng|em nhận|chuyên (cho thuê|mua bán)/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       // 27/12 9h30 soát: AI chọn căn lệch bài (tìm thuê 3PN 8tr → gửi 3PN 10tr + 1 căn BÁN; cần TV máy giặt bếp rèm → gửi nhà trống; mua 2 tỷ → 2,5 tỷ + studio)
       // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
-      if ((r.loai === "khach_tim" || r.loai === "sales_tim") && (r.ids || []).length) r.ids = chonCan(U, String(p.text || "") + " " + String(r.can || ""), r.ids);
+      if ((r.loai === "khach_tim" || r.loai === "sales_tim") && (r.ids || []).length) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
       return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
