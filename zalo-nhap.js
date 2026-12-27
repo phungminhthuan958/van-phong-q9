@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230x";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230x";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230x";
-import { sb } from "./supa.js?v=20261230x";
-import { xet as naoXet } from "./nao.js?v=20261230x";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230x";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230x";
+import { chotChan } from "./chot-chan.js?v=20261230y";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230y";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230y";
+import { sb } from "./supa.js?v=20261230y";
+import { xet as naoXet } from "./nao.js?v=20261230y";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230y";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230y";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -817,8 +817,12 @@ async function onFbChat(c) {
   const aid = String(c.aid || "").replace(/\D/g, ""); if (!aid) return {};
   // tin "mình" gửi trong hội thoại do tiện ích tự nhắn trước (bot) → không coi là anh đang nói chuyện; hội thoại anh tự nhắn thì trợ lý không chen
   const msgs = (c.msgs || []).map(m => c.bot && m.dir === "out" ? { ...m, at: new Date(Date.now() - 2 * 864e5).toISOString() } : m);
-  return onChat({ conv: "fb:" + aid, name: String(c.name || "").slice(0, 80), msgs, fb: 1 });
+  return naoChat({ conv: "fb:" + aid, name: String(c.name || "").slice(0, 80), msgs, fb: 1 });
 }
+// 27/12: tin tới (Zalo + Messenger) cũng ghi quyết định của não (Nhận → Hiểu → Quyết) vào nhật ký "nao" để anh xem trên Phòng điều hành
+async function naoChat(c) { const r = await onChat(c); try { const last = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
+  if (last && (r?.why || r?.send || r?.items)) sb.from("assist_log").insert({ kind: "nao", body: `tin tới · ${String(c.name || c.conv || "").slice(0, 40)}: ${r?.why ? "không trả lời — " + r.why : "trả lời"}`.slice(0, 400), ref: { viec: c.fb ? "fb_inbox" : "chat", conv: c.conv, quyet: r?.why ? "bo_qua" : "lam" } }).then(() => {}, () => {}); } catch {}
+  return r; }
 const onFbChatSent = c => onSent({ ...c, conv: "fb:" + String(c.aid || "").replace(/\D/g, "") });
 async function onSent(c) {
   const conv = String(c.conv || ""); if (!conv) return {};
@@ -1204,7 +1208,8 @@ async function onOut() {
     const { data: PO } = await sb.from("unit_private").select("unit_id,owner_phone").in("unit_id", uids);
     const ownOk = new Set((PO || []).filter(x => nPhone(x.owner_phone) && nPhone(x.owner_phone) === nPhone(it.phone)).map(x => x.unit_id));
     const keep = it.ref.u.filter(x => XM.ok.has(x.id) || ownOk.has(x.id));
-    if (!keep.length) { await sb.from("zalo_out").update({ status: "skip", err: "Chờ xác minh người đăng (tìm mã căn trong Zalo)" }).eq("id", it.id); return { why: "Giữ lại: người đăng chưa xác minh" }; }
+    if (!keep.length) { await sb.from("zalo_out").update({ status: "skip", err: "Chờ xác minh người đăng (tìm mã căn trong Zalo)" }).eq("id", it.id);
+      sb.from("assist_log").insert({ kind: "nao", body: `hoi_lai · ${it.name || it.phone}: bo_qua — người đăng chưa xác minh`, ref: { out: it.id, viec: "hoi_lai", quyet: "bo_qua" } }).then(() => {}, () => {}); return { why: "Giữ lại: người đăng chưa xác minh" }; }
     if (keep.length < it.ref.u.length) { it.ref = { ...it.ref, u: keep }; await sb.from("zalo_out").update({ ref: it.ref }).eq("id", it.id); } }
   // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
   const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
@@ -1791,7 +1796,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: onChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: naoChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
