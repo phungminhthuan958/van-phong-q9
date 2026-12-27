@@ -111,6 +111,10 @@
   async function paintAuto() { const A = await load(); autoBtn.textContent = "Tự chạy: " + (A.on ? (A.tab === MY ? "BẬT" : "BẬT (tab khác)") : "TẮT"); box.querySelector(".pill i").classList.toggle("on", !!A.on); box.querySelector(".pill").title = "Q9 trợ lý FB · " + (A.on ? "đang tự chạy" : "tắt") + (A.msg ? " · " + A.msg : ""); if (A.on && A.msg) st(A.msg); }
   autoBtn.onclick = async () => { const A = await load(); A.on = !(A.on && A.tab === MY); A.tab = MY; A.step = null; A.msg = A.on ? "Đã bật. Máy rảnh 2 phút là tab này tự chạy (8h–22h)." : "Đã tắt tự chạy"; await store(A); paintAuto(); };
   const blocked = () => /tạm thời bị chặn|bị hạn chế|đã chặn tính năng|temporarily blocked|you're restricted|we limit how often|hạn chế tần suất|có vẻ như bạn đang lạm dụng|xác nhận danh tính|checkpoint/i.test($$('[role="dialog"], [role="alert"], [role="alertdialog"]').map(e => e.innerText).join(" ").slice(0, 20000)) || /checkpoint/.test(location.pathname);
+  // 2.0.61 (27/12 11h09 anh chụp màn hình): bình luận đã gửi nhưng ô còn sót chữ → chuyển trang bị kẹt hộp "Rời khỏi trang?" → xoá ô bình luận còn chữ + đóng hộp FB trước khi chuyển trang
+  const clearBoxes = async () => { for (const ed of $$('[role="textbox"][contenteditable="true"]').filter(e => (e.innerText || "").trim())) { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); }
+    await bgsleep(300); $$('div[role="dialog"] [role="button"]').filter(b => /^(Rời khỏi Trang|Leave Page|Rời khỏi|Leave)$/i.test((b.innerText || "").trim())).forEach(b => b.click()); };
+  const leave = async url => { await clearBoxes(); await bgsleep(400); location.href = url; };
   const paste = (ed, text) => { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); const dt = new DataTransfer(); dt.setData("text/plain", text); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); };
   const vis = e => e && e.offsetParent !== null;
   async function collectGroups(A) {
@@ -470,7 +474,7 @@
     if (!A.on || !MY || A.tab !== MY) return;
     // 2.0.45 (anh chọn 26/12 đăng mỗi tiếng): lần đầu FB báo hạn chế → NGƯNG ĐĂNG + bình luận dạo 24h, vẫn đọc/trả lời thông báo, tin nhắn; báo lần 2 (sau ≥10 phút) → tắt hẳn
     if (blocked()) { if (A.noPost > Date.now() && Date.now() - (A.blkAt || 0) > 10 * 60e3) { A.on = false; A.msg = "⚠ FB báo hạn chế lần 2 → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
-      if (!(A.noPost > Date.now())) { A.noPost = Date.now() + 864e5; A.blkAt = Date.now(); A.step = null; A.msg = "⚠ FB báo hạn chế → NGƯNG đăng căn + bình luận dạo 24h, vẫn trả lời thông báo/tin nhắn"; await store(A); ask("fbposted", { ok: false, gid: "-", note: A.msg }); location.href = "https://www.facebook.com/notifications"; return; } }
+      if (!(A.noPost > Date.now())) { A.noPost = Date.now() + 864e5; A.blkAt = Date.now(); A.step = null; A.msg = "⚠ FB báo hạn chế → NGƯNG đăng căn + bình luận dạo 24h, vẫn trả lời thông báo/tin nhắn"; await store(A); ask("fbposted", { ok: false, gid: "-", note: A.msg }); leave("https://www.facebook.com/notifications"); return; } }
     BUSY = true;
     try {
       // 2.0.3 (25/12 13h08 anh: "việc của thằng nào thằng đó chạy"): hết giờ FB thì bỏ luôn bước đang dở, không làm lấn sang giờ Zalo
@@ -504,7 +508,7 @@
       A.par = ti0.turn === "both" || ti0.base === "both";
       const idle = await new Promise(r => chrome.runtime.sendMessage({ type: "idle" }, v => { void chrome.runtime.lastError; r(v); }));
       if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
-      const go = async (step, url) => { A.step = step; await store(A); location.href = url; };
+      const go = async (step, url) => { A.step = step; await store(A); await leave(url); };
       // 2.0.50 (26/12 19h03 anh: nhắn trên web chờ lâu): tin anh gõ trên web cho người Messenger → gửi NGAY, trước mọi việc, không chờ giãn cách
       { const f = await ask("fbanh", {}); if (f?.aid && f.text) return go({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
       // 2.0.23: được Zalo cho mượn giờ (≤6 phút): CHỈ thông báo bình luận + inbox người bình luận + tin nhắn, xong trả lại Zalo
