@@ -2,7 +2,7 @@
 // Chọn bản (Gemini miễn phí / Claude: Haiku tin thường + Sonnet câu ra tiền, Gemini dự phòng), xem mỗi ngày xài bao nhiêu, ước còn bao nhiêu.
 // Cài đặt lưu thành dòng ai_memory TẮT (không vào lời nhắc trợ lý): "AI_BAN: claude|gemini", "AI_NAP: <đô> | <ngày nạp>".
 // Khoá Claude anh tự dán vào Supabase › Edge Functions › Secrets (ANTHROPIC_API_KEY), không qua web, không vào mã nguồn.
-import { sb } from "./supa.js?v=20270101x";
+import { sb } from "./supa.js?v=20270101y";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const vnDay = (t = Date.now()) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
@@ -28,7 +28,8 @@ export async function loadAiBan(box) {
   const rows = L || [], today = vnDay();   // lượt thử cũng tốn tiền thật → tính luôn
   const sum = f => rows.filter(f).reduce((a, x) => a + (+x.ref?.usd || 0), 0);
   const per = {}; rows.filter(x => vnDay(new Date(x.at).getTime()) === today).forEach(x => { const k = TEN(x.ref?.m); per[k] = per[k] || { n: 0, usd: 0, err: 0 }; per[k].n++; per[k].usd += +x.ref?.usd || 0; if (x.ref?.err) per[k].err++; });
-  const days = new Set(rows.map(x => vnDay(new Date(x.at).getTime()))).size || 1, tong = sum(() => true);
+  const tong = sum(() => true), that = rows.filter(x => !x.ref?.thu);   // ước số ngày chỉ theo lượt chạy thật (lượt thử không phản ánh 1 ngày thường)
+  const days = new Set(that.map(x => vnDay(new Date(x.at).getTime()))).size, tb = days ? that.reduce((a, x) => a + (+x.ref?.usd || 0), 0) / days : 0;
   const con = napUsd ? +String(napUsd).replace(",", ".") - tong : null;
   const errs = rows.filter(x => x.ref?.err).slice(0, 3);
   const het = errs.some(x => /credit balance|billing|402/i.test(x.ref.err));
@@ -39,7 +40,7 @@ export async function loadAiBan(box) {
       <button class="btn sm ghost" type="button" data-aithu>Thử Claude (không gửi)</button></div>
     ${het ? `<div style="color:#f08a6b">Claude báo hết tiền: web đang tự dùng Gemini. Nạp thêm rồi bấm Bật Claude lại.</div>` : ""}
     <div style="font-size:13px">Hôm nay: ${Object.keys(per).length ? Object.entries(per).map(([k, v]) => `${k} ${v.n} lượt · ${v.usd.toFixed(3)} đô${v.err ? ` · ${v.err} lỗi (đã về Gemini)` : ""}`).join(" — ") : "chưa dùng Claude"}</div>
-    <div style="font-size:13px">${napUsd ? `Đã nạp ${esc(napUsd)} đô ngày ${esc(napDay)} · đã xài ${tong.toFixed(2)} đô · <b style="color:${con < +napUsd * 0.2 ? "#f08a6b" : "inherit"}">ước còn ${con.toFixed(2)} đô</b> (~${Math.max(0, Math.floor(con / (tong / days || 1e9)))} ngày nếu xài như trung bình)` : `30 ngày qua xài ${tong.toFixed(2)} đô. Nạp tiền xong ghi số vào đây để web ước còn bao nhiêu.`}</div>
+    <div style="font-size:13px">${napUsd ? `Đã nạp ${esc(napUsd)} đô ngày ${esc(napDay)} · đã xài ${tong.toFixed(2)} đô · <b style="color:${con < +napUsd * 0.2 ? "#f08a6b" : "inherit"}">ước còn ${con.toFixed(2)} đô</b> ${tb > 0 && days >= 2 ? `(~${Math.max(0, Math.floor(con / tb))} ngày nếu xài như trung bình)` : "(chạy thật đủ 2 ngày mới ước được số ngày)"}` : `30 ngày qua xài ${tong.toFixed(2)} đô. Nạp tiền xong ghi số vào đây để web ước còn bao nhiêu.`}</div>
     <form data-ainap style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px"><span>Đã nạp</span><input name="usd" inputmode="decimal" placeholder="10" value="${esc(napUsd)}" style="width:70px"><span>đô, ngày</span><input name="day" type="date" value="${esc(napDay || today)}"><button class="btn sm ghost">Lưu</button></form>
     ${errs.length ? `<div class="muted" style="font-size:12px">Lỗi gần nhất: ${errs.map(x => esc(String(x.ref.err).slice(0, 90))).join(" · ")}</div>` : ""}
     <div data-aiout class="muted" style="font-size:12.5px"></div></div>`;
