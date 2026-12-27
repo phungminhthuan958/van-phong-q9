@@ -236,17 +236,27 @@ async function claude(key: string, sys: string, user: string, img: Img | Img[] =
     output_config: { effort: effort || (model === SONNET ? "medium" : "low") } };
   const hd: Record<string, string> = { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" };
   const fb = model.startsWith("claude-sonnet-5");
-  const call = async (withFb: boolean) => fetch("https://api.anthropic.com/v1/messages", { method: "POST",
-    headers: withFb ? { ...hd, "anthropic-beta": "server-side-fallback-2026-07-01" } : hd, body: JSON.stringify(withFb ? { ...body, fallbacks: "default" } : body) });
-  let r = await call(fb), d = await r.json();
-  if (!r.ok && fb && r.status === 400 && /fallback/i.test(String(d?.error?.message || ""))) { r = await call(false); d = await r.json(); }
+  // Trần thời gian TỔNG cho Claude (kể cả lần gọi lại): quá hạn thì ngắt, để còn đủ giờ chạy Gemini trong giới hạn edge function (150s) và phía web đang chờ.
+  const han = Date.now() + (+(Deno.env.get("CLAUDE_TIMEOUT_MS") || "") || (model === SONNET ? 40000 : 25000));
+  const call = async (withFb: boolean) => { const left = han - Date.now(); if (left < 2000) throw new Error("CLAUDE timeout");
+    const ac = new AbortController(), t = setTimeout(() => ac.abort(), left);
+    try { const r = await fetch("https://api.anthropic.com/v1/messages", { method: "POST", signal: ac.signal,
+        headers: withFb ? { ...hd, "anthropic-beta": "server-side-fallback-2026-07-01" } : hd, body: JSON.stringify(withFb ? { ...body, fallbacks: "default" } : body) });
+      return { r, d: await r.json() }; }
+    catch (e) { throw new Error((e as Error)?.name === "AbortError" ? "CLAUDE timeout" : "CLAUDE mạng: " + String((e as Error)?.message || e).slice(0, 120)); }
+    finally { clearTimeout(t); } };
+  let { r, d } = await call(fb);
+  if (!r.ok && fb && r.status === 400 && /fallback/i.test(String(d?.error?.message || ""))) ({ r, d } = await call(false));
   if (!r.ok) throw new Error("CLAUDE " + r.status + ": " + String(d?.error?.message || "lỗi").slice(0, 200));
-  if (d?.stop_reason === "refusal") throw new Error("CLAUDE refusal");
   const u = d?.usage || {}, g = GIA[model] || GIA[HAIKU];
   const usd = ((+u.input_tokens || 0) + (+u.cache_creation_input_tokens || 0) * 1.25 + (+u.cache_read_input_tokens || 0) * 0.1) * g[0] / 1e6 + (+u.output_tokens || 0) * g[1] / 1e6;
   LAST_USE = { m: d?.model || model, in: +u.input_tokens || 0, out: +u.output_tokens || 0, cw: +u.cache_creation_input_tokens || 0, cr: +u.cache_read_input_tokens || 0, usd: Math.round(usd * 1e6) / 1e6 };
+  // Bị từ chối / bị cắt giữa chừng (thinking cũng tính vào max_tokens) / không có chữ → KHÔNG dùng, để nao() chuyển Gemini
+  if (d?.stop_reason !== "end_turn") throw new Error("CLAUDE stop_reason " + String(d?.stop_reason || "?"));
   usedModel = String(d?.model || model); TRACE.push("claude " + usedModel + " ok");
-  return (d?.content || []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("");
+  const txt = (d?.content || []).filter((c: { type?: string }) => c.type === "text").map((c: { text?: string }) => c.text || "").join("");
+  if (!txt.trim()) throw new Error("CLAUDE rỗng");
+  return txt;
 }
 // Cài đặt bộ não (dòng ai_memory TẮT, chỉ Admin đọc được, không vào lời nhắc): "AI_BAN: claude|gemini".
 async function aiBan(auth: string, SU: string, AK: string) {
@@ -269,7 +279,7 @@ async function nao(o: { tier: "haiku" | "sonnet"; viec: string; gk?: string; ck?
   if (o.ck && (o.thu || await aiBan(o.auth, o.SU, o.AK) === "claude")) {
     const model = o.tier === "sonnet" ? SONNET : HAIKU;
     try { const t = await claude(o.ck, o.sys, o.user, o.img || null, model); await ghiDung(o.auth, o.SU, o.AK, { ...(LAST_USE || { m: model }), viec: o.viec, thu: !!o.thu }); return t; }
-    catch (e) { await ghiDung(o.auth, o.SU, o.AK, { m: model, viec: o.viec, err: String((e as Error)?.message || e).slice(0, 200), thu: !!o.thu }); if (!o.gk) throw e; }
+    catch (e) { await ghiDung(o.auth, o.SU, o.AK, { ...(LAST_USE || { m: model }), viec: o.viec, err: String((e as Error)?.message || e).slice(0, 200), thu: !!o.thu }); if (!o.gk) throw e; }
   }
   if (o.gk) { try { return await gemini(o.gk, o.sys, o.user, o.img || null, o.temp, o.RM); } catch (e) {
       if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
