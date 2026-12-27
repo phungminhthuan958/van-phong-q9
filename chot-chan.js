@@ -1,6 +1,6 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20270101s";
+import { sb } from "./supa.js?v=20270101t";
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -90,6 +90,7 @@ export async function chotChan(kind, pay, res) {
       if (!it || it.kind === "duyet") return res;   // tin anh đã tự duyệt thì để nguyên
       const ctx = { ch: kind === "fbfit" ? "fb_ib" : "zalo", kind: it.kind, name: it.name, phone: /^0\d{9}$/.test(it.phone || "") ? it.phone : "", khach: !!(it.ref?.khach || it.ref?.lead_id && it.kind !== "hoi_lai"), id };
       res.text = sua(res.text, "zalo"); if (res.ask) res.ask = sua(res.ask, "zalo"); if (res.items) res.items = res.items.filter(coAnh).map(x => ({ ...x, text: sua(x.text, "zalo") }));
+      if (it.kind === "hoi_lai" && !ctx.khach) { const bo = s => String(s || "").split(/(?<=[.!?\n])\s*/).filter(c => !/\bkh[áa]ch\b/i.test(c)).join(" ").trim(); res.text = bo(res.text); if (res.ask) res.ask = bo(res.ask); }   // 27/12 22h: không có khách thật → bỏ câu nhắc khách, không bỏ cả tin
       const why = await xet([res.text, res.ask].filter(Boolean).join("\n"), ctx) || (it.kind === "khai_thac" ? "" : await saiCan([res.text, ...(res.items || []).map(x => x.text), res.ask].filter(Boolean).join("\n"), JSON.stringify(it.ref || {}) + " " + (pay.msgs || []).map(m => m.text).join(" ")));
       if (why) { ghi(why, ctx, res.text); if (/Mã căn|Giá căn/.test(why)) sb.from("assist_log").insert({ kind: "anh", body: `Tin Zalo tới ${it.name || it.phone || "?"} bị giữ lại: ${why}. Anh xem lại căn trước khi gửi.` }).then(() => {}, () => {});
         await sb.from("zalo_out").update({ status: "skip", err: "Chốt chặn: " + why }).eq("id", id);
