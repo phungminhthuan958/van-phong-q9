@@ -1,6 +1,6 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20261231p";
+import { sb } from "./supa.js?v=20261231q";
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -27,7 +27,7 @@ function sua(t, ch) {
   // 26/12 20h45: FB bình luận cho bài khách tìm căn bị chặn cả bài vì "anh/chị" trong tin nhắn riêng → sửa tại chỗ thay vì chặn
   t = t.replace(/(^|\s)(?:anh|a)\s*\/\s*(?:chị|chi|c)(?=[\s,.?!]|$)/giu, "$1").replace(/\bb[ạa]n [ơo]i[,!.]?\s*/giu, "").replace(/qu[ýy] kh[áa]ch/giu, "khách").replace(/d[ạa] em ch[àa]o [ạa][,!.]?\s*/giu, "").replace(/[ \t]{2,}/g, " ");
   // 27/12 soát 14h: tin "…giờ nào xem nhà tiện vậy bạn" (cấm "bạn") và chữ gõ sai bắt chước "vạy", "tróng" → sửa tại chỗ
-  t = t.replace(/\s+(vậy|nha|nhé|ạ|à)?\s*b[ạa]n(?=\s*[,.?!]|\s*$)/giu, (m, w) => w ? " " + w : "").replace(/\bvạy\b/gu, "vậy").replace(/\btróng\b/gu, "trống").replace(/\bhở\b/gu, "hả");
+  t = t.replace(/\s+(vậy|nha|nhé|ạ|à)?\s*b[ạa]n(?=\s*[,.?!]|\s*$)/giu, (m, w) => w ? " " + w : "").replace(/(^|[\s,])(nha|nhé|ạ|thì|nếu)[,]?\s+b[ạa]n\s+(?=\p{Ll})/giu, "$1$2 ").replace(/\bvạy\b/gu, "vậy").replace(/\btróng\b/gu, "trống").replace(/\bhở\b/gu, "hả");
   t = t.replace(PHONE, m => norm(m) === ANH ? m : "");   // không lộ SĐT chủ/sales/người khác
   if (ch === "fb") t = t.replace(CODE, "").replace(/\bt[ầa]ng\s*\d{1,2}\b/gi, "").replace(/[ \t]{2,}/g, " ");   // FB công khai: không mã căn, không tầng (anh chốt 27/11)
   return t.trim();

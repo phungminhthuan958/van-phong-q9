@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231p";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231p";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231p";
-import { sb } from "./supa.js?v=20261231p";
-import { xet as naoXet } from "./nao.js?v=20261231p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231p";
+import { chotChan } from "./chot-chan.js?v=20261231q";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231q";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231q";
+import { sb } from "./supa.js?v=20261231q";
+import { xet as naoXet } from "./nao.js?v=20261231q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -716,7 +716,7 @@ async function onLearn(c) {
 const LAM = {
   khach: "KHÁCH: hỏi cho rõ thuê hay mua, khu, loại căn, giá, nội thất, ngày vào ở (chỉ hỏi ý còn thiếu, 1–2 ý mỗi tin). Đủ rồi thì gửi tối đa 3 căn khớp có ảnh rồi hỏi lịch xem. Khách chịu hẹn xem → viec de_anh (anh dẫn đi xem).",
   chu: "CHỦ NHÀ: KHÔNG gửi căn cho chủ. Khai thác cho đủ: mã căn, giá, nội thất, cọc, pháp lý/vay, hiện trạng, lịch xem nhà, phí (hỏi ý còn thiếu, 1–2 ý mỗi tin). Không nói có khách khi chưa có khách thật.",
-  sales: "SALES: họ hỏi căn nào thì trả lời ĐÚNG căn đó (mã, giá, tình trạng, ảnh nếu có); không chào căn khác khi họ không hỏi. Cuối tin thêm 1 câu ngắn: \"Bên e đang có nhiều nguồn hàng, xem thêm ở mtgroupq9.com/can-ho-grand-park.html nha\". Họ chào căn của họ thì ghi nhận nguồn, không gửi căn của mình.",
+  sales: "SALES: họ hỏi căn nào thì trả lời ĐÚNG căn đó (mã, giá, tình trạng, ảnh nếu có); không chào căn khác khi họ không hỏi. Cuối tin thêm 1 câu ngắn: \"Bên e đang có nhiều nguồn hàng, xem thêm ở https://mtgroupq9.com/can-ho-grand-park.html nha (link PHẢI có https:// và đứng cuối câu, không dính dấu)\". Họ chào căn của họ thì ghi nhận nguồn, không gửi căn của mình.",
   nha: "NGƯỜI NHÀ MTG: để anh trả lời.",
   "": "Chưa rõ là ai: trả lời đúng câu họ hỏi, và hỏi khéo 1 câu \"mình tìm để ở hay tìm cho khách ạ\" (chỉ hỏi 1 lần, đã hỏi rồi thì thôi)." };
 // sau khi soạn: lưu nhận diện, người chưa rõ → mục "Người mới chờ anh gắn loại", họ nói rõ → tự đổi tên gợi nhớ, chủ khai thác đủ → báo anh 1 bản tóm tắt
@@ -1877,7 +1877,7 @@ async function onSrcDone(c) {
   if (found) await sb.from("assist_log").insert({ kind: "lam", body: `Điền nguồn căn ${q}: ${found.who === "chu" ? "Chủ nhà" : "Sales"} "${found.nm}" (tìm trong Zalo)` });
   return { ok: 1 };
 }
-const WEB_LINK = "mtgroupq9.com/can-ho-grand-park.html";
+const WEB_LINK = "https://mtgroupq9.com/can-ho-grand-park.html";   // 27/12 15h21 anh: link thiếu https:// bấm trên Zalo iPhone không mở được
 const MOI = [
   `Xem thêm các căn giá tốt khác ở đây nhé: ${WEB_LINK}`,
   `Bên em cập nhật giỏ hàng mỗi ngày tại ${WEB_LINK}`,
