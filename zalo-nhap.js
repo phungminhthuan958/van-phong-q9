@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231i";
-import { sb } from "./supa.js?v=20261231i";
-import { xet as naoXet } from "./nao.js?v=20261231i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231i";
+import { chotChan } from "./chot-chan.js?v=20261231j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231j";
+import { sb } from "./supa.js?v=20261231j";
+import { xet as naoXet } from "./nao.js?v=20261231j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -26,7 +26,7 @@ const typeOf = t => { const s = String(t || "").toUpperCase().replace(/\s/g, "")
 const dirOf = d => DIRS.find(x => x.toLowerCase() === String(d || "").trim().toLowerCase()) || "";
 
 // Cạnh dài của ảnh (px). Zalo gửi ảnh album dạng ảnh thu nhỏ ~300px → mờ khi xem lớn.
-const SIDE = {};   // cạnh dài ảnh (px) theo URL
+const SIDE = {}, ZOB = { at: 0, L: [] };   // cạnh dài ảnh (px) theo URL
 const side = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(Math.max(i.naturalWidth, i.naturalHeight)); i.onerror = () => ok(0); i.src = src; setTimeout(() => ok(0), 8000); });
 async function upPhotos(list) {
   const out = [];
@@ -567,8 +567,10 @@ async function onChat(c) {
       return { why: "Xin hẹn xem: để anh" }; } }
   // 18/12 8h44 anh dặn: hội thoại ANH đang tự nói chuyện thì trợ lý KHÔNG chen vào (trước đó trợ lý bịa "khách đang thuê", "chủ vẫn gửi bán")
   { const { data: bl } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(40);
-    const B = (bl || []).map(x => String(x.body || "").replace(/\s+/g, " "));
-    const anhOut = msgs.filter(m => m.dir === "out" && (/^\[/.test(m.text) || !B.some(b => b.includes(String(m.text).replace(/\s+/g, " ").trim()))) && (!m.at || Date.now() - new Date(m.at) < 24 * 3600e3));
+    // 27/12 14h: tin khai thác/hỏi lại/chăm do trợ lý tự nhắn (zalo_out) không mang dấu "bot:" → bị coi là ANH nhắn → hội thoại bị gác "anh đang nói chuyện" (Sales Tiên Tiên, Cn S501…)
+    if (!ZOB.at || Date.now() - ZOB.at > 120e3) { const { data: zo } = await sb.from("zalo_out").select("body").eq("status", "sent").gte("sent_at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(1000); ZOB.L = (zo || []).map(x => String(x.body || "").replace(/\s+/g, " ").slice(0, 60)).filter(x => x.length >= 15); ZOB.at = Date.now(); }
+    const B = [...(bl || []).map(x => String(x.body || "").replace(/\s+/g, " ")), ...ZOB.L];
+    const anhOut = msgs.filter(m => m.dir === "out" && (/^\[/.test(m.text) || !B.some(b => { const T = String(m.text).replace(/\s+/g, " ").trim(); return b.includes(T) || (b.length >= 15 && T.includes(b)); })) && (!m.at || Date.now() - new Date(m.at) < 24 * 3600e3));
     // 26/12 12h (Thanh Van: anh gửi tin thoại 11h27, 4 phút sau trợ lý vẫn chen): anh vừa gửi BẤT CỨ GÌ (chữ, thoại, ảnh, sticker) trong 20 phút → anh đang xử lý, trợ lý không chen
     const lastAnh = anhOut.filter(m => m.at).map(m => +new Date(m.at)).sort((a, b) => b - a)[0];
     if (lastAnh && Date.now() - lastAnh < 20 * 60e3) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang nói chuyện (anh vừa nhắn " + Math.round((Date.now() - lastAnh) / 60e3) + " phút trước), trợ lý không chen", ...keepHen }); return { why: "Anh vừa nhắn, không chen" }; }
