@@ -11,12 +11,16 @@ const TEN_SALES = /bđs|bds|land|vinhome|real|nhà đất|invest|group|môi gi�
 export async function nhanTin(it) {
   const phone = nPhone(it.phone), f = { viec: it.kind, ten_viec: VIEC[it.kind] || it.kind, ten: it.name || "", nguon: it.ref?.src || (it.ref?.hen ? "sổ khách & chủ: tới hẹn" : ""), tin_goc: String(it.ref?.need || "").slice(0, 600) };
   if (!phone) return f;
+  // zalo_chat thường không lưu SĐT → tìm theo hội thoại đã nhắn (conv), kể cả khi anh đổi tên ("u-huyenvinhomes" → "u-saleshuyenvinhomes")
+  const { data: O0 } = await sb.from("zalo_out").select("conv").eq("phone", phone).not("conv", "is", null).limit(10);
+  const cv0 = [...new Set([it.conv, ...(O0 || []).map(x => x.conv)].filter(Boolean))];
+  const orZ = [`phone.eq.${phone}`, ...cv0.map(c => `conv.eq.${c}`), ...cv0.filter(c => /^u-/.test(c)).map(c => `conv.ilike.u-%${c.slice(2)}`)].join(",");
   const [Z, U, F, O] = await Promise.all([
-    sb.from("zalo_chat").select("conv,name,who").eq("phone", phone).limit(3),
+    sb.from("zalo_chat").select("conv,name,who").or(orZ).limit(5),
     sb.from("unit_private").select("unit_id,owner_phone,poster_phone").or(`poster_phone.eq.${phone},owner_phone.eq.${phone}`).limit(50),
     sb.from("fb_posts").select("kind,body,author").eq("phone", phone).limit(20),
     sb.from("zalo_out").select("conv,kind,status,body,sent_at").eq("phone", phone).order("id", { ascending: false }).limit(10)]);
-  const z = (Z.data || [])[0] || {};
+  const z = (Z.data || []).find(x => x.who) || (Z.data || [])[0] || {};
   f.ten_zalo = z.name || ""; f.so_ghi = z.who || "";
   f.dang_can = (U.data || []).filter(x => x.poster_phone === phone).length; f.la_chu_can = (U.data || []).filter(x => x.owner_phone === phone).length;
   f.fb = (F.data || []).map(x => x.kind); f.fb_mau = (F.data || []).slice(0, 2).map(x => String(x.body || "").slice(0, 200));
@@ -53,15 +57,15 @@ export async function xet(it, { ai = true } = {}) {
     if (!ai) return { f, loai: L.loai, quyet: "lam", ly_do: L.ly_do };
   }
   if (!ai) return { f, loai: "", quyet: "tham_do", ly_do: "Chưa đủ bằng chứng" };
-  const q = `BỘ NÃO XÉT TRƯỚC KHI LÀM (không trả lời như chat). Việc định làm: ${f.ten_viec}.
-Thông tin đã NHẬN về người này (JSON):\n${JSON.stringify(f).slice(0, 5000)}
-${L ? "Luật cứng đã xác định: " + L.loai + " (" + L.ly_do + ")." : "Luật cứng chưa xác định được loại."}
-Hãy HIỂU rồi QUYẾT ĐỊNH. Sales = môi giới (đăng nhiều căn, nói khách em/phí, tên công ty); chủ = chủ căn; khách = người cần thuê/mua cho mình.
-Chọn quyet: "lam" (đúng người đúng việc, làm được), "tham_do" (chưa chắc họ là ai: hỏi 1 câu để họ tự nói), "de_anh" (hẹn xem, giá chốt, cọc, phí, chuyện cần anh), "bo_qua" (sai người/không cần/đã đủ).
-Trả về DUY NHẤT trong reply 1 JSON: {"loai":"khach|chu|sales|chua_ro","ho_noi":"họ đang nói/hỏi gì (1 câu)","ho_cho":"họ đang chờ mình gì (1 câu, không có thì rỗng)","quyet":"lam|tham_do|de_anh|bo_qua","ly_do":"1 câu"}`;
-  const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "tong", page: "Bộ não xét việc", facts: "", hist: [{ who: "anh", text: q }] } }).catch(e => ({ error: e }));
+  const q = `Em xét giúp anh 1 người TRƯỚC KHI LÀM. Việc định làm: ${f.ten_viec}.
+Thông tin đã nhận: ${JSON.stringify(f).slice(0, 4500)}
+${L ? "Luật đã xác định: " + L.loai + " (" + L.ly_do + ")." : "Luật chưa xác định được loại."}
+Sales = môi giới (đăng nhiều căn, nói khách em/phí, tên công ty); chủ = chủ căn; khách = người cần thuê/mua cho mình. QUYET: lam (đúng người, đúng việc), tham_do (chưa chắc là ai: hỏi 1 câu để họ tự nói), de_anh (hẹn xem, giá chốt, cọc, phí), bo_qua (sai người/không cần).
+Trả lời đúng 1 dòng theo mẫu: LOAI=khach|chu|sales|chua_ro|HO_NOI=họ đang nói/hỏi gì|QUYET=lam|tham_do|de_anh|bo_qua|LYDO=1 câu`;
+  const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "(xét 1 người, không cần số liệu)", hist: [{ who: "anh", text: q }] } }).catch(e => ({ error: e }));
   if (error) return { f, loai: L?.loai || "", quyet: L ? "lam" : "tham_do", ly_do: "AI lỗi, theo luật: " + (L?.ly_do || "chưa rõ") };
-  let o = {}; try { o = JSON.parse(String(data?.reply || "").replace(/^[^{]*/, "").replace(/[^}]*$/, "")); } catch {}
+  const rp = String(data?.reply || ""), g = k => ((rp.match(new RegExp(k + "\\s*=\\s*([^|\\n]*)")) || [])[1] || "").trim();
+  const o = { loai: g("LOAI"), ho_noi: g("HO_NOI"), quyet: g("QUYET"), ly_do: g("LYDO") };
   let quyet = ["lam", "tham_do", "de_anh", "bo_qua"].includes(o.quyet) ? o.quyet : "tham_do", loai = L?.loai || o.loai || "chua_ro";
   if (quyet === "lam" && !(HOP[it.kind] || []).includes(loai)) quyet = loai === "chua_ro" ? "tham_do" : "bo_qua";
   return { f, loai, ho_noi: o.ho_noi || "", ho_cho: o.ho_cho || "", quyet, ly_do: [L?.ly_do, o.ly_do].filter(Boolean).join(" · ") };
