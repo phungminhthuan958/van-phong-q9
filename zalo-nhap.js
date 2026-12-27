@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230v";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230v";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230v";
-import { sb } from "./supa.js?v=20261230v";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230v";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230v";
+import { chotChan } from "./chot-chan.js?v=20261230w";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230w";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230w";
+import { sb } from "./supa.js?v=20261230w";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230w";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230w";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1686,7 +1686,11 @@ async function onSrcNext() {
   const tried = new Set((T || []).filter(x => x.ref?.found || x.ref?.n || Date.now() - new Date(x.at || 0) < 864e5 || x.ref?.v2).map(x => x.ref?.unit));   // 25/12: lần tìm cũ ra 0 kết quả thì thử lại bằng cách mới
   // 27/12: XÁC MINH người đăng trước (căn còn hàng có người đăng mà chưa xác minh) → tìm đúng mã căn chấm, xem ai thật sự gửi bài
   { const XM = await xacMinhSet(), PST = new Set((P || []).filter(x => x.poster_phone && !x.owner_phone).map(x => x.unit_id));
-    const v = (U || []).find(x => PST.has(x.id) && !XM.ok.has(x.id) && !XM.da.has(x.id) && /\./.test(String(x.code || "")));
+    // thứ tự: căn tới hạn hỏi lại trước, rồi căn Giá tốt, rồi căn mới
+    const { data: FL } = await sb.rpc("follow_list"); const DUE = new Set((FL || []).filter(f => new Date(f.due_at) <= Date.now()).map(f => f.id));
+    const { data: TOT } = await sb.from("units").select("id").eq("tier", "tot").eq("status", "ok"); const GT = new Set((TOT || []).map(x => x.id));
+    const cands = (U || []).filter(x => PST.has(x.id) && !XM.ok.has(x.id) && !XM.da.has(x.id) && /\./.test(String(x.code || "")));
+    const v = cands.find(x => DUE.has(x.id)) || cands.find(x => GT.has(x.id)) || cands[0];
     if (v) return { id: v.id, q: String(v.code).trim(), mode: "nhom" }; }
   const u = (U || []).find(x => !has.has(x.id) && !tried.has(x.id) && srcKey(x.code));
   // 24/12 23h52 anh dặn: căn từ 3 nhóm An Tín Gia → tìm đúng mã chấm như trong nhóm (S1.03.04.13), tên Zalo người đăng anh đã sửa "Tên + SĐT";
