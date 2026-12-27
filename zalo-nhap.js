@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101m";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101m";
-import { sb } from "./supa.js?v=20270101m";
-import { xet as naoXet } from "./nao.js?v=20270101m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101m";
+import { chotChan } from "./chot-chan.js?v=20270101n";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101n";
+import { sb } from "./supa.js?v=20270101n";
+import { xet as naoXet } from "./nao.js?v=20270101n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1112,13 +1112,14 @@ async function buildOut() {
       const { data: OLD } = await sb.from("zalo_out").select("phone,day").like("phone", "grp:%").neq("status", "fail").gte("day", vnDay(new Date(now - 10 * 864e5)));
       const done = new Set((OLD || []).map(o => o.phone)), today = (OLD || []).filter(o => o.day === day).length;
       let n = today;
-      for (const f of cand) { if (n >= 12) break;   // 26/12 22h34: 6 → 12 tin nhóm/ngày vì căn thiếu SĐT người đăng cũng hỏi trong nhóm const grp = SM[f.id]; if (!NHOM.includes(grp) || done.has("grp:" + f.id)) continue;
+      for (const f of cand) { if (n >= 12) break;   // 26/12 22h34: 6 → 12 tin nhóm/ngày vì căn thiếu SĐT người đăng cũng hỏi trong nhóm
+        const grp = SM[f.id]; if (!NHOM.includes(grp) || done.has("grp:" + f.id)) continue;   // 27/12 20h: dòng này từng dính vào ghi chú (26/12 22h35) → hỏi trong nhóm không chạy
         // người đăng đã trả lời riêng sau lần hỏi → thôi
         const { data: O } = await sb.from("zalo_out").select("conv").eq("phone", nPhone(f.ask_phone) || "-").eq("kind", "hoi_lai").eq("status", "sent").not("conv", "is", null).limit(3);
         const cv = [...new Set((O || []).map(o => o.conv))];
         if (cv.length) { const { count } = await sb.from("zalo_chat_log").select("conv", { count: "exact", head: true }).in("conv", cv).eq("dir", "in").gte("at", f.last_result_at); if (count) continue; }
         const u = { id: f.id, ma: f.code, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal), co_khach: HL.some(g => g.ref.u.some(x => x.id === f.id && x.co_khach)) };
-        rows.push({ day, kind: "hoi_lai", phone: "grp:" + f.id, name: grp, ref: { grp, poster: f.ask_name || "", u: [u], role: roleOf(nPhone(f.ask_phone), f.ask_name), khach: u.co_khach || undefined } }); n++; } } } catch {}
+        rows.push({ day, kind: "hoi_lai", phone: "grp:" + f.id, name: grp, ref: { grp, poster: f.ask_name || "", u: [u], role: roleOf(nPhone(f.ask_phone), f.ask_name), khach: u.co_khach || undefined } }); n++; } } } catch (e) { console.warn("hoi nhom", e); }
   // 0. (anh dặn 18/12 1h) "Việc anh cần làm · Tới hẹn hôm nay": khách/chủ tới hẹn (due_at ≤ hết hôm nay) → nhắn trước, làm xong trước 21h
   const endDay = new Date(new Date(day + "T23:59:59+07:00")).toISOString();
   const { data: D } = await sb.from("leads").select("id,phone,name,who,status").lte("due_at", endDay).not("status", "in", "(da_chot,khong_nhu_cau)").order("due_at").limit(40);
@@ -1132,6 +1133,11 @@ async function buildOut() {
   const { data: C } = await sb.from("leads").select("id,phone,name,status,contacted_at").eq("who", "chu").in("status", ["moi", "da_nhan", "dang_cham"])
     .or(`contacted_at.is.null,contacted_at.lt.${old(3)}`)   /* chủ hạng A/B: mỗi 3 ngày */.order("contacted_at", { ascending: true, nullsFirst: true }).limit(20);
   (C || []).filter(l => nPhone(l.phone) && !NO_MSG.test(l.name || "")).slice(0, 10).forEach(l => rows.push({ day, kind: "khai_thac", phone: nPhone(l.phone), name: l.name, ref: { lead_id: l.id } }));
+  // 27/12 20h: soatCan có thể đã xếp dòng hỏi bổ sung (queued) cho cùng người trong ngày → ignoreDuplicates làm rơi lượt hỏi còn/hết. Gộp căn vào dòng đang chờ.
+  { const hl = rows.filter(r => r.kind === "hoi_lai" && !/^grp:/.test(r.phone));
+    if (hl.length) { const { data: Q } = await sb.from("zalo_out").select("id,phone,ref").eq("day", day).eq("kind", "hoi_lai").eq("status", "queued").in("phone", hl.map(r => r.phone));
+      for (const q of Q || []) { const r = hl.find(x => x.phone === q.phone); if (!r) continue; const ids = new Set((q.ref?.u || []).map(x => x.id));
+        const u2 = [...(q.ref?.u || []), ...(r.ref?.u || []).filter(x => !ids.has(x.id))].slice(0, 10); if (u2.length > (q.ref?.u || []).length) await sb.from("zalo_out").update({ ref: { ...(q.ref || {}), u: u2 } }).eq("id", q.id); } } }
   if (rows.length) await sb.from("zalo_out").upsert(rows, { onConflict: "day,kind,phone", ignoreDuplicates: true });
 }
 // 25/12 anh dặn: hỏi/nhắn sao để người ta biết là ANH đang hỏi chứ không phải AI → mỗi lần nhắn đọc các tin ANH TỰ GÕ gần đây
@@ -1258,7 +1264,7 @@ async function onOutCheck(c) {
     if (it.kind === "cham") { UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 1); }
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
   } else if (it.ref?.hua) {   // 26/12: trợ lý đã hứa "để a check lại / có căn gửi" → làm tiếp: gửi căn khớp, không có thì nói thật
-    const H = String(it.phone).startsWith("fb:") ? { msgs: [], name: "" } : await zaloHist(it.phone); msgs = H.msgs || []; zname = H.name || "";
+    const H = String(it.phone).startsWith("fb:") ? { msgs: [], name: "" } : await zaloHist(it.phone); msgs = H.msgs || [];   // 27/12: bỏ zname (không khai báo trong onOutCheck → lỗi, tin hứa gửi không được kiểm lại)
     if (it.ref.conv && !msgs.length) { const { data: M } = await sb.from("zalo_chat_log").select("dir,body,at").eq("conv", it.ref.conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(16); msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })); }
     const f = fitNeed((await unitsForAI()).filter(u => u.anh >= 1), it.ref.need || "");
     units = f.units.map(({ p, dl, ...u }) => u).slice(0, 40);
@@ -1354,7 +1360,7 @@ async function onOut() {
   const it = (L || []).sort((a, b) => pri(a) - pri(b) || a.id - b.id)[0];
   if (!it) return { why: "Hôm nay hết việc nhắn" };
   // 27/12 9h35: việc hỏi lại đã xếp trước khi có luật xác minh → lọc lại căn, người đăng chưa xác minh thì không hỏi
-  if (it.kind === "hoi_lai" && (it.ref?.u || []).length) {
+  if (it.kind === "hoi_lai" && it.ref?.bo_sung && (it.ref?.u || []).length) {   // 27/12 20h13 anh: căn TỚI HẠN hỏi thẳng người gửi hàng; chỉ hỏi BỔ SUNG mới cần xác minh
     const XM = await xacMinhSet(), uids = it.ref.u.map(x => x.id);
     const { data: PO } = await sb.from("unit_private").select("unit_id,owner_phone").in("unit_id", uids);
     const ownOk = new Set((PO || []).filter(x => nPhone(x.owner_phone) && nPhone(x.owner_phone) === nPhone(it.phone)).map(x => x.unit_id));
@@ -1363,7 +1369,9 @@ async function onOut() {
       sb.from("assist_log").insert({ kind: "nao", body: `hoi_lai · ${it.name || it.phone}: bo_qua — người đăng chưa xác minh`, ref: { out: it.id, viec: "hoi_lai", quyet: "bo_qua" } }).then(() => {}, () => {}); return { why: "Giữ lại: người đăng chưa xác minh" }; }
     if (keep.length < it.ref.u.length) { it.ref = { ...it.ref, u: keep }; await sb.from("zalo_out").update({ ref: it.ref }).eq("id", it.id); } }
   // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
-  const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
+  let { data: rec } = await sb.from("zalo_out").select("id,kind,ref").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
+  // 27/12 20h: hỏi còn/hết chỉ bỏ khi CHÍNH các căn đó vừa được hỏi, không bỏ vì việc khác
+  if (it.kind === "hoi_lai" && !/^grp:/.test(it.phone || "")) { const mine = new Set((it.ref?.u || []).map(x => x.id)); rec = (rec || []).filter(r => r.kind === "hoi_lai" && (r.ref?.u || []).some(x => mine.has(x.id))); }
   if (rec?.length && !it.ref?.hen && !it.ref?.hen_chu && !it.ref?.new_unit && !it.ref?.moi_can) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
   // 27/12 9h41 anh: BỘ NÃO là trung tâm — mọi việc nhắn chủ động phải qua não: NHẬN (gom hồ sơ người + hội thoại) → HIỂU (ai, đang chờ gì)
   // → QUYẾT (làm / thăm dò / để anh / bỏ qua) rồi mới soạn. Quyết định + lý do ghi assist_log kind "nao" (Phòng điều hành xem được).
