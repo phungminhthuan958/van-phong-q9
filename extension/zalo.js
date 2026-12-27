@@ -76,6 +76,7 @@
   }
   async function hiShot(img) {
     try {
+      if (S.hd === false && Date.now() - (S.hdOff || 0) > 3 * 3600e3) { delete S.hd; }   // 2.0.61: tắt lấy ảnh gốc 1 lần thì 3 tiếng sau thử lại (trước đây tắt luôn → ảnh mờ mãi)
       if (S.hd === false || Math.max(img.naturalWidth, img.naturalHeight) >= 700 || Date.now() - lastAct < IDLE_MS || bigImgs().length) return shot(img);
       ["mousedown", "mouseup", "click"].forEach(t => img.dispatchEvent(new MouseEvent(t, { bubbles: true })));
       let big = null; for (let i = 0; i < 20 && !big; i++) { await sleep(200); big = bigImgs().sort((a, b) => b.naturalWidth - a.naturalWidth)[0] || null; }
@@ -85,7 +86,7 @@
       let anc = [], e = big; for (let i = 0; i < 5 && e; i++) { anc.push(String(e.className || e.tagName).slice(0, 40)); e = e.parentElement; }
       const closed = await closeViewer(big);
       S.hdDbg = `ok ${big.naturalWidth}x${big.naturalHeight} closed:${closed} ${anc.join(" < ")}`.slice(0, 300);
-      if (!closed) S.hd = false;   // không đóng được khung xem ảnh → tắt cách này, khỏi kẹt Zalo
+      if (!closed) { S.hd = false; S.hdOff = Date.now(); }   // không đóng được khung xem ảnh → tắt cách này, khỏi kẹt Zalo
       return r || shot(img);
     } catch (e) { S.hdDbg = "lỗi " + String(e.message || e).slice(0, 80); return shot(img); }
   }
@@ -519,7 +520,7 @@
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
-    const d = { v: chrome.runtime.getManifest().version, kept: S.kept || [], pend: Object.entries(S.pend || {}).map(([k, p]) => k.slice(0, 20) + ":" + (p.t ? Math.round((Date.now() - p.t) / 6e4) + "p" : "redo") + (p.grp ? "g" : "")).slice(0, 8), gOpen: Object.fromEntries(Object.entries(S.gOpen || {}).map(([g, t]) => [g.slice(0, 14), Math.round((Date.now() - t) / 6e4) + "p trước, " + ((S.gRead || {})[g] || 0) + " bài"])), since: new Date(S.since).toISOString(), hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
+    const d = { v: chrome.runtime.getManifest().version, hd: S.hd, hdDbg: S.hdDbg, kept: S.kept || [], pend: Object.entries(S.pend || {}).map(([k, p]) => k.slice(0, 20) + ":" + (p.t ? Math.round((Date.now() - p.t) / 6e4) + "p" : "redo") + (p.grp ? "g" : "")).slice(0, 8), gOpen: Object.fromEntries(Object.entries(S.gOpen || {}).map(([g, t]) => [g.slice(0, 14), Math.round((Date.now() - t) / 6e4) + "p trước, " + ((S.gRead || {})[g] || 0) + " bài"])), since: new Date(S.since).toISOString(), hd: S.hd, hdDbg: S.hdDbg, lastOpen: S.lastOpen, out: S.out, rep: S.rep, outDbg: S.outDbg, search: searchOpen(), hidden: document.hidden, idleS: Math.round((Date.now() - lastAct) / 1000), grp: curGroup(), title: (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30), msg: S.msg, n: S.n, since: new Date(S.since).toISOString(), lastRotate: S.lastRotate ? new Date(S.lastRotate).toISOString() : null, convs: [...document.querySelectorAll(".conv-item")].slice(0, 6).map(e => ({ id: (e.id || "").replace(/\d{6,}/g, "#"), cls: String(e.className).slice(0, 120),
         badges: [...e.querySelectorAll("*")].filter(x => /unread|badge|noti|count/i.test(String(x.className))).map(x => String(x.className).slice(0, 60)).slice(0, 4), prevStart: preview(e).slice(0, 6) })),
       composer: c ? { id: c.id, cls: String(c.className).slice(0, 80), dataId: c.getAttribute("data-id") } : null,
       rootCls: root ? String(root.className).slice(0, 80) + "#" + root.id : null,

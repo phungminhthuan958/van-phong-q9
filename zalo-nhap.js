@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231b";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231b";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231b";
-import { sb } from "./supa.js?v=20261231b";
-import { xet as naoXet } from "./nao.js?v=20261231b";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231b";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231b";
+import { chotChan } from "./chot-chan.js?v=20261231c";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231c";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231c";
+import { sb } from "./supa.js?v=20261231c";
+import { xet as naoXet } from "./nao.js?v=20261231c";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231c";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231c";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -26,6 +26,7 @@ const typeOf = t => { const s = String(t || "").toUpperCase().replace(/\s/g, "")
 const dirOf = d => DIRS.find(x => x.toLowerCase() === String(d || "").trim().toLowerCase()) || "";
 
 // Cạnh dài của ảnh (px). Zalo gửi ảnh album dạng ảnh thu nhỏ ~300px → mờ khi xem lớn.
+const SIDE = {};   // cạnh dài ảnh (px) theo URL
 const side = src => new Promise(ok => { const i = new Image(); i.onload = () => ok(Math.max(i.naturalWidth, i.naturalHeight)); i.onerror = () => ok(0); i.src = src; setTimeout(() => ok(0), 8000); });
 async function upPhotos(list) {
   const out = [];
@@ -938,7 +939,7 @@ async function soatCan() {
   if (Date.now() - soatAt < 2 * 3600e3) return; soatAt = Date.now();
   const { data: LS } = await sb.from("assist_log").select("at").eq("kind", "soat").order("at", { ascending: false }).limit(1);
   if (LS?.[0] && Date.now() - new Date(LS[0].at) < 2 * 3600e3 - 60e3) { soatAt = new Date(LS[0].at).getTime(); return; }
-  const { data: U } = await sb.from("units").select("id,code,tower,deal,type,area,price,dir,view,furnish,photos,details,created_at").eq("status", "ok").eq("pending", false).order("created_at", { ascending: false }).limit(1000);
+  const { data: U } = await sb.from("units").select("id,code,tower,deal,type,area,price,dir,view,furnish,photos,details,created_at,hot").eq("status", "ok").eq("pending", false).order("created_at", { ascending: false }).limit(1000);
   const { data: PV } = await sb.from("unit_private").select("unit_id,poster_name,poster_phone,owner_phone").in("unit_id", (U || []).map(u => u.id));
   const PM = Object.fromEntries((PV || []).map(x => [x.unit_id, x]));
   let dien = 0, sdt = 0, giu = 0; const can = []; const XM = await xacMinhSet();
@@ -1567,7 +1568,10 @@ async function onFbPlan(c) {
   const U = (units || []).filter(u => !lastAt[u.id] || Date.now() - new Date(lastAt[u.id]) > 2 * 864e5);
   // 26/12 đề xuất 5 (vòng lặp Zalo → web → FB): căn mới nhập từ Zalo trong 24h, có ảnh, chưa đăng lần nào → đăng TRƯỚC (anh dặn 29/11 ưu tiên căn mới trong ngày)
   const moi = u => (u.photos || []).length && !lastAt[u.id] && Date.now() - new Date(u.created_at) < 864e5 ? 0 : 1;
-  const unit = U.sort((a, b) => moi(a) - moi(b) || (!(b.photos || []).length - !(a.photos || []).length) * -1 || String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
+  // 27/12 12h14 anh chê ảnh bài FB mờ, vỡ: căn mà ảnh đầu < 600px (ảnh thu nhỏ Zalo 225x300) xếp SAU căn ảnh rõ
+  const ro = u => { const s0 = SIDE[(u.photos || [])[0]]; return s0 === undefined ? 0 : s0 >= 600 ? 0 : 1; };
+  await Promise.all(U.filter(u => (u.photos || [])[0] && SIDE[u.photos[0]] === undefined).slice(0, 60).map(async u => { SIDE[u.photos[0]] = await side(u.photos[0]); }));
+  const unit = U.sort((a, b) => ro(a) - ro(b) || moi(a) - moi(b) || (!(b.photos || []).length - !(a.photos || []).length) * -1 || String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
   if (!unit) return { done: true, why: `Hết căn ${deal === "ban" ? "bán" : "thuê"} Giá tốt chưa đăng 2 ngày qua` };
   const used7 = new Set((recent || []).filter(r => r.unit_id === unit.id && Date.now() - new Date(r.at) < 7 * 864e5).map(r => r.grp));
   const gLast = {}; (recent || []).forEach(r => { if (!gLast[r.grp]) gLast[r.grp] = r.at; });
@@ -1595,6 +1599,8 @@ async function onFbJob(c) {
   const photos = [];
   for (const url of (safe || []).slice(0, 8)) {
     try { const b = await (await fetch(url)).blob(); if (!/^image\//.test(b.type) || b.size > 6e6) continue;
+      // 27/12: ảnh nhỏ (cạnh dài < 600px) lên FB bị mờ, vỡ → bỏ, không đăng
+      try { const bm = await createImageBitmap(b); const big = Math.max(bm.width, bm.height); bm.close?.(); SIDE[url] = big; if (big < 600) continue; } catch {}
       photos.push(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })); } catch {}
   }
   // thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11)
@@ -1646,8 +1652,12 @@ async function onFbIb(c) {
 // 2.0.24 (26/12): anh đang dùng Zalo nên trợ lý chưa vào được hội thoại → tin chờ quá 5 phút lên Việc chờ anh ngay (theo dòng xem trước)
 // 26/12 10h19: hội thoại đang treo "Đang đợi anh trả lời" mà không phải việc của anh → tiện ích mở lại cho trợ lý xử lý
 async function onRedo() {
-  const { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%,why.like.Xin hẹn xem%").not("conv", "like", "fb:%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
+  let { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%,why.like.Xin hẹn xem%").not("conv", "like", "fb:%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
   // 26/12 13h30: FB nhường Zalo 3 lần mà trả lời 0 tin (anh đang tự nhắn Kim Phụng MTG) → bỏ hội thoại anh tự nhắn trong 20 phút, và mỗi hội thoại chỉ mở lại tối đa 30 phút/lần
+  // 27/12 12h14 anh: "người ta tương tác lại quá chừng mà sao mình không trả lời" → hội thoại bị gác vì "anh đang nói chuyện" (anh nhắn <20 phút)
+  // trước đây KHÔNG ai mở lại sau 20 phút → treo cả buổi (14 người sáng 27/12). Giờ: tin cuối là của họ, anh im ≥20 phút → mở lại cho trợ lý trả lời.
+  const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 20 * 60e3).toISOString()).limit(20);
+  data = [...(data || []), ...(gac || [])];
   const C = (data || []).filter(r => !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 30 * 60e3).map(r => r.conv);
   if (!C.length) return { convs: [] };
   const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 20 * 60e3).toISOString());
