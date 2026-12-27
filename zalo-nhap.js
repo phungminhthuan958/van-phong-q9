@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230o";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230o";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230o";
-import { sb } from "./supa.js?v=20261230o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230o";
+import { chotChan } from "./chot-chan.js?v=20261230p";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230p";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230p";
+import { sb } from "./supa.js?v=20261230p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1076,6 +1076,13 @@ async function onOutCheck(c) {
     if (last && last.dir === "in" && !XAGIAO.test(last.text) && (!last.at || Date.now() - new Date(last.at) < 3 * 864e5)) {
       if (canAnh(last.text)) await sb.from("zalo_chat").update({ escalate: true, why: `Đang đợi anh (${canAnh(last.text)}): ${String(last.text).slice(0, 200)}` }).eq("phone", it.phone).then(() => {}, () => {});
       return skip("Họ đang đợi trả lời tin trước: trả lời trước, không nhắn chủ động chen vào"); }
+    // 27/12 8h27 anh: "Sales Huyền Vinhomes" bị nhắn chăm như chủ ("căn của chị còn trống k"). Anh đặt tên gợi nhớ tiền tố Sale/Sales = SALES (chắc chắn):
+    // không chăm/khai thác như khách/chủ; ghi sổ lại là sales để khỏi lập việc nữa
+    if (["cham", "khai_thac"].includes(it.kind) && (/^\s*sales?\b/i.test(zt) || /^\s*sales?\b/i.test(String(it.name || "")))) {
+      if (it.ref?.lead_id) await sb.from("leads").update({ who: "sales", due_at: null, updated_at: new Date().toISOString() }).eq("id", it.ref.lead_id).then(() => {}, () => {});
+      return skip("Tên Zalo tiền tố Sales: là sales, không chăm/khai thác như khách/chủ"); }
+    if (["cham", "khai_thac"].includes(it.kind)) { const { data: ZS } = await sb.from("zalo_chat").select("who").eq("phone", it.phone).limit(1);
+      if (ZS?.[0]?.who === "sales") return skip("Sổ ghi người này là sales: không chăm như khách/chủ"); }
     // khai thác chủ: tên Zalo kiểu sales/công ty, hoặc 1 SĐT đăng nhiều căn → là sales, không hỏi như chủ
     if (it.kind === "khai_thac" && !/TTM/.test(it.ref?.src || "")) {   // số anh tự gửi vào nhóm TTM = chủ nhà, không đoán lại là sales
       if (/land|vinhome|bđs|bds|nhà đất|real|sales?\b|môi giới|an tín|mtg|group|invest|house|home/i.test(zt)) return skip("Tên Zalo là sales/công ty: không khai thác như chủ");
