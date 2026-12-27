@@ -489,6 +489,12 @@
         const sp = A.step; A.step = null; await store(A);
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
+        // 2.0.66 (27/12): bài đã bình luận mà chưa inbox vì thiếu tài khoản người đăng → mở lại bài, lấy tài khoản, xếp nhắn bù
+        if (sp.k === "ibbu") { await bgsleep(rnd(3000, 5000)); const art = $('[role="main"] [role="article"], [role="main"] div[aria-posinset], [role="dialog"] [role="article"]') || $('[role="main"]');
+          const al = art && ($$('a[href*="/user/"]', art).find(x => (x.innerText || "").trim()) || $('h2 a, h3 a, h4 a, strong a', art)); const ah = al?.href || "";
+          const aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || vanity(ah);
+          if (aid) { (A.iq = A.iq || []).unshift({ url: sp.url, inbox: sp.inbox, aid }); A.msg = "Lấy được tài khoản người đăng, xếp nhắn bù"; }
+          else { await ask("fbib", { url: sp.url, ok: false, note: "Mở lại bài vẫn không lấy được tài khoản người đăng (ẩn danh / trang)" }); A.msg = "Bài ẩn danh: không nhắn bù được"; } }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); else if (sp.inbox) ask("fbib", { url: sp.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "ib" && sp.anh) { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit, aid: sp.aid }); A.msg = r.ok ? "Đã gửi tin anh gõ trên web" : "Chưa gửi được tin anh: " + (r.note || ""); await store(A); return; }   // 2.0.50: tin anh gõ trên web, không tính giãn cách
         if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
@@ -544,6 +550,7 @@
       // 2.0.2 (25/12 anh: "việc chờ anh, e cài đặt cho xử lý thay anh"): căn mới hợp khách chỉ có FB → tự nhắn Messenger
       if (canAct && A.kind !== "ib" && Date.now() - (A.fitAt || 0) > 5 * 60e3) { A.fitAt = Date.now(); const f = await ask("fbfit", {});
         if (f?.aid && f.text) return go({ k: "ib", url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
+      if (canAct && !A.iq.length && Date.now() - (A.buAt || 0) > 6 * 60e3) { A.buAt = Date.now(); const b = await ask("fbibbu", {}); if (b?.url && b.inbox) return go({ k: "ibbu", url: b.url, inbox: b.inbox }, b.url); }
       if (canAct && A.iq.length && A.kind !== "ib") { const j = A.iq.shift(); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); }
       // 2.0.13 (25/12 anh: "sales đăng căn mà vào xin căn sales làm gì"): trước khi bình luận/nhắn bài trong hàng chờ, hỏi web bài đó còn được làm không
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
