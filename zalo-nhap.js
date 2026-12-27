@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230n";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230n";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230n";
-import { sb } from "./supa.js?v=20261230n";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230n";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230n";
+import { chotChan } from "./chot-chan.js?v=20261230o";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230o";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230o";
+import { sb } from "./supa.js?v=20261230o";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230o";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230o";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -174,7 +174,7 @@ async function applyUnit(x, post, photoUrls, local) {
     const patch = {}, said = [];
     const { data: pv0 } = await sb.from("unit_private").select("poster_name,poster_phone").eq("unit_id", ex.id).maybeSingle();
     const me0 = posterOf(x, post), nm = v => String(v || "").normalize("NFC").toLowerCase().replace(/\s+/g, " ").trim();
-    const same = (!pv0?.poster_phone && !pv0?.poster_name) || (me0.pphone && nPhone(pv0?.poster_phone) === me0.pphone) || (!!me0.pname && nm(pv0?.poster_name) === nm(me0.pname));
+    const same = me0.anh || (!pv0?.poster_phone && !pv0?.poster_name) || (me0.pphone && nPhone(pv0?.poster_phone) === me0.pphone) || (!!me0.pname && nm(pv0?.poster_name) === nm(me0.pname));
     if (price < +ex.price) { patch.price = price; said.push(`giá ${ex.price} → ${price}`); }
     else if (price > +ex.price && same) { patch.price = price; said.push(`chủ tăng giá ${ex.price} → ${price}`); }
     if (photoUrls.length && !(ex.photos || []).length) { patch.photos = photoUrls; said.push(`thêm ${photoUrls.length} ảnh`); }
