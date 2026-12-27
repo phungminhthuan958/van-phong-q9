@@ -580,7 +580,7 @@ async function henTraLoi(c, row, T) {
   // hẹn được: báo lại khách (tin cố định, không qua AI) + báo anh dẫn đi
   const { data: kc } = r.conv ? await sb.from("zalo_chat").select("phone,name").eq("conv", r.conv).maybeSingle() : { data: null };
   const kph = String(r.conv || "").startsWith("fb:") ? r.conv : nPhone(kc?.phone);
-  const txt = `Dạ em hẹn được rồi nha, căn ${r.code} giờ đó qua xem được nha`;
+  const txt = `Dạ em hẹn được rồi, căn ${r.code} giờ đó qua xem được nha`;
   if (kph) await sb.from("zalo_out").upsert({ day: vnDay(), kind: "cham", phone: kph, name: kc?.name || r.khach || "", status: "queued", ref: { hen_bao: true, text: txt, code: r.code, conv: r.conv, ...(String(r.conv).startsWith("fb:") ? { fb: true } : {}) } }, { onConflict: "day,kind,phone" });
   await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: `Đã hẹn được căn ${r.code} cho khách ${r.khach || "?"}` });
   const nd = `📅 HẸN ĐƯỢC căn ${r.code} cho ${r.khach || "khách"}: khách hỏi «${String(r.gio || "").slice(0, 120)}», người nắm căn trả lời «${T.slice(0, 80)}»${kph ? " · trợ lý đã báo khách" : " · chưa có số khách, anh báo khách giúp"} · anh dẫn đi`;
