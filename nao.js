@@ -58,12 +58,13 @@ export async function xet(it, { ai = true } = {}) {
   const last = (f.hoi_thoai || []).slice(-1)[0] || "";
   if (/ HỌ: /.test(last) && it.kind !== "hoi_lai") return { f, loai: L?.loai || "", quyet: "de_tra_loi", ly_do: "Họ đang chờ mình trả lời tin trước: trả lời trước, không nhắn chủ động" };
   if (!ai) return { f, loai: "", quyet: "tham_do", ly_do: "Chưa đủ bằng chứng" };
-  const q = `Em xét giúp anh 1 người TRƯỚC KHI LÀM. Việc định làm: ${f.ten_viec}.
-Thông tin đã nhận: ${JSON.stringify(f).slice(0, 4500)}
-${L ? "Luật đã xác định: " + L.loai + " (" + L.ly_do + ")." : "Luật chưa xác định được loại."}
-Sales = môi giới (đăng nhiều căn, nói khách em/phí, tên công ty); chủ = chủ căn; khách = người cần thuê/mua cho mình. QUYET: lam (đúng người, đúng việc), tham_do (chưa chắc là ai: hỏi 1 câu để họ tự nói), de_anh (hẹn xem, giá chốt, cọc, phí), bo_qua (sai người/không cần).
-CHỈ trả lời đúng 1 dòng, đủ 4 khoá, giá trị LOAI và QUYET phải là 1 từ trong danh sách. Ví dụ: LOAI=sales|HO_NOI=Họ chào căn 2PN cho thuê 7tr5|QUYET=bo_qua|LYDO=Sales chào hàng, không chăm như khách`;
-  const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "(xét 1 người, không cần số liệu)", hist: [{ who: "anh", text: q }] } }).catch(e => ({ error: e }));
+  const facts = [`NGƯỜI CẦN XÉT: ${f.ten || "?"}${f.ten_zalo ? " · tên Zalo: " + f.ten_zalo : ""}${f.so_ghi ? " · sổ ghi: " + f.so_ghi : ""}`, `Nguồn: ${f.nguon || "?"}`,
+    f.tin_goc && "Tin/bài gốc: " + f.tin_goc, f.dang_can ? `SĐT này đăng ${f.dang_can} căn trong 3 nhóm Zalo` : "", f.la_chu_can ? `SĐT này là chủ ${f.la_chu_can} căn` : "",
+    (f.fb || []).length ? "Bài FB của số này: " + f.fb.join(", ") + (f.fb_mau?.[0] ? " · vd: " + f.fb_mau[0] : "") : "",
+    (f.da_nhan || []).length ? "Mình đã nhắn:\n" + f.da_nhan.join("\n") : "", (f.hoi_thoai || []).length ? "Hội thoại Zalo (cũ → mới):\n" + f.hoi_thoai.join("\n") : "Chưa có hội thoại Zalo",
+    L ? `Luật đã xác định: ${L.loai} (${L.ly_do})` : ""].filter(Boolean).join("\n");
+  const q = `Xét người trong SỐ LIỆU trước khi làm việc: ${f.ten_viec}. Sales = môi giới (đăng nhiều căn, "khách em", phí, tên công ty); chủ = chủ căn; khách = cần thuê/mua cho mình. QUYET: lam = đúng người đúng việc; tham_do = chưa chắc là ai, hỏi 1 câu để họ tự nói; de_anh = hẹn xem/giá chốt/cọc/phí; bo_qua = sai người hoặc không cần. CHỈ trả 1 dòng đủ 4 khoá, ví dụ: LOAI=sales|HO_NOI=Họ chào căn 2PN cho thuê 7tr5|QUYET=bo_qua|LYDO=Sales chào hàng, không chăm như khách`;
+  const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: facts.slice(0, 6000), hist: [{ who: "anh", text: q }] } }).catch(e => ({ error: e }));
   if (error) return { f, loai: L?.loai || "", quyet: L ? "lam" : "tham_do", ly_do: "AI lỗi, theo luật: " + (L?.ly_do || "chưa rõ") };
   const rp = String(data?.reply || ""), g = k => ((rp.match(new RegExp(k + "\\s*=\\s*([^|\\n]*)")) || [])[1] || "").trim();
   const qv = (g("QUYET") || g("QUYET_DINH")).toLowerCase(), o = { loai: g("LOAI").toLowerCase(), ho_noi: g("HO_NOI"), ly_do: g("LYDO") || g("QUYET_DINH"),
