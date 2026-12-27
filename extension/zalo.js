@@ -484,11 +484,11 @@
       for (const c of L) { const P = S.pend[c.id]; if (P && !P.grp && !P.told && now - P.t > 5 * 60e3 && !idle) { P.told = 1; save(); ask("wait", { conv: c.id, name: c.name, prev: c.prev }); } }
       if (!idle) return;
       // 2.0.26 (26/12 10h19 anh: "sao k xử lý mà đợi a"): mỗi 5 phút hỏi web hội thoại nào đang treo chờ anh mà trợ lý xử lý được → mở lại trả lời
-      if (now - (S.redoAt || 0) > 5 * 60e3) { S.redoAt = now; const r = await ask("redo", {}); const miss = [];
+      if (now - (S.redoAt || 0) > (S.redoMiss ? 90e3 : 5 * 60e3)) { S.redoAt = now; const r = await ask("redo", {}); const miss = []; S.redoMiss = 0;
         (r?.convs || []).forEach(id => { if (L.some(x => x.id === id)) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; } else miss.push(id); });
         // 2.0.63 (27/12 12h45): danh sách hội thoại Zalo chỉ vẽ ~15 dòng trên màn → người nhắn 1–3 tiếng trước bị trôi xuống, trợ lý không thấy để trả lời bù.
         // Cuộn danh sách tìm từng người còn thiếu (tối đa 3 người/lượt), thấy thì đưa vào hàng chờ; lượt sau danh sách đang cuộn tới đó sẽ mở được.
-        for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; break; } }
+        for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; S.redoMiss = 1; break; } }   // 2.0.64: còn người cần trả lời bù thì 90 giây hỏi lại 1 lần (trước 5 phút)
         save(); if (miss.length) return; }
       if (!Object.keys(S.pend).length) { let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement; if (sc && sc.scrollTop > 0) sc.scrollTop = 0; }   // 2.0.63: trả lời bù xong thì cuộn danh sách về đầu để thấy tin mới
       const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
