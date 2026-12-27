@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101f";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101f";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101f";
-import { sb } from "./supa.js?v=20270101f";
-import { xet as naoXet } from "./nao.js?v=20270101f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101f";
+import { chotChan } from "./chot-chan.js?v=20270101g";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101g";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101g";
+import { sb } from "./supa.js?v=20270101g";
+import { xet as naoXet } from "./nao.js?v=20270101g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -186,7 +186,8 @@ async function applyUnit(x, post, photoUrls, local) {
   if (!codeInText(post.text, code) && !codeInText(post.text, x.code)) return { wait: `${code}: mã căn không thấy trong tin, anh xem` };
   const cp = checkPrice(post.text, price, deal); if (!cp.ok) return { wait: `${code}: ${cp.why}, anh xem` };
   const cv = checkVay(x.khai?.vay, price, deal); if (!cv.ok) return { wait: `${code}: ${cv.why}, anh xem` };
-  { const gn = giaNet(post.text, price, deal); if (gn) { sb.from("assist_log").insert({ kind: gn.thieu ? "anh" : "lam", body: `${code}: chủ thu net → giá chào ${gn.gia} tỷ (${gn.cach})${gn.thieu ? ". " + gn.thieu : ""}`, ref: { net: price, gia: gn.gia, code } }).then(() => {}, () => {}); price = gn.gia; } }   // giá net chỉ ghi nội bộ, giỏ hiện giá chào
+  // 27/12 19h50 anh: hàng trong NHÓM hàng đa số đã là giá chào → KHÔNG cộng. Chỉ chủ trực tiếp (Zalo) mới hỏi net/bao thuế phí rồi tính (sauNhanDien).
+  if (false) { const gn = giaNet(post.text, price, deal); if (gn) { sb.from("assist_log").insert({ kind: gn.thieu ? "anh" : "lam", body: `${code}: chủ thu net → giá chào ${gn.gia} tỷ (${gn.cach})${gn.thieu ? ". " + gn.thieu : ""}`, ref: { net: price, gia: gn.gia, code } }).then(() => {}, () => {}); price = gn.gia; } }   // giá net chỉ ghi nội bộ, giỏ hiện giá chào
   if (x.khai && /^\s*không\s*vay\s*$/i.test(x.khai.vay || "") && !/kh[oô]ng\s*vay|ko\s*vay|k\s*vay|chưa\s*vay/i.test(post.text || "")) x.khai.vay = "";
   // Căn đang có trên giỏ.
   // 18/12 (anh dặn "thiếu chỗ nào điền chỗ đó", Quản lý tổng báo S1.03.14.19 chủ tăng 2,55→2,58 không cập nhật):
@@ -780,7 +781,7 @@ async function onLearn(c) {
 // 27/12 19h30 anh chốt (bản 5 vị trí, /quy-trinh-anh-lam-khach.md): luật theo từng loại người — THAY luật cũ, không chồng thêm
 const LAM = {
   khach: "KHÁCH (mục tiêu: khách tin và CHỊU ĐI XEM): hỏi căn, hỏi giá, chê giá, hỏi thêm căn là việc của TRỢ LÝ (không de_anh); chỉ de_anh khi cọc/chốt. đọc lại cả câu chuyện trước khi nhắn. Nhu cầu còn chung chung → nhắc lại đúng nhu cầu họ nói rồi gửi THỬ 1 căn giá tốt, đẹp (có thể nhỉnh giá chút) và hỏi \"căn này thấy hợp chưa\"; họ chê thì hỏi thêm 1–2 ý (tài chính, nội thất, ở mấy người, khi nào dọn vào) rồi gửi căn sát ý hơn. Mỗi lần gửi căn NÓI RÕ VÌ SAO HỢP (vì A, B, C) và hỏi khi nào tiện đi xem. Khách xin giờ xem → nói \"để em hẹn lại chủ nhà rồi em báo lại sớm nhất\" (không tự hứa giờ). Khách trả giá → chỉ nói \"để em làm việc với chủ nhà, nếu em làm được giá đó thì mình có chốt không?\" rồi để anh. Khách nói đã thuê/mua được rồi → \"dạ ok, khi nào có nhu cầu nhắn lại em nha\" và thôi. Nói chuyện xong 1 đoạn thì cô đọng lại những gì đã thống nhất.",
-  chu: "CHỦ NHÀ (mục tiêu: căn ĐỦ THÔNG TIN, GIÁ RÕ): KHÔNG gửi căn cho chủ. Chủ BÁO GIÁ, báo thông tin căn hay HỎI PHÍ là việc của TRỢ LÝ (viec = tra_loi, hỏi tiếp ý còn thiếu), KHÔNG phải de_anh; chỉ de_anh khi chủ xin GIẢM phí, nói chuyện cọc, hoặc chốt giờ xem. Chủ nói đã bán/đã cho thuê → \"dạ ok, khi nào có căn cần gửi thì nhắn em nha\". Cái gì bài/ảnh đã có thì không hỏi lại. THUÊ: giá, full hay nhà trống, giá chốt. BÁN: giá bán, có sổ hay còn HĐMB, giá đã gồm thuế phí chưa, còn HĐMB thì chủ có bao 5% ra sổ không (chưa sổ thì hỏi giá ban đầu mua với chủ đầu tư). Chủ thu NET thì ghi rõ là net. Mỗi tin 1–2 ý. Chủ đòi giá cao → \"dạ ok, giá này em nhận\" rồi chia sẻ thật giá thị trường loại căn đó, giá thị trường thì ra nhanh, giá này cần thêm thời gian nhưng em vẫn cố chạy. Chủ hỏi phí → thuê ký 1 năm phí 1 tháng, trên 1 năm 1,5 tháng; bán 2%; chủ xin giảm phí thì để anh. Thấy nhiều sales đăng căn chủ giá khác nhau → hỏi chủ đang chốt giá bao nhiêu để chào khách. Chỉ nói đang có khách khi sổ có khách thật. KHÔNG nói có chứng chỉ môi giới. Xong thì cô đọng lại thông tin căn đã thống nhất.",
+  chu: "CHỦ NHÀ (mục tiêu: căn ĐỦ THÔNG TIN, GIÁ RÕ): KHÔNG gửi căn cho chủ. Chủ BÁO GIÁ, báo thông tin căn hay HỎI PHÍ là việc của TRỢ LÝ (viec = tra_loi, hỏi tiếp ý còn thiếu), KHÔNG phải de_anh; chỉ de_anh khi chủ xin GIẢM phí, nói chuyện cọc, hoặc chốt giờ xem. Chủ nói đã bán/đã cho thuê → \"dạ ok, khi nào có căn cần gửi thì nhắn em nha\". Cái gì bài/ảnh đã có thì không hỏi lại. THUÊ: giá, full hay nhà trống, giá chốt. BÁN: giá bán; HỎI RÕ giá này chủ THU NET hay ĐÃ BAO thuế phí; có sổ chưa hay còn HĐMB; còn HĐMB thì giá đã bao 5% ra sổ chưa (chưa bao thì hỏi giá ban đầu mua với chủ đầu tư để tính tiền sổ). Chỉ hỏi ý CHƯA biết, 1–2 ý/tin. Giá chào khách do web tự tính, KHÔNG nói giá chào/phần cộng thêm cho chủ. Mỗi tin 1–2 ý. Chủ đòi giá cao → \"dạ ok, giá này em nhận\" rồi chia sẻ thật giá thị trường loại căn đó, giá thị trường thì ra nhanh, giá này cần thêm thời gian nhưng em vẫn cố chạy. Chủ hỏi phí → thuê ký 1 năm phí 1 tháng, trên 1 năm 1,5 tháng; bán 2%; chủ xin giảm phí thì để anh. Thấy nhiều sales đăng căn chủ giá khác nhau → hỏi chủ đang chốt giá bao nhiêu để chào khách. Chỉ nói đang có khách khi sổ có khách thật. KHÔNG nói có chứng chỉ môi giới. Xong thì cô đọng lại thông tin căn đã thống nhất.",
   sales: "SALES: KHÔNG nhắn chủ động. Họ hỏi căn nào thì trả lời ĐÚNG căn đó (mã, giá, tình trạng, ảnh nếu có); không chào căn khác khi họ không hỏi. Cuối tin thêm 1 câu ngắn: \"Bên e đang có nhiều nguồn hàng, xem thêm ở https://mtgroupq9.com/can-ho-grand-park.html nha (link PHẢI có https://; CHỈ thêm khi trong hội thoại mình CHƯA từng gửi link này — anh dặn mỗi tài khoản chỉ gửi 1 lần)\". Họ gửi căn có ĐỦ mã căn thì ghi nhận căn đó gắn với họ; thiếu mã căn thì bỏ qua. Họ xin hẹn xem căn của mình cho khách họ → \"để em hẹn lại chủ nhà rồi báo lại sớm nhất\".",
   nha: "NGƯỜI NHÀ, BẠN BÈ, MTG: để anh trả lời.",
   "": "Chưa rõ là ai: trả lời đúng câu họ hỏi, và hỏi khéo 1 câu \"mình tìm để ở hay tìm cho khách ạ\" (chỉ hỏi 1 lần, đã hỏi rồi thì thôi). Xưng hô: thường gọi anh/chị theo tài khoản (nữ → chị, nam → anh), ít khi dùng \"bạn\"." };
@@ -798,6 +799,12 @@ async function sauNhanDien(conv, c, W, upd, ai) {
       if (!ex?.length) await sb.from("assist_log").insert({ kind: "doiten", body: `Đổi tên gợi nhớ: ${c.name} → ${moi}`, ref: { conv, cu: c.name, moi }, done: false }); }
   }
   if (W.who === "chu") {   // chủ đã khai thác đủ → 1 bản tóm tắt báo anh
+    // 27/12 19h50 anh: làm trực tiếp với chủ → hỏi net hay bao thuế phí, sổ, 5% → tính tổng giá chào (thiếu khoản nào cộng khoản đó). Chỉ đọc tin CỦA CHỦ.
+    try { const ins = (c.msgs || []).filter(m => m.dir === "in").map(m => String(m.text || "")).slice(-15), tx = ins.join("\n");
+      const tyOf = t => t.match(/(\d+(?:[.,]\d+)?)\s*(t[ỷy]|ty)/i), pm = [...ins].reverse().filter(t => /\bnet\b|thu\s*v[ềe]|nh[ậa]n\s*v[ềe]/i.test(t)).map(tyOf).find(Boolean), price = pm ? +pm[1].replace(",", ".") : 0;
+      const gn = price >= 0.5 && price <= 40 ? giaNet(tx, price, "ban") : null;
+      if (gn) { const key = conv + ":" + gn.gia; const { data: ex } = await sb.from("assist_log").select("id").eq("ref->>net_k", key).limit(1);
+        if (!ex?.length) await sb.from("assist_log").insert({ kind: "anh", body: `💰 Chủ ${c.name} bán thu net: giá chào khách ${gn.gia} tỷ (${gn.cach})${gn.thieu ? ". Còn thiếu: " + gn.thieu : ""}`, ref: { conv, net_k: key, net: price, gia: gn.gia }, done: !gn.thieu }); } } catch (e) { console.warn("giaNet", e); }
     const nd = String(upd.need || ""), du = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b/i.test(nd) && /\d\s*(tr|triệu|tỷ|ty)/i.test(nd) && [/nội thất|full|trống|cơ bản|bếp|rèm/i, /cọc/i, /sổ|hđmb|pháp lý|vay/i, /xem|đang ở|đang thuê|hiện trạng/i].filter(r => r.test(nd)).length >= 2;
     if (du) { const { data: ex } = await sb.from("assist_log").select("id").eq("kind", "anh").eq("ref->>chu_tt", conv).limit(1);
       if (!ex?.length) await sb.from("assist_log").insert({ kind: "anh", body: `🏠 Chủ ${c.name} khai thác xong: ${nd.slice(0, 400)}`, ref: { conv, chu_tt: conv }, done: false }); }
