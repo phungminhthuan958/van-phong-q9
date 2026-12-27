@@ -13,7 +13,8 @@ export async function nhanTin(it) {
   if (!phone) return f;
   // zalo_chat thường không lưu SĐT → tìm theo hội thoại đã nhắn (conv), kể cả khi anh đổi tên ("u-huyenvinhomes" → "u-saleshuyenvinhomes")
   const { data: O0 } = await sb.from("zalo_out").select("conv").eq("phone", phone).not("conv", "is", null).limit(10);
-  const cv0 = [...new Set([it.conv, ...(O0 || []).map(x => x.conv)].filter(Boolean))];
+  const slug = x => "u-" + String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const cv0 = [...new Set([it.conv, ...(O0 || []).map(x => x.conv), it.name && slug(it.name)].filter(x => x && x.length > 4))];
   const orZ = [`phone.eq.${phone}`, ...cv0.map(c => `conv.eq.${c}`), ...cv0.filter(c => /^u-/.test(c)).map(c => `conv.ilike.u-%${c.slice(2)}`)].join(",");
   const [Z, U, F, O] = await Promise.all([
     sb.from("zalo_chat").select("conv,name,who").or(orZ).limit(5),
@@ -48,24 +49,25 @@ export function luat(f) {
 const HOP = { cham: ["khach", "chu"], khai_thac: ["chu"], hoi_lai: ["sales", "chu"], fb_cmt: ["khach", "sales", "chu"], fb_inbox: ["khach", "chu"] };
 export async function xet(it, { ai = true } = {}) {
   const f = await nhanTin(it), L = luat(f);
-  // người đang chờ mình trả lời → trả lời trước, không nhắn chủ động chen
-  const last = (f.hoi_thoai || []).slice(-1)[0] || "";
-  if (/ HỌ: /.test(last) && it.kind !== "hoi_lai") return { f, loai: L?.loai || "", quyet: "de_tra_loi", ly_do: "Họ đang chờ mình trả lời tin trước: trả lời trước, không nhắn chủ động" };
   if (L && L.chac >= 0.8) {
     if (L.loai === "nha" || L.loai === "khac") return { f, loai: L.loai, quyet: "bo_qua", ly_do: L.ly_do };
     if (!(HOP[it.kind] || []).includes(L.loai)) return { f, loai: L.loai, quyet: "bo_qua", ly_do: `${L.ly_do} → không hợp việc "${f.ten_viec}"` };
     if (!ai) return { f, loai: L.loai, quyet: "lam", ly_do: L.ly_do };
   }
+  // người đang chờ mình trả lời → trả lời trước, không nhắn chủ động chen
+  const last = (f.hoi_thoai || []).slice(-1)[0] || "";
+  if (/ HỌ: /.test(last) && it.kind !== "hoi_lai") return { f, loai: L?.loai || "", quyet: "de_tra_loi", ly_do: "Họ đang chờ mình trả lời tin trước: trả lời trước, không nhắn chủ động" };
   if (!ai) return { f, loai: "", quyet: "tham_do", ly_do: "Chưa đủ bằng chứng" };
   const q = `Em xét giúp anh 1 người TRƯỚC KHI LÀM. Việc định làm: ${f.ten_viec}.
 Thông tin đã nhận: ${JSON.stringify(f).slice(0, 4500)}
 ${L ? "Luật đã xác định: " + L.loai + " (" + L.ly_do + ")." : "Luật chưa xác định được loại."}
 Sales = môi giới (đăng nhiều căn, nói khách em/phí, tên công ty); chủ = chủ căn; khách = người cần thuê/mua cho mình. QUYET: lam (đúng người, đúng việc), tham_do (chưa chắc là ai: hỏi 1 câu để họ tự nói), de_anh (hẹn xem, giá chốt, cọc, phí), bo_qua (sai người/không cần).
-Trả lời đúng 1 dòng theo mẫu: LOAI=khach|chu|sales|chua_ro|HO_NOI=họ đang nói/hỏi gì|QUYET=lam|tham_do|de_anh|bo_qua|LYDO=1 câu`;
+CHỈ trả lời đúng 1 dòng, đủ 4 khoá, giá trị LOAI và QUYET phải là 1 từ trong danh sách. Ví dụ: LOAI=sales|HO_NOI=Họ chào căn 2PN cho thuê 7tr5|QUYET=bo_qua|LYDO=Sales chào hàng, không chăm như khách`;
   const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "(xét 1 người, không cần số liệu)", hist: [{ who: "anh", text: q }] } }).catch(e => ({ error: e }));
   if (error) return { f, loai: L?.loai || "", quyet: L ? "lam" : "tham_do", ly_do: "AI lỗi, theo luật: " + (L?.ly_do || "chưa rõ") };
   const rp = String(data?.reply || ""), g = k => ((rp.match(new RegExp(k + "\\s*=\\s*([^|\\n]*)")) || [])[1] || "").trim();
-  const o = { loai: g("LOAI"), ho_noi: g("HO_NOI"), quyet: g("QUYET"), ly_do: g("LYDO") };
+  const qv = (g("QUYET") || g("QUYET_DINH")).toLowerCase(), o = { loai: g("LOAI").toLowerCase(), ho_noi: g("HO_NOI"), ly_do: g("LYDO") || g("QUYET_DINH"),
+    quyet: /bo_qua|bỏ qua|không nhắn|chưa nhắn|chờ/.test(qv) ? "bo_qua" : /de_anh|để anh/.test(qv) ? "de_anh" : /tham_do|thăm dò|hỏi/.test(qv) ? "tham_do" : /^lam|nhắn|làm/.test(qv) ? "lam" : "" };
   let quyet = ["lam", "tham_do", "de_anh", "bo_qua"].includes(o.quyet) ? o.quyet : "tham_do", loai = L?.loai || o.loai || "chua_ro";
   if (quyet === "lam" && !(HOP[it.kind] || []).includes(loai)) quyet = loai === "chua_ro" ? "tham_do" : "bo_qua";
   return { f, loai, ho_noi: o.ho_noi || "", ho_cho: o.ho_cho || "", quyet, ly_do: [L?.ly_do, o.ly_do].filter(Boolean).join(" · ") };
