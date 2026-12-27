@@ -63,7 +63,8 @@ export function sai(text, goi) {
   if (goi === "chị") { if (m.callA || m.selfA || / anh /.test(m.t)) return "người này là chị (mình xưng em) mà câu có anh/a"; if (m.callE) return "người này là chị mà câu gọi e"; }
   else if (goi === "anh") { if (m.callC) return "người này là anh mà câu gọi chị"; if (m.selfA || m.callE) return "người này là anh (mình xưng em) mà câu xưng a / gọi e"; }
   else if (goi === "em") { if (m.callC) return "người này mình xưng a gọi e, mà câu gọi chị"; if (m.callA || m.selfE || / (em|e) (gửi|xem|check|báo|hỏi|tìm) (anh|chị|a|c) /.test(m.t)) return "người này mình xưng a, mà câu xưng em / gọi anh"; }
-  else if (m.callC || / (anh|a|em|e|bạn|mình) /.test(m.t)) return "chưa chắc xưng hô mà câu có anh/chị/em";
+  // 27/12: người lạ (chủ FB để số) bị chặn mãi vì câu có "em" → chưa rõ thì vẫn được XƯNG "em" (anh xưng em với người lạ), chỉ cấm GỌI anh/chị/bạn/mình
+  else if (m.callC || m.callA || / (anh|a|bạn|mình) /.test(m.t)) return "chưa chắc xưng hô mà câu gọi anh/chị";
   return "";
 }
 // ---- 4. trùng / gần trùng ----

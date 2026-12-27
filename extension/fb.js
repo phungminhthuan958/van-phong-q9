@@ -74,7 +74,7 @@
       const text = (msg ? msg.innerText : $$('div[dir="auto"]', a).map(x => x.innerText).sort((x, y) => y.length - x.length)[0] || "").trim();
       if (text.length < 15) continue;
       const al = (!ln && $$('a[href*="/user/"]', a).find(x => (x.innerText || "").trim())) || $('h2 a, h3 a, h4 a, strong a', a), author = (al?.innerText || "").trim().slice(0, 80);   // tìm kiếm: h2 là tên nhóm, người đăng ở link /user/
-      const ah = al?.href || "", aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || "";   // 25/12: id người đăng để nhắn riêng
+      const ah = al?.href || "", aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || vanity(ah);   // 25/12: id người đăng để nhắn riêng
       const atT = ln ? (ln.innerText || ln.getAttribute("aria-label") || "") : ($$("span", a).map(x => x.innerText.trim()).find(x => /^(\d+\s*(phút|giờ|ngày|tuần)|Hôm qua|Vừa xong)/.test(x)) || "");
       out.push({ url, aid, text: text.slice(0, 3000), author, at: atT.trim().slice(0, 40) });
     }
@@ -115,6 +115,8 @@
   const clearBoxes = async () => { for (const ed of $$('[role="textbox"][contenteditable="true"]').filter(e => (e.innerText || "").trim())) { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); }
     await bgsleep(300); $$('div[role="dialog"] [role="button"]').filter(b => /^(Rời khỏi Trang|Leave Page|Rời khỏi|Leave)$/i.test((b.innerText || "").trim())).forEach(b => b.click()); };
   const leave = async url => { await clearBoxes(); await bgsleep(400); location.href = url; };
+  // 2.0.65 (27/12 14h31 anh: bình luận bài khách/chủ rồi mà không inbox): link người đăng dạng facebook.com/ten.nguoi (không có số id) → trước bỏ trống aid nên không nhắn được; giờ lấy tên tài khoản (messages/t/<tên> vẫn mở được)
+  const vanity = h => { try { const u = new URL(h, location.href); const seg = u.pathname.split("/").filter(Boolean); if (seg.length !== 1 || /^(groups|profile\.php|pages|watch|events|marketplace|hashtag|stories|reel|photo|permalink\.php|share)$/i.test(seg[0])) return ""; return /^[A-Za-z0-9.]{5,60}$/.test(seg[0]) ? seg[0] : ""; } catch { return ""; } };
   const paste = (ed, text) => { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); const dt = new DataTransfer(); dt.setData("text/plain", text); ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true })); };
   const vis = e => e && e.offsetParent !== null;
   async function collectGroups(A) {
@@ -222,7 +224,7 @@
     if (canAct) { const j = add.find(d => artOf(d.url));
       if (j) { const r = await cmtInFeed(artOf(j.url), j.comment);
         if (!r.ok && /Không thấy nút Bình luận/.test(r.note || "")) { A.cq.push(j); r.note = "chưa bình luận được ngoài bảng tin → mở hẳn bài để bình luận"; } else await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });   // 2.0.10
-        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; if (j.inbox && j.aid) (A.iq = A.iq || []).push({ url: j.url, inbox: j.inbox, aid: j.aid }); } else did = " · bình luận lỗi: " + r.note; } }
+        add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; if (j.inbox && j.aid) (A.iq = A.iq || []).push({ url: j.url, inbox: j.inbox, aid: j.aid }); else if (j.inbox) ask("fbib", { url: j.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } else did = " · bình luận lỗi: " + r.note; } }
     // bài nhiều bình luận (≥5) chưa xem trong 3 ngày → vào xem bình luận (tối đa 2 bài/nhóm)
     A.deep = (A.deep || []).filter(x => Date.now() - x.t < 3 * 864e5);
     const hot = posts.map(p => ({ p, a: artOf(p.url) })).filter(x => x.a && !A.deep.some(d => d.u === x.p.url)).map(x => ({ ...x, n: nCmt(x.a) })).filter(x => x.n >= 5).sort((x, y) => y.n - x.n).slice(0, 2);
@@ -487,7 +489,7 @@
         const sp = A.step; A.step = null; await store(A);
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
-        if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
+        if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); else if (sp.inbox) ask("fbib", { url: sp.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "ib" && sp.anh) { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit, aid: sp.aid }); A.msg = r.ok ? "Đã gửi tin anh gõ trên web" : "Chưa gửi được tin anh: " + (r.note || ""); await store(A); return; }   // 2.0.50: tin anh gõ trên web, không tính giãn cách
         if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }

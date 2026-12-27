@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231j";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231j";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231j";
-import { sb } from "./supa.js?v=20261231j";
-import { xet as naoXet } from "./nao.js?v=20261231j";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231j";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231j";
+import { chotChan } from "./chot-chan.js?v=20261231k";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231k";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231k";
+import { sb } from "./supa.js?v=20261231k";
+import { xet as naoXet } from "./nao.js?v=20261231k";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231k";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231k";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1231,7 +1231,9 @@ async function onOut() {
     sb.from("zalo_out").select("*").eq("status", "queued").eq("day", vnDay()).neq("kind", "khai_thac").order("id").limit(40),
     sb.from("zalo_out").select("id", { count: "exact", head: true }).eq("kind", "khai_thac").eq("status", "sent").gte("sent_at", d0)]);
   const { data: Lk } = (ktN || 0) < 25 ? await sb.from("zalo_out").select("*").eq("status", "queued").eq("kind", "khai_thac").gte("day", vnDay(new Date(Date.now() - 30 * 864e5))).order("id").limit(20) : { data: [] };
-  const L0 = [...(Lo || []), ...(Lk || [])];
+  // 27/12 14h31 anh: chủ/khách FB để lại SĐT mà Zalo không nhắn → 5 chủ FB kẹt sau trần 25 chủ TTM/ngày (2 người từ 26/12). Trần 25 chỉ cho TTM; người FB tự để số thì nhắn ngay.
+  const { data: Lf } = await sb.from("zalo_out").select("*").eq("status", "queued").eq("kind", "khai_thac").eq("ref->>src", "FB").gte("day", vnDay(new Date(Date.now() - 7 * 864e5))).order("id").limit(10);
+  const L0 = [...(Lo || []), ...(Lf || []), ...(Lk || []).filter(x => !(Lf || []).some(y => y.id === x.id))];
   const L = (L0 || []).filter(x => !x.ref?.fb);   // 25/12: việc nhắn Messenger (ref.fb) là của tiện ích FB
   // 25/12 anh duyệt: đầu giờ Zalo làm VIỆC ĐƯỢC GIAO trước (FB tìm được khách/chủ có SĐT, căn mới hợp khách) rồi mới việc thường ngày
   // 27/12 9h33: hỏi BỔ SUNG thông tin (ref.bo_sung) chiếm hết lượt, khai thác chủ TTM ra 0 → xen kẽ: vừa gửi bổ sung thì lượt sau khai thác (vẫn ≤25 chủ/ngày); hỏi căn tới hạn vẫn trước
