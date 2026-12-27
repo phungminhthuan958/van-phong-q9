@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101w";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101w";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101w";
-import { sb } from "./supa.js?v=20270101w";
-import { xet as naoXet } from "./nao.js?v=20270101w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101w";
+import { chotChan } from "./chot-chan.js?v=20270101x";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101x";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101x";
+import { sb } from "./supa.js?v=20270101x";
+import { xet as naoXet } from "./nao.js?v=20270101x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -443,6 +443,8 @@ function isListing(t) {
 // 25/12 23h anh chưa hài lòng ("zalo chạy tùm lum"), Quản lý tổng soát: Mogivi (hẹn xem 10h20), Huỳnh Thúy Nguyên (cần thuê 2PN), Thùy MTG (pass, cọc)
 // đang ĐỢI mà web ghi "không có việc chờ anh". Luật: ai nhắn tới mà trợ lý không tự trả lời → lên Việc chờ anh, trừ tin xã giao (ok, dạ, sticker).
 const XAGIAO = /^\s*(\[(sticker|gửi ảnh)\]|ok\w*|oke|okie|dạ|vâng|ừ|uh|ờ|cảm ơn|cám ơn|thanks?|tks|👍|❤️|😊)[\s.!a-zàáạảãâầấậẩẫăằắặẳẵ]{0,12}$/i;
+// 27/12 23h30: tin TRẢ LỜI TỰ ĐỘNG của Zalo/FB bên kia ("Cảm ơn bạn đã nhắn tin. Hiện tại tôi…") không phải tin đợi trả lời → không đưa Việc chờ anh, chờ họ nhắn thật
+const TU_DONG = /cảm ơn (bạn|anh|chị|quý khách)? ?đã (nhắn tin|liên hệ|nhắn)[^]{0,80}(hiện (tại|giờ)|sẽ (phản hồi|trả lời|liên hệ)|ngay khi|sớm nhất)|tin nhắn (trả lời )?tự động|auto ?reply|hiện (tại|giờ) (tôi|mình|em|chúng tôi) (đang bận|không thể|chưa thể)[^]{0,40}(trả lời|phản hồi)/i;
 // 27/12 23h: câu cố định theo lời anh cho 2 việc ai-hoi chưa làm được. Trả {k, send} hoặc null. Xuất ra để thử không gửi (window.__tuXuLy).
 const TRA_GIA = /\b\d+([.,]\d+)?\s*(tr|triệu|tỷ|ty|củ)(?![a-zà-ỹ])[^.?!]{0,25}(được (không|k|ko|hông)|đc (k|ko|không)|dc (k|ko|không)|ok (k|ko|không)|thì (chị|anh|em|e|a|c|mình) lấy|là lấy|lấy liền|chốt liền|chốt luôn)|bớt (được|đc|dc|chút|xíu|thêm|không|k\b)|giảm (giá|được|đc|chút|xíu|thêm)|thương lượng|fix (giá|được|đc)|còn bớt|giá (đó|này|vậy) (được|đc|dc|ok) (không|k|ko)/i;
 const HET_NC = /(thuê|mua|tìm|kiếm|chốt|cọc|lấy) (được|đc|dc|xong)( căn| nhà)?( khác| bên khác)? rồi|đã (thuê|mua|chốt|cọc|lấy) (căn|nhà|rồi|bên)|(không|k|ko|hông) (cần|tìm|thuê|mua) nữa|hết nhu cầu|ngưng tìm|thôi (không|k|ko) (thuê|mua|tìm)|(đã |)(cho thuê|bán) (được |đc |dc )?rồi/i;
@@ -576,7 +578,7 @@ async function onChat(c) {
   const base = { conv, name: c.name || row?.name || null, last_in: lastIn?.text?.slice(0, 500) || row?.last_in || null, last_in_at: lastIn?.at || row?.last_in_at || null, updated_at: new Date().toISOString() };
   // 18/12: tên hội thoại kiểu nhóm làm việc ("Thuê S1.0304.13", "Nhóm…") → không bao giờ tự trả lời
   // 18/12 8h anh dặn: việc trợ lý không xử lý được thì ĐỂ ANH. Người nhà MTG (nhân viên/sales của anh) → không tự trả lời
-  const lastMsg = msgs[msgs.length - 1], waiting = lastMsg.dir === "in" && !XAGIAO.test(String(lastMsg.text || ""));
+  const lastMsg = msgs[msgs.length - 1], waiting = lastMsg.dir === "in" && !XAGIAO.test(String(lastMsg.text || "")) && !TU_DONG.test(String(lastMsg.text || ""));
   const burstT = (() => { const b = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) b.unshift(msgs[k].text); return b.join(" ").replace(/\s+/g, " "); })();
   // 26/12 22h24 anh: loại "Trắng" = tài khoản không liên quan công việc → trợ lý không trả lời, không nhắn, không đổi tên, không báo anh
   if (!c.group && row?.who === "khac") { await sb.from("zalo_chat").upsert({ ...base, escalate: false }); return { why: "Anh gắn Trắng (không liên quan công việc)" }; }
@@ -1845,6 +1847,7 @@ async function donTon() {
   for (const r of T || []) { const li = String(r.last_in || "").trim();
     let xong = "";
     if (XA_GIAO.test(li) || XA_GIAO.test(String(r.why).replace(/^Để anh:\s*/, ""))) xong = "Xong: tin xã giao, không cần trả lời";
+    else if (TU_DONG.test(li) || TU_DONG.test(String(r.why))) xong = "Xong: tin trả lời tự động của họ, chờ họ nhắn thật";
     else if (/sales?\s*(chào|gửi|đăng)\s*căn/i.test(r.why) && !VIEC_ANH.test(r.why)) xong = "Xong: sales chào căn (anh chỉ lấy hàng chủ; đủ mã căn thì đã ghi nhận)";
     if (xong) { await sb.from("zalo_chat").update({ escalate: false, why: xong }).eq("conv", r.conv); n++; } }
   if (n) sb.from("assist_log").insert({ kind: "nao", body: `[dọn tồn] ${n} việc Zalo không phải việc của anh → xong`, done: true }).then(() => {}, () => {});
@@ -1865,7 +1868,7 @@ async function onRedo() {
   { const { data: all } = await sb.from("zalo_chat").select("conv,name,last_in,why,who").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).limit(200);
     const have = new Set((data || []).map(r => r.conv));
     for (const r of all || []) { if (have.has(r.conv) || r.who === "nha" || /\bMTG\b/i.test(r.name || "")) continue;
-      const li = String(r.last_in || "").trim(); if (XA_GIAO.test(li) || VIEC_ANH.test(li) || /^\[(cuộc gọi|tin thoại)/i.test(li)) continue;
+      const li = String(r.last_in || "").trim(); if (XA_GIAO.test(li) || TU_DONG.test(li) || VIEC_ANH.test(li) || /^\[(cuộc gọi|tin thoại)/i.test(li)) continue;
       if (/^(Xong:|Trợ lý: không cần trả lời)|không cần trả lời|ngoài lề|không phải việc|bỏ qua|CHÀO CĂN/i.test(r.why || "")) continue;
       if (Date.now() - (REDO_N[r.conv] || 0) < 3 * 3600e3 && REDO_N[r.conv] > 1) continue;   // mỗi người tối đa 1 lần xét lại / 3 tiếng
       data.push(r); have.add(r.conv); } }
