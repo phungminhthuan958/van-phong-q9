@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101g";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101g";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101g";
-import { sb } from "./supa.js?v=20270101g";
-import { xet as naoXet } from "./nao.js?v=20270101g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101g";
+import { chotChan } from "./chot-chan.js?v=20270101h";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101h";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101h";
+import { sb } from "./supa.js?v=20270101h";
+import { xet as naoXet } from "./nao.js?v=20270101h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -142,11 +142,14 @@ async function fillPoster(id, x, post) {   // căn đã có trên giỏ: thiếu
 // CHƯA có sổ thì cộng thêm 5% tính trên GIÁ BAN ĐẦU mua với chủ đầu tư (chưa biết giá gốc thì phải hỏi chủ, chưa cộng được). Đơn vị tỷ.
 function giaNet(text, price, deal) {
   // 27/12 19h45 anh: thường giá đã bao thuế phí → KHÔNG cộng gì. Chỉ khi giá là THU NET mới cộng, và THIẾU KHOẢN NÀO CỘNG KHOẢN ĐÓ.
-  const t = String(text || ""); if (deal !== "ban" || !(price > 0) || !/\bnet\b|thu\s*v[ềe]|nh[ậa]n\s*v[ềe]/i.test(t)) return null;
-  const co = re => re.test(t);   // khoản chủ đã bao trong giá
-  const baoThue = co(/(bao|gồm|chịu|đã\s*(gồm|bao))\s*(cả\s*)?thu[ếe](\s*tncn)?|ch[ủu]\s*(đóng|chịu)\s*thu[ếe]/i), baoPhi = co(/(bao|gồm|đã\s*(gồm|bao))\s*(cả\s*)?(ph[íi]\s*(sale|môi giới|mg)|hh|hoa\s*hồng)|đã\s*gồm\s*ph[íi]/i);
-  const baoCc = co(/(bao|gồm)\s*(cả\s*)?(phí\s*)?công\s*chứng/i), baoSo = co(/(bao|chịu|đóng)\s*(cả\s*)?(5\s*%|phí\s*ra\s*sổ|đợt\s*sổ|tiền\s*sổ)/i);
-  const chuaSo = /h[đd]mb|ch[ưu]a\s*(c[óo]\s*)?s[ổo]|h[ợo]p\s*[đd][ồo]ng\s*mua\s*b[áa]n|ch[ờo]\s*s[ổo]/i.test(t) && !/(đã|có)\s*s[ổo]\s*(h[ồo]ng)?\b(?!\s*ch)/i.test(t);
+  const t = String(text || "").normalize("NFC"); if (deal !== "ban" || !(price > 0) || !/\bnet\b|(thu|nh[ậa]n)\s*v[ềe](?!\s*([ởo]|nh[àa])(\s|$))/i.test(t)) return null;
+  const co = re => [...t.matchAll(new RegExp(re, "gi"))].some(m => !/(ch[ưu]a|kh[ôo]ng|\bko|\bk|\bch)\s*(đ[ãa]\s*|c[óo]\s*|đ[ưu][ợo]c\s*)?$/i.test(t.slice(Math.max(0, m.index - 16), m.index)));   // khoản chủ ĐÃ bao (bỏ "chưa bao", "không gồm")
+  const B = "(?:bao(?:\\s*g[ồo]m)?|g[ồo]m|ch[ịi]u|đ[óo]ng)\\s*(?:(?:c[ảa]|h[ếe]t|lu[ôo]n|to[àa]n b[ộo])\\s*)*", P = "ph[íi](?!\\s*(?:ra\\s*)?s[ổo]|\\s*c[ôo]ng\\s*ch[ứu]ng)";
+  const het = co(B + "thu[ếe]\\s*(?:,|\\+|&|v[àa])?\\s*" + P);
+  const baoThue = het || co(B + "thu[ếe]"), baoPhi = het || co(B + "(?:" + P + "|hh|hoa\\s*h[ồo]ng)");
+  const baoCc = het || co(B + "(?:ph[íi]\\s*)?c[ôo]ng\\s*ch[ứu]ng"), baoSo = co(B + "(?:5\\s*%|(?:ph[íi]\\s*|ti[ềe]n\\s*|đ[ợo]t\\s*)?(?:ra\\s*)?s[ổo])");
+  const coSo = co("(?:đ[ãa]\\s*(?:c[óo]\\s*)?|c[óo]\\s*(?:s[ẵa]n\\s*)?)s[ổo]");
+  const chuaSo = !coSo && /h[đd]mb|ch[ưu]a\s*(ra\s*|c[óo]\s*)?s[ổo]|h[ợo]p\s*[đd][ồo]ng\s*mua\s*b[áa]n|ch[ờo]\s*(ra\s*)?s[ổo]/i.test(t);
   const mg = t.match(/gi[áa]\s*(g[ốo]c|ban\s*[đd][ầa]u|mua\s*(v[ớo]i\s*)?(c[đd]t|ch[ủu]\s*[đd][ầa]u\s*t[ưu])|h[đd]|h[ợo]p\s*[đd][ồo]ng)\D{0,12}(\d+(?:[.,]\d+)?)\s*(t[ỷy]|ty)/i);
   const goc = mg ? +mg[4].replace(",", ".") : 0;
   let gia = price, cach = `net ${price} tỷ`, thieu = "";

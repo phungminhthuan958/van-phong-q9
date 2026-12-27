@@ -62,6 +62,10 @@
       c.getContext("2d").drawImage(img, 0, 0, c.width, c.height); return c.toDataURL("image/jpeg", 0.95);
     } catch { return null; }
   }
+  // 2.0.74 (27/12 19h51 anh: "ảnh phải rõ nét, chi tiết, không được làm ảnh mờ"): đo 357 căn: 34 căn chỉ có ảnh thu nhỏ 225x300 của Zalo.
+  // Gốc: không mở được khung xem ảnh gốc (anh đang dùng máy / tắt 3 tiếng) thì chụp ảnh thu nhỏ gửi lên. Giờ: ảnh nhỏ hơn 700px KHÔNG gửi lên web;
+  // căn vẫn nhập (không ảnh), lần sau nhóm đăng lại có ảnh gốc thì web tự thêm/thay ảnh rõ.
+  const shotHd = img => img && Math.max(img.naturalWidth, img.naturalHeight) >= 700 ? shot(img) : null;
   // 1.4.1 (24/12 anh chê ảnh nhập vào mờ): album Zalo chỉ hiện ảnh thu nhỏ ~225x300 → lúc anh không dùng Zalo, bấm mở từng ảnh
   // trong khung xem ảnh của Zalo, chụp ảnh gốc (to) rồi đóng khung. Không mở được thì dùng ảnh nhỏ như cũ.
   const bigImgs = () => [...document.querySelectorAll("img")].filter(i => i.complete && Math.max(i.naturalWidth, i.naturalHeight) >= 700 && !i.closest("#chatViewContainer .chat-message"));
@@ -77,18 +81,18 @@
   async function hiShot(img) {
     try {
       if (S.hd === false && Date.now() - (S.hdOff || 0) > 3 * 3600e3) { delete S.hd; }   // 2.0.61: tắt lấy ảnh gốc 1 lần thì 3 tiếng sau thử lại (trước đây tắt luôn → ảnh mờ mãi)
-      if (S.hd === false || Math.max(img.naturalWidth, img.naturalHeight) >= 700 || Date.now() - lastAct < IDLE_MS || bigImgs().length) return shot(img);
+      if (S.hd === false || Math.max(img.naturalWidth, img.naturalHeight) >= 700 || Date.now() - lastAct < IDLE_MS || bigImgs().length) return shotHd(img);
       ["mousedown", "mouseup", "click"].forEach(t => img.dispatchEvent(new MouseEvent(t, { bubbles: true })));
       let big = null; for (let i = 0; i < 20 && !big; i++) { await sleep(200); big = bigImgs().sort((a, b) => b.naturalWidth - a.naturalWidth)[0] || null; }
-      if (!big) { S.hdDbg = "không thấy khung xem ảnh"; return shot(img); }
+      if (!big) { S.hdDbg = "không thấy khung xem ảnh"; return shotHd(img); }
       await sleep(400); big = bigImgs().sort((a, b) => b.naturalWidth - a.naturalWidth)[0] || big;
       const r = shot(big);
       let anc = [], e = big; for (let i = 0; i < 5 && e; i++) { anc.push(String(e.className || e.tagName).slice(0, 40)); e = e.parentElement; }
       const closed = await closeViewer(big);
       S.hdDbg = `ok ${big.naturalWidth}x${big.naturalHeight} closed:${closed} ${anc.join(" < ")}`.slice(0, 300);
       if (!closed) { S.hd = false; S.hdOff = Date.now(); }   // không đóng được khung xem ảnh → tắt cách này, khỏi kẹt Zalo
-      return r || shot(img);
-    } catch (e) { S.hdDbg = "lỗi " + String(e.message || e).slice(0, 80); return shot(img); }
+      return r || shotHd(img);
+    } catch (e) { S.hdDbg = "lỗi " + String(e.message || e).slice(0, 80); return shotHd(img); }
   }
   function readMsgs() {
     const out = []; let who = "";
@@ -137,7 +141,7 @@
     if (!P.length) return 0;
     const out = [];
     for (const p of P.slice(0, 8)) { const photos = [];
-      for (const im of p.imgs.slice(0, 20)) { if (!im.isConnected) continue; const d = idle ? await hiShot(im) : shot(im); if (d) photos.push(d); }
+      for (const im of p.imgs.slice(0, 20)) { if (!im.isConnected) continue; const d = idle ? await hiShot(im) : shotHd(im); if (d) photos.push(d); else S.lowPh = (S.lowPh || 0) + 1; }
       out.push({ ext: p.ext, grp: p.grp, sender: p.sender, at: p.at, text: p.text.slice(0, 6000), photos }); }
     const r = await chrome.runtime.sendMessage({ type: "posts", posts: out }).catch(e => ({ ok: false, why: String(e.message || e) }));
     if (r?.ok) { S.sent.push(...(r.ids || [])); S.n += (r.ids || []).length; S.msg = ""; save(); return r.ids.length; }
