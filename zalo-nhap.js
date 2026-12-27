@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101u";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101u";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101u";
-import { sb } from "./supa.js?v=20270101u";
-import { xet as naoXet } from "./nao.js?v=20270101u";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101u";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101u";
+import { chotChan } from "./chot-chan.js?v=20270101v";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101v";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101v";
+import { sb } from "./supa.js?v=20270101v";
+import { xet as naoXet } from "./nao.js?v=20270101v";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101v";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101v";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -443,6 +443,19 @@ function isListing(t) {
 // 25/12 23h anh chưa hài lòng ("zalo chạy tùm lum"), Quản lý tổng soát: Mogivi (hẹn xem 10h20), Huỳnh Thúy Nguyên (cần thuê 2PN), Thùy MTG (pass, cọc)
 // đang ĐỢI mà web ghi "không có việc chờ anh". Luật: ai nhắn tới mà trợ lý không tự trả lời → lên Việc chờ anh, trừ tin xã giao (ok, dạ, sticker).
 const XAGIAO = /^\s*(\[(sticker|gửi ảnh)\]|ok\w*|oke|okie|dạ|vâng|ừ|uh|ờ|cảm ơn|cám ơn|thanks?|tks|👍|❤️|😊)[\s.!a-zàáạảãâầấậẩẫăằắặẳẵ]{0,12}$/i;
+// 27/12 23h: câu cố định theo lời anh cho 2 việc ai-hoi chưa làm được. Trả {k, send} hoặc null. Xuất ra để thử không gửi (window.__tuXuLy).
+const TRA_GIA = /\b\d+([.,]\d+)?\s*(tr|triệu|tỷ|ty|củ)(?![a-zà-ỹ])[^.?!]{0,25}(được (không|k|ko|hông)|đc (k|ko|không)|dc (k|ko|không)|ok (k|ko|không)|thì (chị|anh|em|e|a|c|mình) lấy|là lấy|lấy liền|chốt liền|chốt luôn)|bớt (được|đc|dc|chút|xíu|thêm|không|k\b)|giảm (giá|được|đc|chút|xíu|thêm)|thương lượng|fix (giá|được|đc)|còn bớt|giá (đó|này|vậy) (được|đc|dc|ok) (không|k|ko)/i;
+const HET_NC = /(thuê|mua|tìm|kiếm|chốt|cọc|lấy) (được|đc|dc|xong)( căn| nhà)?( khác| bên khác)? rồi|đã (thuê|mua|chốt|cọc|lấy) (căn|nhà|rồi|bên)|(không|k|ko|hông) (cần|tìm|thuê|mua) nữa|hết nhu cầu|ngưng tìm|thôi (không|k|ko) (thuê|mua|tìm)|(đã |)(cho thuê|bán) (được |đc |dc )?rồi/i;
+export function tuXuLy({ waiting, group, name, who, ww, goi, reply, items, T }) {
+  T = String(T || ""); if (!waiting || group || !TU_GUI || ww === "nha" || who === "sales" || /\bMTG\b/i.test(name || "")) return null;
+  const em = goi === "em", ho = em ? "e" : goi === "anh" || goi === "chị" ? goi : "";
+  if (who === "khach" && TRA_GIA.test(T) && !/\bcọc\b|đặt cọc|hợp đồng|có căn|tìm|kiếm|cần (thuê|mua)/i.test(T))
+    return { k: "gia", send: em ? "Để a làm việc với chủ nhà nha e, nếu a làm được giá đó thì e chốt luôn k?" : `Dạ để em làm việc với chủ nhà nha${ho ? " " + ho : ""}, nếu em làm được giá đó thì ${ho ? ho + " " : ""}có chốt luôn không ạ?` };
+  if ((who === "khach" || who === "chu") && !reply && !items && HET_NC.test(T) && !/chưa|\?/.test(T))
+    return { k: "het", send: em ? "Ok e, khi nào có nhu cầu nhắn lại a nha" : "Dạ ok, khi nào có nhu cầu nhắn lại em nha" };
+  return null;
+}
+if (typeof window !== "undefined") window.__tuXuLy = tuXuLy;
 function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, hợp đồng
   T = String(T || "");
   if (/hẹn\s*(xem|đi xem|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|qua xem|xem nhà|coi nhà|xem căn|xem thực tế|qua quay|quay (cho khách|video|căn|nhà)/i.test(T) && !XIN_INFO(T)) return "Hẹn xem";
@@ -696,6 +709,21 @@ async function onChat(c) {
       if (lid) await sb.from("zalo_chat").update({ lead_id: lid }).eq("conv", conv); } catch {}
   }
   const items = unitItems(ai.ids, ai.mo_ta), ask2 = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
+  // 27/12 23h (anh chốt 19h24 + 18h55): KHÁCH TRẢ GIÁ → 1 câu cố định rồi để anh; KHÁCH/CHỦ HẾT NHU CẦU → 1 câu chào rồi thôi chăm.
+  // Làm ngay trên web, không chờ ai-hoi (ai-hoi đang ép trả lời rỗng cho 2 việc này). Hẹn xem đã có câu cố định ở trên.
+  { const kq = tuXuLy({ waiting, group: c.group, name: c.name, who: upd.who, ww: W.who, goi: G.goi, reply, items: items.length, T: burstT });
+    if (kq && !trung(kq.send, G.outs)) {
+      if (kq.k === "gia") {
+        await sb.from("zalo_chat").update({ escalate: true, why: `Khách trả giá (trợ lý đã hỏi nếu làm được giá thì có chốt không, giá anh lo): ${burstT.slice(0, 180)}` }).eq("conv", conv);
+        await sb.from("assist_log").insert({ kind: "anh", body: `💰 ${c.name || "?"} trả giá: «${burstT.slice(0, 160)}» · trợ lý đã hỏi có chốt không, anh làm giá với chủ` }).then(() => {}, () => {});
+        ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: "Khách trả giá" }; onChange();
+      } else {
+        await sb.from("zalo_chat").update({ escalate: false, why: "Hết nhu cầu: đã chào, thôi chăm" }).eq("conv", conv);
+        const ph = /^0\d{9}$/.test(upd.phone || "") ? upd.phone : "";
+        if (ph) { await sb.from("leads").update({ status: "khong_nhu_cau", next_step: "Hết nhu cầu (" + burstT.slice(0, 80) + ")" }).eq("phone", ph).then(() => {}, () => {});
+          await sb.from("zalo_out").update({ status: "skip", err: "Hết nhu cầu" }).eq("phone", ph).eq("status", "queued").eq("kind", "cham").then(() => {}, () => {}); }
+      }
+      return { send: kq.send, items: [], ask: "", wait: 4000 }; } }
   // 26/12 BƯỚC 1 "anh sẽ làm gì": im → không nhắn; để anh → Việc chờ anh; gửi căn mà không có căn → để anh
   if (ai.viec === "im") return { why: "Trợ lý: không cần trả lời" };
   // gửi căn CHỈ khi họ đang hỏi/tìm căn; đang làm việc với 1 căn cụ thể (pass, chìa khoá, chủ, đi xem) hoặc khách nói chưa gấp → không chào căn
