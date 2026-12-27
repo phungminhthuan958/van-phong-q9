@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231f";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231f";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231f";
-import { sb } from "./supa.js?v=20261231f";
-import { xet as naoXet } from "./nao.js?v=20261231f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231f";
+import { chotChan } from "./chot-chan.js?v=20261231g";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231g";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231g";
+import { sb } from "./supa.js?v=20261231g";
+import { xet as naoXet } from "./nao.js?v=20261231g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1657,7 +1657,7 @@ async function onRedo() {
   // 27/12 12h14 anh: "người ta tương tác lại quá chừng mà sao mình không trả lời" → hội thoại bị gác vì "anh đang nói chuyện" (anh nhắn <20 phút)
   // trước đây KHÔNG ai mở lại sau 20 phút → treo cả buổi (14 người sáng 27/12). Giờ: tin cuối là của họ, anh im ≥20 phút → mở lại cho trợ lý trả lời.
   const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 20 * 60e3).toISOString()).order("last_in_at", { ascending: false }).limit(15);
-  data = [...(data || []), ...(gac || [])];
+  data = [...(gac || []), ...(data || [])];   // người bị gác (chưa ai trả lời) trước, việc hẹn xem (đã báo anh) sau
   const C = (data || []).filter(r => !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 30 * 60e3).map(r => r.conv);
   if (!C.length) { sb.from("assist_log").insert({ kind: "nao", body: `[redo] 0 hội thoại (ứng viên ${(data || []).length}, đều vừa mở lại <30 phút)`, done: true }).then(() => {}, () => {}); return { convs: [] }; }
   const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 20 * 60e3).toISOString());
