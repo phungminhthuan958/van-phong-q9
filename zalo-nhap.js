@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231m";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231m";
-import { sb } from "./supa.js?v=20261231m";
-import { xet as naoXet } from "./nao.js?v=20261231m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231m";
+import { chotChan } from "./chot-chan.js?v=20261231n";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231n";
+import { sb } from "./supa.js?v=20261231n";
+import { xet as naoXet } from "./nao.js?v=20261231n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1222,7 +1222,7 @@ async function soatSot() {
     const P = (L || []).filter(l => /^0\d{9}$/.test(String(l.phone || "")) && !NO_MSG.test(String(l.name || "")));
     if (!P.length) return;
     const { data: Z } = await sb.from("zalo_out").select("id,phone,status,err,kind,day").in("phone", P.map(l => l.phone)).gte("day", vnDay(new Date(Date.now() - 3 * 864e5))).limit(1000);
-    const ok = new Set((Z || []).filter(z => ["sent", "queued", "sending"].includes(z.status) || (z.status === "skip" && !/xưng hô|Chốt chặn|Chặn:|lỗi|Không gửi được/i.test(z.err || ""))).map(z => z.phone));
+    const ok = new Set((Z || []).filter(z => ["sent", "queued", "sending", "fail"].includes(z.status) || (z.status === "skip" && !/xưng hô|Chốt chặn|Chặn:|lỗi|Không gửi được/i.test(z.err || ""))).map(z => z.phone));
     let them = 0, lai = 0;
     for (const l of P) {
       if (ok.has(l.phone)) continue;

@@ -491,7 +491,7 @@
         if (sp.k === "groups") await collectGroups(A);
         if (sp.k === "read") { A.acts = A.acts.filter(t => Date.now() - t < 3600e3); await doRead(A, Date.now() >= A.next && A.acts.length < HOUR_MAX, sp); A.lastRead = Date.now(); }
         // 2.0.66 (27/12): bài đã bình luận mà chưa inbox vì thiếu tài khoản người đăng → mở lại bài, lấy tài khoản, xếp nhắn bù
-        if (sp.k === "ibbu") { await bgsleep(rnd(3000, 5000)); const art = $('[role="main"] [role="article"], [role="main"] div[aria-posinset], [role="dialog"] [role="article"]') || $('[role="main"]');
+        if (sp.k === "ibbu") { await bgsleep(rnd(3000, 5000)); const art = $$('[role="main"] div[aria-posinset], [role="main"] [role="article"], [role="dialog"] [role="article"]').find(x => !/^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "")) || null;   // không lấy nhầm người bình luận
           const al = art && ($$('a[href*="/user/"]', art).find(x => (x.innerText || "").trim()) || $('h2 a, h3 a, h4 a, strong a', art)); const ah = al?.href || "";
           const aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || vanity(ah);
           if (aid) { (A.iq = A.iq || []).unshift({ url: sp.url, inbox: sp.inbox, aid }); A.msg = "Lấy được tài khoản người đăng, xếp nhắn bù"; }
