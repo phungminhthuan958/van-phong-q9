@@ -1,7 +1,7 @@
 // 27/12 8h56 anh: "bộ não phải biết và xử lý trước": mọi việc phải NHẬN thông tin → HIỂU → QUYẾT ĐỊNH rồi mới làm,
 // không làm theo quán tính (việc xếp sẵn tới giờ là nhắn). nao.xet(it) trả quyết định + lý do; chưa gắn vào gửi thật khi anh chưa duyệt.
-import { sb } from "./supa.js?v=20261230w";
-import { tienTo } from "./nhan-dien.js?v=20261230w";
+import { sb } from "./supa.js?v=20261230x";
+import { tienTo } from "./nhan-dien.js?v=20261230x";
 
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
 const VIEC = { cham: "chăm (nhắn hỏi thăm/gửi căn)", khai_thac: "khai thác chủ nhà (hỏi căn có cho thuê/bán không, xin thông tin)", hoi_lai: "hỏi người đăng căn còn hay hết", fb_cmt: "bình luận dưới bài FB", fb_inbox: "nhắn Messenger" };
@@ -10,6 +10,7 @@ const TEN_SALES = /bđs|bds|land|vinhome|real|nhà đất|invest|group|môi gi�
 // 1. NHẬN: gom đủ thông tin mới nhất về người + việc
 export async function nhanTin(it) {
   const phone = nPhone(it.phone), f = { viec: it.kind, ten_viec: VIEC[it.kind] || it.kind, ten: it.name || "", nguon: it.ref?.src || (it.ref?.hen ? "sổ khách & chủ: tới hẹn" : ""), tin_goc: String(it.ref?.need || "").slice(0, 600) };
+  if (it.ref?.lead_id) { const { data: l } = await sb.from("leads").select("who,need").eq("id", it.ref.lead_id).maybeSingle(); f.so_khach = l?.who || ""; if (l?.need && !f.tin_goc) f.tin_goc = String(l.need).slice(0, 400); }
   if (!phone) return f;
   // zalo_chat thường không lưu SĐT → tìm theo hội thoại đã nhắn (conv), kể cả khi anh đổi tên ("u-huyenvinhomes" → "u-saleshuyenvinhomes")
   const { data: O0 } = await sb.from("zalo_out").select("conv").eq("phone", phone).not("conv", "is", null).limit(10);
@@ -41,6 +42,9 @@ export function luat(f) {
   if (t?.chac) return { loai: t.who, chac: 1, ly_do: t.ly_do + " (anh đã gắn)" };
   if (["sales", "chu", "khach", "khac"].includes(f.so_ghi)) return { loai: f.so_ghi, chac: 0.9, ly_do: "sổ Zalo ghi " + f.so_ghi };
   if (/TTM/.test(f.nguon)) return { loai: "chu", chac: 0.9, ly_do: "số anh gửi trong nhóm TTM" };
+  if (TEN_SALES.test(ten)) return { loai: "sales", chac: 0.9, ly_do: `tên "${ten}" kiểu sales/công ty` };
+  if (/^FB/.test(f.nguon) && /ch[íi]nh\s*ch[ủu]/i.test(f.tin_goc)) return { loai: "chu", chac: 0.85, ly_do: "bài FB ghi chính chủ" };
+  if (["khach", "chu", "sales"].includes(f.so_khach)) return { loai: f.so_khach, chac: 0.85, ly_do: "sổ Khách & chủ ghi " + f.so_khach };
   if (TEN_SALES.test(ten)) return { loai: "sales", chac: 0.9, ly_do: `tên "${ten}" kiểu sales/công ty` };
   if (f.dang_can >= 3) return { loai: "sales", chac: 0.9, ly_do: `SĐT này đăng ${f.dang_can} căn trong nhóm` };
   if ((f.fb || []).filter(k => /^sales/.test(k)).length >= 2) return { loai: "sales", chac: 0.8, ly_do: "có nhiều bài FB sales" };

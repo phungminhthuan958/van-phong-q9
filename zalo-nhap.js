@@ -4,12 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230w";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230w";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230w";
-import { sb } from "./supa.js?v=20261230w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230w";
+import { chotChan } from "./chot-chan.js?v=20261230x";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230x";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230x";
+import { sb } from "./supa.js?v=20261230x";
+import { xet as naoXet } from "./nao.js?v=20261230x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1208,6 +1209,16 @@ async function onOut() {
   // vừa nhắn người này trong 2 ngày (việc khác) → bỏ qua
   const { data: rec } = await sb.from("zalo_out").select("id").eq("phone", it.phone).eq("status", "sent").gte("sent_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(1);
   if (rec?.length && !it.ref?.hen && !it.ref?.new_unit && !it.ref?.moi_can) { await sb.from("zalo_out").update({ status: "skip", err: "Vừa nhắn trong 2 ngày" }).eq("id", it.id); return { why: "Bỏ qua 1 người vừa nhắn" }; }
+  // 27/12 9h41 anh: BỘ NÃO là trung tâm — mọi việc nhắn chủ động phải qua não: NHẬN (gom hồ sơ người + hội thoại) → HIỂU (ai, đang chờ gì)
+  // → QUYẾT (làm / thăm dò / để anh / bỏ qua) rồi mới soạn. Quyết định + lý do ghi assist_log kind "nao" (Phòng điều hành xem được).
+  if (["cham", "khai_thac"].includes(it.kind) && !it.ref?.hua && !/^grp:/.test(it.phone || "")) {
+    const d = await naoXet(it, { ai: it.kind === "cham" }).catch(e => ({ quyet: "lam", ly_do: "não lỗi: " + (e.message || e) }));
+    sb.from("assist_log").insert({ kind: "nao", body: `${it.kind} · ${it.name || it.phone}: ${d.quyet} — ${d.ly_do || ""}`.slice(0, 500), ref: { out: it.id, viec: it.kind, loai: d.loai || "", quyet: d.quyet, ho_noi: d.ho_noi || "" } }).then(() => {}, () => {});
+    if (d.quyet === "bo_qua" || d.quyet === "de_tra_loi") { await sb.from("zalo_out").update({ status: "skip", err: ("Não: " + (d.ly_do || d.quyet)).slice(0, 300) }).eq("id", it.id); return { why: "Não bỏ qua: " + (d.ly_do || "") }; }
+    if (d.quyet === "de_anh") { await sb.from("zalo_out").update({ status: "skip", err: ("Não: để anh — " + (d.ly_do || "")).slice(0, 300) }).eq("id", it.id);
+      await sb.from("assist_log").insert({ kind: "anh", body: `Não để anh: ${it.name || it.phone} — ${d.ly_do || ""}`.slice(0, 400) }); return { why: "Để anh" }; }
+    if (d.quyet === "tham_do") it.ref = { ...(it.ref || {}), tham_do: d.ly_do || "chưa rõ là khách, chủ hay sales" };
+  }
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
   const r = await compose(it); if (r.id) r.phone = /^0\d{9}$/.test(it.phone || "") ? it.phone : ""; if (r.id && it.ref?.grp) { r.grp = it.ref.grp; r.name = ""; }   // khách chỉ có tên Zalo → tiện ích mở theo tên
   if (r.id && await holdIfNeeded(it, r)) return { why: "Soạn sẵn chờ anh: " + (it.name || it.phone) };
@@ -1249,6 +1260,8 @@ async function compose(it) {
   if (it.ref?.grp) known = `Đây là tin GỬI TRONG NHÓM Zalo «${it.ref.grp}» (nhiều người đọc), hỏi người đăng «${String(it.ref.poster || "").replace(/(?:\+?84|0)\d[\d\s.]{8,12}/g, "").trim()}» về căn họ đã đăng trong nhóm; em đã nhắn riêng hơn 12 tiếng chưa thấy trả lời. Viết 1 tin NGẮN như sales hỏi trong nhóm: "Căn <mã đủ> <loại> <giá> ${it.ref.role === "chu" ? "của" : "bên"} <tên người đăng, bỏ SĐT> còn k a, xem nhà giờ nào tiện a?" (đổi chữ tự nhiên). Không ghi SĐT, không chào, không "ơi".`
     + (it.ref.khach ? " Sổ có khách thật cần loại căn này: được nói 'bên e đang có khách quan tâm'." : " KHÔNG nhắc tới khách.");
   if (it._fix) known += it._fix;   // lần soạn trước bị chốt chặn → soạn lại 1 lần
+  // 27/12: não chưa chắc người này là khách, chủ hay sales → tin chỉ 1 câu thăm dò để họ tự nói (không gửi căn, không chào hàng, không "mình")
+  if (it.ref?.tham_do) known += ` CHƯA CHẮC người này là khách, chủ nhà hay sales (${it.ref.tham_do}). Chỉ viết 1 câu ngắn hỏi khéo để họ tự nói nhu cầu, vd "Căn … tìm để ở hay tìm cho khách vậy a". KHÔNG gửi căn, KHÔNG chào hàng, không dùng "mình/bạn".`;
   let ai;
   // xưng hô: tính trên tin thật (bỏ tin trợ lý), hội thoại Zalo theo conv nếu có
   const gx = await goiOfConv(it.ref?.conv || ("u-" + String(zname || it.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "")), msgs).catch(() => ({ goi: "", mine: [], outs: [] }));
