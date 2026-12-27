@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230j";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230j";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230j";
-import { sb } from "./supa.js?v=20261230j";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230j";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230j";
+import { chotChan } from "./chot-chan.js?v=20261230k";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230k";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230k";
+import { sb } from "./supa.js?v=20261230k";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230k";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230k";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1013,19 +1013,14 @@ async function stopLead(it, ai) {
 // 26/12 20h37 ANH CHỐT MẪU khai thác chủ (lần đầu): "Cho em hỏi căn (mã căn) có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha"
 // → dùng NGUYÊN câu này, không qua AI. Mã căn lấy y như trong tin TTM ("Mã căn : S205.1702"), nhiều căn thì nối bằng dấu phẩy.
 export function khaiTpl(it) {
+  // 27/12 8h10 anh: chủ từ FB thì khai thác như cách anh làm (AI soạn theo giọng anh); mẫu này CHỈ cho chủ nhóm TTM
+  if (it?.ref?.src === "FB") return "";
   const need = String(it?.ref?.need || "");
   let codes = [...need.matchAll(/m[ãa]\s*c[ăa]n\s*[:：]?\s*([A-Za-z]{1,3}\d{0,3}(?:[.\s-]?\d{1,4}){1,3})/gi)].map(m => m[1].trim().toUpperCase().replace(/\s+/g, "."));
   if (!codes.length) codes = (need.toUpperCase().match(/\b[A-Z]{1,3}\d{0,3}(?:\.(?:\d{1,4}|XX)){1,3}\b/g) || []).map(c => c.replace(/XX$/, "xx"));
   if (it?.ref?.moi_can) codes = String(it.ref.moi_can).split(/[,\s]+/).filter(Boolean);
   codes = [...new Set(codes)].slice(0, 4);
-  // 27/12 8h06 anh: chủ FB (bài "chính chủ") cũng phải nhắn đúng mẫu này, không để AI soạn kiểu hỏi lại "xem nhà bằng pass hay hẹn trước"
-  if (!codes.length) {
-    if (it?.ref?.src !== "FB") return "";
-    const loai = (need.match(/\b(studio|\d\s*pn\s*\+?|[123]\s*phòng ngủ)/i) || [])[1] || "";
-    const khu = (need.match(/origami|rainbow|beverly|glory\s*heights|masteri|lumi[eè]re|lake\s*view|the\s*opus|bs\d?|gh\d?/i) || [])[0] || "";
-    const mo = [loai.replace(/\s+/g, "").toUpperCase().replace("STUDIO", "studio"), khu].filter(Boolean).join(" ");
-    return `Cho em hỏi căn ${mo || "hộ đang đăng"} có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha`;
-  }
+  if (!codes.length) return "";
   return `Cho em hỏi căn ${codes.join(", ")} có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha`;
 }
 function boDaiTu(t) {
