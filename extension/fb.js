@@ -509,7 +509,8 @@
             .forEach(x => { const k = ($('a[href*="/posts/"], a[href*="/permalink/"]', x)?.href || "").replace(/[?#].*/, "") || (x.innerText || "").slice(0, 80); if (k) seen.add(k); });
           for (let i = 0; i < 4; i++) { cnt(); window.scrollBy(0, rnd(700, 1100)); await bgsleep(rnd(1500, 2500)); } cnt();
           const r = await ask("fbchk", { url: sp.url, n: seen.size, aid: sp.aid });
-          if (r?.ok) { const { k: _k, gid: _g, ...j } = sp; A.cq.unshift(j); A.msg = `Người đăng có ${seen.size} bài trong nhóm → chủ, bình luận + nhắn`; }
+          if (!r || r.why || r.ok == null) { if ((sp.tries || 0) < 2) { const { k: _k, ...j } = sp; (A.chk = A.chk || []).push({ ...j, tries: (sp.tries || 0) + 1 }); } A.msg = "Web chưa trả lời bước xem người đăng, thử lại sau"; await store(A); return; }   // 2.0.71: web lỗi/mất kết nối ≠ sales
+          if (r?.ok) { const { k: _k, gid: _g, tries: _t, ...j } = sp; A.cq.unshift(j); A.msg = `Người đăng có ${seen.size} bài trong nhóm → chủ, bình luận + nhắn`; }
           else A.msg = `Người đăng có ${seen.size} bài trong nhóm → sales, bỏ qua`; await store(A); return; }
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "notif") { const m = await doNotif(A); A.msg = "Thông báo FB: " + m; A.nAt = Date.now(); }
