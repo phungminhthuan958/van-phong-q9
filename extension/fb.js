@@ -208,7 +208,7 @@
     await humanScroll(sp.short ? rnd(25e3, 40e3) : rnd(40e3, 60e3));   // 1.9.1 anh dặn lướt nhanh hơn
     await warm(); for (const p of grab()) addSeen(p);
     const posts = [...SEEN.values()].slice(0, 30); SEEN = null; const gidNow = (location.pathname.match(/\/groups\/([^/]+)/) || [])[1] || "", gName = (A.groups || []).find(g => g.id === gidNow)?.name;   // 2.0.10: h1 có lúc là "Thông báo"
-    const grp = (sp.feed ? "Bảng tin nhóm FB" : sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
+    const grp = (sp.home ? "Bảng tin chính FB" : sp.feed ? "Bảng tin nhóm FB" : sp.q ? "Tìm kiếm FB: " + sp.q : (gName || $('[role="main"] h1')?.innerText || document.title)).trim().slice(0, 120);
     if (!posts.length) { A.msg = "Nhóm " + grp.slice(0, 30) + ": không đọc được bài" + (document.hidden ? " (tab FB đang bị che → đưa tab FB lên)" : "");
       // 2.0.5: giờ FB mà tab FB bị che/thu nhỏ thì FB không tải bài → nhờ bg đưa tab FB lên (chỉ khi anh không dùng máy)
       if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
@@ -218,6 +218,11 @@
       return; }
     const res = await ask("fb", { grp, posts });
     let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment, inbox: d.inbox || "", aid: d.aid || "", kind: d.kind || "" }));
+    // 2.0.70 (27/12 18h27 anh: "bấm vào tên người đăng xem họ đăng mấy căn trong nhóm: nhiều căn = sales, 1–2 căn = chủ"):
+    // bài web coi là CHỦ → chưa bình luận/nhắn, xếp đi xem trang người đăng trong nhóm trước (bước "chk")
+    A.chk = A.chk || [];
+    add = add.filter(d => { const gid = (String(d.url).match(/\/groups\/([^/?#]+)/) || [])[1];
+      if (d.kind === "chu_dang" && gid && /^\d+$/.test(d.aid || "")) { if (!A.chk.some(q => q.url === d.url)) A.chk.push({ ...d, gid }); return false; } return true; });
     // 25/12 anh dặn tự xử lý: bài chỉ cần nhắn riêng (không có căn để bình luận) → đưa thẳng vào hàng nhắn riêng
     A.iq = A.iq || []; (res.drafts || []).filter(d => !d.comment && d.inbox && d.aid && !A.iq.some(q => q.url === d.url)).forEach(d => A.iq.push({ url: d.url, inbox: d.inbox, aid: d.aid }));
     let did = "";
@@ -499,6 +504,13 @@
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); else if (sp.inbox) ask("fbib", { url: sp.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "ib" && sp.anh) { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit, aid: sp.aid }); A.msg = r.ok ? "Đã gửi tin anh gõ trên web" : "Chưa gửi được tin anh: " + (r.note || ""); await store(A); return; }   // 2.0.50: tin anh gõ trên web, không tính giãn cách
         if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
+        if (sp.k === "chk") { await bgsleep(rnd(4000, 6000)); const seen = new Set();
+          const cnt = () => $$('[role="main"] [role="article"], [role="main"] div[aria-posinset]').filter(x => !/^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "") && !x.parentElement?.closest('[role="article"]'))
+            .forEach(x => { const k = ($('a[href*="/posts/"], a[href*="/permalink/"]', x)?.href || "").replace(/[?#].*/, "") || (x.innerText || "").slice(0, 80); if (k) seen.add(k); });
+          for (let i = 0; i < 4; i++) { cnt(); window.scrollBy(0, rnd(700, 1100)); await bgsleep(rnd(1500, 2500)); } cnt();
+          const r = await ask("fbchk", { url: sp.url, n: seen.size, aid: sp.aid });
+          if (r?.ok) { const { k: _k, gid: _g, ...j } = sp; A.cq.unshift(j); A.msg = `Người đăng có ${seen.size} bài trong nhóm → chủ, bình luận + nhắn`; }
+          else A.msg = `Người đăng có ${seen.size} bài trong nhóm → sales, bỏ qua`; await store(A); return; }
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "notif") { const m = await doNotif(A); A.msg = "Thông báo FB: " + m; A.nAt = Date.now(); }
         if (sp.k === "ncmt") { const r = await doNcmt(A, sp); if (r.ok && !/^(Anh đã|Không cần)/.test(r.note || "")) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + rnd(60e3, 120e3); } A.kind = "ncmt"; A.msg = "Thông báo FB: " + (r.ok ? "đã " : "lỗi ") + (r.note || ""); }
@@ -556,6 +568,7 @@
       // 2.0.13 (25/12 anh: "sales đăng căn mà vào xin căn sales làm gì"): trước khi bình luận/nhắn bài trong hàng chờ, hỏi web bài đó còn được làm không
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
       if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
+      if ((A.chk || []).length) { const j = A.chk.shift(); await store(A); return go({ k: "chk", ...j }, `https://www.facebook.com/groups/${j.gid}/user/${j.aid}/`); }   // 2.0.70: xem trang người đăng trước
       if (canAct && !(A.noPost > Date.now()) && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       // 2.0.45 (anh chọn thẻ 26/12 18h08): mỗi tiếng 1 thuê + 1 bán, 8h–22h, thử 1 ngày
       A.pAt = A.pAt || {};
@@ -574,7 +587,9 @@
       // 2.0.57 (26/12 20h40): BẢNG TIN NHÓM (facebook.com/groups/feed, FB tự đẩy bài mới của mọi nhóm) — thử thật: 3/10 bài là khách tìm căn,
       // còn tìm kiếm FB toàn bài sales/quảng cáo → thứ tự: bảng tin nhóm, tìm kiếm, bảng tin nhóm, từng nhóm
       const mxi = (A.mx = ((A.mx || 0) + 1)) % 6;   // 2.0.58 anh duyệt: 2 lượt Bảng tin nhóm : 1 lượt khác (xen tìm kiếm / từng nhóm)
-      if (mxi % 3 !== 0 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
+      // 2.0.70 (27/12 18h53 anh: "lướt BẢNG TIN CHÍNH trước, ở đó bài tìm căn rất nhiều") → bảng tin chính, bảng tin nhóm, rồi tìm kiếm/từng nhóm
+      if (mxi % 3 === 1 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1, home: 1 }, "https://www.facebook.com/");
+      if (mxi % 3 === 2 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
       const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && mxi === 3;
       if ((A.strat === "tim" || mixTim) && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];

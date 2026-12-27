@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101a";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101a";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101a";
-import { sb } from "./supa.js?v=20270101a";
-import { xet as naoXet } from "./nao.js?v=20270101a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101a";
+import { chotChan } from "./chot-chan.js?v=20270101b";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101b";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101b";
+import { sb } from "./supa.js?v=20270101b";
+import { xet as naoXet } from "./nao.js?v=20270101b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1820,6 +1820,15 @@ async function onFbNotif(c) {
 // 27/12 anh 14h31: bài khách/chủ đã bình luận mà chưa inbox (thiếu tài khoản người đăng) → tiện ích mở lại bài lấy tài khoản rồi nhắn bù; chỉ bài ≤2 ngày, khách tìm trước
 // 27/12: tên tài khoản kiểu trang/công ty (CHO THUÊ CĂN HỘ…, Home Elegance, …Realty, BĐS…) = sales, không nhắn riêng
 const TEN_CTY = /cho thu[êe]|mua b[áa]n|c[ăa]n h[ộo]|b[đd]s|b[ấa]t đ[ộo]ng s[ảa]n|nh[àa] đ[ấa]t|realty|realtor|\bland\b|\bhomes?\b|house|group|agency|vinhomes?\b|grand park|sales?\b/i;
+// 27/12 anh: bấm vào người đăng xem trong nhóm họ đăng mấy bài: ≥3 = sales (bỏ qua hẳn), 1–2 = chủ (bình luận + nhắn). Trang không đọc được (0) → giữ theo bài.
+async function onFbChk(c) {
+  const url = String(c.url || ""), n = Math.max(0, +c.n || 0); if (!url) return { ok: false };
+  const { data: r } = await sb.from("fb_posts").select("note").eq("url", url).maybeSingle();
+  if (n >= 3) { await sb.from("fb_posts").update({ kind: "sales_dang", comment: null, inbox: null, phone: null, status: "skip", note: `Xem trang người đăng: ${n} bài trong nhóm → sales, bỏ qua (anh chỉ lấy hàng chủ)` }).eq("url", url);
+    await sb.from("assist_log").insert({ kind: "fbdiag", body: `Xem trang người đăng: ${n} bài trong nhóm → sales, không bình luận` }).then(() => {}, () => {}); return { ok: false }; }
+  await sb.from("fb_posts").update({ note: ((r?.note ? r.note + " · " : "") + `Xem trang người đăng: ${n} bài trong nhóm → chủ`).slice(0, 500) }).eq("url", url);
+  return { ok: true };
+}
 async function onFbIbBu() {
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};
   const { data } = await sb.from("fb_posts").select("url,kind,inbox,updated_at").in("kind", ["khach_tim", "chu_dang"]).eq("status", "done").eq("note", "🤖 Tiện ích tự bình luận").not("inbox", "is", null).like("url", "%/posts/%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(60);
@@ -1954,7 +1963,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { fbibbu: onFbIbBu, doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: naoChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { fbchk: onFbChk, fbibbu: onFbIbBu, doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: naoChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
