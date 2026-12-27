@@ -1,7 +1,7 @@
 // 27/12 8h56 anh: "bộ não phải biết và xử lý trước": mọi việc phải NHẬN thông tin → HIỂU → QUYẾT ĐỊNH rồi mới làm,
 // không làm theo quán tính (việc xếp sẵn tới giờ là nhắn). nao.xet(it) trả quyết định + lý do; chưa gắn vào gửi thật khi anh chưa duyệt.
-import { sb } from "./supa.js?v=20261230y";
-import { tienTo } from "./nhan-dien.js?v=20261230y";
+import { sb } from "./supa.js?v=20261230z";
+import { tienTo } from "./nhan-dien.js?v=20261230z";
 
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
 const VIEC = { cham: "chăm (nhắn hỏi thăm/gửi căn)", khai_thac: "khai thác chủ nhà (hỏi căn có cho thuê/bán không, xin thông tin)", hoi_lai: "hỏi người đăng căn còn hay hết", fb_cmt: "bình luận dưới bài FB", fb_inbox: "nhắn Messenger" };
@@ -69,11 +69,13 @@ export async function xet(it, { ai = true } = {}) {
   const last = (f.hoi_thoai || []).slice(-1)[0] || "";
   if (/ HỌ: /.test(last) && it.kind !== "hoi_lai") return { f, loai: L?.loai || "", quyet: "de_tra_loi", ly_do: "Họ đang chờ mình trả lời tin trước: trả lời trước, không nhắn chủ động" };
   if (!ai) return { f, loai: "", quyet: "tham_do", ly_do: "Chưa đủ bằng chứng" };
+  // 27/12 9h56 anh: quyết sai thì quay lại xem xét → não đọc các bài học gần nhất trước khi quyết
+  const { data: BHd } = await sb.from("assist_log").select("body").eq("kind", "baihoc").order("at", { ascending: false }).limit(8); const BH = (BHd || []).map(x => "- " + String(x.body || "").slice(0, 220));
   const facts = [`NGƯỜI CẦN XÉT: ${f.ten || "?"}${f.ten_zalo ? " · tên Zalo: " + f.ten_zalo : ""}${f.so_ghi ? " · sổ ghi: " + f.so_ghi : ""}`, `Nguồn: ${f.nguon || "?"}`,
     f.tin_goc && "Tin/bài gốc: " + f.tin_goc, f.dang_can ? `SĐT này đăng ${f.dang_can} căn trong 3 nhóm Zalo` : "", f.la_chu_can ? `SĐT này là chủ ${f.la_chu_can} căn` : "",
     (f.fb || []).length ? "Bài FB của số này: " + f.fb.join(", ") + (f.fb_mau?.[0] ? " · vd: " + f.fb_mau[0] : "") : "",
     (f.da_nhan || []).length ? "Mình đã nhắn:\n" + f.da_nhan.join("\n") : "", (f.hoi_thoai || []).length ? "Hội thoại Zalo (cũ → mới):\n" + f.hoi_thoai.join("\n") : "Chưa có hội thoại Zalo",
-    L ? `Luật đã xác định: ${L.loai} (${L.ly_do})` : ""].filter(Boolean).join("\n");
+    L ? `Luật đã xác định: ${L.loai} (${L.ly_do})` : "", BH.length ? "BÀI HỌC từ lần quyết sai trước (đừng lặp lại):\n" + BH.join("\n") : ""].filter(Boolean).join("\n");
   const q = `Xét người trong SỐ LIỆU trước khi làm việc: ${f.ten_viec}. Sales = môi giới (đăng nhiều căn, "khách em", phí, tên công ty); chủ = chủ căn; khách = cần thuê/mua cho mình. QUYET: lam = đúng người đúng việc; tham_do = chưa chắc là ai, hỏi 1 câu để họ tự nói; de_anh = hẹn xem/giá chốt/cọc/phí; bo_qua = sai người hoặc không cần. CHỈ trả 1 dòng đủ 4 khoá, ví dụ: LOAI=sales|HO_NOI=Họ chào căn 2PN cho thuê 7tr5|QUYET=bo_qua|LYDO=Sales chào hàng, không chăm như khách`;
   const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: facts.slice(0, 6000), hist: [{ who: "anh", text: q }] } }).catch(e => ({ error: e }));
   if (error) return { f, loai: L?.loai || "", quyet: L ? "lam" : "tham_do", ly_do: "AI lỗi, theo luật: " + (L?.ly_do || "chưa rõ") };
