@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20270102b";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270102b";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20270102b";
+import { sb } from "./supa.js?v=20270102c";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270102c";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20270102c";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -192,6 +192,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     ["ben", `🚦 3 bên ${order.map(id => `<i class="hdot" style="background:${DOT[Lt[id][0]]}"></i>`).join("")}`], ["bc", "📊 Báo cáo ngày"],
     ...(nGan ? [["gan", `🏷 Gắn loại <b>${nGan}</b>`]] : []), ...(STATE.ZIN ? [["zin", `📥 Tin nhóm <b>${STATE.ZIN}</b>`]] : [])];
   if (STATE.side || STATE.open) STATE.pane = "ben";
+  if (STATE.pane === undefined) try { STATE.pane = sessionStorage.getItem("q9Pane") || undefined; } catch {}
   if (STATE.pane === undefined || !TABS.some(t => t[0] === STATE.pane) && STATE.pane) STATE.pane = "viec";
   const PANE = STATE.pane;
   box.innerHTML = `
@@ -257,12 +258,12 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div data-pn="ht" ${PANE === "ht" ? "" : "hidden"}><div class="hp" id="htBox"><div class="muted">Đang tải hội thoại…</div></div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20270102b").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  import("./hoi-thoai.js?v=20270102c").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
   box.onclick = async e => {
     const pn = e.target.closest("[data-pane]")?.dataset.pane;
-    if (pn) { STATE.pane = STATE.pane === pn ? "" : pn; if (STATE.pane !== "ben") { STATE.side = null; STATE.open = null; }
+    if (pn) { STATE.pane = pn; try { sessionStorage.setItem("q9Pane", pn); } catch {} if (STATE.pane !== "ben") { STATE.side = null; STATE.open = null; }
       box.querySelectorAll("[data-pane]").forEach(b => b.classList.toggle("on", b.dataset.pane === STATE.pane));
       box.querySelectorAll("[data-pn]").forEach(d => { d.hidden = d.dataset.pn !== STATE.pane; }); return; }
     const stOk = e.target.closest("[data-st-ok]")?.dataset.stOk, stNo = e.target.closest("[data-st-no]")?.dataset.stNo;
@@ -276,13 +277,15 @@ export async function loadCenter(box, { go, toast } = {}) {
       await sb.from("assist_log").update({ done: true, ref: { duyet: !!stOk } }).eq("id", +(stOk || stNo)); return re(); }
     const ok = e.target.closest("[data-cwok]")?.dataset.cwok; if (ok != null) { const x = (STATE.W || [])[+ok]; if (!x) return;
       // 28/12 anh: bấm Xong là xong luôn, không tải lại cả trang (dòng biến mất ngay, số trên mục giảm)
-      e.target.closest(".cw-r")?.remove(); const bd = box.querySelector('[data-pane="viec"] b'); if (bd && isCan(x)) { const n = (+bd.textContent || 1) - 1; if (n > 0) bd.textContent = n; else bd.remove(); }
-      if (x.conv) await sb.from("zalo_chat").update({ escalate: false, why: null }).eq("conv", x.conv);
-      else if (x.log) await sb.from("assist_log").update({ done: true }).eq("id", x.log.id);
-      else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
-      toast?.("Đã xong"); return; }
-    const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { had.remove(); return; }
-      const { hoSo } = await import("./zalo-nhap.js?v=20270102b"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const r = e.target.closest(".cw-r"); if (r) r.hidden = true; const bd = box.querySelector('[data-pane="viec"] b'), n0 = bd ? +bd.textContent : 0;
+      if (bd && isCan(x)) { if (n0 > 1) bd.textContent = n0 - 1; else bd.hidden = true; }
+      const q = x.conv ? sb.from("zalo_chat").update({ escalate: false, why: null }).eq("conv", x.conv) : x.log ? sb.from("assist_log").update({ done: true }).eq("id", x.log.id) : x.lead ? sb.from("leads").update({ call_me: false }).eq("id", x.lead) : null;
+      const { error } = q ? await q : {};
+      if (error) { if (r) r.hidden = false; if (bd) { bd.textContent = n0; bd.hidden = false; } return toast?.("Chưa lưu được, anh bấm lại: " + error.message); }
+      r?.remove(); toast?.("Đã xong"); return; }
+    const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { if (!had.dataset.wait) had.remove(); return; }
+      r.insertAdjacentHTML("beforeend", '<div class="cw-hs" data-wait="1" style="flex-basis:100%;font-size:13px;color:#5b6575">Đang mở hồ sơ…</div>');
+      const { hoSo } = await import("./zalo-nhap.js?v=20270102c"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -290,8 +293,11 @@ export async function loadCenter(box, { go, toast } = {}) {
         <b>Căn đã gửi/nhắc:</b> ${h.sent.length ? esc(h.sent.slice(-10).join(", ")) : "chưa có"}<br><b>Bước tiếp:</b> ${esc(h.buoc || "—")}
         <div style="margin-top:6px">${h.recent.map(m => `<div>${m.dir === "in" ? "👤" : m.bot ? "🤖" : "🧑‍💼"} ${esc(m.text.slice(0, 140))}</div>`).join("")}</div></div>`); return; }
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
-      const { ganLoai } = await import("./zalo-nhap.js?v=20270102b"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
-      ga.closest(".cw-r")?.remove(); toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name); return; }
+      const r = ga.closest(".cw-r"); if (r) r.hidden = true; const bd = box.querySelector('[data-pane="gan"] b'), n0 = bd ? +bd.textContent : 0; if (bd) { if (n0 > 1) bd.textContent = n0 - 1; else bd.hidden = true; }
+      toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name);
+      const { ganLoai } = await import("./zalo-nhap.js?v=20270102c"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
+      if (err) { if (r) r.hidden = false; if (bd) { bd.textContent = n0; bd.hidden = false; } return toast?.("Chưa gắn được, anh bấm lại: " + err.message); }
+      r?.remove(); return; }
     if (e.target.closest("[data-zin]")) return go?.("zin");
     const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }
     const bv = e.target.closest("[data-bsave]")?.dataset.bsave; if (bv != null) { const b = STATE.BOT[+bv], t = box.querySelector(`[data-bf="${bv}"] textarea`).value.trim(); if (!t) return toast?.("Anh gõ câu đúng trước");
