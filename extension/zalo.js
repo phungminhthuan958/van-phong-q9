@@ -268,6 +268,13 @@
     const cc = composer(); if (cc && (cc.innerText || "").trim()) { cc.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); }   // gửi không được thì xoá chữ, khỏi kẹt ô soạn
     throw new Error("bấm gửi chưa ăn (" + (b ? "có nút gửi" : "không thấy nút gửi, thử Enter") + ")");
   }
+  async function scrollFind(id) {
+    let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement;
+    if (!sc) return null; const top0 = sc.scrollTop; sc.scrollTop = 0; await sleep(600);
+    for (let i = 0; i < 30; i++) { const c = convs().find(x => x.id === id); if (c) { c.el.scrollIntoView({ block: "center" }); return c; }
+      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 5) break; sc.scrollTop += Math.round(sc.clientHeight * 0.8); await sleep(500); }
+    sc.scrollTop = top0; return null;
+  }
   async function openConv(c) {
     clickEl(c.el);
     for (let i = 0; i < 12; i++) { await sleep(400); if (key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) === key(c.name)) break; }
@@ -477,7 +484,13 @@
       for (const c of L) { const P = S.pend[c.id]; if (P && !P.grp && !P.told && now - P.t > 5 * 60e3 && !idle) { P.told = 1; save(); ask("wait", { conv: c.id, name: c.name, prev: c.prev }); } }
       if (!idle) return;
       // 2.0.26 (26/12 10h19 anh: "sao k xử lý mà đợi a"): mỗi 5 phút hỏi web hội thoại nào đang treo chờ anh mà trợ lý xử lý được → mở lại trả lời
-      if (now - (S.redoAt || 0) > 5 * 60e3) { S.redoAt = now; const r = await ask("redo", {}); (r?.convs || []).forEach(id => { if (L.some(x => x.id === id) && !S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; }); save(); }
+      if (now - (S.redoAt || 0) > 5 * 60e3) { S.redoAt = now; const r = await ask("redo", {}); const miss = [];
+        (r?.convs || []).forEach(id => { if (L.some(x => x.id === id)) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; } else miss.push(id); });
+        // 2.0.63 (27/12 12h45): danh sách hội thoại Zalo chỉ vẽ ~15 dòng trên màn → người nhắn 1–3 tiếng trước bị trôi xuống, trợ lý không thấy để trả lời bù.
+        // Cuộn danh sách tìm từng người còn thiếu (tối đa 3 người/lượt), thấy thì đưa vào hàng chờ; lượt sau danh sách đang cuộn tới đó sẽ mở được.
+        for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; break; } }
+        save(); if (miss.length) return; }
+      if (!Object.keys(S.pend).length) { let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement; if (sc && sc.scrollTop > 0) sc.scrollTop = 0; }   // 2.0.63: trả lời bù xong thì cuộn danh sách về đầu để thấy tin mới
       const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) return await learnConv(L.find(x => x.id === lq.id));
         // 2.0.38 (26/12 anh chốt): đổi tên gợi nhớ theo tiền tố anh dặn (Sale / CN / KM / KT) — mỗi 3 phút 1 người, chỉ khi máy rảnh
