@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101j";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101j";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101j";
-import { sb } from "./supa.js?v=20270101j";
-import { xet as naoXet } from "./nao.js?v=20270101j";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101j";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101j";
+import { chotChan } from "./chot-chan.js?v=20270101k";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101k";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101k";
+import { sb } from "./supa.js?v=20270101k";
+import { xet as naoXet } from "./nao.js?v=20270101k";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101k";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101k";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1705,7 +1705,10 @@ async function onFbPlan(c) {
   // 27/12 12h14 anh chê ảnh bài FB mờ, vỡ: căn mà ảnh đầu < 600px (ảnh thu nhỏ Zalo 225x300) xếp SAU căn ảnh rõ
   const ro = u => { const s0 = SIDE[(u.photos || [])[0]]; return s0 === undefined ? 0 : s0 >= 700 ? 0 : 1; };
   await Promise.all(U.filter(u => (u.photos || [])[0] && SIDE[u.photos[0]] === undefined).slice(0, 60).map(async u => { SIDE[u.photos[0]] = await side(u.photos[0]); }));
-  const unit = U.sort((a, b) => ro(a) - ro(b) || moi(a) - moi(b) || (!(b.photos || []).length - !(a.photos || []).length) * -1 || String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
+  // 27/12 19h12 anh: giỏ không có căn khách cần → cô đọng nhu cầu, đăng FB "hiện khách mình đang tìm…" để sales/chủ gửi căn. Mỗi nhu cầu đăng 1 lần.
+  let need = null; { const { data: CC } = await sb.from("assist_log").select("id,ref,at").eq("kind", "chocan").eq("done", false).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("id", { ascending: false }).limit(30);
+    need = (CC || []).find(r => !r.ref?.fb_at && (deal === "ban" ? /\bbán\b/.test(r.ref?.q || "") : !/\bbán\b/.test(r.ref?.q || ""))) || null; }
+  let unit = need ? { id: "need:" + need.id } : U.sort((a, b) => ro(a) - ro(b) || moi(a) - moi(b) || (!(b.photos || []).length - !(a.photos || []).length) * -1 || String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
   if (!unit) return { done: true, why: `Hết căn ${deal === "ban" ? "bán" : "thuê"} Giá tốt chưa đăng 2 ngày qua` };
   const used7 = new Set((recent || []).filter(r => r.unit_id === unit.id && Date.now() - new Date(r.at) < 7 * 864e5).map(r => r.grp));
   const gLast = {}; (recent || []).forEach(r => { if (!gLast[r.grp]) gLast[r.grp] = r.at; });
@@ -1726,6 +1729,14 @@ async function onFbPlan(c) {
   return { unit_id: unit.id, deal, gid: g.id, gname: g.name || "", extra: extra.map(x => ({ id: x.id, name: x.name })), spare: spare.map(x => ({ id: x.id, name: x.name })) };
 }
 async function onFbJob(c) {
+  if (/^need:\d+$/.test(String(c.unit_id || ""))) {   // bài đăng tìm căn theo nhu cầu khách
+    const id = +String(c.unit_id).slice(5); const { data: r } = await sb.from("assist_log").select("id,body,ref").eq("id", id).maybeSingle(); if (!r) return { why: "Không thấy nhu cầu khách" };
+    const nd = String(r.body || "").replace(/^Khách .*? chờ căn:\s*/, "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "").replace(/\s+/g, " ").trim().slice(0, 300); if (!nd) return { why: "Nhu cầu trống" };
+    const ban = /\bbán\b/.test(r.ref?.q || "");
+    const text = `🔎 HIỆN KHÁCH MÌNH ĐANG TÌM ${ban ? "MUA" : "THUÊ"} CĂN HỘ VINHOMES GRAND PARK\n📝 Nhu cầu: ${nd}\n🙏 Anh chị chủ nhà / sales có căn phù hợp gửi mình MÃ CĂN đầy đủ + giá + ảnh giúp nha, khách thật đang chờ xem.\n📞 Zalo: 0933114527\n#vinhomesgrandpark #${ban ? "muacanho" : "thuecanho"} #q9 #thuduc #timcan`;
+    await sb.from("assist_log").update({ ref: { ...(r.ref || {}), fb_at: new Date().toISOString() } }).eq("id", id);
+    return { text, photos: [] };
+  }
   const { data: u } = await sb.from("units").select("*").eq("id", String(c.unit_id || "")).maybeSingle();
   if (!u || u.status !== "ok") return { why: "Căn không còn hàng" };
   const { data: safe, error } = await sb.rpc("safe_photos", { c: u.code, p: u.photos || [] });
@@ -1766,6 +1777,7 @@ async function onFbJob(c) {
 }
 async function onFbPosted(c) {
   const st = c.ok ? "ok" : "err";
+  if (/^need:/.test(String(c.unit_id || ""))) c = { ...c, unit_id: null, note: "Bài tìm căn theo nhu cầu khách " + String(c.unit_id).slice(5) + (c.note ? " · " + c.note : "") };
   const rows = [{ unit_id: c.unit_id || null, grp: String(c.gid || "?"), grp_name: String(c.gname || "").slice(0, 200), status: st, note: c.note ? String(c.note).slice(0, 300) : null },
     ...(c.ok && Array.isArray(c.extra) ? c.extra : []).map(x => ({ unit_id: c.unit_id || null, grp: String(x.id || "?"), grp_name: String(x.name || "").slice(0, 200), status: "ok", note: "Thêm nhóm cùng bài" }))];
   const { error } = await sb.from("fb_out").insert(rows);
