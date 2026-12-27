@@ -491,6 +491,10 @@
         for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; S.redoMiss = 1; break; } }   // 2.0.64: còn người cần trả lời bù thì 90 giây hỏi lại 1 lần (trước 5 phút)
         save(); if (miss.length) return; }
       if (!Object.keys(S.pend).length) { let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement; if (sc && sc.scrollTop > 0) sc.scrollTop = 0; }   // 2.0.63: trả lời bù xong thì cuộn danh sách về đầu để thấy tin mới
+      // 2.0.69 (27/12 19h: Lê Nguyễn, Cn E2.1710… trả về để trả lời bù mà 8 tiếng không ai mở): cuộn tìm thấy rồi nhưng lượt sau danh sách đã bị cuộn/vẽ lại
+      // → người đó không còn trong L, việc chờ bị xoá sau 10 phút. Giờ: việc trả lời bù (t = 0) mà không có trên màn thì cuộn tìm lại NGAY trước khi chọn người để mở.
+      { const pr = Object.keys(S.pend).find(id => !S.pend[id].t && !S.pend[id].grp && !L.some(x => x.id === id));
+        if (pr && !L.some(x => S.pend[x.id] && !S.pend[x.id].t)) { const f = await scrollFind(pr); if (f) L.push(f); else { S.pend[pr].miss = (S.pend[pr].miss || 0) + 1; if (S.pend[pr].miss >= 3) delete S.pend[pr]; save(); } } }
       const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) return await learnConv(L.find(x => x.id === lq.id));
         // 2.0.38 (26/12 anh chốt): đổi tên gợi nhớ theo tiền tố anh dặn (Sale / CN / KM / KT) — mỗi 3 phút 1 người, chỉ khi máy rảnh
@@ -596,7 +600,7 @@
       // 2.0.41 (26/12 17h34 anh: khai thác chủ không chạy): tin chờ của hội thoại đã trôi khỏi danh sách đang hiện (không mở được nữa) bị kẹt mãi
       // → waitIn luôn đúng → chặn hết nhắn chủ động từ 15h52. Dọn tin chờ kẹt >10 phút không còn trong danh sách; hội thoại "mở lại" (t=0) không chặn việc chủ động.
       { const ids = new Set([...convs(), ...groupItems()].map(c => c.id)), nw = Date.now(); let ch = 0;
-        for (const id of Object.keys(S.pend || {})) { const p = S.pend[id]; if (!ids.has(id) && (!p.t || nw - p.t > 10 * 60e3)) {
+        for (const id of Object.keys(S.pend || {})) { const p = S.pend[id]; if (!ids.has(id) && (!p.t ? (p.miss || 0) >= 3 || nw - (p.at0 || (p.at0 = nw)) > 30 * 60e3 : nw - p.t > 10 * 60e3)) {   // 2.0.69: việc trả lời bù (t=0) không xoá ngay khi trôi khỏi màn, chatTick sẽ cuộn tìm
           // không để ai mất hút: tin riêng kẹt → đưa lên Việc của anh (web "wait"), web onRedo sẽ mở lại khi hội thoại hiện lại trong danh sách
           if (p.t && !p.grp && !p.told) ask("wait", { conv: id, name: p.n || "", prev: p.p || "(tin chưa đọc được)" });
           S.kept = [...(S.kept || []), (p.n || id).slice(0, 30) + " " + new Date().toTimeString().slice(0, 5)].slice(-10); delete S.pend[id]; ch = 1; } }
