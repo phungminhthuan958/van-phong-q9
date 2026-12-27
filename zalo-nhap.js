@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230z";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230z";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230z";
-import { sb } from "./supa.js?v=20261230z";
-import { xet as naoXet } from "./nao.js?v=20261230z";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230z";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230z";
+import { chotChan } from "./chot-chan.js?v=20261231a";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231a";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231a";
+import { sb } from "./supa.js?v=20261231a";
+import { xet as naoXet } from "./nao.js?v=20261231a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1695,6 +1695,8 @@ async function onFbNotif(c) {
   const ph = nPhone(phoneIn(text)); const R = ["Em inbox rồi nha, check tin nhắn giúp em ạ", "Em nhắn tin gửi thêm ảnh + thông tin rồi nha", "Em gửi thông tin qua tin nhắn rồi nha, xem giúp em ạ", "Đã inbox, mình xem tin nhắn giúp em nha"].filter(x => !/mình/.test(x));
   let reply = aid ? R[Math.floor(Math.random() * R.length)] : "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";
   if (ph) reply = "Em nhắn Zalo số mình để lại rồi nha, xem giúp em ạ".replace("số mình để lại", "số đã để lại");
+  // 27/12 9h59 anh: sales bình luận bài mình → không nhắn riêng, mời qua Zalo 0933114527; sales nhắn Zalo thì trợ lý Zalo gửi căn + link web đầy đủ
+  if (isSales) reply = ["Có khách thì nhắn Zalo 0933114527 giúp em, em gửi đủ căn + link ảnh, thông tin nha", "Nhắn Zalo 0933114527 em gửi thêm mấy căn hợp kèm link xem ảnh nha", "Bên mình có khách thì Zalo 0933114527, em gửi căn + link đầy đủ liền nha"].map(x => x.replace("Bên mình", "Bên anh chị"))[Math.floor(Math.random() * 3)];
   // inbox: dùng đúng trợ lý trực tin (onChat, fb) để soạn tin như anh — có căn của bài thì đưa căn đó lên đầu
   let inbox = "";
   if (aid && !ph && !isSales) {   // 27/12 9h56 anh: sales chỉ bình luận, KHÔNG nhắn riêng sales
