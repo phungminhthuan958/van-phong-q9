@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231y";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231y";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231y";
-import { sb } from "./supa.js?v=20261231y";
-import { xet as naoXet } from "./nao.js?v=20261231y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231y";
+import { chotChan } from "./chot-chan.js?v=20261231z";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231z";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231z";
+import { sb } from "./supa.js?v=20261231z";
+import { xet as naoXet } from "./nao.js?v=20261231z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -575,11 +575,14 @@ async function onChat(c) {
     // 27/12 14h55: tin trên màn hình có giờ sai (Hoang Khai: tin cuối của anh 8h58 mà tính "anh vừa nhắn 3 phút") → giờ anh nhắn lấy theo SỔ tin (zalo_chat_log), bỏ tin trợ lý tự gửi
     const { data: AL } = await sb.from("zalo_chat_log").select("at,ext,body").eq("conv", conv).eq("dir", "out").not("ext", "is", null).gte("at", new Date(Date.now() - 864e5).toISOString()).order("at", { ascending: false }).limit(20);
     const lastAnh = (AL || []).filter(m => !/^bot/.test(m.ext || "") && !B.some(b => { const T = String(m.body || "").replace(/\s+/g, " ").trim(); return b.includes(T) || (b.length >= 15 && T.includes(b)); })).map(m => +new Date(m.at)).filter(t => t <= Date.now() + 60e3)[0];
-    if (lastAnh && Date.now() - lastAnh < 20 * 60e3) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang nói chuyện (anh vừa nhắn " + Math.round((Date.now() - lastAnh) / 60e3) + " phút trước), trợ lý không chen", ...keepHen }); return { why: "Anh vừa nhắn, không chen" }; }
+    // 27/12 18h45: Thanh Van tin cuối của HỌ lúc 13h44 mà 18h41 vẫn bị gác "anh vừa nhắn 4 phút" → tin của họ đã chờ >20 phút thì anh không còn "đang nói chuyện": trợ lý trả lời
+    const { data: LI } = await sb.from("zalo_chat_log").select("at,dir").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(1);
+    const inCu = LI?.[0]?.dir === "in" && Date.now() - new Date(LI[0].at) > 20 * 60e3;   // sổ: tin cuối là của họ, đã chờ >20 phút
+    if (lastAnh && Date.now() - lastAnh < 20 * 60e3 && !inCu) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang nói chuyện (anh vừa nhắn " + Math.round((Date.now() - lastAnh) / 60e3) + " phút trước), trợ lý không chen", ...keepHen }); return { why: "Anh vừa nhắn, không chen" }; }
     // 26/12 10h19 anh: "mấy vấn đề này sao k xử lý mà đợi a" → anh đã nhắn trong hội thoại nhưng CHƯA trả lời tin mới nhất (quá ~2 phút)
     // thì trợ lý xử lý luôn; chỉ để anh khi là giá chốt/cọc/hẹn xem/phí (canAnh). Anh đã trả lời tin cuối thì nhánh trên đã dừng.
     if (anhOut.length && waiting && !canAnh(burstT)) { /* đi tiếp xuống trợ lý trả lời */ }
-    else if (anhOut.length) { await sb.from("zalo_chat").upsert({ ...base, escalate: waiting, why: waiting ? `Đang đợi anh trả lời${canAnh(burstT) ? " (" + canAnh(burstT) + ")" : ""}: ${burstT.slice(0, 200)}` : "Anh đang tự nói chuyện, trợ lý không chen", ...keepHen }); return { why: "Anh đang nói chuyện" }; } }
+    else if (anhOut.length && (!inCu || canAnh(burstT))) { await sb.from("zalo_chat").upsert({ ...base, escalate: waiting, why: waiting ? `Đang đợi anh trả lời${canAnh(burstT) ? " (" + canAnh(burstT) + ")" : ""}: ${burstT.slice(0, 200)}` : "Anh đang tự nói chuyện, trợ lý không chen", ...keepHen }); return { why: "Anh đang nói chuyện" }; } }
   // giới hạn: 1 người tối đa 1 tin / 45 giây, cả máy tối đa 40 tin / giờ (Zalo dễ khoá nếu gửi dồn)
   const now = Date.now(); while (HOUR.length && now - HOUR[0] > 3600e3) HOUR.shift();
   if (HOUR.length >= 40) return { why: "Đủ 40 tin trong 1 giờ, chờ chút" };
@@ -1707,8 +1710,8 @@ async function onRedo() {
   // 26/12 13h30: FB nhường Zalo 3 lần mà trả lời 0 tin (anh đang tự nhắn Kim Phụng MTG) → bỏ hội thoại anh tự nhắn trong 20 phút, và mỗi hội thoại chỉ mở lại tối đa 30 phút/lần
   // 27/12 12h14 anh: "người ta tương tác lại quá chừng mà sao mình không trả lời" → hội thoại bị gác vì "anh đang nói chuyện" (anh nhắn <20 phút)
   // trước đây KHÔNG ai mở lại sau 20 phút → treo cả buổi (14 người sáng 27/12). Giờ: tin cuối là của họ, anh im ≥20 phút → mở lại cho trợ lý trả lời.
-  const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 20 * 60e3).toISOString()).order("last_in_at", { ascending: false }).limit(15);
-  data = [...(gac || []), ...(data || [])];   // người bị gác (chưa ai trả lời) trước, việc hẹn xem (đã báo anh) sau
+  const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%,why.is.null").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 20 * 60e3).toISOString()).order("last_in_at", { ascending: false }).limit(15);
+  data = [...(gac || []).filter(r => r.why || /^cn\b/i.test(r.name || "")), ...(data || [])];   // 27/12 18h45: chủ (tên CN…) trả lời khai thác rồi bỏ lửng (why trống) → mở lại để khai thác tiếp   // người bị gác (chưa ai trả lời) trước, việc hẹn xem (đã báo anh) sau
   const C = (data || []).filter(r => !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 30 * 60e3).map(r => r.conv);
   if (!C.length) { sb.from("assist_log").insert({ kind: "nao", body: `[redo] 0 hội thoại (ứng viên ${(data || []).length}, đều vừa mở lại <30 phút)`, done: true }).then(() => {}, () => {}); return { convs: [] }; }
   const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 20 * 60e3).toISOString());

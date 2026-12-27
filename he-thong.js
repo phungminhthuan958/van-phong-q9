@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20261231y";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261231y";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20261231y";
+import { sb } from "./supa.js?v=20261231z";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20261231z";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20261231z";
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -240,7 +240,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div class="hp" id="htBox"><div class="muted">Đang tải hội thoại…</div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20261231y").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  import("./hoi-thoai.js?v=20261231z").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
   box.onclick = async e => {
@@ -259,7 +259,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       else if (x.lead) await sb.from("leads").update({ call_me: false }).eq("id", x.lead);
       toast?.("Đã xong"); return re(); }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { had.remove(); return; }
-      const { hoSo } = await import("./zalo-nhap.js?v=20261231y"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20261231z"); const h = await hoSo(hsv).catch(() => null); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -267,7 +267,7 @@ export async function loadCenter(box, { go, toast } = {}) {
         <b>Căn đã gửi/nhắc:</b> ${h.sent.length ? esc(h.sent.slice(-10).join(", ")) : "chưa có"}<br><b>Bước tiếp:</b> ${esc(h.buoc || "—")}
         <div style="margin-top:6px">${h.recent.map(m => `<div>${m.dir === "in" ? "👤" : m.bot ? "🤖" : "🧑‍💼"} ${esc(m.text.slice(0, 140))}</div>`).join("")}</div></div>`); return; }
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
-      const { ganLoai } = await import("./zalo-nhap.js?v=20261231y"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
+      const { ganLoai } = await import("./zalo-nhap.js?v=20261231z"); await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").catch(err => toast?.("Lỗi: " + err.message));
       toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name); return re(); }
     if (e.target.closest("[data-zin]")) return go?.("zin");
     const bs = e.target.closest("[data-bsua]")?.dataset.bsua; if (bs != null) { const f = box.querySelector(`[data-bf="${bs}"]`); f.hidden = !f.hidden; f.querySelector("textarea")?.focus(); return; }
@@ -340,7 +340,13 @@ export async function dailyReport() {
   const ktA = kd("khai_thac"), hl = kd("hoi_lai"), ch = kd("cham"), ktRep = repOf(ktA), hlRep = repOf(hl), chRep = repOf(ch);
   // 27/12 18h39 anh "tạm ổn" 5 vị trí: mỗi vị trí Đạt/Chưa đạt + Làm / Ra / Vướng (số việc chỉ đi kèm, kết quả lên trước)
   const hoiBai = fbp.filter(p => /^\[Bình luận dưới bài MÌNH đăng/.test(p.body || "") && p.kind === "khach_tim");
-  const fbIn = new Set(zl.filter(m => m.dir === "in" && /^fb:/.test(m.conv)).map(m => m.conv)).size;
+  // 27/12 18h41: chỉ tính khách/chủ THẬT (bỏ sales nhận nhầm); chủ "đạt" khi đã báo GIÁ RÕ, không phải chỉ trả lời
+  const salesC = new Set(((await sb.from("zalo_chat").select("conv").eq("who", "sales").like("conv", "fb:%").limit(2000)).data || []).map(r => r.conv));
+  const fbIn = new Set(zl.filter(m => m.dir === "in" && /^fb:/.test(m.conv) && !salesC.has(m.conv)).map(m => m.conv)).size;
+  const phK = fbp.filter(p => p.phone && p.kind === "khach_tim").length, phC = fbp.filter(p => p.phone && p.kind === "chu_dang").length;
+  const ktConv = [...new Set(ZS.filter(o => o.kind === "khai_thac" && o.conv).map(o => o.conv))];
+  const giaRo = new Set(ktConv.length ? (((await sb.from("zalo_chat_log").select("conv,body").eq("dir", "in").in("conv", ktConv).gte("at", P.from.toISOString()).limit(2000)).data || [])
+    .filter(m => /\d+([.,]\d+)?\s*(tỷ|ty|tỉ|tr\b|triệu|trieu|m\b)/i.test(m.body || "")).map(m => m.conv)) : []);
   const chuCho = cho.filter(c => /^cn\b|^chủ\b/i.test(c.name || "")), khCho = cho.filter(c => !/^cn\b|^chủ\b|^sales?\b/i.test(c.name || ""));
   const nm = A => A.slice(0, 3).map(c => String(c.name || "").replace(/(?:\+?84|0)\d{8,10}/g, "").trim()).filter(Boolean).join(", ");
   const V = (t, ra, lam, vuong) => `${t} — ${ra[0] ? "✅ Đạt" : "❌ Chưa đạt"}\n   Ra: ${ra[1]}\n   Làm: ${lam}` + (vuong ? `\n   Vướng: ${vuong}` : "");
@@ -349,10 +355,10 @@ export async function dailyReport() {
     hen.length ? `📅 Hẹn xem/chốt: ${hen.length}\n` + hen.map(x => `   - ${x.name || "?"}: ${String(x.text || "").replace(/\s+/g, " ").slice(0, 160)}`).join("\n")
       : `📅 Mai đi xem: 0.` + (gNames.length ? ` Gần nhất: ${gNames.slice(0, 4).join(", ")}.` : ` Chưa khách nào tới bước chọn căn.`),
     ``,
-    V("1️⃣ FB tìm người", [n(S.fbPhoneK) + n(S.fbPhoneC) + fbIn > 0, `SĐT khách ${n(S.fbPhoneK)}, chủ ${n(S.fbPhoneC)}; ${fbIn} người trả lời Messenger`],
-      `bình luận ${fbc.length} bài, nhắn riêng ${fbib} người`, n(S.fbPhoneK) + n(S.fbPhoneC) + fbIn ? "" : "chưa ai chịu nói chuyện"),
+    V("1️⃣ FB tìm người", [phK + phC + fbIn > 0, `SĐT khách thật ${phK}, chủ thật ${phC}; ${fbIn} khách/chủ trả lời Messenger (không tính sales)`],
+      `bình luận ${fbc.length} bài, nhắn riêng ${fbib} người`, phK + phC + fbIn ? "" : "chưa khách/chủ thật nào chịu nói chuyện"),
     V("2️⃣ FB đăng căn", [hoiBai.length > 0, `${hoiBai.length} khách hỏi dưới bài mình đăng`], `${n(S.fbPost)} bài, ${n(S.fboOk)} lượt nhóm`, hoiBai.length ? "" : "đăng nhiều nhưng chưa ai hỏi"),
-    V("3️⃣ Zalo làm với chủ", [ktRep > 0, `${ktRep}/${ktA.length} chủ trả lời`], `hỏi khai thác ${ktA.length} chủ, hỏi còn/hết ${hl.length} căn (${hlRep} trả lời)`,
+    V("3️⃣ Zalo làm với chủ", [giaRo.size > 0, `${giaRo.size} chủ đã báo giá rõ (${ktRep}/${ktA.length} chủ có trả lời)`], `hỏi khai thác ${ktA.length} chủ, hỏi còn/hết ${hl.length} căn (${hlRep} trả lời)`,
       chuCho.length ? `${chuCho.length} chủ đã trả lời mà chưa ai nhắn tiếp (${nm(chuCho)})` : ""),
     V("4️⃣ Zalo chăm khách", [hen.filter(x => !/^cn\b/i.test(x.name || "")).length > 0, `${hen.filter(x => !/^cn\b/i.test(x.name || "")).length} khách hẹn xem; ${chRep}/${ch.length} khách trả lời tin chăm`], `nhắn chăm ${ch.length} khách, trợ lý trả lời ${n(S.zBotConv)} người`,
       khCho.length ? `${khCho.length} người nhắn >30 phút chưa ai trả lời (${nm(khCho)})` : ""),
