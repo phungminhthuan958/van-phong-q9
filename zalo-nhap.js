@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230i";
-import { sb } from "./supa.js?v=20261230i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230i";
+import { chotChan } from "./chot-chan.js?v=20261230j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230j";
+import { sb } from "./supa.js?v=20261230j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1015,9 +1015,17 @@ async function stopLead(it, ai) {
 export function khaiTpl(it) {
   const need = String(it?.ref?.need || "");
   let codes = [...need.matchAll(/m[ãa]\s*c[ăa]n\s*[:：]?\s*([A-Za-z]{1,3}\d{0,3}(?:[.\s-]?\d{1,4}){1,3})/gi)].map(m => m[1].trim().toUpperCase().replace(/\s+/g, "."));
-  if (!codes.length) codes = (need.toUpperCase().match(/\b[A-Z]{1,3}\d{0,3}(?:\.\d{1,4}){1,3}\b/g) || []);
+  if (!codes.length) codes = (need.toUpperCase().match(/\b[A-Z]{1,3}\d{0,3}(?:\.(?:\d{1,4}|XX)){1,3}\b/g) || []).map(c => c.replace(/XX$/, "xx"));
   if (it?.ref?.moi_can) codes = String(it.ref.moi_can).split(/[,\s]+/).filter(Boolean);
-  codes = [...new Set(codes)].slice(0, 4); if (!codes.length) return "";
+  codes = [...new Set(codes)].slice(0, 4);
+  // 27/12 8h06 anh: chủ FB (bài "chính chủ") cũng phải nhắn đúng mẫu này, không để AI soạn kiểu hỏi lại "xem nhà bằng pass hay hẹn trước"
+  if (!codes.length) {
+    if (it?.ref?.src !== "FB") return "";
+    const loai = (need.match(/\b(studio|\d\s*pn\s*\+?|[123]\s*phòng ngủ)/i) || [])[1] || "";
+    const khu = (need.match(/origami|rainbow|beverly|glory\s*heights|masteri|lumi[eè]re|lake\s*view|the\s*opus|bs\d?|gh\d?/i) || [])[0] || "";
+    const mo = [loai.replace(/\s+/g, "").toUpperCase().replace("STUDIO", "studio"), khu].filter(Boolean).join(" ");
+    return `Cho em hỏi căn ${mo || "hộ đang đăng"} có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha`;
+  }
   return `Cho em hỏi căn ${codes.join(", ")} có cho thuê hay bán không ạ! Nếu có cho e xin thông tin chào khách nha`;
 }
 function boDaiTu(t) {
@@ -1352,7 +1360,7 @@ async function onFb(c) {
         next_step: who === "khach" ? "Trợ lý Zalo: gửi căn hợp nhu cầu, hỏi thêm thời gian vào ở" : "Trợ lý Zalo: khai thác căn (mã căn, giá, nội thất, ảnh)", due_at: new Date().toISOString(), status: "moi",
         msgs: [{ dir: "in", body: ("Bài FB: " + r.body).slice(0, 1800), ext: "fb:" + r.url }] } });
       const leadId = typeof lid === "string" ? lid : lid?.id || lid?.lead_id || null;
-      await sb.from("zalo_out").upsert({ day: vnDay(), kind: who === "khach" ? "cham" : "khai_thac", phone: r.phone, name: r.author || "", ref: { lead_id: leadId, src: "FB" } }, { onConflict: "day,kind,phone", ignoreDuplicates: true });
+      await sb.from("zalo_out").upsert({ day: vnDay(), kind: who === "khach" ? "cham" : "khai_thac", phone: r.phone, name: r.author || "", ref: { lead_id: leadId, src: "FB", need: (String(r.need || "") + "\n" + String(r.body || "")).slice(0, 500) } }, { onConflict: "day,kind,phone", ignoreDuplicates: true });
       await sb.from("fb_posts").update({ note: "🤖 Đã ghi sổ + chuyển trợ lý Zalo nhắn " + r.phone }).eq("url", r.url);
     } catch {}
   }
