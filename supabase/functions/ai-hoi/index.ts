@@ -227,12 +227,12 @@ async function anhDan(auth: string, SU: string, AK: string, side = "") {
 // 27/12 23h anh duyệt: Claude làm bộ não chính (Haiku tin thường, Sonnet câu ra tiền), Gemini làm việc phía sau + dự phòng.
 // Haiku 5.5 / Sonnet 5.6: không gửi temperature (khác mặc định là 400), thinking không tắt được → chỉnh bằng effort; đọc riêng khối "text".
 const HAIKU = Deno.env.get("CLAUDE_HAIKU") || "claude-haiku-5-5", SONNET = Deno.env.get("CLAUDE_SONNET") || "claude-sonnet-5-6";
-const GIA: Record<string, [number, number]> = { "claude-haiku-5-5": [0.10, 0.50], "claude-sonnet-5-6": [2, 10] };   // đô / 1 triệu token vào, ra (prompt ≤100k)
+const GIA: Record<string, [number, number, number]> = { "claude-haiku-5-5": [0.10, 0.50, 0.1], "claude-sonnet-5-6": [2, 10, 0.05] };   // vào, ra, hệ số đọc cache   // đô / 1 triệu token vào, ra (prompt ≤100k)
 let LAST_USE: Record<string, unknown> | null = null;
-async function claude(key: string, sys: string, user: string, img: Img | Img[] = null, model = "", effort = "") {
+async function claude(key: string, sys: string, user: string, img: Img | Img[] = null, model = "", effort = "", sys2 = "") {
   model = model || Deno.env.get("CLAUDE_MODEL") || HAIKU; LAST_USE = null;
   const content = imgsOf(img).length ? [...imgsOf(img).map(i => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: user }] : user;
-  const body: Record<string, unknown> = { model, max_tokens: 16000, system: [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }], messages: [{ role: "user", content }],
+  const body: Record<string, unknown> = { model, max_tokens: 16000, system: [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }, ...(sys2 ? [{ type: "text", text: sys2 }] : [])],   // phần đổi theo từng người (giọng) để SAU điểm cache messages: [{ role: "user", content }],
     output_config: { effort: effort || (model === SONNET ? "medium" : "low") } };
   const hd: Record<string, string> = { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" };
   const fb = model.startsWith("claude-sonnet-5");
@@ -249,7 +249,7 @@ async function claude(key: string, sys: string, user: string, img: Img | Img[] =
   if (!r.ok && fb && r.status === 400 && /fallback/i.test(String(d?.error?.message || ""))) ({ r, d } = await call(false));
   if (!r.ok) throw new Error("CLAUDE " + r.status + ": " + String(d?.error?.message || "lỗi").slice(0, 200));
   const u = d?.usage || {}, g = GIA[model] || GIA[HAIKU];
-  const usd = ((+u.input_tokens || 0) + (+u.cache_creation_input_tokens || 0) * 1.25 + (+u.cache_read_input_tokens || 0) * 0.1) * g[0] / 1e6 + (+u.output_tokens || 0) * g[1] / 1e6;
+  const usd = ((+u.input_tokens || 0) + (+u.cache_creation_input_tokens || 0) * 1.25 + (+u.cache_read_input_tokens || 0) * g[2]) * g[0] / 1e6 + (+u.output_tokens || 0) * g[1] / 1e6;
   LAST_USE = { m: d?.model || model, in: +u.input_tokens || 0, out: +u.output_tokens || 0, cw: +u.cache_creation_input_tokens || 0, cr: +u.cache_read_input_tokens || 0, usd: Math.round(usd * 1e6) / 1e6 };
   // Bị từ chối / bị cắt giữa chừng (thinking cũng tính vào max_tokens) / không có chữ → KHÔNG dùng, để nao() chuyển Gemini
   if (d?.stop_reason !== "end_turn") throw new Error("CLAUDE stop_reason " + String(d?.stop_reason || "?"));
@@ -275,16 +275,17 @@ async function ghiDung(auth: string, SU: string, AK: string, ref: Record<string,
   } catch { /* bỏ qua */ }
 }
 // Gọi não theo việc: bậc "haiku" / "sonnet" dùng Claude khi anh bật và có khoá; lỗi hoặc hết tiền → Gemini y như cũ (không im tin khách).
-async function nao(o: { tier: "haiku" | "sonnet"; viec: string; gk?: string; ck?: string; auth: string; SU: string; AK: string; sys: string; user: string; img?: Img | Img[]; temp: number; RM: string; thu?: boolean }) {
+async function nao(o: { tier: "haiku" | "sonnet"; viec: string; gk?: string; ck?: string; auth: string; SU: string; AK: string; sys: string; sys2?: string; user: string; img?: Img | Img[]; temp: number; RM: string; thu?: boolean }) {
   if (o.ck && (o.thu || await aiBan(o.auth, o.SU, o.AK) === "claude")) {
     const model = o.tier === "sonnet" ? SONNET : HAIKU;
-    try { const t = await claude(o.ck, o.sys, o.user, o.img || null, model); await ghiDung(o.auth, o.SU, o.AK, { ...(LAST_USE || { m: model }), viec: o.viec, thu: !!o.thu }); return t; }
+    try { const t = await claude(o.ck, o.sys, o.user, o.img || null, model, "", o.sys2 || ""); await ghiDung(o.auth, o.SU, o.AK, { ...(LAST_USE || { m: model }), viec: o.viec, thu: !!o.thu }); return t; }
     catch (e) { await ghiDung(o.auth, o.SU, o.AK, { ...(LAST_USE || { m: model }), viec: o.viec, err: String((e as Error)?.message || e).slice(0, 200), thu: !!o.thu }); if (!o.gk) throw e; }
   }
-  if (o.gk) { try { return await gemini(o.gk, o.sys, o.user, o.img || null, o.temp, o.RM); } catch (e) {
+  const gsys = o.sys + (o.sys2 || "");
+  if (o.gk) { try { return await gemini(o.gk, gsys, o.user, o.img || null, o.temp, o.RM); } catch (e) {
       if (!/demand|overloaded|unavailable|quota|exhausted|25 giây/i.test(String((e as Error)?.message))) throw e;
-      await new Promise(r => setTimeout(r, 3000)); return await gemini(o.gk, o.sys, o.user, o.img || null, o.temp, o.RM); } }
-  return await claude(o.ck!, o.sys, o.user, o.img || null);
+      await new Promise(r => setTimeout(r, 3000)); return await gemini(o.gk, gsys, o.user, o.img || null, o.temp, o.RM); } }
+  return await claude(o.ck!, o.sys, o.user, o.img || null, "", "", o.sys2 || "");
 }
 
 
@@ -504,12 +505,12 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 20000); } catch { /* bỏ qua */ }
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nTên Zalo người nhắn: ${String(b?.name || "").slice(0, 80)}\nGỌI HỌ: ${rgoi === "em" ? "EM: anh Thuận lâu nay xưng \"a/anh\", gọi họ \"e/em\" → giữ y vậy, không xưng em với họ" : rgoi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, viết câu không đại từ"}\nHỌ CẦN: ${rdeal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : rdeal === "ban" ? "MUA → chỉ gửi căn Bán" : "chưa rõ thuê hay mua (khách thì hỏi trước khi gửi căn)"}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 900)}\nLUẬT CỨNG 26/12: (1) KHÔNG gửi câu chỉ hứa kiểu "để a xem rồi báo lại": làm được thì gửi kết quả ngay (chọn căn trong GIỎ HÀNG khớp yêu cầu, ghi ids), không làm được thì escalate=true, ly_do tóm tắt họ cần gì. (2) KHÔNG lặp lại câu/ý mình đã nhắn trong LỊCH SỬ. (3) Xưng hô ĐÚNG dòng GỌI HỌ, không tự đổi. (4) Viết y như các tin anh tự gõ ở mục GIỌNG ANH THUẬN (độ dài, viết tắt, chữ thường, không emoji thừa).\n\nLỊCH SỬ (cũ → mới):\n${msgs}\n\nGIỎ HÀNG còn hàng (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
-      const sys = REPLY + await anhDan(auth, SU!, AK!, "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
+      const sys = REPLY + await anhDan(auth, SU!, AK!, "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : ""), sys2 = giongTxt(b?.giong);   // 1 bộ não chung; giọng theo từng người tách riêng (không phá cache)
       const RM = (typeof b?.model === "string" && /^gemini-[\w.-]+$/.test(b.model) ? b.model : "") || Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";   // 17/12: Gemini 4 (bản mới, gói miễn phí chạy được) cho trực tin
       // câu ra tiền (xin xem nhà, trả giá, cọc, chủ lưỡng lự) → Sonnet; tin thường → Haiku
       const lastIn = RM0.slice().reverse().filter((m: Msg) => m.dir !== "out").slice(0, 3).map((m: Msg) => String(m.text || "")).join(" ");
       const tien = /xem (nhà|căn|thực tế)|qua xem|đi xem|hẹn|bớt|giảm (giá|chút|xíu)|thương lượng|trả giá|giá (chốt|cuối)|cọc|chốt|suy nghĩ|phân vân|lăn tăn|để (chị|anh|em|e|a|c) (xem|tính)|cân nhắc|\d+\s*(tr|triệu|tỷ)\S*\s*(được|đc|ok) (không|k|ko)/i.test(lastIn);
-      let raw = await nao({ tier: tien ? "sonnet" : "haiku", viec: "reply", gk, ck, auth, SU: SU!, AK: AK!, sys, user, temp: 0.75, RM, thu: !!b?.thu_claude && prof?.role === "admin" });
+      let raw = await nao({ tier: tien ? "sonnet" : "haiku", viec: "reply", gk, ck, auth, SU: SU!, AK: AK!, sys, sys2, user, temp: 0.75, RM, thu: !!b?.thu_claude && prof?.role === "admin" });
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       { const ids = (Array.isArray(out.ids) ? out.ids : []).map(String).filter(id => { const u = units.find((x: Record<string, unknown>) => String(x.id) === id) as Record<string, unknown> | undefined; if (!u) return false;
@@ -534,9 +535,9 @@ ${tong ? 'Là trợ lý tổng: anh giao việc thì "ben" = bên làm việc đ
         if (mr.ok) mem = (await mr.json()).map((m: { body: string }) => "- " + m.body).join("\n").slice(0, 12000); } catch { /* bỏ qua */ }
       const user = `Bây giờ: ${new Date().toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" })}\nVIỆC: ${String(b?.kind || "")}\nTên: ${String(b?.name || "").slice(0, 80)}${b?.zname ? "\nTên Zalo: " + String(b.zname).slice(0, 80) : ""}\nGỌI HỌ: ${goi === "em" ? "EM: anh Thuận lâu nay xưng \"a/anh\", gọi họ \"e/em\" → giữ y vậy (vd \"E ơi, căn … a hỏi chút\"), TUYỆT ĐỐI không xưng em với họ, không gọi anh/chị" : goi || "chưa rõ nam/nữ → KHÔNG gọi anh/chị, KHÔNG gọi tên Zalo kiểu \"Hoang Khai ơi\" (lộ máy), vào thẳng câu hỏi căn, vd \"Căn BE7.20.14 1PN+ Beverly giờ nào xem nhà tiện a?\""}${kind === "hoi_lai" ? "" : "\nHỌ CẦN: " + (deal === "thue" ? "THUÊ → chỉ gửi căn Cho thuê" : deal === "ban" ? "MUA → chỉ gửi căn Bán" : "CHƯA RÕ thuê hay mua → KHÔNG gửi căn, hỏi họ thuê hay mua trước")}\nĐã biết về họ: ${String(b?.known || "chưa có").slice(0, 600)}\n\nLỊCH SỬ (cũ → mới):\n${msgs || "(chưa có)"}\n\n${String(b?.kind) === "hoi_lai" ? "DANH SÁCH căn cần hỏi" : "GIỎ HÀNG còn hàng"} (${units.length} căn, cột: ${head}):\n${list}`;
       TRACE = [];
-      const sys = OUT + await anhDan(auth, SU!, AK!, b?.side === "fb" ? "fb" : "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : "") + giongTxt(b?.giong);   // 1 bộ não chung
+      const sys = OUT + await anhDan(auth, SU!, AK!, b?.side === "fb" ? "fb" : "zalo") + (mem ? "\n\nBỘ NHỚ:\n" + mem : ""), sys2 = giongTxt(b?.giong);   // 1 bộ não chung; giọng theo từng người tách riêng (không phá cache)
       const RM = Deno.env.get("GEMINI_MODEL_REPLY") || "gemini-4-hydrogen";
-      let raw = await nao({ tier: "haiku", viec: "out:" + String(b?.kind || ""), gk, ck, auth, SU: SU!, AK: AK!, sys, user, temp: 0.8, RM, thu: !!b?.thu_claude && prof?.role === "admin" });
+      let raw = await nao({ tier: "haiku", viec: "out:" + String(b?.kind || ""), gk, ck, auth, SU: SU!, AK: AK!, sys, sys2, user, temp: 0.8, RM, thu: !!b?.thu_claude && prof?.role === "admin" });
       let out: Record<string, unknown> = {};
       try { out = JSON.parse(raw.replace(/^```(json)?|```$/g, "").trim()); } catch { return J({ error: "PARSE_FAIL", raw: raw.slice(0, 500), trace: TRACE.slice(-6) }); }
       { const ids = (Array.isArray(out.ids) ? out.ids : []).map(String).filter(id => { const u = units.find((x: Record<string, unknown>) => String(x.id) === id) as Record<string, unknown> | undefined;
