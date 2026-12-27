@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101e";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101e";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101e";
-import { sb } from "./supa.js?v=20270101e";
-import { xet as naoXet } from "./nao.js?v=20270101e";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101e";
+import { chotChan } from "./chot-chan.js?v=20270101f";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101f";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101f";
+import { sb } from "./supa.js?v=20270101f";
+import { xet as naoXet } from "./nao.js?v=20270101f";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101f";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101f";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -138,6 +138,25 @@ async function fillPoster(id, x, post) {   // căn đã có trên giỏ: thiếu
   const { error } = pv ? await sb.from("unit_private").update({ ...patch, updated_at: new Date().toISOString() }).eq("unit_id", id) : await sb.from("unit_private").insert({ unit_id: id, ...patch, updated_at: new Date().toISOString() });
   return error ? "" : (patch.poster_phone ? "thêm SĐT người đăng" : "thêm tên Zalo");
 }
+// 27/12 18h30–18h32 anh: chủ BÁN thu NET → giá chào = net + 2% thuế TNCN + 2% phí sale + ~5 triệu công chứng/chạy thuế;
+// CHƯA có sổ thì cộng thêm 5% tính trên GIÁ BAN ĐẦU mua với chủ đầu tư (chưa biết giá gốc thì phải hỏi chủ, chưa cộng được). Đơn vị tỷ.
+function giaNet(text, price, deal) {
+  // 27/12 19h45 anh: thường giá đã bao thuế phí → KHÔNG cộng gì. Chỉ khi giá là THU NET mới cộng, và THIẾU KHOẢN NÀO CỘNG KHOẢN ĐÓ.
+  const t = String(text || ""); if (deal !== "ban" || !(price > 0) || !/\bnet\b|thu\s*v[ềe]|nh[ậa]n\s*v[ềe]/i.test(t)) return null;
+  const co = re => re.test(t);   // khoản chủ đã bao trong giá
+  const baoThue = co(/(bao|gồm|chịu|đã\s*(gồm|bao))\s*(cả\s*)?thu[ếe](\s*tncn)?|ch[ủu]\s*(đóng|chịu)\s*thu[ếe]/i), baoPhi = co(/(bao|gồm|đã\s*(gồm|bao))\s*(cả\s*)?(ph[íi]\s*(sale|môi giới|mg)|hh|hoa\s*hồng)|đã\s*gồm\s*ph[íi]/i);
+  const baoCc = co(/(bao|gồm)\s*(cả\s*)?(phí\s*)?công\s*chứng/i), baoSo = co(/(bao|chịu|đóng)\s*(cả\s*)?(5\s*%|phí\s*ra\s*sổ|đợt\s*sổ|tiền\s*sổ)/i);
+  const chuaSo = /h[đd]mb|ch[ưu]a\s*(c[óo]\s*)?s[ổo]|h[ợo]p\s*[đd][ồo]ng\s*mua\s*b[áa]n|ch[ờo]\s*s[ổo]/i.test(t) && !/(đã|có)\s*s[ổo]\s*(h[ồo]ng)?\b(?!\s*ch)/i.test(t);
+  const mg = t.match(/gi[áa]\s*(g[ốo]c|ban\s*[đd][ầa]u|mua\s*(v[ớo]i\s*)?(c[đd]t|ch[ủu]\s*[đd][ầa]u\s*t[ưu])|h[đd]|h[ợo]p\s*[đd][ồo]ng)\D{0,12}(\d+(?:[.,]\d+)?)\s*(t[ỷy]|ty)/i);
+  const goc = mg ? +mg[4].replace(",", ".") : 0;
+  let gia = price, cach = `net ${price} tỷ`, thieu = "";
+  if (!baoThue) { gia += price * 0.02; cach += " + 2% thuế TNCN"; }
+  if (!baoPhi) { gia += price * 0.02; cach += " + 2% phí"; }
+  if (!baoCc) { gia += 0.005; cach += " + 5 triệu công chứng"; }
+  if (gia === price && !(chuaSo && !baoSo)) return null;   // net nhưng chủ đã bao hết
+  if (chuaSo && !baoSo) { if (goc > 0) { gia += goc * 0.05; cach += ` + 5% sổ trên giá gốc ${goc} tỷ`; } else thieu = "chưa có sổ mà chưa biết giá ban đầu mua với chủ đầu tư → hỏi chủ để cộng 5% sổ"; }
+  return { gia: Math.round(gia * 100) / 100, cach, thieu };
+}
 async function applyUnit(x, post, photoUrls, local) {
   const pc = parseCode(x.code || "");
   const code = pc?.known ? pc.code : "";
@@ -158,7 +177,7 @@ async function applyUnit(x, post, photoUrls, local) {
     return { act: "het", id: ex.id, note: st === "hold" ? `${code} đã cọc: chuyển vào Lưu trữ (khách bùng cọc thì Khôi phục)` : `Gỡ ${code}: ${r === "thue" ? "đã cho thuê" : "đã bán"}` };
   }
   if (!deal) return { wait: `${code}: không rõ bán hay cho thuê` };
-  const price = num(x.price);
+  let price = num(x.price);
   if (!price) return { wait: `${code}: tin không ghi giá` };
   if (deal === "ban" && (price < 0.5 || price > 40)) return { wait: `${code}: giá bán ${price} tỷ lạ, anh xem` };
   if (deal === "thue" && (price < 2 || price > 150)) return { wait: `${code}: giá thuê ${price} triệu lạ, anh xem` };
@@ -167,6 +186,7 @@ async function applyUnit(x, post, photoUrls, local) {
   if (!codeInText(post.text, code) && !codeInText(post.text, x.code)) return { wait: `${code}: mã căn không thấy trong tin, anh xem` };
   const cp = checkPrice(post.text, price, deal); if (!cp.ok) return { wait: `${code}: ${cp.why}, anh xem` };
   const cv = checkVay(x.khai?.vay, price, deal); if (!cv.ok) return { wait: `${code}: ${cv.why}, anh xem` };
+  { const gn = giaNet(post.text, price, deal); if (gn) { sb.from("assist_log").insert({ kind: gn.thieu ? "anh" : "lam", body: `${code}: chủ thu net → giá chào ${gn.gia} tỷ (${gn.cach})${gn.thieu ? ". " + gn.thieu : ""}`, ref: { net: price, gia: gn.gia, code } }).then(() => {}, () => {}); price = gn.gia; } }   // giá net chỉ ghi nội bộ, giỏ hiện giá chào
   if (x.khai && /^\s*không\s*vay\s*$/i.test(x.khai.vay || "") && !/kh[oô]ng\s*vay|ko\s*vay|k\s*vay|chưa\s*vay/i.test(post.text || "")) x.khai.vay = "";
   // Căn đang có trên giỏ.
   // 18/12 (anh dặn "thiếu chỗ nào điền chỗ đó", Quản lý tổng báo S1.03.14.19 chủ tăng 2,55→2,58 không cập nhật):
