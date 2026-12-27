@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230p";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230p";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230p";
-import { sb } from "./supa.js?v=20261230p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230p";
+import { chotChan } from "./chot-chan.js?v=20261230q";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230q";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230q";
+import { sb } from "./supa.js?v=20261230q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1081,6 +1081,10 @@ async function onOutCheck(c) {
     if (["cham", "khai_thac"].includes(it.kind) && (/^\s*sales?\b/i.test(zt) || /^\s*sales?\b/i.test(String(it.name || "")))) {
       if (it.ref?.lead_id) await sb.from("leads").update({ who: "sales", due_at: null, updated_at: new Date().toISOString() }).eq("id", it.ref.lead_id).then(() => {}, () => {});
       return skip("Tên Zalo tiền tố Sales: là sales, không chăm/khai thác như khách/chủ"); }
+    // chăm theo hẹn với người sổ ghi CHỦ mà tên Zalo kiểu trang/công ty ("CHO THUÊ CĂN HỘ VINHOME…") → là sales
+    if (it.kind === "cham" && it.ref?.hen && /land|vinhome|bđs|bds|nhà đất|real|môi giới|an tín|group|invest|house|home|cho thuê|căn hộ|mua bán/i.test(zt + " " + String(it.name || ""))) {
+      if (it.ref?.lead_id) await sb.from("leads").update({ who: "sales", due_at: null, updated_at: new Date().toISOString() }).eq("id", it.ref.lead_id).then(() => {}, () => {});
+      return skip("Tên Zalo kiểu trang/công ty môi giới: là sales, không chăm như chủ"); }
     if (["cham", "khai_thac"].includes(it.kind)) { const { data: ZS } = await sb.from("zalo_chat").select("who").eq("phone", it.phone).limit(1);
       if (ZS?.[0]?.who === "sales") return skip("Sổ ghi người này là sales: không chăm như khách/chủ"); }
     // khai thác chủ: tên Zalo kiểu sales/công ty, hoặc 1 SĐT đăng nhiều căn → là sales, không hỏi như chủ
@@ -1128,6 +1132,9 @@ async function onOutCheck(c) {
       text = text.replace(/\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,3}){1,3}\b/g, t => (!hit && String(u.ma).startsWith(t) && t !== u.ma) ? (hit = true, u.ma) : t); u._ok = hit; }
     const still = miss.filter(u => !u._ok);
     if (still.length && still.length === (it.ref?.u || []).length) text = text.replace(/^([^,\n]{0,25},\s*)?/, (m) => m + `căn ${still.map(u => u.ma).join(", ")}: `); }
+  // 27/12 8h41: tin chăm vẫn mở đầu "Chị Thảo ơi," / "Chị ơi," / "Chào chị White House, em Thuận đây ạ." → cắt lời gọi + tự giới thiệu (luật 25/12 22h)
+  if (text) { text = String(text).replace(/^\s*(?:dạ\s*)?(?:chào\s+(?:anh|chị|em|a|c|e)(?:\s+[\p{L}\d]+){0,3}\s*[,!.]|(?:anh|chị|em|a|c|e)(?:\s+[\p{L}\d]+){0,2}\s+ơi\s*[,!.]?)\s*/iu, "")
+      .replace(/^\s*(?:em\s+(?:là\s+)?thuận(?:\s+đây)?(?:\s+ạ)?|em\s+bên\s+[^,.]{0,30})\s*[,.!]\s*/iu, "").replace(/^\s*[\p{Ll}]/u, c => c.toUpperCase()); }
   if (ai.skip || !text) { await sb.from("zalo_out").update({ status: "skip", err: "Đọc Zalo thật: " + String(ai.ly_do || "không cần nhắn").slice(0, 280) }).eq("id", id); await stopLead(it, ai); return { skip: 1, why: ai.ly_do }; }
   const items = it.kind === "cham" || it.kind === "hua" ? unitItems(ai.ids, ai.mo_ta).slice(0, 2) : [], ask = items.length ? String(ai.hoi || "").trim().slice(0, 400) : "";
   await sb.from("zalo_out").update({ body: [text, ...items.map(x => x.text), ask].filter(Boolean).join("\n\n").slice(0, 4000) }).eq("id", id);
