@@ -295,8 +295,12 @@
       if (!g) continue;
       const name = (g.getAttribute("aria-label") || "").replace(/^(Tin nhắn trong cuộc trò chuyện với|Messages in conversation with)\s*/i, "").slice(0, 80);
       const W = g.getBoundingClientRect();
-      const msgs = $$('div[dir="auto"]', g).filter(d => (d.textContent || "").trim() && !d.querySelector('div[dir="auto"]')).map((d, i) => { const r = d.getBoundingClientRect();
-        return { id: x.href.replace(/\D/g, "") + "-" + i + "-" + d.textContent.trim().slice(0, 20), dir: (r.left - W.left) > (W.right - r.right) ? "out" : "in", text: d.textContent.trim().slice(0, 1500) }; }).slice(-20);
+      // 2.0.60 (27/12 9h14 anh: khách gửi mấy video mà trợ lý chỉ xem, không trả lời): tin chỉ có video/ảnh trước đây bị bỏ vì không có chữ → thêm dòng "[gửi video]"/"[gửi ảnh]" đúng vị trí
+      const els = [...$$('div[dir="auto"]', g).filter(d => (d.textContent || "").trim() && !d.querySelector('div[dir="auto"]')).map(d => ({ d, t: d.textContent.trim().slice(0, 1500) })),
+        ...$$('video', g).filter(vis).map(d => ({ d, t: "[gửi video]" })),
+        ...$$('img', g).filter(d => vis(d) && d.getBoundingClientRect().width >= 90 && d.getBoundingClientRect().height >= 90).map(d => ({ d, t: "[gửi ảnh]" }))]
+        .map(e => ({ ...e, r: e.d.getBoundingClientRect() })).sort((a, b) => a.r.top - b.r.top);
+      const msgs = els.filter((e, i) => !(e.t[0] === "[" && els[i - 1]?.t === e.t && Math.abs(els[i - 1].r.top - e.r.top) < 30)).map((e, i) => ({ id: x.href.replace(/\D/g, "") + "-" + i + "-" + e.t.slice(0, 20), dir: (e.r.left - W.left) > (W.right - e.r.right) ? "out" : "in", text: e.t })).slice(-20);
       if (!msgs.length || msgs.at(-1).dir === "out") continue;
       const aid = (x.href.match(/t\/(\d+)/) || [])[1] || "";
       const res = await ask("fbchat", { aid, name, msgs, req: /requests/.test(x.href), bot: !!(A.ibAids || {})[aid] });

@@ -1,7 +1,7 @@
 // 27/12 8h56 anh: "bộ não phải biết và xử lý trước": mọi việc phải NHẬN thông tin → HIỂU → QUYẾT ĐỊNH rồi mới làm,
 // không làm theo quán tính (việc xếp sẵn tới giờ là nhắn). nao.xet(it) trả quyết định + lý do; chưa gắn vào gửi thật khi anh chưa duyệt.
-import { sb } from "./supa.js?v=20261230r";
-import { tienTo } from "./nhan-dien.js?v=20261230r";
+import { sb } from "./supa.js?v=20261230s";
+import { tienTo } from "./nhan-dien.js?v=20261230s";
 
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
 const VIEC = { cham: "chăm (nhắn hỏi thăm/gửi căn)", khai_thac: "khai thác chủ nhà (hỏi căn có cho thuê/bán không, xin thông tin)", hoi_lai: "hỏi người đăng căn còn hay hết", fb_cmt: "bình luận dưới bài FB", fb_inbox: "nhắn Messenger" };
@@ -25,10 +25,12 @@ export async function nhanTin(it) {
   f.ten_zalo = z.name || ""; f.so_ghi = z.who || "";
   f.dang_can = (U.data || []).filter(x => x.poster_phone === phone).length; f.la_chu_can = (U.data || []).filter(x => x.owner_phone === phone).length;
   f.fb = (F.data || []).map(x => x.kind); f.fb_mau = (F.data || []).slice(0, 2).map(x => String(x.body || "").slice(0, 200));
+  f.sent_at = (O.data || []).filter(x => x.status === "sent" && x.sent_at).map(x => +new Date(x.sent_at));
   f.da_nhan = (O.data || []).filter(x => x.status === "sent").map(x => `${String(x.sent_at || "").slice(5, 16)} ${x.kind}: ${String(x.body || "").slice(0, 120)}`).slice(0, 4);
   const convs = [...new Set([z.conv, ...(O.data || []).map(x => x.conv)].filter(Boolean))];
   if (convs.length) { const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at").in("conv", convs).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(14);
-    f.hoi_thoai = (L || []).reverse().map(m => `${String(m.at || "").slice(5, 16)} ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.body || "").replace(/\s+/g, " ").slice(0, 200)}`); }
+    const LL = L || [], li = LL.find(m => m.dir === "in"); f.in_at = li ? +new Date(li.at) : 0; f.last_at = LL[0] ? +new Date(LL[0].at) : 0;
+    f.hoi_thoai = [...LL].reverse().map(m => `${String(m.at || "").slice(5, 16)} ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.body || "").replace(/\s+/g, " ").slice(0, 200)}`); }
   return f;
 }
 
@@ -54,6 +56,11 @@ export async function xet(it, { ai = true } = {}) {
     if (!(HOP[it.kind] || []).includes(L.loai)) return { f, loai: L.loai, quyet: "bo_qua", ly_do: `${L.ly_do} → không hợp việc "${f.ten_viec}"` };
     if (!ai) return { f, loai: L.loai, quyet: "lam", ly_do: L.ly_do };
   }
+  // 27/12 9h13 (White House: đã nhắn 8h12, khách chưa trả lời mà não vẫn "làm"): mình đã nhắn trong 3 ngày, họ chưa trả lời → chờ họ, không nhắn tiếp
+  { const sent = (f.sent_at || []).filter(t => Date.now() - t < 3 * 864e5).sort((a, b) => b - a)[0], hin = f.in_at || 0;
+    const lastL = (f.hoi_thoai || []).slice(-1)[0] || "";
+    if (!it.ref?.hua && ((sent && sent > hin) || (/ MÌNH: /.test(lastL) && f.last_at && Date.now() - f.last_at < 3 * 864e5)))
+      return { f, loai: L?.loai || "", quyet: "bo_qua", ly_do: `Mình đã nhắn${sent ? " lúc " + new Date(sent + 7 * 3600e3).toISOString().slice(11, 16) + " " + new Date(sent + 7 * 3600e3).toISOString().slice(8, 10) + "/" + new Date(sent + 7 * 3600e3).toISOString().slice(5, 7) : ""}, họ chưa trả lời: chờ họ, không nhắn thêm` }; }
   // người đang chờ mình trả lời → trả lời trước, không nhắn chủ động chen
   const last = (f.hoi_thoai || []).slice(-1)[0] || "";
   if (/ HỌ: /.test(last) && it.kind !== "hoi_lai") return { f, loai: L?.loai || "", quyet: "de_tra_loi", ly_do: "Họ đang chờ mình trả lời tin trước: trả lời trước, không nhắn chủ động" };

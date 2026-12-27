@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230r";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230r";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230r";
-import { sb } from "./supa.js?v=20261230r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230r";
+import { chotChan } from "./chot-chan.js?v=20261230s";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230s";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230s";
+import { sb } from "./supa.js?v=20261230s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -417,7 +417,7 @@ function isListing(t) {
 const XAGIAO = /^\s*(\[(sticker|gửi ảnh)\]|ok\w*|oke|okie|dạ|vâng|ừ|uh|ờ|cảm ơn|cám ơn|thanks?|tks|👍|❤️|😊)[\s.!a-zàáạảãâầấậẩẫăằắặẳẵ]{0,12}$/i;
 function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, hợp đồng
   T = String(T || "");
-  if (/hẹn\s*(xem|đi xem|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|qua xem|xem nhà|coi nhà|xem căn|xem thực tế|qua quay|quay (cho khách|video|căn|nhà)/i.test(T)) return "Hẹn xem";
+  if (/hẹn\s*(xem|đi xem|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|qua xem|xem nhà|coi nhà|xem căn|xem thực tế|qua quay|quay (cho khách|video|căn|nhà)/i.test(T) && !XIN_INFO(T)) return "Hẹn xem";
   if (/\bcọc\b|đặt cọc|\bpass\b|chuyển nhượng hđ|ký (hđ|hợp đồng)|hợp đồng/i.test(T)) return "Cọc / hợp đồng";
   if (/giá (chốt|cuối|thương lượng)|bớt|fix giá|trả giá|giảm (giá|được)|\bphí\b|hoa hồng|\bhh\b|gồm phí/i.test(T)) return "Giá / phí";
   return "";
@@ -511,6 +511,9 @@ async function onHenPeek(c) {
   sb.functions.invoke("ai-hoi", { body: { mode: "ntfy", title: "📅 Hẹn/chốt (Zalo)", body: `${c.name || "?"}: ${prev}`, tags: "calendar" } }).catch(() => {});
   return { ok: 1 };
 }
+// 27/12 9h14 (Nguyễn Văn Hào Messenger: "Gửi e căn này / E chào bên khách xem" bị hiểu là xin hẹn xem → không ai trả lời):
+// xin thông tin/video căn để CHÀO khách là việc trợ lý gửi căn, không phải hẹn xem (trừ khi có giờ/ngày cụ thể)
+const XIN_INFO = T => /chào\s*(bên\s*)?khách|gửi\s*(cho\s*)?(e|em|a|anh|chị|c|mình)?\s*(xin\s*)?(căn|thông tin|info|tt|hình|ảnh|video|clip)|xin\s*(thông tin|info|hình|ảnh|video|clip)/i.test(T) && !/\b\d{1,2}\s*h\s*\d{0,2}\b|\bmai\b|hôm nay|chiều nay|sáng nay|tối nay|thứ\s*\d|chủ nhật|cn này/i.test(T);
 async function onChat(c) {
   ZCHAT.n++;
   const conv = String(c.conv || "").slice(0, 200); if (!conv) return {};
@@ -550,7 +553,7 @@ async function onChat(c) {
   // 25/12 Quản lý tổng soát: sales A A Thanh Van nhờ hẹn xem 2PN 8h CN 27/12 mà web ghi "không có tin cần anh".
   // Tin xin HẸN XEM / dẫn khách đi xem → 🔔 Việc chờ anh + báo ntfy ngay, trợ lý không tự trả lời (hẹn là việc của anh).
   { const burst = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) burst.unshift(msgs[k].text); const T = burst.join(" ");
-    if (/hẹn\s*(xem|đi xem|giúp|dùm|giùm|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|đi xem|xem nhà|coi nhà|xem căn|qua xem|xem thực tế|sắp xếp (cho )?(xem|khách)/i.test(T) && (!isListing(T) || /\?|\b\d{1,2}h\d{0,2}\b|\bmai\b|khách (mình|em|e|bên)/i.test(T))) {
+    if (/hẹn\s*(xem|đi xem|giúp|dùm|giùm|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|đi xem|xem nhà|coi nhà|xem căn|qua xem|xem thực tế|sắp xếp (cho )?(xem|khách)/i.test(T) && !XIN_INFO(T) && (!isListing(T) || /\?|\b\d{1,2}h\d{0,2}\b|\bmai\b|khách (mình|em|e|bên)/i.test(T))) {
       const why = "Xin hẹn xem: " + T.replace(/\s+/g, " ").slice(0, 200);
       const was = row?.escalate && /^Xin hẹn xem/.test(row?.why || "") && row?.why === why;
       await sb.from("zalo_chat").upsert({ ...base, escalate: true, why });
