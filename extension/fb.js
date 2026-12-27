@@ -509,8 +509,8 @@
             .forEach(x => { const k = ($('a[href*="/posts/"], a[href*="/permalink/"]', x)?.href || "").replace(/[?#].*/, "") || (x.innerText || "").slice(0, 80); if (k) seen.add(k); });
           for (let i = 0; i < 4; i++) { cnt(); window.scrollBy(0, rnd(700, 1100)); await bgsleep(rnd(1500, 2500)); } cnt();
           const r = await ask("fbchk", { url: sp.url, n: seen.size, aid: sp.aid });
-          if (!r || r.why || r.ok == null) { if ((sp.tries || 0) < 2) { const { k: _k, ...j } = sp; (A.chk = A.chk || []).push({ ...j, tries: (sp.tries || 0) + 1 }); } A.msg = "Web chưa trả lời bước xem người đăng, thử lại sau"; await store(A); return; }   // 2.0.71: web lỗi/mất kết nối ≠ sales
-          if (r?.ok) { const { k: _k, gid: _g, tries: _t, ...j } = sp; A.cq.unshift(j); A.msg = `Người đăng có ${seen.size} bài trong nhóm → chủ, bình luận + nhắn`; }
+          if (!r || r.why || r.ok == null) { if ((sp.tries || 0) < 2) { const { k: _k, ...j } = sp; (A.chk = A.chk || []).push({ ...j, tries: (sp.tries || 0) + 1, at: Date.now() + 5 * 60e3 }); } A.msg = "Web chưa trả lời bước xem người đăng, thử lại sau"; await store(A); return; }   // 2.0.71: web lỗi/mất kết nối ≠ sales
+          if (r?.ok) { const { k: _k, gid: _g, tries: _t, at: _a, ...j } = sp; A.cq.unshift(j); A.msg = `Người đăng có ${seen.size} bài trong nhóm → chủ, bình luận + nhắn`; }
           else A.msg = `Người đăng có ${seen.size} bài trong nhóm → sales, bỏ qua`; await store(A); return; }
         if (sp.k === "msgs") { const m = await doMsgs(A); A.msg = "Tin nhắn FB: " + m; A.mAt = Date.now(); }
         if (sp.k === "notif") { const m = await doNotif(A); A.msg = "Thông báo FB: " + m; A.nAt = Date.now(); }
@@ -569,7 +569,7 @@
       // 2.0.13 (25/12 anh: "sales đăng căn mà vào xin căn sales làm gì"): trước khi bình luận/nhắn bài trong hàng chờ, hỏi web bài đó còn được làm không
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
       if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
-      if ((A.chk || []).length) { const j = A.chk.shift(); await store(A); return go({ k: "chk", ...j }, `https://www.facebook.com/groups/${j.gid}/user/${j.aid}/`); }   // 2.0.70: xem trang người đăng trước
+      { const ci = (A.chk || []).findIndex(q => !(q.at > Date.now())); if (ci >= 0) { const [j] = A.chk.splice(ci, 1); await store(A); return go({ k: "chk", ...j }, `https://www.facebook.com/groups/${j.gid}/user/${j.aid}/`); } }   // 2.0.73: chờ 5 phút giữa các lần thử; 2.0.70: xem trang người đăng trước
       if (canAct && !(A.noPost > Date.now()) && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
       // 2.0.45 (anh chọn thẻ 26/12 18h08): mỗi tiếng 1 thuê + 1 bán, 8h–22h, thử 1 ngày
       A.pAt = A.pAt || {};
