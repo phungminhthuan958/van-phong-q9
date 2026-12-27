@@ -70,7 +70,7 @@ CHỈ trả lời đúng 1 dòng, đủ 4 khoá, giá trị LOAI và QUYET phả
     quyet: /bo_qua|bỏ qua|không nhắn|chưa nhắn|chờ/.test(qv) ? "bo_qua" : /de_anh|để anh/.test(qv) ? "de_anh" : /tham_do|thăm dò|hỏi/.test(qv) ? "tham_do" : /^lam|nhắn|làm/.test(qv) ? "lam" : "" };
   let quyet = ["lam", "tham_do", "de_anh", "bo_qua"].includes(o.quyet) ? o.quyet : "tham_do", loai = L?.loai || o.loai || "chua_ro";
   if (quyet === "lam" && !(HOP[it.kind] || []).includes(loai)) quyet = loai === "chua_ro" ? "tham_do" : "bo_qua";
-  return { f, loai, ho_noi: o.ho_noi || "", ho_cho: o.ho_cho || "", quyet, ly_do: [L?.ly_do, o.ly_do].filter(Boolean).join(" · ") };
+  return { f, loai, ho_noi: o.ho_noi || "", quyet, ly_do: [L?.ly_do, o.ly_do].filter(Boolean).join(" · "), raw: rp.slice(0, 400) };
 }
 
 // chạy thử: xét các việc Zalo (không gửi, không ghi)
@@ -78,6 +78,6 @@ export async function thu(ids) {
   const { data } = await sb.from("zalo_out").select("*").in("id", ids);
   const out = [];
   for (const it of data || []) { const r = await xet(it).catch(e => ({ quyet: "loi", ly_do: String(e.message || e) }));
-    out.push({ id: it.id, viec: it.kind, ten: it.name, ten_zalo: r.f?.ten_zalo || "", loai: r.loai, ho_noi: r.ho_noi || "", quyet: r.quyet, ly_do: r.ly_do, da_gui: it.status === "sent" ? String(it.body || "").slice(0, 90) : "" }); }
+    out.push({ id: it.id, viec: it.kind, ten: it.name, ten_zalo: r.f?.ten_zalo || "", loai: r.loai, ho_noi: r.ho_noi || "", quyet: r.quyet, ly_do: r.ly_do, raw: r.raw || "", da_gui: it.status === "sent" ? String(it.body || "").slice(0, 90) : "" }); }
   return out;
 }
