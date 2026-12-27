@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230l";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230l";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230l";
-import { sb } from "./supa.js?v=20261230l";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230l";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230l";
+import { chotChan } from "./chot-chan.js?v=20261230m";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230m";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230m";
+import { sb } from "./supa.js?v=20261230m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -60,7 +60,8 @@ async function fillStack(row) {
 
 async function findUnit(code, deal) {
   const { data } = await sb.from("units").select("id,code,deal,status,price,photos,type,area,dir,view,furnish,floor,details,tower").eq("code", code);
-  const L = data || []; return L.find(u => u.deal === deal && !["sold", "rented"].includes(u.status)) || L.find(u => !deal || u.deal === deal) || L[0] || null;
+  // 27/12 8h21 anh: D1.26.10 nhóm thuê đăng THUÊ 14tr, nhóm khác đăng BÁN 4ty3 → là 2 căn hàng khác nhau, KHÔNG gộp (trước lấy L[0] nên tin bán ghi đè căn thuê)
+  const L = data || []; return L.find(u => u.deal === deal && !["sold", "rented"].includes(u.status)) || L.find(u => !deal || u.deal === deal) || (deal ? null : L[0]) || null;
 }
 
 // Tìm CHỦ NHÀ của 1 mã căn: (1) tin có ghi "SĐT chủ nhà: 09…", (2) tin anh gửi vào nhóm MTGroup TTM Cty có mã căn đó (zalo_out khai_thac src TTM).
@@ -139,8 +140,9 @@ async function applyUnit(x, post, photoUrls, local) {
   const deal = x.deal === "thue" ? "thue" : x.deal === "ban" ? "ban" : (local?.deal || "");
   if (!code) return { wait: "Tin không ghi mã căn rõ" };
   if (local?.code && !/\?/.test(local.code) && normCode(local.code) !== code) return { wait: `Trợ lý đọc ${code}, bộ đọc sẵn đọc ${local.code}: anh xem giúp` };
-  const ex = await findUnit(code, deal);
+  let ex = await findUnit(code, deal);
   const st = String(x.status || "ok");
+  if (!ex && ["sold", "rented", "hold"].includes(st)) ex = await findUnit(code, st === "rented" ? "thue" : st === "sold" ? "ban" : "");
   // Báo hết / đã bán / đã thuê / đã cọc
   if (["sold", "rented", "hold"].includes(st)) {
     if (!ex) return { act: "khac", note: `${code} báo ${st === "hold" ? "đã cọc" : "hết"}, căn không có trên giỏ` };
