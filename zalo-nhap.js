@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231s";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231s";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231s";
-import { sb } from "./supa.js?v=20261231s";
-import { xet as naoXet } from "./nao.js?v=20261231s";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231s";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231s";
+import { chotChan } from "./chot-chan.js?v=20261231t";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231t";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231t";
+import { sb } from "./supa.js?v=20261231t";
+import { xet as naoXet } from "./nao.js?v=20261231t";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231t";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231t";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1517,7 +1517,7 @@ async function onFb(c) {
       if (au.length) { const { data: old } = await sb.from("fb_posts").select("url,author,body,kind,inbox,note,status").in("author", au).gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(1000);
         const O = (old || []).filter(o => !rows.some(r => r.url === o.url)), k80 = t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
         rows.forEach(r => { if (!(r.comment || r.inbox)) return; const mine = O.filter(o => o.author === r.author);
-          if (mine.some(o => /anh xác nhận sales/i.test(o.note || ""))) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, status: "skip", note: "Anh đã xác nhận người này là sales: bỏ qua" }); return; }
+          if (TEN_CTY.test(r.author || "") || mine.some(o => /anh xác nhận sales/i.test(o.note || ""))) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, status: "skip", note: "Anh đã xác nhận người này là sales: bỏ qua" }); return; }
           if (mine.some(o => k80(o.body) === k80(r.body) && o.status !== "skip" && o.status !== "err")) { Object.assign(r, { comment: null, inbox: null, status: "skip", note: "Trùng bài người này đã đăng (nhóm khác), đã làm rồi: bỏ qua" }); return; }
           if (r.inbox && mine.some(o => o.inbox && /Đã nhắn riêng|đang mở lại bài/.test(o.note || ""))) { r.inbox = null; if (!r.comment) { r.status = "skip"; r.note = "Đã nhắn riêng người này rồi: chờ họ trả lời"; } } }); } }
     const redo = rows.filter(r => seen.get(r.url)?.status === "err"), neu = rows.filter(r => !redo.includes(r));
@@ -1786,6 +1786,8 @@ async function onFbNotif(c) {
 }
 // 25/12: bài sales đăng căn (không ghi chính chủ) / bài đã bỏ → tiện ích bỏ khỏi hàng chờ bình luận + nhắn
 // 27/12 anh 14h31: bài khách/chủ đã bình luận mà chưa inbox (thiếu tài khoản người đăng) → tiện ích mở lại bài lấy tài khoản rồi nhắn bù; chỉ bài ≤2 ngày, khách tìm trước
+// 27/12: tên tài khoản kiểu trang/công ty (CHO THUÊ CĂN HỘ…, Home Elegance, …Realty, BĐS…) = sales, không nhắn riêng
+const TEN_CTY = /cho thu[êe]|mua b[áa]n|c[ăa]n h[ộo]|b[đd]s|b[ấa]t đ[ộo]ng s[ảa]n|nh[àa] đ[ấa]t|realty|realtor|\bland\b|\bhomes?\b|house|group|agency|vinhomes?\b|grand park|sales?\b/i;
 async function onFbIbBu() {
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};
   const { data } = await sb.from("fb_posts").select("url,kind,inbox,updated_at").in("kind", ["khach_tim", "chu_dang"]).eq("status", "done").eq("note", "🤖 Tiện ích tự bình luận").not("inbox", "is", null).like("url", "%/posts/%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(60);
@@ -1794,7 +1796,7 @@ async function onFbIbBu() {
   // 27/12 16h38: người này đã được nhắn riêng ở bài khác (cùng tên) hoặc anh xác nhận sales → không nhắn bù
   { const { data: au } = await sb.from("fb_posts").select("author").eq("url", r.url).maybeSingle();
     const { data: da } = au?.author ? await sb.from("fb_posts").select("note").eq("author", au.author).or("note.ilike.%Đã nhắn riêng%,note.ilike.%anh xác nhận sales%").limit(1) : { data: [] };
-    if ((da || []).length) { await sb.from("fb_posts").update({ note: "🤖 Tiện ích tự bình luận · Đã nhắn riêng người này ở bài khác (hoặc là sales): không nhắn bù" }).eq("url", r.url); return {}; } }
+    if (TEN_CTY.test(String(au?.author || "")) || (da || []).length) { await sb.from("fb_posts").update({ note: "🤖 Tiện ích tự bình luận · Đã nhắn riêng người này ở bài khác (hoặc là sales): không nhắn bù" }).eq("url", r.url); return {}; } }
   await sb.from("fb_posts").update({ note: "🤖 Tiện ích tự bình luận · đang mở lại bài để nhắn bù" }).eq("url", r.url);
   return { url: r.url, inbox: r.inbox };
 }
