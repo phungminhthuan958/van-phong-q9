@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101t";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101t";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101t";
-import { sb } from "./supa.js?v=20270101t";
-import { xet as naoXet } from "./nao.js?v=20270101t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101t";
+import { chotChan } from "./chot-chan.js?v=20270101u";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101u";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101u";
+import { sb } from "./supa.js?v=20270101u";
+import { xet as naoXet } from "./nao.js?v=20270101u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -728,6 +728,8 @@ async function onChat(c) {
   { const all = [reply, ask2, ...items.map(x => x.text)].filter(Boolean).join("\n");
     const bad = saiGoi(all, G.goi) || trung(reply, G.outs) || chiHua(reply, items.length);
     if (bad && !c.retry) return onChat({ ...c, retry: bad });   // 26/12 12h19: bị chặn thì SOẠN LẠI 1 lần (nói rõ lỗi), không để khách chờ im
+    // 27/12 22h50 anh: "2 người này sales nên k cần" → SALES không hỏi căn cụ thể thì bỏ, không soạn nháp đưa vào Việc chờ anh
+    if (bad && upd.who === "sales" && !String(burstT).match(CODE_RE)) { await sb.from("zalo_chat").update({ draft: null, escalate: false, why: "Sales: không cần trả lời" }).eq("conv", conv); return { why: "Sales: bỏ, không soạn" }; }
     if (bad) { await sb.from("zalo_chat").update({ draft: { send: reply, items, ask: ask2, status: "draft" }, draft_at: new Date().toISOString(), escalate: true,
         why: `Trợ lý không gửi (${bad}). Họ cần: ${String(ai.need || burstT).slice(0, 160)}` }).eq("conv", conv);
       ZCHAT.esc++; ZCHAT.last = { at: Date.now(), esc: true, name: c.name, why: bad }; onChange();
