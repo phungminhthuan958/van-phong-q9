@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101z";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101z";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101z";
-import { sb } from "./supa.js?v=20270101z";
-import { xet as naoXet } from "./nao.js?v=20270101z";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101z";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101z";
+import { chotChan } from "./chot-chan.js?v=20270102a";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102a";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102a";
+import { sb } from "./supa.js?v=20270102a";
+import { xet as naoXet } from "./nao.js?v=20270102a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -580,7 +580,7 @@ async function henTraLoi(c, row, T) {
   // hẹn được: báo lại khách (tin cố định, không qua AI) + báo anh dẫn đi
   const { data: kc } = r.conv ? await sb.from("zalo_chat").select("phone,name").eq("conv", r.conv).maybeSingle() : { data: null };
   const kph = String(r.conv || "").startsWith("fb:") ? r.conv : nPhone(kc?.phone);
-  const txt = `Dạ em hẹn được rồi nha, căn ${r.code} giờ đó qua xem được. Gần tới giờ em nhắn lại xác nhận nha`;
+  const txt = `Dạ em hẹn được rồi nha, căn ${r.code} giờ đó qua xem được nha`;
   if (kph) await sb.from("zalo_out").upsert({ day: vnDay(), kind: "cham", phone: kph, name: kc?.name || r.khach || "", status: "queued", ref: { hen_bao: true, text: txt, code: r.code, conv: r.conv, ...(String(r.conv).startsWith("fb:") ? { fb: true } : {}) } }, { onConflict: "day,kind,phone" });
   await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: `Đã hẹn được căn ${r.code} cho khách ${r.khach || "?"}` });
   const nd = `📅 HẸN ĐƯỢC căn ${r.code} cho ${r.khach || "khách"}: khách hỏi «${String(r.gio || "").slice(0, 120)}», người nắm căn trả lời «${T.slice(0, 80)}»${kph ? " · trợ lý đã báo khách" : " · chưa có số khách, anh báo khách giúp"} · anh dẫn đi`;
