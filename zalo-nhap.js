@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231t";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231t";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231t";
-import { sb } from "./supa.js?v=20261231t";
-import { xet as naoXet } from "./nao.js?v=20261231t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231t";
+import { chotChan } from "./chot-chan.js?v=20261231u";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231u";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231u";
+import { sb } from "./supa.js?v=20261231u";
+import { xet as naoXet } from "./nao.js?v=20261231u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1514,9 +1514,15 @@ async function onFb(c) {
     // Chốt chung: (1) cùng người + cùng nội dung bài đã làm trong 14 ngày → bỏ hẳn; (2) đã nhắn riêng người này rồi → không nhắn nữa (chưa trả lời thì chờ);
     // (3) người anh đã xác nhận là sales (note "anh xác nhận sales") → coi là sales_dang, không bình luận/nhắn.
     { const au = [...new Set(rows.filter(r => r.comment || r.inbox).map(r => r.author).filter(Boolean))];
-      if (au.length) { const { data: old } = await sb.from("fb_posts").select("url,author,body,kind,inbox,note,status").in("author", au).gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(1000);
+      if (au.length) { const { data: old } = await sb.from("fb_posts").select("url,author,body,kind,inbox,note,status").in("author", au).gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()).limit(2000);
         const O = (old || []).filter(o => !rows.some(r => r.url === o.url)), k80 = t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
         rows.forEach(r => { if (!(r.comment || r.inbox)) return; const mine = O.filter(o => o.author === r.author);
+          // 27/12 17h54 anh: "sale đăng căn mà em cứ tưởng chủ nhà… anh chỉ cần lấy hàng của CHỦ NHÀ" → bài "chính chủ" phải qua thêm các dấu hiệu sales:
+          // (a) người này đăng ≥2 căn/bài khác nhau trong 30 ngày, hoặc cùng bài ở ≥2 nhóm (chủ thật 1 căn, ít khi rải nhiều nhóm);
+          // (b) bài kiểu mẫu sales: ≥4 dòng "Tên mục: giá trị" (Loại căn:/Diện tích:/Phân khu:/Tòa:…), hoặc ghi phí/hoa hồng/LH/ib/ký gửi/nhiều căn.
+          if (r.kind === "chu_dang") { const k = k80(r.body), khac = new Set(mine.map(o => k80(o.body)).filter(x => x && x !== k)), lap = mine.filter(o => k80(o.body) === k).length;
+            const mau = (String(r.body || "").match(/^[^\n:]{2,20}:\s*\S/gm) || []).length >= 4, chu = /h[oa]{1,2}\s*h[ồo]ng|\bHH\b|ph[íi]\s*(mg|môi giới|sale)|\bLH\b|li[êe]n h[ệe]\s*(em|e|ngay)|\bib\b|inbox|k[ýí]\s*g[ửu]i|nhi[ềe]u c[ăa]n|còn nhiều|qu[ỹy] c[ăa]n|giỏ hàng/i.test(String(r.body || ""));
+            if (khac.size >= 1 || lap >= 1 || mau || chu) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, phone: null, status: "skip", note: "Bài ghi chính chủ nhưng là sales (" + [khac.size ? "đăng " + (khac.size + 1) + " bài khác nhau" : "", lap ? "rải nhiều nhóm" : "", mau ? "bài kiểu mẫu sales" : "", chu ? "có chữ phí/LH/ib" : ""].filter(Boolean).join(", ") + "): bỏ qua, anh chỉ lấy hàng chủ" }); return; } }
           if (TEN_CTY.test(r.author || "") || mine.some(o => /anh xác nhận sales/i.test(o.note || ""))) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, status: "skip", note: "Anh đã xác nhận người này là sales: bỏ qua" }); return; }
           if (mine.some(o => k80(o.body) === k80(r.body) && o.status !== "skip" && o.status !== "err")) { Object.assign(r, { comment: null, inbox: null, status: "skip", note: "Trùng bài người này đã đăng (nhóm khác), đã làm rồi: bỏ qua" }); return; }
           if (r.inbox && mine.some(o => o.inbox && /Đã nhắn riêng|đang mở lại bài/.test(o.note || ""))) { r.inbox = null; if (!r.comment) { r.status = "skip"; r.note = "Đã nhắn riêng người này rồi: chờ họ trả lời"; } } }); } }
