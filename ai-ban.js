@@ -2,7 +2,7 @@
 // Chọn bản (Gemini miễn phí / Claude: Haiku tin thường + Sonnet câu ra tiền, Gemini dự phòng), xem mỗi ngày xài bao nhiêu, ước còn bao nhiêu.
 // Cài đặt lưu thành dòng ai_memory TẮT (không vào lời nhắc trợ lý): "AI_BAN: claude|gemini", "AI_NAP: <đô> | <ngày nạp>".
 // Khoá Claude anh tự dán vào Supabase › Edge Functions › Secrets (ANTHROPIC_API_KEY), không qua web, không vào mã nguồn.
-import { sb } from "./supa.js?v=20270102c";
+import { sb } from "./supa.js?v=20270102d";
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const vnDay = (t = Date.now()) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);

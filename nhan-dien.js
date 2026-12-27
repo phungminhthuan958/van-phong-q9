@@ -3,7 +3,7 @@
 // 2) Người lạ: đoán theo dấu hiệu (chính chủ, đăng nhiều căn, mẫu tin sales, hỏi tìm thuê/mua); chưa rõ → hỏi khéo + anh gắn loại.
 // 3) Họ tự nói rõ (cần mua / cần thuê / gửi căn) → chắc, trợ lý tự đổi tên gợi nhớ theo tiền tố.
 // Không lưu SĐT sales mới: chỉ đếm trên dữ liệu sẵn có (người đăng căn trong 3 nhóm).
-import { sb } from "./supa.js?v=20270102c";
+import { sb } from "./supa.js?v=20270102d";
 
 const bo = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D");
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
@@ -56,8 +56,9 @@ export async function daLuu(conv) {
   return { who, deal, chac: c === "1", src, ly_do: r.join("|") };
 }
 export async function luu(conv, w, src) {
-  await sb.from("zalo_chat_log").upsert({ conv, ext: "who", dir: "note", at: new Date().toISOString(), body: [w.who, w.deal || "", w.chac ? 1 : 0, src, w.ly_do || ""].join("|").slice(0, 300) }, { onConflict: "conv,ext" });
+  const { error } = await sb.from("zalo_chat_log").upsert({ conv, ext: "who", dir: "note", at: new Date().toISOString(), body: [w.who, w.deal || "", w.chac ? 1 : 0, src, w.ly_do || ""].join("|").slice(0, 300) }, { onConflict: "conv,ext" });
   await sb.from("zalo_chat").update({ who: w.who }).eq("conv", conv).then(() => {}, () => {});
+  return error || null;   // trả lỗi (không ném) để luồng nhận tin không đứng; nút Gắn loại tự xem
 }
 
 // Tên mới theo tiền tố anh dặn (đã có tiền tố thì không đổi)

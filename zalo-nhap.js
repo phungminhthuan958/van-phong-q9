@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102c";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102c";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102c";
-import { sb } from "./supa.js?v=20270102c";
-import { xet as naoXet } from "./nao.js?v=20270102c";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102c";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102c";
+import { chotChan } from "./chot-chan.js?v=20270102d";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102d";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102d";
+import { sb } from "./supa.js?v=20270102d";
+import { xet as naoXet } from "./nao.js?v=20270102d";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102d";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102d";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -896,8 +896,8 @@ async function onFbTimQ() {
 }
 // Anh gắn loại 1 chạm (Trung tâm) → nhớ chắc + đổi tên gợi nhớ
 export async function ganLoai(id, conv, name, who, deal) {
-  await luuAi(conv, { who, deal, chac: true, ly_do: "anh gắn" }, "anh");
-  await sb.from("assist_log").update({ done: true, body: `${name}: anh gắn ${nhanAi({ who, deal })}` }).eq("id", id);
+  const e1 = await luuAi(conv, { who, deal, chac: true, ly_do: "anh gắn" }, "anh"); if (e1) throw new Error(e1.message || "lưu loại lỗi");
+  const { error: e2 } = await sb.from("assist_log").update({ done: true, body: `${name}: anh gắn ${nhanAi({ who, deal })}` }).eq("id", id); if (e2) throw new Error(e2.message);
   const { data: z } = await sb.from("zalo_chat").select("need,lead_id").eq("conv", conv).maybeSingle();
   if (z?.lead_id && ["khach", "chu"].includes(who)) await sb.from("leads").update({ who }).eq("id", z.lead_id).then(() => {}, () => {});
   const moi = tenMoi(name, { who, deal }, z?.need || "");
