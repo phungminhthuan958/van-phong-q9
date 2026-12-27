@@ -232,7 +232,8 @@ let LAST_USE: Record<string, unknown> | null = null;
 async function claude(key: string, sys: string, user: string, img: Img | Img[] = null, model = "", effort = "", sys2 = "") {
   model = model || Deno.env.get("CLAUDE_MODEL") || HAIKU; LAST_USE = null;
   const content = imgsOf(img).length ? [...imgsOf(img).map(i => ({ type: "image", source: { type: "base64", media_type: i.mime, data: i.data } })), { type: "text", text: user }] : user;
-  const body: Record<string, unknown> = { model, max_tokens: 16000, system: [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }, ...(sys2 ? [{ type: "text", text: sys2 }] : [])],   // phần đổi theo từng người (giọng) để SAU điểm cache messages: [{ role: "user", content }],
+  // system 2 khối: khối 1 cố định có cache_control; khối 2 = giọng theo từng người, để SAU điểm cache
+  const body: Record<string, unknown> = { model, max_tokens: 16000, system: [{ type: "text", text: sys, cache_control: { type: "ephemeral" } }, ...(sys2 ? [{ type: "text", text: sys2 }] : [])], messages: [{ role: "user", content }],
     output_config: { effort: effort || (model === SONNET ? "medium" : "low") } };
   const hd: Record<string, string> = { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" };
   const fb = model.startsWith("claude-sonnet-5");
