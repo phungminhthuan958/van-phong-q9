@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230k";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230k";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230k";
-import { sb } from "./supa.js?v=20261230k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230k";
+import { chotChan } from "./chot-chan.js?v=20261230l";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230l";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230l";
+import { sb } from "./supa.js?v=20261230l";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230l";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230l";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -297,6 +297,13 @@ async function handle(post) {
     const ph = post.retry ? post.photoUrls || [] : await upPhotos((post.photos || []).slice(0, 20));
     return fin("err", null, "Trợ lý chưa đọc được: " + String(e.message || e).slice(0, 160), { photos: ph, result: { tries: (post.tries || 0) + 1 } });
   }
+  // 27/12 8h18 anh: căn BÁN (D1.26.10 giá 4,3 tỷ, phí 2%, khách vay) bị nhập thành THUÊ 4,3 tr vì đăng ở nhóm "Cho Thuê An Tín Gia".
+  // Tin có giá tỷ mà không có giá triệu/tháng → căn bán, bất kể tên nhóm. Ngược lại tin chỉ có triệu/tháng mà AI ghi bán → thuê.
+  { const tx = String(text || "").normalize("NFC"), coTy = /\d\s*(t[ỷyỉi]\b|tỷ|tỉ|ty\d)|\d\s*t\d{2,3}\b/i.test(tx) || /vay|sổ hồng|shr|hđmb|ph[íi]\s*2\s*%/i.test(tx),
+      coTr = /\d\s*(tr\b|tr\d|triệu|củ)|\/\s*th[áa]ng/i.test(tx);
+    (ai.units || []).forEach(u => { const pr = +u.price || 0;
+      if (u.deal === "thue" && coTy && !coTr) { u.deal = "ban"; u._fixDeal = "thue→ban"; }
+      else if (u.deal === "ban" && coTr && !coTy && pr >= 3) { u.deal = "thue"; u._fixDeal = "ban→thue"; } }); }
   const ok = new Set((ai.photos_ok || []).map(Number));
   const goodPhotos = (post.photos || []).filter((_, i) => ok.has(i));
   if (ai.loai === "khac" || !(ai.units || []).length) return fin("skip", "khac", ai.ghichu || "Không phải tin căn", { result: { ai: ai.ghichu || "" } });
