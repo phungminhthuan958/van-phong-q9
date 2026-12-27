@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101i";
-import { sb } from "./supa.js?v=20270101i";
-import { xet as naoXet } from "./nao.js?v=20270101i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101i";
+import { chotChan } from "./chot-chan.js?v=20270101j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101j";
+import { sb } from "./supa.js?v=20270101j";
+import { xet as naoXet } from "./nao.js?v=20270101j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -140,6 +140,9 @@ async function fillPoster(id, x, post) {   // căn đã có trên giỏ: thiếu
 }
 // 27/12 18h30–18h32 anh: chủ BÁN thu NET → giá chào = net + 2% thuế TNCN + 2% phí sale + ~5 triệu công chứng/chạy thuế;
 // CHƯA có sổ thì cộng thêm 5% tính trên GIÁ BAN ĐẦU mua với chủ đầu tư (chưa biết giá gốc thì phải hỏi chủ, chưa cộng được). Đơn vị tỷ.
+const TY_RE = /(\d+(?:[.,]\d+)?)\s*(?:t[ỷy]|ty|t(?=\d))\s*(\d{1,3})?(?![\d.,]*\s*(?:tr|triệu))/i;
+const tyVal = m => m ? +m[1].replace(",", ".") + (m[2] && !/[.,]/.test(m[1]) ? +m[2] / 10 ** m[2].length : 0) : 0;
+const GOC_RE = /gi[áa]\s*(?:g[ốo]c|ban\s*[đd][ầa]u|mua\s*(?:v[ớo]i\s*)?(?:c[đd]t|ch[ủu]\s*[đd][ầa]u\s*t[ưu])|h[đd]|h[ợo]p\s*[đd][ồo]ng)\D{0,12}/i;
 function giaNet(text, price, deal) {
   // 27/12 19h45 anh: thường giá đã bao thuế phí → KHÔNG cộng gì. Chỉ khi giá là THU NET mới cộng, và THIẾU KHOẢN NÀO CỘNG KHOẢN ĐÓ.
   const t = String(text || "").normalize("NFC"); if (deal !== "ban" || !(price > 0) || !/\bnet\b|(thu|nh[ậa]n)\s*v[ềe](?!\s*([ởo]|nh[àa])(\s|$))/i.test(t)) return null;
@@ -150,8 +153,7 @@ function giaNet(text, price, deal) {
   const baoCc = het || co(B + "(?:ph[íi]\\s*)?c[ôo]ng\\s*ch[ứu]ng"), baoSo = co(B + "(?:5\\s*%|(?:ph[íi]\\s*|ti[ềe]n\\s*|đ[ợo]t\\s*)?(?:ra\\s*)?s[ổo])");
   const coSo = co("(?:đ[ãa]\\s*(?:c[óo]\\s*)?|c[óo]\\s*(?:s[ẵa]n\\s*)?)s[ổo]");
   const chuaSo = !coSo && /h[đd]mb|ch[ưu]a\s*(ra\s*|c[óo]\s*)?s[ổo]|h[ợo]p\s*[đd][ồo]ng\s*mua\s*b[áa]n|ch[ờo]\s*(ra\s*)?s[ổo]/i.test(t);
-  const mg = t.match(/gi[áa]\s*(g[ốo]c|ban\s*[đd][ầa]u|mua\s*(v[ớo]i\s*)?(c[đd]t|ch[ủu]\s*[đd][ầa]u\s*t[ưu])|h[đd]|h[ợo]p\s*[đd][ồo]ng)\D{0,12}(\d+(?:[.,]\d+)?)\s*(t[ỷy]|ty)/i);
-  const goc = mg ? +mg[4].replace(",", ".") : 0;
+  const gi = t.search(GOC_RE), goc = gi >= 0 ? tyVal(t.slice(gi).replace(GOC_RE, "").match(TY_RE)) : 0;
   let gia = price, cach = `net ${price} tỷ`, thieu = "";
   if (!baoThue) { gia += price * 0.02; cach += " + 2% thuế TNCN"; }
   if (!baoPhi) { gia += price * 0.02; cach += " + 2% phí"; }
@@ -804,7 +806,8 @@ async function sauNhanDien(conv, c, W, upd, ai) {
   if (W.who === "chu") {   // chủ đã khai thác đủ → 1 bản tóm tắt báo anh
     // 27/12 19h50 anh: làm trực tiếp với chủ → hỏi net hay bao thuế phí, sổ, 5% → tính tổng giá chào (thiếu khoản nào cộng khoản đó). Chỉ đọc tin CỦA CHỦ.
     try { const ins = (c.msgs || []).filter(m => m.dir === "in").map(m => String(m.text || "")).slice(-15), tx = ins.join("\n");
-      const tyOf = t => t.match(/(\d+(?:[.,]\d+)?)\s*(t[ỷy]|ty)/i), pm = [...ins].reverse().filter(t => /\bnet\b|thu\s*v[ềe]|nh[ậa]n\s*v[ềe]/i.test(t)).map(tyOf).find(Boolean), price = pm ? +pm[1].replace(",", ".") : 0;
+      const tyOf = t => { const k = t.replace(new RegExp(GOC_RE.source + "[\\d.,]+\\s*(?:t[ỷy]|ty|t)?\\s*\\d{0,3}", "gi"), " "); return tyVal(k.match(TY_RE)); };   // bỏ số sau "giá gốc"
+      const price = [...ins].reverse().filter(t => /\bnet\b|thu\s*v[ềe]|nh[ậa]n\s*v[ềe]/i.test(t)).map(tyOf).find(v => v > 0) || 0;
       const gn = price >= 0.5 && price <= 40 ? giaNet(tx, price, "ban") : null;
       if (gn) { const key = conv + ":" + gn.gia; const { data: ex } = await sb.from("assist_log").select("id").eq("ref->>net_k", key).limit(1);
         if (!ex?.length) await sb.from("assist_log").insert({ kind: "anh", body: `💰 Chủ ${c.name} bán thu net: giá chào khách ${gn.gia} tỷ (${gn.cach})${gn.thieu ? ". Còn thiếu: " + gn.thieu : ""}`, ref: { conv, net_k: key, net: price, gia: gn.gia }, done: !gn.thieu }); } } catch (e) { console.warn("giaNet", e); }
@@ -1700,7 +1703,7 @@ async function onFbPlan(c) {
   // 26/12 đề xuất 5 (vòng lặp Zalo → web → FB): căn mới nhập từ Zalo trong 24h, có ảnh, chưa đăng lần nào → đăng TRƯỚC (anh dặn 29/11 ưu tiên căn mới trong ngày)
   const moi = u => (u.photos || []).length && !lastAt[u.id] && Date.now() - new Date(u.created_at) < 864e5 ? 0 : 1;
   // 27/12 12h14 anh chê ảnh bài FB mờ, vỡ: căn mà ảnh đầu < 600px (ảnh thu nhỏ Zalo 225x300) xếp SAU căn ảnh rõ
-  const ro = u => { const s0 = SIDE[(u.photos || [])[0]]; return s0 === undefined ? 0 : s0 >= 600 ? 0 : 1; };
+  const ro = u => { const s0 = SIDE[(u.photos || [])[0]]; return s0 === undefined ? 0 : s0 >= 700 ? 0 : 1; };
   await Promise.all(U.filter(u => (u.photos || [])[0] && SIDE[u.photos[0]] === undefined).slice(0, 60).map(async u => { SIDE[u.photos[0]] = await side(u.photos[0]); }));
   const unit = U.sort((a, b) => ro(a) - ro(b) || moi(a) - moi(b) || (!(b.photos || []).length - !(a.photos || []).length) * -1 || String(lastAt[a.id] || "").localeCompare(String(lastAt[b.id] || "")) || String(b.created_at).localeCompare(String(a.created_at)))[0];
   if (!unit) return { done: true, why: `Hết căn ${deal === "ban" ? "bán" : "thuê"} Giá tốt chưa đăng 2 ngày qua` };
@@ -1731,7 +1734,7 @@ async function onFbJob(c) {
   for (const url of (safe || []).slice(0, 8)) {
     try { const b = await (await fetch(url)).blob(); if (!/^image\//.test(b.type) || b.size > 6e6) continue;
       // 27/12: ảnh nhỏ (cạnh dài < 600px) lên FB bị mờ, vỡ → bỏ, không đăng
-      try { const bm = await createImageBitmap(b); const big = Math.max(bm.width, bm.height); bm.close?.(); SIDE[url] = big; if (big < 600) continue; } catch {}
+      try { const bm = await createImageBitmap(b); const big = Math.max(bm.width, bm.height); bm.close?.(); SIDE[url] = big; if (big < 700) continue; } catch {}
       photos.push(await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); })); } catch {}
   }
   // thiếu ảnh vẫn đăng bài chữ (luật anh đổi 28/11)
@@ -1982,9 +1985,13 @@ async function onSrcDone(c) {
   }
   let found = null;
   const { data: pv } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone").eq("unit_id", id).maybeSingle();
-  if (own.size === 1) { const [ph, nm] = [...own][0]; found = { who: "chu", ph, nm };
+  // 27/12 18h44 anh: căn anh đăng ở nhóm LIÊN KẾT = hàng sales gửi → tìm sales; ở nhóm TRỰC TIẾP CHỦ = chắc chắn hàng chủ → chỉ tìm chủ
+  const lk = /li[êe]n\s*k[ếe]t/i.test(uu?.source || ""), tt = /tr[ựu]c\s*ti[ếe]p\s*ch[ủu]/i.test(uu?.source || "");
+  if (lk && sal.size === 1) { const [ph, nm] = [...sal][0]; found = { who: "sales", ph, nm };
+    if (!pv?.poster_phone) await sb.from("unit_private").upsert({ unit_id: id, poster_name: nm, poster_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
+  else if (own.size === 1) { const [ph, nm] = [...own][0]; found = { who: "chu", ph, nm };
     if (!pv?.owner_phone) await sb.from("unit_private").upsert({ unit_id: id, owner_name: nm, owner_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
-  else if (!own.size && sal.size === 1) { const [ph, nm] = [...sal][0]; found = { who: "sales", ph, nm };
+  else if (!own.size && !tt && sal.size === 1) { const [ph, nm] = [...sal][0]; found = { who: "sales", ph, nm };
     if (!pv?.poster_phone) await sb.from("unit_private").upsert({ unit_id: id, poster_name: nm, poster_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
   const why = found ? "" : own.size + sal.size ? `nhiều người (${own.size} chủ, ${sal.size} sales), để trống` : "không thấy ai tên dạng Sales/CN";
   await sb.from("assist_log").insert({ kind: "src", body: `Tìm nguồn ${q}: ${found ? (found.who === "chu" ? "Chủ nhà " : "Sales ") + found.nm : why}`, ref: { unit: id, q, n: items.length, found, v2: 1, sample: items.slice(0, 8).map(x => x.name + " | " + String(x.text || "").slice(0, 80)) } });
