@@ -93,8 +93,11 @@
     const out = []; let who = "";
     for (const m of document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")) {
       const id = m.id.replace("bb_msg_id_", ""), ts = +id.split("_")[0];
-      const sn = m.closest(".chat-item")?.querySelector(".message-sender-name-content-wrapper")?.innerText?.trim();
-      if (sn) who = sn;
+      // 27/12 8h23 anh: tin CỦA CHÍNH ANH (bên phải, Zalo không hiện tên) trước đây lấy nhầm tên người nhắn ngay trước đó
+      // (D1.26.10 ghi Lê Phương/Vương Phạm, S7.05.03.09) → đánh dấu "ANH": hàng anh nắm chủ, web tìm chủ chứ không ghi sales
+      const ci = m.closest(".chat-item"), me = !!(ci && (ci.classList.contains("me") || ci.querySelector(".card.me, .me.card, [class*='--me']")) || m.classList.contains("me"));
+      const sn = me ? "" : ci?.querySelector(".message-sender-name-content-wrapper")?.innerText?.trim();
+      if (me) who = "ANH"; else if (sn) who = sn; else if (who === "ANH") who = "";
       const q = m.querySelector("[class*='quote']");
       const quote = q ? clean(q.innerText) : "";
       let text = clean([...m.querySelectorAll(".text-message__container, [data-component='message-text-content']")].map(e => e.innerText).filter((v, i, a) => a.indexOf(v) === i).join("\n"));

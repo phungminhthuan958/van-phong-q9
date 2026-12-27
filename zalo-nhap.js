@@ -4,12 +4,12 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261230m";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230m";
-import { sb } from "./supa.js?v=20261230m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230m";
+import { chotChan } from "./chot-chan.js?v=20261230n";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261230n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261230n";
+import { sb } from "./supa.js?v=20261230n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261230n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261230n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -85,6 +85,8 @@ export async function chuCan(code, text) {
 }
 /* 18/12 anh dặn: anh lưu danh bạ Zalo dạng "Tên 09xxxxxxxx" → tên Zalo + SĐT người đăng lấy từ tên người gửi trước, tin không có mới lấy trong bài */
 export function posterOf(x, post) {
+  // 27/12: tiện ích 2.0.59 ghi sender "ANH" cho tin anh tự đăng → không có người đăng (sales), web tìm chủ nhà
+  if (String(post?.sender || "") === "ANH") return { pname: null, pphone: null, anh: true };
   const snd = String(post?.sender || ""), re = /(?:\+?84|0)\d[\d .-]{7,12}\d/;
   const pname = snd.replace(new RegExp(re.source, "g"), "").replace(/[\s·|,-]+$/, "").trim() || String(x?.poster_name || "").trim() || null;
   const pphone = nPhone((snd.match(re) || [])[0]) || nPhone(x?.poster_phone) || null;
