@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270101p";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101p";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101p";
-import { sb } from "./supa.js?v=20270101p";
-import { xet as naoXet } from "./nao.js?v=20270101p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101p";
+import { chotChan } from "./chot-chan.js?v=20270101q";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270101q";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270101q";
+import { sb } from "./supa.js?v=20270101q";
+import { xet as naoXet } from "./nao.js?v=20270101q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270101q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270101q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1084,7 +1084,7 @@ async function buildOut() {
     if (!ph && f.ask_name) { ph = await phoneByName(f.ask_name).catch(() => null) || ""; if (ph) f.ask_phone = ph; }
     if (!ph) { NOPH.push(f); continue; }
     if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [], role: roleOf(ph, f.ask_name) } });
-    const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
+    const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, han: 1, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
   }
   const HL = [...G.values()].slice(0, 30);
   // 18/12 (anh dặn): hỏi lại thì hỏi luôn mục căn còn THIẾU (hướng, view, nội thất, ảnh, khai thác) để trợ lý điền
@@ -1137,7 +1137,7 @@ async function buildOut() {
   { const hl = rows.filter(r => r.kind === "hoi_lai" && !/^grp:/.test(r.phone));
     if (hl.length) { const { data: Q } = await sb.from("zalo_out").select("id,phone,ref").eq("day", day).eq("kind", "hoi_lai").eq("status", "queued").in("phone", hl.map(r => r.phone));
       for (const q of Q || []) { const r = hl.find(x => x.phone === q.phone); if (!r) continue; const ids = new Set((q.ref?.u || []).map(x => x.id));
-        const u2 = [...(q.ref?.u || []), ...(r.ref?.u || []).filter(x => !ids.has(x.id))].slice(0, 10); if (u2.length > (q.ref?.u || []).length) await sb.from("zalo_out").update({ ref: { ...(q.ref || {}), u: u2 } }).eq("id", q.id); } } }
+        const hn = new Set((r.ref?.u || []).map(x => x.id)), u2 = [...(q.ref?.u || []).map(x => hn.has(x.id) ? { ...x, han: 1 } : x), ...(r.ref?.u || []).filter(x => !ids.has(x.id))].slice(0, 10); await sb.from("zalo_out").update({ ref: { ...(q.ref || {}), u: u2 } }).eq("id", q.id); } } }
   if (rows.length) await sb.from("zalo_out").upsert(rows, { onConflict: "day,kind,phone", ignoreDuplicates: true });
 }
 // 25/12 anh dặn: hỏi/nhắn sao để người ta biết là ANH đang hỏi chứ không phải AI → mỗi lần nhắn đọc các tin ANH TỰ GÕ gần đây
@@ -1364,7 +1364,7 @@ async function onOut() {
     const XM = await xacMinhSet(), uids = it.ref.u.map(x => x.id);
     const { data: PO } = await sb.from("unit_private").select("unit_id,owner_phone").in("unit_id", uids);
     const ownOk = new Set((PO || []).filter(x => nPhone(x.owner_phone) && nPhone(x.owner_phone) === nPhone(it.phone)).map(x => x.unit_id));
-    const keep = it.ref.u.filter(x => XM.ok.has(x.id) || ownOk.has(x.id));
+    const keep = it.ref.u.filter(x => x.han || XM.ok.has(x.id) || ownOk.has(x.id));   // căn tới hạn (han) gộp vào dòng bổ sung vẫn hỏi
     if (!keep.length) { await sb.from("zalo_out").update({ status: "skip", err: "Chờ xác minh người đăng (tìm mã căn trong Zalo)" }).eq("id", it.id);
       sb.from("assist_log").insert({ kind: "nao", body: `hoi_lai · ${it.name || it.phone}: bo_qua — người đăng chưa xác minh`, ref: { out: it.id, viec: "hoi_lai", quyet: "bo_qua" } }).then(() => {}, () => {}); return { why: "Giữ lại: người đăng chưa xác minh" }; }
     if (keep.length < it.ref.u.length) { it.ref = { ...it.ref, u: keep }; await sb.from("zalo_out").update({ ref: it.ref }).eq("id", it.id); } }
