@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231n";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231n";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231n";
-import { sb } from "./supa.js?v=20261231n";
-import { xet as naoXet } from "./nao.js?v=20261231n";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231n";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231n";
+import { chotChan } from "./chot-chan.js?v=20261231o";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231o";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231o";
+import { sb } from "./supa.js?v=20261231o";
+import { xet as naoXet } from "./nao.js?v=20261231o";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231o";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231o";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -572,7 +572,9 @@ async function onChat(c) {
     const B = [...(bl || []).map(x => String(x.body || "").replace(/\s+/g, " ")), ...ZOB.L];
     const anhOut = msgs.filter(m => m.dir === "out" && (/^\[/.test(m.text) || !B.some(b => { const T = String(m.text).replace(/\s+/g, " ").trim(); return b.includes(T) || (b.length >= 15 && T.includes(b)); })) && (!m.at || Date.now() - new Date(m.at) < 24 * 3600e3));
     // 26/12 12h (Thanh Van: anh gửi tin thoại 11h27, 4 phút sau trợ lý vẫn chen): anh vừa gửi BẤT CỨ GÌ (chữ, thoại, ảnh, sticker) trong 20 phút → anh đang xử lý, trợ lý không chen
-    const lastAnh = anhOut.filter(m => m.at).map(m => +new Date(m.at)).sort((a, b) => b - a)[0];
+    // 27/12 14h55: tin trên màn hình có giờ sai (Hoang Khai: tin cuối của anh 8h58 mà tính "anh vừa nhắn 3 phút") → giờ anh nhắn lấy theo SỔ tin (zalo_chat_log), bỏ tin trợ lý tự gửi
+    const { data: AL } = await sb.from("zalo_chat_log").select("at,ext,body").eq("conv", conv).eq("dir", "out").not("ext", "is", null).gte("at", new Date(Date.now() - 864e5).toISOString()).order("at", { ascending: false }).limit(20);
+    const lastAnh = (AL || []).filter(m => !/^bot/.test(m.ext || "") && !B.some(b => { const T = String(m.body || "").replace(/\s+/g, " ").trim(); return b.includes(T) || (b.length >= 15 && T.includes(b)); })).map(m => +new Date(m.at)).filter(t => t <= Date.now() + 60e3)[0];
     if (lastAnh && Date.now() - lastAnh < 20 * 60e3) { await sb.from("zalo_chat").upsert({ ...base, escalate: false, why: "Anh đang nói chuyện (anh vừa nhắn " + Math.round((Date.now() - lastAnh) / 60e3) + " phút trước), trợ lý không chen", ...keepHen }); return { why: "Anh vừa nhắn, không chen" }; }
     // 26/12 10h19 anh: "mấy vấn đề này sao k xử lý mà đợi a" → anh đã nhắn trong hội thoại nhưng CHƯA trả lời tin mới nhất (quá ~2 phút)
     // thì trợ lý xử lý luôn; chỉ để anh khi là giá chốt/cọc/hẹn xem/phí (canAnh). Anh đã trả lời tin cuối thì nhánh trên đã dừng.
