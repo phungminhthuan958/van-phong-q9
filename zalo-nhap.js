@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231r";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231r";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231r";
-import { sb } from "./supa.js?v=20261231r";
-import { xet as naoXet } from "./nao.js?v=20261231r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231r";
+import { chotChan } from "./chot-chan.js?v=20261231s";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231s";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231s";
+import { sb } from "./supa.js?v=20261231s";
+import { xet as naoXet } from "./nao.js?v=20261231s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1510,6 +1510,16 @@ async function onFb(c) {
         phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
         status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : "Không có việc (bài sales đăng căn / không có căn hợp)" };
     });
+    // 27/12 16h38 anh: sales "Vy" đăng 1 bài "chính chủ" ở nhiều nhóm → trợ lý nhắn Messenger 2 lần, xưng chị rồi anh.
+    // Chốt chung: (1) cùng người + cùng nội dung bài đã làm trong 14 ngày → bỏ hẳn; (2) đã nhắn riêng người này rồi → không nhắn nữa (chưa trả lời thì chờ);
+    // (3) người anh đã xác nhận là sales (note "anh xác nhận sales") → coi là sales_dang, không bình luận/nhắn.
+    { const au = [...new Set(rows.filter(r => r.comment || r.inbox).map(r => r.author).filter(Boolean))];
+      if (au.length) { const { data: old } = await sb.from("fb_posts").select("url,author,body,kind,inbox,note,status").in("author", au).gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(1000);
+        const O = (old || []).filter(o => !rows.some(r => r.url === o.url)), k80 = t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
+        rows.forEach(r => { if (!(r.comment || r.inbox)) return; const mine = O.filter(o => o.author === r.author);
+          if (mine.some(o => /anh xác nhận sales/i.test(o.note || ""))) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, status: "skip", note: "Anh đã xác nhận người này là sales: bỏ qua" }); return; }
+          if (mine.some(o => k80(o.body) === k80(r.body) && o.status !== "skip" && o.status !== "err")) { Object.assign(r, { comment: null, inbox: null, status: "skip", note: "Trùng bài người này đã đăng (nhóm khác), đã làm rồi: bỏ qua" }); return; }
+          if (r.inbox && mine.some(o => o.inbox && /Đã nhắn riêng|đang mở lại bài/.test(o.note || ""))) { r.inbox = null; if (!r.comment) { r.status = "skip"; r.note = "Đã nhắn riêng người này rồi: chờ họ trả lời"; } } }); } }
     const redo = rows.filter(r => seen.get(r.url)?.status === "err"), neu = rows.filter(r => !redo.includes(r));
     if (neu.length) await sb.from("fb_posts").upsert(neu, { onConflict: "url", ignoreDuplicates: true });
     if (redo.length) await sb.from("fb_posts").upsert(redo, { onConflict: "url" });
@@ -1781,6 +1791,10 @@ async function onFbIbBu() {
   const { data } = await sb.from("fb_posts").select("url,kind,inbox,updated_at").in("kind", ["khach_tim", "chu_dang"]).eq("status", "done").eq("note", "🤖 Tiện ích tự bình luận").not("inbox", "is", null).like("url", "%/posts/%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(60);
   const r = (data || []).filter(x => String(x.inbox || "").trim()).sort((a, b) => (a.kind === "khach_tim" ? 0 : 1) - (b.kind === "khach_tim" ? 0 : 1) || String(b.updated_at).localeCompare(String(a.updated_at)))[0];
   if (!r) return {};
+  // 27/12 16h38: người này đã được nhắn riêng ở bài khác (cùng tên) hoặc anh xác nhận sales → không nhắn bù
+  { const { data: au } = await sb.from("fb_posts").select("author").eq("url", r.url).maybeSingle();
+    const { data: da } = au?.author ? await sb.from("fb_posts").select("note").eq("author", au.author).or("note.ilike.%Đã nhắn riêng%,note.ilike.%anh xác nhận sales%").limit(1) : { data: [] };
+    if ((da || []).length) { await sb.from("fb_posts").update({ note: "🤖 Tiện ích tự bình luận · Đã nhắn riêng người này ở bài khác (hoặc là sales): không nhắn bù" }).eq("url", r.url); return {}; } }
   await sb.from("fb_posts").update({ note: "🤖 Tiện ích tự bình luận · đang mở lại bài để nhắn bù" }).eq("url", r.url);
   return { url: r.url, inbox: r.inbox };
 }
