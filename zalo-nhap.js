@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20261231d";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231d";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231d";
-import { sb } from "./supa.js?v=20261231d";
-import { xet as naoXet } from "./nao.js?v=20261231d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231d";
+import { chotChan } from "./chot-chan.js?v=20261231e";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20261231e";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20261231e";
+import { sb } from "./supa.js?v=20261231e";
+import { xet as naoXet } from "./nao.js?v=20261231e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20261231e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20261231e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1662,7 +1662,9 @@ async function onRedo() {
   if (!C.length) return { convs: [] };
   const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 20 * 60e3).toISOString());
   const anh = new Set((o || []).filter(m => !/^bot:/.test(m.ext || "")).map(m => m.conv));
-  const out = C.filter(c => !anh.has(c)); out.forEach(c => REDO_AT[c] = Date.now()); return { convs: out };
+  const out = C.filter(c => !anh.has(c)); out.forEach(c => REDO_AT[c] = Date.now());
+  sb.from("assist_log").insert({ kind: "nao", body: `[redo] trả ${out.length} hội thoại cho Zalo mở lại (ứng viên ${C.length}, anh đang nhắn ${anh.size})`, ref: { convs: out.slice(0, 15) }, done: true }).then(() => {}, () => {});
+  return { convs: out };
 }
 const REDO_AT = {};
 // 26/12: nhật ký nhường giờ giữa Zalo và FB (assist_log kind "nhuong")
