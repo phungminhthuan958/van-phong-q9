@@ -69,7 +69,8 @@ export async function xet(it, { ai = true } = {}) {
   const rp = String(data?.reply || ""), g = k => ((rp.match(new RegExp(k + "\\s*=\\s*([^|\\n]*)")) || [])[1] || "").trim();
   const qv = (g("QUYET") || g("QUYET_DINH")).toLowerCase(), o = { loai: g("LOAI").toLowerCase(), ho_noi: g("HO_NOI"), ly_do: g("LYDO") || g("QUYET_DINH"),
     quyet: /bo_qua|bỏ qua|không nhắn|chưa nhắn|chờ/.test(qv) ? "bo_qua" : /de_anh|để anh/.test(qv) ? "de_anh" : /tham_do|thăm dò|hỏi/.test(qv) ? "tham_do" : /^lam|nhắn|làm/.test(qv) ? "lam" : "" };
-  let quyet = ["lam", "tham_do", "de_anh", "bo_qua"].includes(o.quyet) ? o.quyet : "tham_do", loai = L?.loai || o.loai || "chua_ro";
+  const nl = x => /sale|môi giới/.test(x) ? "sales" : /ch[uủ]/.test(x) ? "chu" : /kh[aá]ch/.test(x) ? "khach" : "chua_ro";
+  let quyet = ["lam", "tham_do", "de_anh", "bo_qua"].includes(o.quyet) ? o.quyet : "tham_do", loai = L?.loai || nl(o.loai || "");
   if (quyet === "lam" && !(HOP[it.kind] || []).includes(loai)) quyet = loai === "chua_ro" ? "tham_do" : "bo_qua";
   return { f, loai, ho_noi: o.ho_noi || "", quyet, ly_do: [L?.ly_do, o.ly_do].filter(Boolean).join(" · "), raw: rp.slice(0, 400) };
 }
