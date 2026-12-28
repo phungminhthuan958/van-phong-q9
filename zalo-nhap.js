@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102o";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102o";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102o";
-import { sb } from "./supa.js?v=20270102o";
-import { xet as naoXet } from "./nao.js?v=20270102o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102o";
+import { chotChan } from "./chot-chan.js?v=20270102p";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102p";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102p";
+import { sb } from "./supa.js?v=20270102p";
+import { xet as naoXet } from "./nao.js?v=20270102p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1814,13 +1814,17 @@ async function onFbPlan(c) {
   const fitDeal = x => { const t = kd(x.name), th = /thue/.test(t), bn = /\bban\b|mua/.test(t); return deal === "ban" ? !(th && !bn) : !(bn && !th); };
   // 25/12 18h25 anh: "đăng nhóm nào đã có sẵn ở FB là được" → bỏ lọc nhóm theo chữ thuê/bán (fitDeal không dùng nữa)
   // 26/12 13h: bỏ nhóm việc làm / tuyển dụng / tìm việc (không phải nhóm nhà đất)
-  // 28/12 anh chốt: nhóm gỡ bài/chờ duyệt nhiều vì đăng dày → mỗi nhóm tối đa FB_MOI_NGAY bài/ngày; nhóm đang gỡ bài mình (FB_NGUNG) thì không đăng, vẫn dạo/bình luận
+  // 28/12 9h30: nhóm đang gỡ bài mình (FB_NGUNG) thì không đăng, vẫn dạo/bình luận. FB_MOI_NGAY = số bài/nhóm/ngày, CHƯA chốt với anh (99 = chưa giới hạn)
   const d0 = vnDay0(), homNay = {}; (recent || []).forEach(r => { if (r.at >= d0) homNay[r.grp] = (homNay[r.grp] || 0) + 1; });
   const free = groups.filter(x => !used7.has(x.id) && !FB_NGUNG.includes(x.id) && (homNay[x.id] || 0) < FB_MOI_NGAY && !/vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(x.name || ""));
   const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm
-  const named = free.filter(x => x.id !== g.id && x.name && !/^xem nhóm$/i.test(x.name));
+  // 28/12: tiện ích "Thêm nhóm" chọn theo TÊN (30 ký tự đầu, hàm same() trong fb.js) → nhóm trùng tên nhóm ngưng có thể tick nhầm nhóm ngưng → bỏ khỏi nhóm thêm (nhóm chính mở theo id nên không sao)
+  const nm = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+  const same = (a, b) => { a = nm(a); b = nm(b); return !!a && !!b && (a === b || (a.length >= 18 && b.startsWith(a.slice(0, 30))) || (b.length >= 18 && a.startsWith(b.slice(0, 30)))); };
+  const ngungTen = groups.filter(x => FB_NGUNG.includes(x.id)).map(x => x.name).filter(Boolean);
+  const named = free.filter(x => x.id !== g.id && x.name && !/^xem nhóm$/i.test(x.name) && !ngungTen.some(t => same(t, x.name)));
   // phủ đủ nhóm: nhóm lâu chưa được đăng nhất trước, 3 nhóm top tương tác luôn có
   const order = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))];
   const extra = order.slice(0, nX), spare = order.slice(nX, nX + 8);   // 26/12: nhóm không tìm thấy trong ô Thêm nhóm → lấy nhóm dự phòng bù cho đủ
