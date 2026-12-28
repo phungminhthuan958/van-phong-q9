@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103a";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103a";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103a";
-import { sb } from "./supa.js?v=20270103a";
-import { xet as naoXet } from "./nao.js?v=20270103a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103a";
+import { chotChan } from "./chot-chan.js?v=20270103b";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103b";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103b";
+import { sb } from "./supa.js?v=20270103b";
+import { xet as naoXet } from "./nao.js?v=20270103b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -719,7 +719,7 @@ async function onChat(c) {
     let known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
     // 28/12 (trả lời bù tới 4 ngày): tin cuối của họ đã quá 1 ngày → nhắc não trả lời tự nhiên kiểu nối lại chuyện, không như vừa nhận tin
     { const li = msgs.filter(m => m.dir === "in").slice(-1)[0], h = li?.at ? (Date.now() - new Date(li.at).getTime()) / 3600e3 : 0;
-      if (h >= 24) known2 = (known2 ? known2 + ". " : "") + `Tin cuối của họ đã cách đây khoảng ${Math.round(h / 24)} ngày, mình chưa trả lời: nối lại chuyện cho tự nhiên (vd "Dạ em xin lỗi giờ mới trả lời…" chỉ 1 câu ngắn), đừng trả lời như vừa nhận tin, và đừng hứa việc đã quá hạn`; }
+      if (h >= 24) known2 = (known2 ? known2 + ". " : "") + `Tin cuối của họ đã cách đây khoảng ${Math.round(h / 24)} ngày, mình chưa trả lời: nối lại chuyện cho tự nhiên (vd 1 câu ngắn xin lỗi giờ mới trả lời), đừng trả lời như vừa nhận tin, và đừng hứa việc đã quá hạn; xưng hô đúng như dòng gọi họ`; }
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
@@ -1938,6 +1938,9 @@ async function onRedo() {
   data = (data || []).filter(r => !/^(Để anh:|Trợ lý không gửi)/.test(r.why || "") || (!VIEC_ANH.test(r.why || "") && !REDO_N[r.conv]));
   data = [...(gac || []).filter(r => r.why || /^cn\b/i.test(r.name || "")), ...(data || [])];   // 27/12 18h45: chủ (tên CN…) trả lời khai thác rồi bỏ lửng (why trống) → mở lại để khai thác tiếp   // người bị gác (chưa ai trả lời) trước, việc hẹn xem (đã báo anh) sau
   const VA = [];
+  // 28/12: dòng "Để anh: <tin cuối>" do web tự đưa lên mà tin đó KHÔNG còn khớp VIEC_ANH (bắt nhầm, vd "bán rồi em hen") → trả về luồng thường để trả lời bù xét lại
+  { const { data: dd } = await sb.from("zalo_chat").select("conv,last_in,why").eq("escalate", true).like("why", "Để anh:%").gte("updated_at", new Date(Date.now() - 4 * 864e5).toISOString()).limit(100);
+    for (const r of dd || []) { const li = String(r.last_in || "").trim(); if (li && r.why === "Để anh: " + li.slice(0, 150) && !VIEC_ANH.test(li)) await sb.from("zalo_chat").update({ escalate: false, why: null }).eq("conv", r.conv).eq("escalate", true); } }
   // 27/12 22h: lần từng người trong 17 người "chờ >30 phút": nhiều người kẹt vì why TRỐNG / "Đang đợi" mà escalate=false / "Để anh" cũ → không lớp nào mở lại.
   // Sửa chung: MỌI hội thoại riêng có tin cuối là của HỌ (24h, quá 4 phút) đều là ứng viên, trừ tin xã giao, việc của anh (thoại, gọi, hẹn, cọc, chốt, giảm phí), người nhà/MTG, và người não đã xét xong.
   { const { data: all } = await sb.from("zalo_chat").select("conv,name,last_in,last_in_at,why,who,escalate").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 4 * 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).limit(400);
