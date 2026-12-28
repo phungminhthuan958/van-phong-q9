@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102m";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102m";
-import { sb } from "./supa.js?v=20270102m";
-import { xet as naoXet } from "./nao.js?v=20270102m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102m";
+import { chotChan } from "./chot-chan.js?v=20270102n";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102n";
+import { sb } from "./supa.js?v=20270102n";
+import { xet as naoXet } from "./nao.js?v=20270102n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -396,7 +396,10 @@ export const ZCHAT = { n: 0, sent: 0, esc: 0, last: null };
 const HOUR = [];
 let UCACHE = null, UCACHE_AT = 0;
 // 28/12 9h15: tin không lọc được nhu cầu thì gửi CẢ GIỎ (~360 căn ≈ 100k token/lượt; Sonnet $0,31/câu, 8h–9h15 xài $1,26) → tối đa 40 căn: Giá tốt, hạng A→D trước
-function capU(U, n = 40) { if ((U || []).length <= n) return U || []; const hr = u => ({ A: 0, B: 1, C: 2, D: 3 }[u.hang] ?? 4); return [...U].sort((a, b) => (!a.gia_tot - !b.gia_tot) || hr(a) - hr(b)).slice(0, n); }
+// text: chữ trong hội thoại → căn được nhắc đích danh (mã căn, MT, id) luôn đứng đầu, không bị cắt
+function capU(U, n = 40, text = "") { if ((U || []).length <= n) return U || []; const hr = u => ({ A: 0, B: 1, C: 2, D: 3 }[u.hang] ?? 4);
+  const T = String(text || "").toUpperCase(), T2 = T.replace(/[\s.\-]/g, ""), nhac = u => !!T && ((u.id && T.includes(String(u.id).toUpperCase())) || (u.mt && new RegExp("\\b" + u.mt + "\\b").test(T.replace(/MT\s+/g, "MT"))) || (u.ma && String(u.ma).replace(/[\s.\-]/g, "").length >= 5 && T2.includes(String(u.ma).toUpperCase().replace(/[\s.\-]/g, ""))));
+  return [...U].sort((a, b) => (nhac(b) - nhac(a)) || (!a.gia_tot - !b.gia_tot) || hr(a) - hr(b)).slice(0, n); }
 async function unitsForAI() {
   if (UCACHE && Date.now() - UCACHE_AT < 5 * 60e3) return UCACHE;
   const { data } = await sb.from("units").select("id,code,ref,tower,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
@@ -712,7 +715,7 @@ async function onChat(c) {
     G = await goiOfConv(conv, msgs);
     const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
     const known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: capU(fit.units).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
@@ -946,7 +949,7 @@ export async function chamThu(conv, name, ctx, ho, anh) {
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chamthu").gte("at", new Date(Date.now() - 864e5).toISOString());
   if ((count || 0) >= 40) return;   // tối đa 40 lần chấm/ngày cho đỡ tốn
   const G = await goiOfConv(conv, ctx), fit = fitNeed(await unitsForAI(), ctx.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" "));
-  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: ctx.slice(-20), known: fit.note || "", units: capU(fit.units).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
+  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: ctx.slice(-20), known: fit.note || "", units: capU(fit.units, 40, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
     giong: [...giongNhau(ho, conv, (await anhPairs().catch(() => [])).filter(p => !String(anh).includes(p.anh.slice(0, 20)))), ...G.mine.slice(-12)] } });
   if (!ai) return;
   const tl = String(ai.reply || "").trim(), viec = ai.viec || (ai.escalate ? "de_anh" : tl ? "tra_loi" : "im");
@@ -1326,7 +1329,7 @@ async function onOutCheck(c) {
     known = l ? [l.who && "là " + ({ khach: "khách", chu: "chủ nhà", sales: "sales" }[l.who] || l.who), l.need && "nhu cầu/căn: " + l.need, l.note && "ghi chú: " + String(l.note).slice(0, 300), l.next_step && "VIỆC TIẾP THEO anh ghi (làm đúng việc này): " + l.next_step].filter(Boolean).join(". ") : "";
     const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(20);
     msgs = mergeHist((M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })), msgs);
-    if (it.kind === "cham") { UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 1); }
+    if (it.kind === "cham") { UCACHE = null; const tx = msgs.slice(-20).map(m => m.text).join(" "); units = capU(fitNeed((await unitsForAI()).filter(u => u.anh >= 1), (l?.need || "") + " " + msgs.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ")).units, 40, tx + " " + (it.ref?.new_unit || "")); }   // 28/12: trước gửi cả giỏ (~106k token)
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
   } else if (it.ref?.hua) {   // 26/12: trợ lý đã hứa "để a check lại / có căn gửi" → làm tiếp: gửi căn khớp, không có thì nói thật
     const H = String(it.phone).startsWith("fb:") ? { msgs: [], name: "" } : await zaloHist(it.phone); msgs = H.msgs || [];   // 27/12: bỏ zname (không khai báo trong onOutCheck → lỗi, tin hứa gửi không được kiểm lại)
@@ -1483,7 +1486,7 @@ async function compose(it) {
     msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at }));
     // 25/12 anh báo: Btee nhắn "tìm được rồi" mà vẫn bị hỏi lại → gộp thêm tin Zalo thật (zalo_chat_log) của người này
     const H = await zaloHist(it.phone); msgs = mergeHist(msgs, H.msgs); zname = H.name || "";
-    if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; units = (await unitsForAI()).filter(u => u.anh >= 1); }   // chỉ đưa AI căn có đủ ảnh
+    if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; const tx = msgs.slice(-20).map(m => m.text).join(" "); units = capU(fitNeed((await unitsForAI()).filter(u => u.anh >= 1), known + " " + msgs.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ")).units, 40, tx + " " + (it.ref?.new_unit || "")); }   // chỉ đưa AI căn có đủ ảnh; 28/12: lọc theo nhu cầu + tối đa 40 căn (trước gửi cả giỏ ~106k token)
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit);
       if (nu) { units = [nu, ...units.filter(u => u !== nu)];
         known += `. CĂN MỚI VỀ (id ${nu.id}) hợp nhu cầu của họ, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Gửi căn này và giải thích ngắn vì sao hợp với họ.`; } }
