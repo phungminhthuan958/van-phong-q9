@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103r";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103r";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103r";
-import { sb } from "./supa.js?v=20270103r";
-import { xet as naoXet } from "./nao.js?v=20270103r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103r";
+import { chotChan } from "./chot-chan.js?v=20270103s";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103s";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103s";
+import { sb } from "./supa.js?v=20270103s";
+import { xet as naoXet } from "./nao.js?v=20270103s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1589,6 +1589,9 @@ async function compose(it) {
     const moi = !(gx.outs || []).length && !(gx.mine || []).length && /g[ửu]i l[ạa]i|nh[ắa]c l[ạa]i|nh[ưu] (đã|hôm|lúc)|h[ôo]m tr[ưu][ớo]c|l[úu]c n[ãa]y|nh[ưu] (e|em|a|anh) (đã )?n[óo]i/i.test(text) ? "Câu đầu với người mới mà nói như đã nhắn trước" : "";
     const bad = saiGoi(all, gx.goi) || trung(text, gx.outs) || moi || (it.ref?.hua ? chiHua(text, items.length) : "");
     // 26/12 15h38 anh: "không được bỏ sót một cái tin nào, một cái căn nào" → bị chặn thì soạn lại 1 lần trước khi bỏ (4 chủ TTM 24/12 bị bỏ vì xưng hô)
+    // 28/12: chưa rõ xưng hô mà soạn lại vẫn có đại từ → bỏ đại từ ở cả tin căn rồi xét lại, không bỏ việc
+    if (bad && it._fix && !gx.goi && /xưng hô/.test(bad)) { text = boDaiTu(text); ask2 = boDaiTu(ask2); items.forEach(x => { if (x.text) x.text = boDaiTu(x.text); });
+      const all2 = [text, ask2, ...items.map(x => x.text)].filter(Boolean).join("\n"); if (!saiGoi(all2, "") && !trung(text, gx.outs)) { await sb.from("zalo_out").update({ body: all2.slice(0, 4000) }).eq("id", it.id); return { id: it.id, phone: it.phone, name: it.name, text, items, ask: ask2, kind: it.kind }; } }
     if (bad && !it._fix) { it._fix = ` LẦN TRƯỚC BỊ CHẶN (${bad}): viết lại cho đúng${/xưng hô/.test(bad) ? ", KHÔNG dùng đại từ anh/chị/em (a/c/e), vào thẳng câu hỏi căn" : ""}.`; return compose(it); }
     if (bad) { await sb.from("zalo_out").update({ status: "skip", err: "Chặn: " + bad, body: all.slice(0, 4000) }).eq("id", it.id);
       if (it.ref?.conv && it.ref?.hua) await sb.from("zalo_chat").update({ escalate: true, why: `Trợ lý chưa làm được lời hứa (${bad}). Họ cần: ${String(it.ref.need || "").slice(0, 160)}` }).eq("conv", it.ref.conv).then(() => {}, () => {});
