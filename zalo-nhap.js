@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102e";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102e";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102e";
-import { sb } from "./supa.js?v=20270102e";
-import { xet as naoXet } from "./nao.js?v=20270102e";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102e";
+import { chotChan } from "./chot-chan.js?v=20270102f";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102f";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102f";
+import { sb } from "./supa.js?v=20270102f";
+import { xet as naoXet } from "./nao.js?v=20270102f";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102f";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102f";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1890,13 +1890,13 @@ async function onRedo() {
   // 26/12 13h30: FB nhường Zalo 3 lần mà trả lời 0 tin (anh đang tự nhắn Kim Phụng MTG) → bỏ hội thoại anh tự nhắn trong 20 phút, và mỗi hội thoại chỉ mở lại tối đa 30 phút/lần
   // 27/12 12h14 anh: "người ta tương tác lại quá chừng mà sao mình không trả lời" → hội thoại bị gác vì "anh đang nói chuyện" (anh nhắn <20 phút)
   // trước đây KHÔNG ai mở lại sau 20 phút → treo cả buổi (14 người sáng 27/12). Giờ: tin cuối là của họ, anh im ≥20 phút → mở lại cho trợ lý trả lời.
-  const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%,why.is.null").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 1.5 * 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).order("last_in_at", { ascending: false }).limit(15);
+  const { data: gac } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", false).or("why.like.Anh đang nói chuyện%,why.like.Anh đang tự nói chuyện%,why.is.null").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 2 * 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).order("last_in_at", { ascending: false }).limit(15);
   // 27/12 20h13: "Để anh"/"không gửi vì chưa chắc" mà không phải việc của anh (giá, phí, thông tin căn…) → bộ não mới xét lại 1 lần
   data = (data || []).filter(r => !/^(Để anh:|Trợ lý không gửi)/.test(r.why || "") || (!VIEC_ANH.test(r.why || "") && !REDO_N[r.conv]));
   data = [...(gac || []).filter(r => r.why || /^cn\b/i.test(r.name || "")), ...(data || [])];   // 27/12 18h45: chủ (tên CN…) trả lời khai thác rồi bỏ lửng (why trống) → mở lại để khai thác tiếp   // người bị gác (chưa ai trả lời) trước, việc hẹn xem (đã báo anh) sau
   // 27/12 22h: lần từng người trong 17 người "chờ >30 phút": nhiều người kẹt vì why TRỐNG / "Đang đợi" mà escalate=false / "Để anh" cũ → không lớp nào mở lại.
   // Sửa chung: MỌI hội thoại riêng có tin cuối là của HỌ (24h, quá 4 phút) đều là ứng viên, trừ tin xã giao, việc của anh (thoại, gọi, hẹn, cọc, chốt, giảm phí), người nhà/MTG, và người não đã xét xong.
-  { const { data: all } = await sb.from("zalo_chat").select("conv,name,last_in,why,who").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 1.5 * 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).limit(200);
+  { const { data: all } = await sb.from("zalo_chat").select("conv,name,last_in,why,who").not("conv", "like", "fb:%").gte("last_in_at", new Date(Date.now() - 2 * 864e5).toISOString()).lte("updated_at", new Date(Date.now() - 4 * 60e3).toISOString()).limit(200);
     const have = new Set((data || []).map(r => r.conv));
     for (const r of all || []) { if (have.has(r.conv) || r.who === "nha" || /\bMTG\b/i.test(r.name || "")) continue;
       const li = String(r.last_in || "").trim(); if (XA_GIAO.test(li) || TU_DONG.test(li) || VIEC_ANH.test(li) || /^\[(cuộc gọi|tin thoại)/i.test(li)) continue;
@@ -1910,9 +1910,9 @@ async function onRedo() {
   // 27/12 15h: người đã được trả lời (tin cuối là của mình) cứ bị chọn lại mãi → chiếm chỗ, 8 người thật sự chờ không tới lượt. Chỉ trả người có tin cuối là của HỌ.
   const { data: lg } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", C).neq("dir", "note").gte("at", new Date(Date.now() - 2 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000);
   const lastDir = {}; (lg || []).forEach(m => { if (!(m.conv in lastDir)) lastDir[m.conv] = m.dir; });
-  // 28/12 7h40: 35 người chờ mà mỗi lượt chỉ 3 → xếp: khách/chủ có câu hỏi thật trước, ai chờ lâu nhất (sắp quá 36h) trước; tin xã giao/tự động xếp cuối
+  // 28/12 7h40: 35 người chờ mà mỗi lượt chỉ 3 → xếp: khách/chủ có câu hỏi thật trước, ai chờ lâu nhất (sắp quá 48h) trước; tin xã giao/tự động sau; người vừa mở lại <3 tiếng xếp cuối
   { const { data: mt } = await sb.from("zalo_chat").select("conv,who,name,last_in,last_in_at").in("conv", C); const M = {}; (mt || []).forEach(r => { M[r.conv] = r; });
-    const rk = c => { const r = M[c] || {}, li = String(r.last_in || "").trim(); if (XA_GIAO.test(li) || TU_DONG.test(li)) return 2; return (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1; };
+    const rk = c => { const r = M[c] || {}, li = String(r.last_in || "").trim(); if (Date.now() - (REDO_N[c] || 0) < 3 * 3600e3) return 3; if (XA_GIAO.test(li) || TU_DONG.test(li)) return 2; return (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1; };
     C.sort((x, y) => rk(x) - rk(y) || String(M[x]?.last_in_at || "").localeCompare(String(M[y]?.last_in_at || ""))); }
   const out = C.filter(c => !anh.has(c) && lastDir[c] === "in").slice(0, 3); out.forEach(c => { REDO_AT[c] = Date.now(); REDO_N[c] = Date.now(); });   // 27/12: mỗi lượt Zalo chỉ tìm được 1–2 người → trả 2, người khác chưa bị khoá 30 phút
   sb.from("assist_log").insert({ kind: "nao", body: `[redo] trả ${out.length} hội thoại cho Zalo mở lại (ứng viên ${C.length}, anh đang nhắn ${anh.size})`, ref: { convs: out.slice(0, 15) }, done: true }).then(() => {}, () => {});
