@@ -2006,21 +2006,23 @@ async function onFbNotif(c) {
     await sb.from("fb_posts").upsert({ ...row, kind: "sales_dang", note: "Sales chào hàng dưới bài: bỏ qua" }, { onConflict: "url", ignoreDuplicates: true }); return { why: "Sales chào hàng" }; }
   const U = await unitsForAI(); const mt = (post.match(/\bMT\s?(\d{2,6})\b/i) || [])[1]; const u = mt ? U.find(x => x.mt === "MT" + mt) : null;
   const isSales = /\b(sale|sales|môi giới|mg|phí|hh|hoa hồng|chia phí|%|khách (em|mình|bên em))\b/i.test(text);
+  // 28/12: "khách nét cần chốt căn X, bạn nào nắm chủ mình ib" là SALES tìm hàng cho khách của họ (trước bị coi là khách → hứa nhắn Zalo mà Zalo bỏ vì sales)
+  const isSales2 = isSales || /(bạn|ai|anh chị|ac|a\/c) (nào )?(nắm|có) (chủ|căn|hàng)|nắm chủ|khách (nét|đang cần|cần chốt|thiện chí|chốt)|có khách (cần|thuê|mua|chốt)/i.test(text);
   const ph = nPhone(phoneIn(text)); const R = ["Em inbox rồi nha, check tin nhắn giúp em ạ", "Em nhắn tin gửi thêm ảnh + thông tin rồi nha", "Em gửi thông tin qua tin nhắn rồi nha, xem giúp em ạ", "Đã inbox, mình xem tin nhắn giúp em nha"].filter(x => !/mình/.test(x));
   let reply = aid ? R[Math.floor(Math.random() * R.length)] : "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";
   if (ph) reply = "Em nhắn Zalo số mình để lại rồi nha, xem giúp em ạ".replace("số mình để lại", "số đã để lại");
   // 27/12 9h59 anh: sales bình luận bài mình → không nhắn riêng, mời qua Zalo 0933114527; sales nhắn Zalo thì trợ lý Zalo gửi căn + link web đầy đủ
-  if (isSales) reply = ["Có khách thì nhắn Zalo 0933114527 giúp em, em gửi đủ căn + link ảnh, thông tin nha", "Nhắn Zalo 0933114527 em gửi thêm mấy căn hợp kèm link xem ảnh nha", "Bên mình có khách thì Zalo 0933114527, em gửi căn + link đầy đủ liền nha"].map(x => x.replace("Bên mình", "Bên anh chị"))[Math.floor(Math.random() * 3)];
+  if (isSales2) reply = ["Có khách thì nhắn Zalo 0933114527 giúp em, em gửi đủ căn + link ảnh, thông tin nha", "Nhắn Zalo 0933114527 em gửi thêm mấy căn hợp kèm link xem ảnh nha", "Bên mình có khách thì Zalo 0933114527, em gửi căn + link đầy đủ liền nha"].map(x => x.replace("Bên mình", "Bên anh chị"))[Math.floor(Math.random() * 3)];
   // inbox: dùng đúng trợ lý trực tin (onChat, fb) để soạn tin như anh — có căn của bài thì đưa căn đó lên đầu
   let inbox = "";
-  if (aid && !ph && !isSales) {   // 27/12 9h56 anh: sales chỉ bình luận, KHÔNG nhắn riêng sales
-    const ctx = `(${author} ${c.kind === "bai" ? "bình luận dưới bài FB anh đăng" : c.kind === "rep" ? "phản hồi bình luận của anh trên FB" : "nhắc tên anh trong bình luận FB"}${u ? ` căn ${u.mt} | ${u.pub || u.head}` : ""}${isSales ? ", có vẻ là sales" : ""}) ${text}`;
+  if (aid && !ph && !isSales2) {   // 27/12 9h56 anh: sales chỉ bình luận, KHÔNG nhắn riêng sales
+    const ctx = `(${author} ${c.kind === "bai" ? "bình luận dưới bài FB anh đăng" : c.kind === "rep" ? "phản hồi bình luận của anh trên FB" : "nhắc tên anh trong bình luận FB"}${u ? ` căn ${u.mt} | ${u.pub || u.head}` : ""}${isSales2 ? ", có vẻ là sales" : ""}) ${text}`;
     const r = await onChat({ conv: "fb:" + aid, name: author, msgs: [{ dir: "in", text: ctx.slice(0, 1500), at: new Date().toISOString(), id: "fbn:" + url.slice(-40) }], fb: 1 }).catch(() => ({}));
     inbox = [r.send, ...((r.items || []).map(i => i.text)), r.ask].filter(Boolean).join("\n\n").trim();
     if (!inbox && r.why && /anh|Việc chờ/i.test(r.why)) reply = "Em inbox mình liền nha".replace("mình ", "");
   }
   // 27/12: người ĐĂNG bài chính chủ trả lời dưới bình luận xin căn của mình "add zalo 09…" → là CHỦ: khai thác căn, không gửi căn như khách
-  if (ph && !isSales && c.kind === "rep") {
+  if (ph && !isSales2 && c.kind === "rep") {
     const { data: CP } = await sb.from("fb_posts").select("url,need,body").eq("kind", "chu_dang").ilike("author", author.replace(/[%_]/g, "")).order("updated_at", { ascending: false }).limit(1);
     if (CP?.[0]) {
       try { const { data: lid } = await sb.rpc("lead_log", { p: { phone: ph, name: author, who: "chu", dept: "facebook", channel: "facebook", source: "FB chủ đăng bài, để Zalo dưới bình luận của anh", need: String(CP[0].need || CP[0].body || text).slice(0, 200), next_step: "Trợ lý Zalo: khai thác căn chủ đăng (mã căn, giá, nội thất, ảnh)", status: "co_nhu_cau" } });
@@ -2030,12 +2032,12 @@ async function onFbNotif(c) {
       return { reply: "Dạ em nhắn Zalo liền nha", why: "Chủ để Zalo: xếp khai thác Zalo ngay" };
     }
   }
-  if (ph && !isSales) {   // khách để lại SĐT → ghi sổ + trợ lý Zalo nhắn ngay
+  if (ph && !isSales2) {   // khách để lại SĐT → ghi sổ + trợ lý Zalo nhắn ngay
     try { const { data: lid } = await sb.rpc("lead_log", { p: { phone: ph, name: author, who: "khach", dept: "facebook", channel: "facebook", source: "FB bình luận bài anh: " + String(c.grp || "").slice(0, 60), need: u ? `${u.mt} ${u.loai_gd} ${u.loai} ${u.phan_khu}` : text.slice(0, 200), next_step: "Trợ lý Zalo: gửi căn khách bình luận + căn tương tự", due_at: new Date().toISOString(), status: "moi", msgs: [{ dir: "in", body: row.body.slice(0, 1800), ext: "fbn:" + url }] } });
       const leadId = typeof lid === "string" ? lid : lid?.id || lid?.lead_id || null;
       await sb.from("zalo_out").upsert({ day: vnDay(), kind: "cham", phone: ph, name: author, ref: { lead_id: leadId, src: "FB", new_unit: u?.id || null, why: "khách bình luận bài FB" } }, { onConflict: "day,kind,phone", ignoreDuplicates: true }); } catch {}
   }
-  await sb.from("fb_posts").upsert({ ...row, kind: isSales ? "sales_tim" : "khach_tim", phone: ph || null, units: u ? [u.id] : [], need: u ? u.mt : "", comment: reply, inbox: inbox || null, status: "draft", note: "🔔 Từ bảng thông báo FB" }, { onConflict: "url", ignoreDuplicates: true });
+  await sb.from("fb_posts").upsert({ ...row, kind: isSales2 ? "sales_tim" : "khach_tim", phone: ph || null, units: u ? [u.id] : [], need: u ? u.mt : "", comment: reply, inbox: inbox || null, status: "draft", note: "🔔 Từ bảng thông báo FB" }, { onConflict: "url", ignoreDuplicates: true });
   onChange(); return { reply, inbox, aid };
 }
 // 25/12: bài sales đăng căn (không ghi chính chủ) / bài đã bỏ → tiện ích bỏ khỏi hàng chờ bình luận + nhắn
