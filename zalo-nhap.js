@@ -1730,6 +1730,7 @@ async function onFbDone(c) {
 const FB_MAIN = "vinhomegrandparktpthuduc";
 const vnDay0 = () => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCHours(0, 0, 0, 0); return new Date(d.getTime() - 7 * 3600e3).toISOString(); };
 // 24/12 21h06 ANH CHỐT LỊCH: mỗi giờ FB đăng 1 căn THUÊ + 1 căn BÁN, mỗi bài nhóm chính + 5–9 nhóm (Thêm nhóm), có 3 nhóm top tương tác.
+const FB_MOI_NGAY = 1, FB_NGUNG = ["1704837003231530"];
 const FB_PRI = ["VINHOMES GRAND PARK QUẬN 9 - BÁN NHANH - MUA ĐÚNG"];   // anh dặn dạo trước mỗi giờ FB
 const gk = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
 // 28/12 7h32 anh: chỉ nhóm CĂN HỘ Vinhomes Q9, bỏ nhóm chợ / rao vặt. Xét chữ "chợ" trên tên CÓ dấu (bỏ dấu thì "cho" trùng "cho thuê").
@@ -1813,7 +1814,9 @@ async function onFbPlan(c) {
   const fitDeal = x => { const t = kd(x.name), th = /thue/.test(t), bn = /\bban\b|mua/.test(t); return deal === "ban" ? !(th && !bn) : !(bn && !th); };
   // 25/12 18h25 anh: "đăng nhóm nào đã có sẵn ở FB là được" → bỏ lọc nhóm theo chữ thuê/bán (fitDeal không dùng nữa)
   // 26/12 13h: bỏ nhóm việc làm / tuyển dụng / tìm việc (không phải nhóm nhà đất)
-  const free = groups.filter(x => !used7.has(x.id) && !/vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(x.name || ""));
+  // 28/12 anh chốt: nhóm gỡ bài/chờ duyệt nhiều vì đăng dày → mỗi nhóm tối đa FB_MOI_NGAY bài/ngày; nhóm đang gỡ bài mình (FB_NGUNG) thì không đăng, vẫn dạo/bình luận
+  const d0 = vnDay0(), homNay = {}; (recent || []).forEach(r => { if (r.at >= d0) homNay[r.grp] = (homNay[r.grp] || 0) + 1; });
+  const free = groups.filter(x => !used7.has(x.id) && !FB_NGUNG.includes(x.id) && (homNay[x.id] || 0) < FB_MOI_NGAY && !/vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(x.name || ""));
   const g = free.find(x => x.id === FB_MAIN) || free.find(x => top3.includes(x.id)) || free.sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm
