@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102z";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102z";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102z";
-import { sb } from "./supa.js?v=20270102z";
-import { xet as naoXet } from "./nao.js?v=20270102z";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102z";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102z";
+import { chotChan } from "./chot-chan.js?v=20270103a";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103a";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103a";
+import { sb } from "./supa.js?v=20270103a";
+import { xet as naoXet } from "./nao.js?v=20270103a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -716,7 +716,10 @@ async function onChat(c) {
   try {
     G = await goiOfConv(conv, msgs);
     const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
-    const known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
+    let known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
+    // 28/12 (trả lời bù tới 4 ngày): tin cuối của họ đã quá 1 ngày → nhắc não trả lời tự nhiên kiểu nối lại chuyện, không như vừa nhận tin
+    { const li = msgs.filter(m => m.dir === "in").slice(-1)[0], h = li?.at ? (Date.now() - new Date(li.at).getTime()) / 3600e3 : 0;
+      if (h >= 24) known2 = (known2 ? known2 + ". " : "") + `Tin cuối của họ đã cách đây khoảng ${Math.round(h / 24)} ngày, mình chưa trả lời: nối lại chuyện cho tự nhiên (vd "Dạ em xin lỗi giờ mới trả lời…" chỉ 1 câu ngắn), đừng trả lời như vừa nhận tin, và đừng hứa việc đã quá hạn`; }
     const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
