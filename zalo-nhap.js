@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102l";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102l";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102l";
-import { sb } from "./supa.js?v=20270102l";
-import { xet as naoXet } from "./nao.js?v=20270102l";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102l";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102l";
+import { chotChan } from "./chot-chan.js?v=20270102m";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102m";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102m";
+import { sb } from "./supa.js?v=20270102m";
+import { xet as naoXet } from "./nao.js?v=20270102m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -631,8 +631,9 @@ async function onChat(c) {
   if (msgs[msgs.length - 1].dir === "out") { await sb.from("zalo_chat").upsert({ ...base, escalate: false, ...keepHen }); return { why: "Tin cuối là của mình" }; }   // anh đã trả lời → tắt 🔔
   // 25/12 Quản lý tổng soát: sales A A Thanh Van nhờ hẹn xem 2PN 8h CN 27/12 mà web ghi "không có tin cần anh".
   // Tin xin HẸN XEM / dẫn khách đi xem → 🔔 Việc chờ anh + báo ntfy ngay, trợ lý không tự trả lời (hẹn là việc của anh).
+  // 28/12: bài rao dài của chủ/sales ("CHỈ CÒN 50 TỶ…", S201.2315) bị hiểu là xin xem → tin ≥400 ký tự không bao giờ là xin hẹn; bài rao chỉ tính khi ngắn (<250) và có giờ/mai/câu hỏi
   { const burst = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) burst.unshift(msgs[k].text); const T = burst.join(" ");
-    if (/hẹn\s*(xem|đi xem|giúp|dùm|giùm|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|đi xem|xem nhà|coi nhà|xem căn|qua xem|xem thực tế|sắp xếp (cho )?(xem|khách)/i.test(T) && !XIN_INFO(T) && (!isListing(T) || /\?|\b\d{1,2}h\d{0,2}\b|\bmai\b|khách (mình|em|e|bên)/i.test(T))) {
+    if (/hẹn\s*(xem|đi xem|giúp|dùm|giùm|lịch|chủ)|đặt lịch|dẫn khách|đưa khách|khách (đi |qua |muốn |cần )?xem|đi xem|xem nhà|coi nhà|xem căn|qua xem|xem thực tế|sắp xếp (cho )?(xem|khách)/i.test(T) && !XIN_INFO(T) && T.length < 400 && (!isListing(T) || T.length < 250 && /\?|\b\d{1,2}h\d{0,2}\b|\bmai\b|khách (mình|em|e|bên)/i.test(T))) {
       const why = "Xin hẹn xem: " + T.replace(/\s+/g, " ").slice(0, 200);
       const was = row?.escalate && /^Xin hẹn xem/.test(row?.why || "") && row?.why === why;
       // 27/12 19h30 anh chốt: khách xin giờ xem → trợ lý nói "để em hẹn lại rồi báo sớm nhất" → hỏi CHỦ/SALES của căn đó giờ đó xem được không → báo anh dẫn đi.
