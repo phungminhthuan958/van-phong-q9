@@ -59,6 +59,9 @@ export function goiSo(msgs, isBot = () => false) {
 }
 // ---- 3. câu soạn có đúng xưng hô không ----
 export function sai(text, goi) {
+  // 28/12: "nhắn em nha" / "báo e" = em là MÌNH (người nói), không phải gọi họ là em → bỏ trước khi xét (chặn nhầm Cn S802.1010, S501.0425). Chiều ngược lại với a/anh khi mình xưng a.
+  if (goi === "anh" || goi === "chị") text = String(text || "").replace(/(nhắn|báo|gọi|gửi|alo|nhờ|kêu|hỏi)\s+(em|e)(?=[\s,.!?]|$)/gi, "$1");
+  else if (goi === "em") text = String(text || "").replace(/(nhắn|báo|gọi|gửi|alo|nhờ|kêu|hỏi)\s+(anh|a)(?=[\s,.!?]|$)/gi, "$1");
   const m = marks(text); if (m.t.trim().length < 2) return "";
   if (goi === "chị") { if (m.callA || m.selfA || / anh /.test(m.t)) return "người này là chị (mình xưng em) mà câu có anh/a"; if (m.callE) return "người này là chị mà câu gọi e"; }
   else if (goi === "anh") { if (m.callC) return "người này là anh mà câu gọi chị"; if (m.selfA || m.callE) return "người này là anh (mình xưng em) mà câu xưng a / gọi e"; }
