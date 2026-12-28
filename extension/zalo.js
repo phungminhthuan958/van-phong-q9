@@ -302,7 +302,7 @@
     if (!ex.length) { const hit = [...document.querySelectorAll("div,span,p,a")].filter(e => e.children.length <= 2 && vis(e) && key(e.innerText) === k && !e.closest("#chatViewContainer, .threadChat__title, #q9z")).slice(0, 2);
       if (hit.length) dbg += " | chữ trùng tên ở: " + hit.map(e => { const ch = []; let x = e; for (let i = 0; i < 5 && x; i++, x = x.parentElement) ch.push((x.id ? "#" + x.id.slice(0, 20) : "") + "." + String(x.className || "").split(" ")[0].slice(0, 25)); return ch.join("<"); }).join(" ; "); }
     if (ex.length !== 1) { await clearSearch(); return { err: (ex.length ? "tìm tên ra " + ex.length + " người trùng tên, bỏ" : "tìm tên không ra đúng người") + " (" + dbg + ")" }; }
-    if (Date.now() - lastAct < 15e3 || document.activeElement !== inp || inp.value !== String(q || name).slice(0, 60)) { await clearSearch(); return { err: "anh vừa dùng Zalo, dừng tìm" }; }   // 2.0.97
+    if (Date.now() - lastAct < 15e3 || inp.value !== String(q || name).slice(0, 60)) { await clearSearch(); return { err: "anh vừa dùng Zalo, dừng tìm" }; }   // 2.0.97
     clickEl(ex[0]);
     for (let i = 0; i < 12; i++) { await sleep(500); const t = ttl(); if (t && t !== before) break; }
     const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && vis(e) && key(e.innerText) === "dong"); close?.click(); inp.blur();
