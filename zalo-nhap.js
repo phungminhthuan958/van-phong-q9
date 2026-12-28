@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102r";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102r";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102r";
-import { sb } from "./supa.js?v=20270102r";
-import { xet as naoXet } from "./nao.js?v=20270102r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102r";
+import { chotChan } from "./chot-chan.js?v=20270102s";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102s";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102s";
+import { sb } from "./supa.js?v=20270102s";
+import { xet as naoXet } from "./nao.js?v=20270102s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -978,7 +978,7 @@ async function onFbChat(c) {
     const w = String(row?.why || ""), m = w.match(/#d:(\w+)$/);
     if (row && !row.escalate && (m ? m[1] === dau && /không cần trả lời/.test(w) : String(row.last_in || "") === liT && /^Xong:/.test(w) && liT.length >= 15 && !/^\[gửi/i.test(liT))) return { why: "Đã xét tin này rồi: " + w.slice(0, 60) }; }
   const r = await naoChat({ conv, name: String(c.name || "").slice(0, 80), msgs, fb: 1 });
-  if (!r?.send && /không cần trả lời/i.test(r?.why || "") && liT) await sb.from("zalo_chat").update({ why: String(r.why).slice(0, 120) + " #d:" + dau }).eq("conv", conv).eq("escalate", false).then(() => {}, () => {});
+  if (!r?.send && /không cần trả lời|^Sales: bỏ/i.test(r?.why || "") && liT) await sb.from("zalo_chat").update({ why: (/^Sales: bỏ/i.test(r.why) ? "Sales: không cần trả lời" : String(r.why).slice(0, 120)) + " #d:" + dau }).eq("conv", conv).eq("escalate", false).then(() => {}, () => {});
   return r;
 }
 // 27/12: tin tới (Zalo + Messenger) cũng ghi quyết định của não (Nhận → Hiểu → Quyết) vào nhật ký "nao" để anh xem trên Phòng điều hành
