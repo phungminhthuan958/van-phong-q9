@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103i";
-import { sb } from "./supa.js?v=20270103i";
-import { xet as naoXet } from "./nao.js?v=20270103i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103i";
+import { chotChan } from "./chot-chan.js?v=20270103j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103j";
+import { sb } from "./supa.js?v=20270103j";
+import { xet as naoXet } from "./nao.js?v=20270103j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -722,9 +722,13 @@ async function onChat(c) {
     // 28/12: mình vừa hỏi chủ còn cho thuê/bán không, chủ đáp ngắn "bán rồi / chưa / đang thuê / hết rồi" → chỉ cảm ơn ngắn, KHÔNG hỏi nhu cầu, không nhận chạy căn
     // (Cn S503.0913 "Chưa !" bị nhắn "để em chạy cho thuê"; Thuỳ "bán lâu lắm r" bị hỏi "tìm để ở hay cho khách")
     if (!c.group && waiting && !c.retry) { const T = String(burstT || "").trim(), iL = msgs.map(m => m.dir).lastIndexOf("out"), po = iL >= 0 ? String(msgs[iL].text || "") : "";
-      if (T.length <= 80 && !/\?/.test(T) && /cho thuê|bán|chuyển nhượng|\bcòn\b/i.test(po) && /bán (rồi|lâu|xong)|đã (bán|cho thuê)|(cho thuê|thuê) (rồi|xong)|khách đang thuê|đang (có khách )?thuê|^chưa\b|hết rồi|(không|ko|k|hông) (bán|cho thuê) (nữa|đâu)|đang ở\b|ở rồi/i.test(T)) {
+      if (T.length <= 80 && !/\?/.test(T) && /cho thuê|bán|chuyển nhượng|\bcòn\b/i.test(po) && /bán (rồi|lâu|xong)|đã (bán|cho thuê)|(cho thuê|thuê) (rồi|xong)|khách đang thuê|đang (có khách )?thuê|hết rồi|(không|ko|k|hông) (bán|cho thuê) (nữa|đâu)|đang ở\b|ở rồi/i.test(T)) {
         await sb.from("zalo_chat").update({ why: "Chủ báo: " + T.slice(0, 120) }).eq("conv", conv);
-        return { send: G?.goi === "em" ? "Ok e, cảm ơn e nha" : "Dạ ok, em cảm ơn nha", items: [], ask: "", wait: 5000 }; } }
+        return { send: G?.goi === "em" ? "Ok e, cảm ơn e nha" : "Dạ ok, em cảm ơn nha", items: [], ask: "", wait: 5000 }; }
+      // "Chưa" phải đọc theo câu mình vừa hỏi: hỏi "tìm được khách chưa" → căn CÒN, để não khai thác tiếp; hỏi kiểu khác (còn cho thuê/bán không…) → không rõ nghĩa → Việc chờ anh
+      if (T.length <= 30 && /^chưa\b/i.test(T) && !/(được|có) khách chưa|tìm được (khách|người)/i.test(po)) {
+        await sb.from("zalo_chat").update({ escalate: true, why: "Để anh: chủ đáp \"" + T.slice(0, 40) + "\" cho câu \"" + po.slice(0, 80) + "\" (chưa rõ còn hay không)" }).eq("conv", conv);
+        return { why: "Chủ đáp \"chưa\": để anh" }; } }
     const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
     let known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
     // 28/12 (trả lời bù tới 4 ngày): tin cuối của họ đã quá 1 ngày → nhắc não trả lời tự nhiên kiểu nối lại chuyện, không như vừa nhận tin
@@ -1991,6 +1995,8 @@ async function onRedo() {
     K = K.filter(c => M[c]?.who !== "khac");   // anh gắn Trắng → không trả lời bù
     const rk = c => { const r = M[c] || {}, li = String(r.last_in || "").trim(); if (Date.now() - (REDO_N[c] || 0) < 3 * 3600e3) return 4; if (XA_GIAO.test(li) || TU_DONG.test(li) || XONG_NHE.test(li)) return 3; if (REDO_G[c]) return 2; return (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1; };
     K.sort((x, y) => rk(x) - rk(y) || String(M[x]?.last_in_at || "").localeCompare(String(M[y]?.last_in_at || ""))); }
+  // 28/12 12h32 (Quản lý tổng rút mốc 4 ngày sau 3 câu sai): KHÔNG trả lời bù người có tin cuối cũ hơn 24 giờ
+  K = K.filter(c => !M2[c]?.last_in_at || Date.now() - new Date(M2[c].last_in_at).getTime() < 864e5);
   const out = K.filter(c => !anh.has(c) && lastDir[c] === "in").slice(0, 3); out.forEach(c => { REDO_AT[c] = Date.now(); REDO_G[c] = (REDO_G[c] || 0) + 1; if (REDO_G[c] >= 3) { REDO_N[c] = Date.now(); REDO_G[c] = 0; } });   // 27/12: mỗi lượt Zalo chỉ tìm được 1–2 người → trả 2, người khác chưa bị khoá 30 phút
   try { localStorage.setItem("q9redoN", JSON.stringify(REDO_N)); localStorage.setItem("q9redoAt", JSON.stringify(REDO_AT)); } catch {}
   sb.from("assist_log").insert({ kind: "nao", body: `[redo] trả ${out.length} hội thoại cho Zalo mở lại (ứng viên ${C.length}, anh đang nhắn ${anh.size})`, ref: { convs: out.slice(0, 15) }, done: true }).then(() => {}, () => {});
