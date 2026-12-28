@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103p";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103p";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103p";
-import { sb } from "./supa.js?v=20270103p";
-import { xet as naoXet } from "./nao.js?v=20270103p";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103p";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103p";
+import { chotChan } from "./chot-chan.js?v=20270103q";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103q";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103q";
+import { sb } from "./supa.js?v=20270103q";
+import { xet as naoXet } from "./nao.js?v=20270103q";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103q";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103q";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -707,14 +707,14 @@ async function onChat(c) {
   const W = c.group ? { who: "", chac: false } : await laAi(conv, c.name, allIn, row?.phone).catch(() => ({ who: "", chac: false }));
   if (!c.group) known = (W.who ? `NGƯỜI NÀY LÀ: ${nhanAi(W)}${W.chac ? " (chắc chắn)" : " (đoán, chưa chắc: " + W.ly_do + ")"}. ` : "CHƯA RÕ người này là khách, chủ hay sales. ") + (LAM[W.who] || LAM[""]) + (known ? " " + known : "");
   // 28/12 (chủ bị hỏi lại giá đã báo): chủ → tách mục ĐÃ BIẾT từ tin họ đã nhắn, cấm hỏi lại; khách đã có nhu cầu → không hỏi để ở hay cho khách; căn lệch → nói thẳng chỗ lệch
-  { const isChu = W.who === "chu" || row?.who === "chu" || /^cn\b/i.test(c.name || ""), I = msgs.filter(m => m.dir === "in").map(m => String(m.text || "")).join("\n");
+  { const isChu = W.who === "chu" || row?.who === "chu" || /^cn\b/i.test(c.name || ""), I = (() => { const k = msgs.map(m => m.dir === "out" && /căn|\b[A-Z]{1,3}\d{1,4}\.\d{2,4}/i.test(String(m.text || ""))).lastIndexOf(true); return msgs.slice(Math.max(0, k)).filter(m => m.dir === "in").map(m => String(m.text || "")).join("\n"); })();   // chỉ tin họ từ lần mình hỏi căn gần nhất (chủ nhiều căn)
     if (isChu && !c.group) { const B = [];
       const thue = I.match(/(cho thuê|thuê)[^\n]{0,25}?(\d+[,.]?\d*\s*(tr|triệu)(\s*\d{1,3})?)/i); if (thue) B.push("giá thuê " + thue[2]);
       const ban = I.match(/(bán|giá)[^\n]{0,25}?(\d+[,.]?\d*\s*(tỷ|ty|tỉ)(\s*\d{1,3})?)/i); if (ban) B.push("giá bán " + ban[2]);
-      if (/thu (nét|net)|giá net/i.test(I)) B.push("chủ thu NET"); if (/bao (thuế|phí)|đã gồm (thuế|phí)/i.test(I)) B.push("đã bao thuế phí");
-      if (/chưa (có )?sổ|hđmb|hợp đồng mua bán/i.test(I)) B.push("chưa có sổ"); else if (/có sổ|đã có sổ|sổ hồng/i.test(I)) B.push("đã có sổ");
+      if (/thu (nét|net)|giá net/i.test(I)) B.push("chủ thu NET"); if (/(không|ko|k|chưa)\s+(bao|gồm)\s+(thuế|phí)/i.test(I)) B.push("CHƯA bao thuế phí"); else if (/bao (thuế|phí)|đã gồm (thuế|phí)/i.test(I)) B.push("đã bao thuế phí");
+      if (/(chưa|không|ko|k)\s+(có\s+)?sổ|hđmb|hợp đồng mua bán/i.test(I)) B.push("chưa có sổ"); else if (/có sổ|đã có sổ|sổ hồng/i.test(I)) B.push("đã có sổ");
       if (/(không|ko|k) vay|chưa vay|vay (ngân hàng|nh)|dư nợ/i.test(I)) B.push("đã nói về vay");
-      if (/full|đầy đủ nội thất|nội thất (cơ bản|đầy đủ)|nhà trống|\btrống\b|\bchống\b|bếp rèm/i.test(I)) B.push("đã nói nội thất");
+      if (/full|đầy đủ nội thất|nội thất (cơ bản|đầy đủ)|nhà (trống|chống)|^\s*(trống|chống)\b|bếp rèm/im.test(I)) B.push("đã nói nội thất");
       if (B.length) known = (known ? known + ". " : "") + "CHỦ ĐÃ BÁO (đọc kỹ tin họ, KHÔNG hỏi lại các mục này): " + B.join(", ") + ". Chỉ hỏi mục còn thiếu; đủ rồi thì cô đọng lại, cảm ơn và dừng"; }
     if ((W.who === "khach" || row?.who === "khach") && row?.need) known = (known ? known + ". " : "") + "ĐÃ BIẾT là KHÁCH, nhu cầu: " + String(row.need).slice(0, 150) + " → KHÔNG hỏi tìm để ở hay tìm cho khách. Căn nào lệch yêu cầu (giá cao hơn, thiếu nội thất, khác khu) thì NÓI THẲNG chỗ lệch, không tự khen là hợp lý"; }
   // 28/12 : MÌNH là bên đi hỏi căn của họ → họ là chủ/sales có căn, câu "tìm để ở hay tìm cho khách" luôn sai
