@@ -1392,7 +1392,8 @@ async function soatSot() {
 // Giãn cách 3–6 phút, 12 tin/giờ, 25 chủ/ngày giữ nguyên (chỉ tính tin đã gửi).
 async function onOut() {
   let r = {};
-  for (let i = 0; i < 6; i++) { r = await onOut1(i > 0); if (r?.id || !/^(Não bỏ qua|Bỏ qua 1 người vừa nhắn|Giữ lại: người đăng chưa xác minh|Để anh)/.test(r?.why || "")) break; }
+  const t0 = Date.now();   // tiện ích chờ tối đa 120 giây → quá 60 giây thì thôi xét thêm
+  for (let i = 0; i < 6 && Date.now() - t0 < 60e3; i++) { r = await onOut1(i > 0); if (r?.id || !/^(Não bỏ qua|Bỏ qua 1 người vừa nhắn|Giữ lại: người đăng chưa xác minh|Để anh)/.test(r?.why || "")) break; }
   return r;
 }
 async function onOut1(lap) {
