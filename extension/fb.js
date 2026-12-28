@@ -217,7 +217,7 @@
       if (document.hidden) chrome.runtime.sendMessage({ type: "raiseFb" }, () => void chrome.runtime.lastError);
       window.__q9beat = 0;
       // tìm kiếm FB 2 lần không đọc được bài → đổi ngay sang săn bài mới cho hết giờ này
-      if (sp.q && A.strat !== "tim" && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.timOff = Date.now() + 60 * 60e3; A.timFail = 0; A.msg += " → tạm bỏ tìm kiếm 1 tiếng"; } else if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = A.groups.slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
+      if (sp.q && A.strat !== "tim" && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.timOff = Date.now() + 60 * 60e3; A.timFail = 0; A.msg += " → tạm bỏ tìm kiếm 1 tiếng"; } else if (sp.q && (A.timFail = (A.timFail || 0) + 1) >= 2) { A.strat = "san"; A.timFail = 0; A.san = canHo(A.groups).slice(0, 12).map(g => g.id); A.msg += " → đổi sang săn bài mới"; ask("fbstrat", { hk: A.hk, set: "san" }); }
       return; }
     const res = await ask("fb", { grp, posts });
     let add = (res.drafts || []).filter(d => d.comment && !A.cq.some(q => q.url === d.url)).map(d => ({ url: d.url, comment: d.comment, inbox: d.inbox || "", aid: d.aid || "", kind: d.kind || "" }));

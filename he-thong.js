@@ -362,7 +362,8 @@ export async function dailyReport() {
   const gRep = new Set(G.filter(o => o.conv && inAfter(o.conv, o.sent_at)).map(o => o.conv));
   const gNames = [...new Set(G.filter(o => gRep.has(o.conv)).map(o => o.name || o.ref?.name).filter(Boolean))];
   const { data: ZC } = await sb.from("zalo_chat").select("conv,name,why,escalate,last_in_at,last_in,who").gte("last_in_at", P.from.toISOString()).limit(500);
-  const cho = (ZC || []).filter(c => !/^fb:|^g-/.test(c.conv) && !/tự nói chuyện|CHÀO CĂN|ngoài lề|không phải việc|\bMTG\b|bỏ qua/i.test(c.why || "") && zl.filter(m => m.conv === c.conv && m.dir !== "note").slice(-1)[0]?.dir === "in" && Date.now() - new Date(c.last_in_at) > 30 * 60e3);
+  const xongA = c => { const m = String(c.why || "").match(/^Xong: anh đã xử lý (\S+)/); return m && !(new Date(c.last_in_at) > new Date(m[1])); };   // 28/12: anh đã bấm Xong, chưa có tin mới → không tính đang chờ
+  const cho = (ZC || []).filter(c => !/^fb:|^g-/.test(c.conv) && !xongA(c) && !/tự nói chuyện|CHÀO CĂN|ngoài lề|không phải việc|\bMTG\b|bỏ qua/i.test(c.why || "") && zl.filter(m => m.conv === c.conv && m.dir !== "note").slice(-1)[0]?.dir === "in" && Date.now() - new Date(c.last_in_at) > 30 * 60e3);
   const choAnhN = cho.filter(c => c.escalate).length, choBo = cho.length - choAnhN;
   const ok = (cond, why) => cond ? "✅ Đạt" : "❌ Chưa đạt" + (why ? ": " + why : "");
   const fbc = fbp.filter(p => p.comment && p.status === "done"), fbib = fbp.filter(p => /Đã nhắn riêng/.test(p.note || "")).length;
