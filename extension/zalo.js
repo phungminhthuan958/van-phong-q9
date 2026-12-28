@@ -282,21 +282,23 @@
   // 2.0.87 (28/12): người chờ lâu bị trôi khỏi danh sách, cuộn không thấy → tìm bằng Ô TÌM KIẾM theo tên.
   // An toàn: chữ chỉ đặt vào #contact-search-input (không gõ phím, không chạm ô soạn tin); kết quả phải có ĐÚNG 1 người trùng khít tên
   // (trùng tên 2 người thì bỏ, không đoán); mở xong tiêu đề phải đúng tên, không phải nhóm, và tin cuối của họ phải khớp tin web đang giữ.
-  async function openBySearch(name, lastIn) {
+  async function openBySearch(name, lastIn, q) {
     const k = key(name); if (!k || k.length < 2) return { err: "tên trống" };
     if ((composer()?.innerText || "").trim()) return { err: "ô soạn đang có chữ, không tìm" };
     const inp = document.querySelector("#contact-search-input"); if (!inp || inp === composer()) return { err: "không thấy ô tìm" };
     const ttl = () => (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
     const before = ttl(), set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
-    inp.focus(); set.call(inp, String(name).slice(0, 60)); inp.dispatchEvent(new Event("input", { bubbles: true }));
-    let ex = [], last = "", same = 0;
+    inp.focus(); set.call(inp, String(q || name).slice(0, 60)); inp.dispatchEvent(new Event("input", { bubbles: true }));
+    let ex = [], last = "", same = 0, dbg = "";
     for (let i = 0; i < 16; i++) { await sleep(500);
       const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item")]
         .filter(e => vis(e) && !/^group-item-/.test(e.id || "") && !e.closest("#q9z") && (e.innerText || "").trim());
       const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));
       ex = top.filter(e => key(candName(e)) === k);
-      const sig = top.map(e => key(candName(e))).join("|"); if (sig && sig === last) { if (++same >= 2) break; } else { same = 0; last = sig; } }
-    if (ex.length !== 1) { await clearSearch(); return { err: ex.length ? "tìm tên ra " + ex.length + " người trùng tên, bỏ" : "tìm tên không ra đúng người" }; }
+      // 2.0.92: lúc mới đặt chữ, danh sách CŨ còn đứng yên → trước đây thoát sớm khi chưa có kết quả. Giờ chỉ thoát sớm khi đã thấy người trùng tên; không thì chờ đủ 8 giây.
+      const sig = top.map(e => key(candName(e))).join("|"); if (ex.length && sig === last) { if (++same >= 2) break; } else { same = 0; last = sig; }
+      dbg = top.length + " dòng: " + top.slice(0, 3).map(e => (e.id || String(e.className).slice(0, 25)) + "=" + candName(e).replace(/\d{6,}/g, "#").slice(0, 25)).join(" ; "); }
+    if (ex.length !== 1) { await clearSearch(); return { err: (ex.length ? "tìm tên ra " + ex.length + " người trùng tên, bỏ" : "tìm tên không ra đúng người") + " (" + dbg + ")" }; }
     clickEl(ex[0]);
     for (let i = 0; i < 12; i++) { await sleep(500); const t = ttl(); if (t && t !== before) break; }
     const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && vis(e) && key(e.innerText) === "dong"); close?.click(); inp.blur();
@@ -525,7 +527,9 @@
         // 2.0.87: cuộn không thấy → tìm bằng ô tìm kiếm, mỗi lượt 1 người, chỉ khi web gửi kèm tên + tin cuối
         const nf = miss.slice(0, 3).find(id => !S.pend[id] && r?.info?.[id]?.name && r.info[id].last_in && Date.now() - ((S.srch || {})[id] || 0) > 30 * 60e3);
         if (nf && Date.now() - lastAct > 15e3) { const I = r.info[nf]; S.srch = Object.fromEntries(Object.entries({ ...(S.srch || {}), [nf]: Date.now() }).filter(([, t]) => Date.now() - t < 3 * 3600e3));
-          S.msg = "🔎 Tìm " + I.name + " bằng ô tìm kiếm"; paint(); const o = await openBySearch(I.name, I.last_in);
+          S.msg = "🔎 Tìm " + I.name + " bằng ô tìm kiếm"; paint(); let o = await openBySearch(I.name, I.last_in);
+          // tên lưu có SĐT ở đuôi mà tìm không ra → thử lần 2 bằng SĐT đó (vẫn phải khớp khít tên + tin cuối)
+          if (!o.ok && /không ra đúng người/.test(o.err || "")) { const ph = (I.name.match(/(0\d{9})\s*$/) || [])[1]; if (ph) { const o2 = await openBySearch(I.name, I.last_in, ph); if (o2.ok) o = o2; else o.err += " | lần 2 SĐT: " + o2.err; } }
           ask("redofind", { conv: nf, name: I.name, ok: !!o.ok, err: o.err || "" }).catch(() => {});
           if (o.ok) { sf = { el: null, id: nf, name: I.name, prev: I.last_in, opened: 1 }; S.pend[nf] = { t: 0, w: 0, grp: 0 }; S.msg = "🔎 Đã mở " + I.name; }
           else { S.msg = "🔎 " + I.name + ": " + o.err; await clearSearch(); } }
