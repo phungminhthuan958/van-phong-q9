@@ -59,11 +59,11 @@ export function goiSo(msgs, isBot = () => false) {
 }
 // ---- 3. câu soạn có đúng xưng hô không ----
 export function sai(text, goi) {
-  // 28/12: "nhắn em nha" / "báo e" = em là MÌNH (người nói), không phải gọi họ là em → bỏ trước khi xét (chặn nhầm Cn S802.1010, S501.0425). Chiều ngược lại với a/anh khi mình xưng a.
+  // 28/12: "nhắn em nha" / "báo e" = em là MÌNH (người nói), không phải gọi họ là em → bỏ trước khi xét. Chiều ngược lại với a/anh khi mình xưng a.
   if (goi === "anh" || goi === "chị") text = String(text || "").replace(/(nhắn|báo|gọi|gửi|alo|nhờ|kêu|hỏi)\s+(em|e)(?=[\s,.!?]|$)/gi, "$1");
   else if (goi === "em") { if (/(^|[\s,.!?])(em|e)\s+(gửi|xem|check|báo|hỏi|tìm|nhắn|gọi)\s+(anh|a)(?=[\s,.!?]|$)/i.test(String(text || ""))) return "người này mình xưng a, mà câu xưng em / gọi anh";
     text = String(text || "").replace(/(nhắn|báo|gọi|gửi|alo|nhờ|kêu|hỏi)\s+(anh|a)(?=[\s,.!?]|$)/gi, "$1"); }
-  // 28/12: gọi anh/chị mà câu gọi họ "e" kiểu "bên e đăng", "dc k e?", "a hỏi chút" (Vương phạm, Hiếu Tận Tâm)
+  // 28/12: gọi anh/chị mà câu gọi họ "e" kiểu "bên e đăng", "dc k e?", "a hỏi chút"
   if ((goi === "anh" || goi === "chị") && /bên (em|e) đăng|(^|[\s,.!?])(em|e) đăng(?=[\s,.!?]|$)|\s(k|ko|không|hông|chưa|dc k|được không) (em|e)\s*(?=[?.,!\n]|$)|(^|[\s,.!?])(a|anh) hỏi (chút|xíu|tí|thử)/i.test(String(text || ""))) return `người này là ${goi} (mình xưng em) mà câu gọi họ e / xưng a`;
   const m = marks(text); if (m.t.trim().length < 2) return "";
   if (goi === "chị") { if (m.callA || m.selfA || / anh /.test(m.t)) return "người này là chị (mình xưng em) mà câu có anh/a"; if (m.callE) return "người này là chị mà câu gọi e"; }
