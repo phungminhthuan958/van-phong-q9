@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103o";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103o";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103o";
-import { sb } from "./supa.js?v=20270103o";
-import { xet as naoXet } from "./nao.js?v=20270103o";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103o";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103o";
+import { chotChan } from "./chot-chan.js?v=20270103p";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103p";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103p";
+import { sb } from "./supa.js?v=20270103p";
+import { xet as naoXet } from "./nao.js?v=20270103p";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103p";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103p";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1559,6 +1559,7 @@ async function compose(it) {
   else units = (it.ref?.u || []).map(u => ({ id: u.id, ma: u.ma, loai: u.loai, gia: u.gia, con_thieu: u.thieu || "", co_khach: !!u.co_khach }));
   if (it.ref?.grp) known = `Đây là tin GỬI TRONG NHÓM Zalo «${it.ref.grp}» (nhiều người đọc), hỏi người đăng «${String(it.ref.poster || "").replace(/(?:\+?84|0)\d[\d\s.]{8,12}/g, "").trim()}» về căn họ đã đăng trong nhóm; em đã nhắn riêng hơn 12 tiếng chưa thấy trả lời. Viết 1 tin NGẮN như sales hỏi trong nhóm: "Căn <mã đủ> <loại> <giá> ${it.ref.role === "chu" ? "của" : "bên"} <tên người đăng, bỏ SĐT> còn k a, xem nhà giờ nào tiện a?" (đổi chữ tự nhiên). Không ghi SĐT, không chào, không "ơi".`
     + (it.ref.khach ? " Sổ có khách thật cần loại căn này: được nói 'bên e đang có khách quan tâm'." : " KHÔNG nhắc tới khách.");
+  if (it.kind === "cham" || it.kind === "hua") known += " Căn gửi mà lệch yêu cầu của khách (giá cao hơn, thiếu nội thất, khác khu) thì NÓI THẲNG chỗ lệch, KHÔNG nói là hợp lý; đã biết nhu cầu thì không hỏi tìm để ở hay cho khách.";   // 28/12
   if (it._fix) known += it._fix;   // lần soạn trước bị chốt chặn → soạn lại 1 lần
   // 27/12: não chưa chắc người này là khách, chủ hay sales → tin chỉ 1 câu thăm dò để họ tự nói (không gửi căn, không chào hàng, không "mình")
   if (it.ref?.tham_do) known += ` CHƯA CHẮC người này là khách, chủ nhà hay sales (${it.ref.tham_do}). Chỉ viết 1 câu ngắn hỏi khéo để họ tự nói nhu cầu, vd "Căn … tìm để ở hay tìm cho khách vậy a". KHÔNG gửi căn, KHÔNG chào hàng, không dùng "mình/bạn".`;
