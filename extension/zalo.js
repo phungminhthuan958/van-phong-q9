@@ -493,7 +493,7 @@
         (r?.convs || []).forEach(id => { if (L.some(x => x.id === id)) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; } else miss.push(id); });
         // 2.0.63 (27/12 12h45): danh sách hội thoại Zalo chỉ vẽ ~15 dòng trên màn → người nhắn 1–3 tiếng trước bị trôi xuống, trợ lý không thấy để trả lời bù.
         // Cuộn danh sách tìm từng người còn thiếu (tối đa 3 người/lượt), thấy thì đưa vào hàng chờ; lượt sau danh sách đang cuộn tới đó sẽ mở được.
-        for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; S.redoMiss = 1; break; } }   // 2.0.64: còn người cần trả lời bù thì 90 giây hỏi lại 1 lần (trước 5 phút)
+        for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; S.redoMiss = 1; }   /* 2.0.76 (28/12): bỏ break — tìm đủ cả 3 người web trả, không bỏ người thứ 2, 3 */ }   // 2.0.64: còn người cần trả lời bù thì 90 giây hỏi lại 1 lần (trước 5 phút)
         save(); if (miss.length) return; }
       if (!Object.keys(S.pend).length) { let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement; if (sc && sc.scrollTop > 0) sc.scrollTop = 0; }   // 2.0.63: trả lời bù xong thì cuộn danh sách về đầu để thấy tin mới
       // 2.0.69 (27/12 19h: Lê Nguyễn, Cn E2.1710… trả về để trả lời bù mà 8 tiếng không ai mở): cuộn tìm thấy rồi nhưng lượt sau danh sách đã bị cuộn/vẽ lại
