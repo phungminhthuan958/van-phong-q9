@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102t";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102t";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102t";
-import { sb } from "./supa.js?v=20270102t";
-import { xet as naoXet } from "./nao.js?v=20270102t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102t";
+import { chotChan } from "./chot-chan.js?v=20270102u";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102u";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102u";
+import { sb } from "./supa.js?v=20270102u";
+import { xet as naoXet } from "./nao.js?v=20270102u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -2013,7 +2013,7 @@ async function onFbNotif(c) {
   const U = await unitsForAI(); const mt = (post.match(/\bMT\s?(\d{2,6})\b/i) || [])[1]; const u = mt ? U.find(x => x.mt === "MT" + mt) : null;
   const isSales = /\b(sale|sales|môi giới|mg|phí|hh|hoa hồng|chia phí|%|khách (em|mình|bên em))\b/i.test(text);
   // 28/12: "khách nét cần chốt căn X, bạn nào nắm chủ mình ib" là SALES tìm hàng cho khách của họ (trước bị coi là khách → hứa nhắn Zalo mà Zalo bỏ vì sales)
-  const isSales2 = isSales || /(bạn|ai|anh chị|ac|a\/c) (nào )?(nắm|có) (chủ|căn|hàng)|nắm chủ|khách (nét|đang cần|cần chốt|thiện chí|chốt)|có khách (cần|thuê|mua|chốt)/i.test(text);
+  const isSales2 = isSales || /(nắm|có) chủ|nắm (căn|hàng)|khách (nét|đang cần|cần chốt|thiện chí|chốt)|có khách (cần|thuê|mua|chốt)/i.test(text);
   const ph = nPhone(phoneIn(text)); const R = ["Em inbox rồi nha, check tin nhắn giúp em ạ", "Em nhắn tin gửi thêm ảnh + thông tin rồi nha", "Em gửi thông tin qua tin nhắn rồi nha, xem giúp em ạ", "Đã inbox, mình xem tin nhắn giúp em nha"].filter(x => !/mình/.test(x));
   let reply = aid ? R[Math.floor(Math.random() * R.length)] : "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";
   if (ph) reply = "Em nhắn Zalo số mình để lại rồi nha, xem giúp em ạ".replace("số mình để lại", "số đã để lại");
