@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102y";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102y";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102y";
-import { sb } from "./supa.js?v=20270102y";
-import { xet as naoXet } from "./nao.js?v=20270102y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102y";
+import { chotChan } from "./chot-chan.js?v=20270102z";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102z";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102z";
+import { sb } from "./supa.js?v=20270102z";
+import { xet as naoXet } from "./nao.js?v=20270102z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1909,7 +1909,7 @@ async function onFbIb(c) {
 // 2.0.24 (26/12): anh đang dùng Zalo nên trợ lý chưa vào được hội thoại → tin chờ quá 5 phút lên Việc chờ anh ngay (theo dòng xem trước)
 // 26/12 10h19: hội thoại đang treo "Đang đợi anh trả lời" mà không phải việc của anh → tiện ích mở lại cho trợ lý xử lý
 // 27/12 20h13 anh: "web phải sạch, gọn, xử lý xong hết, không tồn động". Việc chờ anh chỉ giữ việc THẬT của anh (hẹn xem, cọc, chốt, giảm phí, tin thoại, gọi điện).
-const VIEC_ANH = /tho[ạa]i|g[ọo]i\s*(điện|đt|lại)|hẹn|\bhen (xem|giờ|lúc|mai|chiều|sáng|tối|đi)|xem nh[àa]|đi xem|c[ọo]c|ch[ốo]t|gi[ảa]m ph[íi]|b[ớo]t|th[ươ]ng l[ượ]ng|k[ýy] h[đd]|h[ợo]p đ[ồo]ng/i;
+const VIEC_ANH = /tho[ạa]i|g[ọo]i\s*(điện|đt|lại)|hẹn|\bhen (xem|giờ|lúc|mai|chiều|sáng|tối|đi|lịch|\d)|(mai|chiều|sáng|tối|nay) hen \d|xem nh[àa]|đi xem|c[ọo]c|ch[ốo]t|gi[ảa]m ph[íi]|b[ớo]t|th[ươ]ng l[ượ]ng|k[ýy] h[đd]|h[ợo]p đ[ồo]ng/i;
 const XA_GIAO = /^\s*(ok(e|ê|ay)?|okie|oki|dạ|vâng|ừ|uh?m?|được|đc|cảm ơn|cám ơn|thanks?|tks|thank you|kk+|haha+|hihi+|👍|🙏|❤️?|😊|😁|ok em( nhé| nha| nhá)?|ok a(nh)?( nhé| nha)?|dạ (ok|vâng|được)( ạ)?)[\s.!,ạ]*$/i;
 const REDO_N = {};
 async function donTon() {
