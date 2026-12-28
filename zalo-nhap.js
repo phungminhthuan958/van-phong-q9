@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103g";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103g";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103g";
-import { sb } from "./supa.js?v=20270103g";
-import { xet as naoXet } from "./nao.js?v=20270103g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103g";
+import { chotChan } from "./chot-chan.js?v=20270103h";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103h";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103h";
+import { sb } from "./supa.js?v=20270103h";
+import { xet as naoXet } from "./nao.js?v=20270103h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1914,7 +1914,9 @@ async function onFbIb(c) {
 // 27/12 20h13 anh: "web phải sạch, gọn, xử lý xong hết, không tồn động". Việc chờ anh chỉ giữ việc THẬT của anh (hẹn xem, cọc, chốt, giảm phí, tin thoại, gọi điện).
 const VIEC_ANH = /tho[ạa]i|g[ọo]i\s*(điện|đt|lại)|hẹn|\bhen (xem|giờ|lúc|mai|chiều|sáng|tối|đi|lịch|\d)|(mai|chiều|sáng|tối|nay) hen \d|xem nh[àa]|đi xem|c[ọo]c|ch[ốo]t|gi[ảa]m ph[íi]|b[ớo]t|th[ươ]ng l[ượ]ng|k[ýy] h[đd]|h[ợo]p đ[ồo]ng/i;
 const XA_GIAO = /^\s*(ok(e|ê|ay)?|okie|oki|dạ|vâng|ừ|uh?m?|được|đc|cảm ơn|cám ơn|thanks?|tks|thank you|kk+|haha+|hihi+|👍|🙏|❤️?|😊|😁|ok em( nhé| nha| nhá)?|ok a(nh)?( nhé| nha)?|dạ (ok|vâng|được)( ạ)?)[\s.!,ạ]*$/i;
-const REDO_N = {};
+// 28/12: giữ qua lần tải lại trang (trước mất khi tiện ích tải lại app.html → 1 người bị trả ra mỗi lượt)
+const _rl = k => { try { const o = JSON.parse(localStorage.getItem(k) || "{}"); for (const x in o) if (Date.now() - o[x] > 864e5) delete o[x]; return o; } catch { return {}; } };
+const REDO_N = _rl("q9redoN");
 async function donTon() {
   const { data: T } = await sb.from("zalo_chat").select("conv,name,why,last_in").eq("escalate", true).like("why", "Để anh:%").limit(100);
   let n = 0;
@@ -1980,6 +1982,7 @@ async function onRedo() {
     const rk = c => { const r = M[c] || {}, li = String(r.last_in || "").trim(); if (Date.now() - (REDO_N[c] || 0) < 3 * 3600e3) return 4; if (XA_GIAO.test(li) || TU_DONG.test(li) || XONG_NHE.test(li)) return 3; if (REDO_G[c]) return 2; return (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1; };
     K.sort((x, y) => rk(x) - rk(y) || String(M[x]?.last_in_at || "").localeCompare(String(M[y]?.last_in_at || ""))); }
   const out = K.filter(c => !anh.has(c) && lastDir[c] === "in").slice(0, 3); out.forEach(c => { REDO_AT[c] = Date.now(); REDO_G[c] = (REDO_G[c] || 0) + 1; if (REDO_G[c] >= 3) { REDO_N[c] = Date.now(); REDO_G[c] = 0; } });   // 27/12: mỗi lượt Zalo chỉ tìm được 1–2 người → trả 2, người khác chưa bị khoá 30 phút
+  try { localStorage.setItem("q9redoN", JSON.stringify(REDO_N)); localStorage.setItem("q9redoAt", JSON.stringify(REDO_AT)); } catch {}
   sb.from("assist_log").insert({ kind: "nao", body: `[redo] trả ${out.length} hội thoại cho Zalo mở lại (ứng viên ${C.length}, anh đang nhắn ${anh.size})`, ref: { convs: out.slice(0, 15) }, done: true }).then(() => {}, () => {});
   // 28/12: kèm tên + tin cuối để tiện ích (2.0.87) tìm bằng ô tìm kiếm khi cuộn danh sách không thấy; tiện ích phải khớp tin cuối mới trả lời
   const info = {}; out.forEach(c => { const r = M2[c]; if (r?.name && r.last_in) info[c] = { name: String(r.name).slice(0, 60), last_in: String(r.last_in).slice(0, 200) }; });
@@ -1989,7 +1992,7 @@ async function onRedoFind(p) {
   sb.from("assist_log").insert({ kind: "nao", body: `[redo tìm] ${String(p?.name || "").slice(0, 40)}: ${p?.ok ? "mở được bằng ô tìm kiếm" : "không mở: " + String(p?.err || "").slice(0, 300)}`, ref: { conv: p?.conv }, done: true }).then(() => {}, () => {});
   return { ok: true };
 }
-const REDO_AT = {}, REDO_G = {};
+const REDO_AT = _rl("q9redoAt"), REDO_G = {};
 // 28/12 8h52: tin kiểu "Ok, thoải mái nha e", "em cập nhật lại nha", sticker → không cần trả lời, xếp sau
 const XONG_NHE_RE = /^\[sticker\]$|^(ok|oke|okela|okie|dạ|vâng|ừ|uk)(?=\s|$|[.,!])\s*(em|e|anh|a|chị|c|ạ|nha|nhé|nhe|nhá|luôn|thoải mái|cảm ơn|cám ơn|vâng|ạ|[.,!\s])*$|(cập nhật|báo) (lại )?(sau |cho )?(nha|nhé|nhe|em|e|anh|a)(?=\s|$|[.,!])[^?]{0,10}$/i;
 const XONG_NHE = { test: t => XONG_NHE_RE.test(String(t || "").trim()) && !VIEC_ANH.test(String(t || "")) };

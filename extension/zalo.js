@@ -17,7 +17,7 @@
     let bg; try { bg = chrome.runtime.sendMessage({ type: "sleep", ms }).catch(() => local); } catch { bg = local; }
     return Promise.race([local, bg]);
   };
-  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, gOpen: S.gOpen, gRead: S.gRead, cu2612: S.cu2612, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn, out: S.out, on2: S.on2 } });
+  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, gOpen: S.gOpen, gRead: S.gRead, cu2612: S.cu2612, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn, out: S.out, on2: S.on2, srch: S.srch } });
 
   // ---- bảng nhỏ góc trái dưới ----
   const box = document.createElement("div"); box.id = "q9z";
