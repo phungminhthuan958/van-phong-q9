@@ -1716,11 +1716,18 @@ const vnDay0 = () => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCHour
 // 24/12 21h06 ANH CHỐT LỊCH: mỗi giờ FB đăng 1 căn THUÊ + 1 căn BÁN, mỗi bài nhóm chính + 5–9 nhóm (Thêm nhóm), có 3 nhóm top tương tác.
 const FB_PRI = ["VINHOMES GRAND PARK QUẬN 9 - BÁN NHANH - MUA ĐÚNG"];   // anh dặn dạo trước mỗi giờ FB
 const gk = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+// 28/12 7h32 anh: chỉ nhóm CĂN HỘ Vinhomes Q9, bỏ nhóm chợ / rao vặt. Xét chữ "chợ" trên tên CÓ dấu (bỏ dấu thì "cho" trùng "cho thuê").
+const CAN_HO = /vinhome|grandpark|vhgp|masteri|lumiere|glory|beverly|origami|rainbow|opus/;
+const KHONG_CAN_HO = /chợ|ph[oò]ng tr[oọ]|nh[aà] nguy[eê]n c[aă]n|review|thanh l[yý]|vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i;
+export const nhomCanHo = g => g && (g.id === FB_MAIN || (CAN_HO.test(gk(g.name)) && !KHONG_CAN_HO.test(String(g.name || "").normalize("NFC"))));
+const gidUrl = u => (String(u || "").match(/\/groups\/([^/?#]+)/) || [])[1] || "";
 async function fbTop(groups, n = 3) {
   // 25/12 18h25 anh ok: điểm "RA KHÁCH" từng nhóm (14 ngày): khách tìm ×3, SĐT ×5, chính chủ ×2, sales tìm ×0.5; 3 ngày gần đây nhân đôi
-  const { data: rel } = await sb.from("fb_posts").select("grp,kind,phone,created_at").in("kind", ["khach_tim", "chu_dang", "sales_tim"]).gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(5000);
-  const byName = {}; (rel || []).forEach(r => { const w = ({ khach_tim: 3, chu_dang: 2, sales_tim: 0.5 }[r.kind] || 0) + (r.phone && r.kind !== "sales_tim" ? 5 : 0); byName[gk(r.grp)] = (byName[gk(r.grp)] || 0) + w * (Date.now() - new Date(r.created_at) < 3 * 864e5 ? 2 : 1); });
-  return groups.filter(x => x.id !== FB_MAIN && byName[gk(x.name)]).sort((a, b) => byName[gk(b.name)] - byName[gk(a.name)]).slice(0, n).map(x => x.id);
+  // 28/12: bài từ Bảng tin nhóm / tìm kiếm có grp = "Bảng tin nhóm FB" → lấy id nhóm từ url /groups/<id>/ để cộng đúng nhóm
+  const { data: rel } = await sb.from("fb_posts").select("grp,url,kind,phone,created_at").in("kind", ["khach_tim", "chu_dang", "sales_tim"]).gte("created_at", new Date(Date.now() - 14 * 864e5).toISOString()).limit(5000);
+  const byName = {}; (rel || []).forEach(r => { const w = ({ khach_tim: 3, chu_dang: 2, sales_tim: 0.5 }[r.kind] || 0) + (r.phone && r.kind !== "sales_tim" ? 5 : 0); const key = gidUrl(r.url) ? "id:" + gidUrl(r.url) : gk(r.grp); byName[key] = (byName[key] || 0) + w * (Date.now() - new Date(r.created_at) < 3 * 864e5 ? 2 : 1); });
+  const sc = x => (byName["id:" + x.id] || 0) + (byName[gk(x.name)] || 0);
+  return groups.filter(x => x.id !== FB_MAIN && nhomCanHo(x) && sc(x)).sort((a, b) => sc(b) - sc(a)).slice(0, n).map(x => x.id);
 }
 /* 24/12 21h40 ANH DẶN "VỊ TRÍ ĐO KẾT QUẢ": mỗi giờ FB thử 1 cách dạo, chấm điểm, cách kém thì đổi cách khác cho tới khi ra kết quả.
    deu = dạo đều mọi nhóm (cách cũ) · san = săn bài MỚI ở nhóm ra khách nhiều nhất · tim = tìm bằng ô tìm kiếm FB (bài mới nhất).
@@ -1732,8 +1739,8 @@ async function fbScore(h) {
   const { count: nC } = await sb.from("fb_posts").select("id", { count: "exact", head: true }).eq("status", "done").gte("updated_at", t0).lt("updated_at", t1);
   const { count: nP } = await sb.from("fb_out").select("id", { count: "exact", head: true }).eq("status", "ok").gte("at", t0).lt("at", t1);
   const L = P || [], k = x => L.filter(p => p.kind === x).length;
-  const r = { n_read: L.length, n_khach: k("khach_tim"), n_chu: k("chu_dang"), n_sales: k("sales_tim"), n_sdt: L.filter(p => p.phone).length, n_cmt: nC || 0, n_post: nP || 0 };
-  // 25/12 18h25 anh ok: đo bằng SĐT KHÁCH, không đo bằng số bài đọc
+  const r = { n_read: L.length, n_khach: k("khach_tim"), n_chu: k("chu_dang"), n_sales: k("sales_tim"), n_sdt: L.filter(p => p.phone && (p.kind === "khach_tim" || p.kind === "chu_dang")).length, n_cmt: nC || 0, n_post: nP || 0 };
+  // 25/12 18h25 anh ok: đo bằng SĐT KHÁCH, không đo bằng số bài đọc (28/12: trước đây đếm cả SĐT sales đăng hàng → chỉ khách tìm + chính chủ)
   r.score = r.n_sdt * 10 + r.n_khach * 4 + r.n_chu * 3 + (r.n_sales + r.n_cmt) * 0.5;
   return r;
 }
@@ -1756,14 +1763,14 @@ async function onFbStrat(c) {
   return { strat };
 }
 async function onFbTop(c) {   // nhóm dạo trước mỗi giờ FB: nhóm anh chỉ định + nhóm tương tác mạnh nhất
-  const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id);
+  const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id && nhomCanHo(g));
   const pri = groups.filter(g => FB_PRI.some(n => gk(n) === gk(g.name))).map(g => g.id);
   const n = Math.min(20, +c.n || 5), top = await fbTop(groups, n);
   return { ids: [...new Set([...pri, ...top])].slice(0, n + 1) };
 }
 async function onFbPlan(c) {
-  const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id).slice(0, 400);
-  if (!groups.length) return { why: "Chưa có danh sách nhóm" };
+  const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id && nhomCanHo(g)).slice(0, 400);
+  if (!groups.length) return { why: "Chưa có danh sách nhóm căn hộ" };
   const deal = c.deal === "ban" ? "ban" : "thue";
   const { data: recent } = await sb.from("fb_out").select("unit_id,grp,at").gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }).limit(3000);
   const { data: units } = await sb.from("units").select("id,code,deal,photos,tier,hot,created_at").eq("status", "ok").eq("pending", false).eq("hot", true).eq("deal", deal).limit(500);
