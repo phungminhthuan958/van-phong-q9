@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102j";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102j";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102j";
-import { sb } from "./supa.js?v=20270102j";
-import { xet as naoXet } from "./nao.js?v=20270102j";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102j";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102j";
+import { chotChan } from "./chot-chan.js?v=20270102k";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102k";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102k";
+import { sb } from "./supa.js?v=20270102k";
+import { xet as naoXet } from "./nao.js?v=20270102k";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102k";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102k";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1388,8 +1388,15 @@ async function soatSot() {
     if (them || lai) await sb.from("assist_log").insert({ kind: "soat", body: `[Soát sót người] ${P.length} người để SĐT 3 ngày: xếp nhắn mới ${them}, xếp lại việc bị chặn ${lai}`, done: true });
   } catch (e) { console.warn("soatSot", e); }
 }
+// 28/12 8h53: não bỏ qua 1 việc là mất nguyên lượt (~3,5 phút/việc, 8h–8h53 gửi 0 tin) → bỏ qua thì xét tiếp việc kế trong CÙNG lượt, tối đa 6 việc.
+// Giãn cách 3–6 phút, 12 tin/giờ, 25 chủ/ngày giữ nguyên (chỉ tính tin đã gửi).
 async function onOut() {
-  await soatSot();
+  let r = {};
+  for (let i = 0; i < 6; i++) { r = await onOut1(i > 0); if (r?.id || !/^(Não bỏ qua|Bỏ qua 1 người vừa nhắn|Giữ lại: người đăng chưa xác minh|Để anh)/.test(r?.why || "")) break; }
+  return r;
+}
+async function onOut1(lap) {
+  if (!lap) await soatSot();
   { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").not("phone", "like", "fb:%").order("id").limit(1);
     const it = A?.[0];
     if (it) { await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
@@ -1402,7 +1409,7 @@ async function onOut() {
   if (S?.[0] && Date.now() - new Date(S[0].sent_at) < (3 + Math.random() * 3) * 60e3) return { why: "Chờ giãn cách" };
   // tin đang "sending" quá 10 phút (tiện ích mất kết nối) → trả lại hàng đợi
   await sb.from("zalo_out").update({ status: "queued" }).eq("status", "sending").lt("created_at", new Date(Date.now() - 10 * 60e3).toISOString());
-  await buildOut(); await fitNew().catch(() => {});
+  if (!lap) { await buildOut(); await fitNew().catch(() => {}); }
   // 26/12: việc khai thác chủ từ nhóm TTM xếp hôm trước mà chưa kịp nhắn (12 số 24/12 bị kẹt) → vẫn làm tiếp trong 7 ngày
   // 26/12 18h41 anh: khai thác chủ CHỈ 25 chủ/ngày, còn lại để mai làm tiếp (giữ hàng chờ 30 ngày). Tách 2 truy vấn để 170 việc khai thác cũ không đè mất việc hỏi còn/hết hôm nay.
   const d0 = new Date(vnDay() + "T00:00:00+07:00").toISOString();
@@ -1935,7 +1942,8 @@ async function onRedo() {
 }
 const REDO_AT = {}, REDO_G = {};
 // 28/12 8h52: tin kiểu "Ok, thoải mái nha e", "em cập nhật lại nha", sticker → không cần trả lời, xếp sau
-const XONG_NHE = /^\[sticker\]$|^(ok|oke|okela|okie|dạ|vâng|ừ|uk)\b[^?]{0,30}$|(cập nhật|báo) (lại )?(sau |cho )?(nha|nhé|nhe|em|e|anh|a)\b[^?]{0,10}$/i;
+const XONG_NHE_RE = /^\[sticker\]$|^(ok|oke|okela|okie|dạ|vâng|ừ|uk)(?=\s|$|[.,!])\s*(em|e|anh|a|chị|c|ạ|nha|nhé|nhe|nhá|luôn|thoải mái|cảm ơn|cám ơn|vâng|ạ|[.,!\s])*$|(cập nhật|báo) (lại )?(sau |cho )?(nha|nhé|nhe|em|e|anh|a)(?=\s|$|[.,!])[^?]{0,10}$/i;
+const XONG_NHE = { test: t => XONG_NHE_RE.test(String(t || "").trim()) && !VIEC_ANH.test(String(t || "")) };
 // 26/12: nhật ký nhường giờ giữa Zalo và FB (assist_log kind "nhuong")
 async function onNhuong(c) {
   const z = c.ben === "zalo", bat = c.ev === "bat";
