@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102k";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102k";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102k";
-import { sb } from "./supa.js?v=20270102k";
-import { xet as naoXet } from "./nao.js?v=20270102k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102k";
+import { chotChan } from "./chot-chan.js?v=20270102l";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102l";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102l";
+import { sb } from "./supa.js?v=20270102l";
+import { xet as naoXet } from "./nao.js?v=20270102l";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102l";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102l";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -395,6 +395,8 @@ async function pump() {
 export const ZCHAT = { n: 0, sent: 0, esc: 0, last: null };
 const HOUR = [];
 let UCACHE = null, UCACHE_AT = 0;
+// 28/12 9h15: tin không lọc được nhu cầu thì gửi CẢ GIỎ (~360 căn ≈ 100k token/lượt; Sonnet $0,31/câu, 8h–9h15 xài $1,26) → tối đa 40 căn: Giá tốt, hạng A→D trước
+function capU(U, n = 40) { if ((U || []).length <= n) return U || []; const hr = u => ({ A: 0, B: 1, C: 2, D: 3 }[u.hang] ?? 4); return [...U].sort((a, b) => (!a.gia_tot - !b.gia_tot) || hr(a) - hr(b)).slice(0, n); }
 async function unitsForAI() {
   if (UCACHE && Date.now() - UCACHE_AT < 5 * 60e3) return UCACHE;
   const { data } = await sb.from("units").select("id,code,ref,tower,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
@@ -709,7 +711,7 @@ async function onChat(c) {
     G = await goiOfConv(conv, msgs);
     const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
     const known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: capU(fit.units).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
@@ -943,7 +945,7 @@ export async function chamThu(conv, name, ctx, ho, anh) {
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chamthu").gte("at", new Date(Date.now() - 864e5).toISOString());
   if ((count || 0) >= 40) return;   // tối đa 40 lần chấm/ngày cho đỡ tốn
   const G = await goiOfConv(conv, ctx), fit = fitNeed(await unitsForAI(), ctx.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" "));
-  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: ctx.slice(-20), known: fit.note || "", units: fit.units.map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
+  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: ctx.slice(-20), known: fit.note || "", units: capU(fit.units).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
     giong: [...giongNhau(ho, conv, (await anhPairs().catch(() => [])).filter(p => !String(anh).includes(p.anh.slice(0, 20)))), ...G.mine.slice(-12)] } });
   if (!ai) return;
   const tl = String(ai.reply || "").trim(), viec = ai.viec || (ai.escalate ? "de_anh" : tl ? "tra_loi" : "im");
