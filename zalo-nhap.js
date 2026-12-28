@@ -1754,7 +1754,8 @@ async function onFbStrat(c) {
   const cur = (H || []).find(h => h.hk === hk);
   if (cur && c.set && FB_STRATS[c.set]) { await sb.from("fb_hours").update({ strat: c.set }).eq("id", cur.id); return { strat: c.set }; }   // giữa giờ đổi cách (cách cũ không chạy được)
   if (cur) return { strat: cur.strat };
-  const done = (H || []).filter(h => h.done), keys = Object.keys(FB_STRATS);
+  // 28/12: điểm cũ đếm cả SĐT sales (vd 20h 27/12: 343 điểm) → chỉ so các giờ chấm theo cách mới (từ 29/12)
+  const done = (H || []).filter(h => h.done && h.hk >= "2026-12-29T00"), keys = Object.keys(FB_STRATS);
   const avg = s => { const L = done.filter(h => h.strat === s).slice(0, 6); return L.length ? L.reduce((a, h) => a + +h.score, 0) / L.length : -1; };
   let strat = keys.find(s => done.filter(h => h.strat === s).length < 2);   // mỗi cách thử ít nhất 2 giờ
   if (!strat) { const best = keys.sort((a, b) => avg(b) - avg(a))[0]; strat = Math.random() < 0.2 ? keys.filter(s => s !== best)[Math.floor(Math.random() * 2)] : best; }   // giữ cách tốt nhất, thỉnh thoảng thử lại cách khác
