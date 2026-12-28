@@ -20,7 +20,7 @@ export function anhStyle(t0) {
   if (/^\s*\[/.test(t0 || "")) return "";
   const m = marks(t0); if (m.t.trim().length < 2) return "";
   if (m.callC && !m.selfA) return "chị";
-  if ((m.callA || m.selfE) && !m.callE && !m.selfA) return "anh";
+  if (m.callA && !m.callE && !m.selfA) return "anh";   // 28/12: chỉ "e xin / e cảm ơn" (selfE) không đủ: với chị mình cũng xưng em → trước đây tính nhầm là "anh"
   if ((m.callE || m.selfA) && !m.callA && !m.selfE) return "em";
   return "";
 }

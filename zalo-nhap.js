@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103h";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103h";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103h";
-import { sb } from "./supa.js?v=20270103h";
-import { xet as naoXet } from "./nao.js?v=20270103h";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103h";
+import { chotChan } from "./chot-chan.js?v=20270103i";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103i";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103i";
+import { sb } from "./supa.js?v=20270103i";
+import { xet as naoXet } from "./nao.js?v=20270103i";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103i";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103i";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -506,14 +506,18 @@ async function botTexts(conv) {
   return (data || []).map(x => String(x.body || "").replace(/\s+/g, " ").trim()).filter(b => b.length > 3);
 }
 async function goiOfConv(conv, msgs) {
-  const B = await botTexts(conv), isBot = t => { const k = String(t || "").replace(/\s+/g, " ").trim(); return k.length > 3 && B.some(b => b.includes(k) || k.includes(b)); };
+  // 28/12: câu mẫu khai thác/hỏi còn-hết do máy gửi (zalo_out, không có dấu bot:) bị tính là anh nhắn → chốt nhầm xưng "anh" (Thuý Kha, Thuỳ)
+  const MAU = /^(cho em hỏi căn|em chào|chào (anh|chị|a|c)?\s*,? ?em|em thấy (anh|chị|a|c) có đăng)|nếu có cho (e|em) xin thông tin|có cho thuê hay (bán|chuyển nhượng)|còn cho thuê (không|k)|căn .{0,30} còn (không|k|ko)/i;
+  const B = await botTexts(conv), isBot = t => { const k = String(t || "").replace(/\s+/g, " ").trim(); return k.length > 3 && (MAU.test(k) || B.some(b => b.includes(k) || k.includes(b))); };
   const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(80);
   const hist = (L || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at, bot: /^bot:/.test(m.ext || "") }));
   const seen = new Set(hist.map(m => m.dir + "|" + String(m.text).trim())); for (const m of msgs || []) if (!seen.has(m.dir + "|" + String(m.text).trim())) hist.push(m);
   const H = hist.map(m => ({ ...m, bot: m.bot || (m.dir === "out" && isBot(m.text)) }));
   const { data: so } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).eq("ext", "goi").maybeSingle();
   let r = goiSo(H.filter(m => !m.bot), () => false);
-  if (so?.body && /^(chị|anh|em)\b/.test(so.body) && !r.goi) r = { ...r, goi: so.body.split(" ")[0], why: "" };   // sổ đã chốt trước đó
+  // sổ đã chốt trước đó: chỉ dùng khi căn cứ lúc chốt đủ mạnh (≥2 dấu hiệu), không thì coi như chưa rõ (28/12: sổ "anh" chỉ dựa 1 câu mẫu máy gửi)
+  if (so?.body && /^(chị|anh|em)\b/.test(so.body) && !r.goi) { let n = 2; try { const j = JSON.parse(so.body.replace(/^\S+ · /, "")); n = Object.values(j.A || {}).reduce((a, b) => a + b, 0) + Object.values(j.H || {}).reduce((a, b) => a + b, 0); } catch {}
+    if (n >= 2) r = { ...r, goi: so.body.split(" ")[0], why: "" }; }
   if (r.goi && so?.body?.split(" ")[0] !== r.goi) await sb.from("zalo_chat_log").upsert({ conv, dir: "note", ext: "goi", at: new Date().toISOString(), body: r.goi + " · " + JSON.stringify({ A: r.A, H: r.H }) }, { onConflict: "conv,ext" }).then(() => {}, () => {});
   const cut = Date.now() - 3 * 864e5;
   return { ...r, mine: H.filter(m => m.dir === "out" && !m.bot && !/^\[/.test(m.text)).map(m => String(m.text).slice(0, 280)),
@@ -715,6 +719,12 @@ async function onChat(c) {
   let ai, G = null;
   try {
     G = await goiOfConv(conv, msgs);
+    // 28/12: mình vừa hỏi chủ còn cho thuê/bán không, chủ đáp ngắn "bán rồi / chưa / đang thuê / hết rồi" → chỉ cảm ơn ngắn, KHÔNG hỏi nhu cầu, không nhận chạy căn
+    // (Cn S503.0913 "Chưa !" bị nhắn "để em chạy cho thuê"; Thuỳ "bán lâu lắm r" bị hỏi "tìm để ở hay cho khách")
+    if (!c.group && waiting && !c.retry) { const T = String(burstT || "").trim(), iL = msgs.map(m => m.dir).lastIndexOf("out"), po = iL >= 0 ? String(msgs[iL].text || "") : "";
+      if (T.length <= 80 && !/\?/.test(T) && /cho thuê|bán|chuyển nhượng|\bcòn\b/i.test(po) && /bán (rồi|lâu|xong)|đã (bán|cho thuê)|(cho thuê|thuê) (rồi|xong)|khách đang thuê|đang (có khách )?thuê|^chưa\b|hết rồi|(không|ko|k|hông) (bán|cho thuê) (nữa|đâu)|đang ở\b|ở rồi/i.test(T)) {
+        await sb.from("zalo_chat").update({ why: "Chủ báo: " + T.slice(0, 120) }).eq("conv", conv);
+        return { send: G?.goi === "em" ? "Ok e, cảm ơn e nha" : "Dạ ok, em cảm ơn nha", items: [], ask: "", wait: 5000 }; } }
     const fit = c.group ? { units: await unitsForAI(), note: "" } : fitNeed(await unitsForAI(), burstT + " " + (row?.need || ""));
     let known2 = fit.note ? (known ? known + ". " : "") + fit.note : known;
     // 28/12 (trả lời bù tới 4 ngày): tin cuối của họ đã quá 1 ngày → nhắc não trả lời tự nhiên kiểu nối lại chuyện, không như vừa nhận tin
