@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102w";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102w";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102w";
-import { sb } from "./supa.js?v=20270102w";
-import { xet as naoXet } from "./nao.js?v=20270102w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102w";
+import { chotChan } from "./chot-chan.js?v=20270102x";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102x";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102x";
+import { sb } from "./supa.js?v=20270102x";
+import { xet as naoXet } from "./nao.js?v=20270102x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1944,7 +1944,7 @@ async function onRedo() {
       if (new Date(r.last_in_at) < Date.now() - 2 * 864e5 && !(r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || ""))) continue;
       const li = String(r.last_in || "").trim();
       // 28/12: tin cuối là việc của anh (hẹn, cọc, chốt…) mà escalate=false → trước đây không ai trả lời, cũng không lên Việc chờ anh (vd Cn S1003.0406 "Kh chưa chốt hả e") → đưa lên Việc chờ anh
-      if (VIEC_ANH.test(li) && !r.escalate && !/^(Xong:|Để anh)/.test(r.why || "") && !TU_DONG.test(li)) VA.push(r);
+      if (VIEC_ANH.test(li) && !r.escalate && r.who !== "khac" && !/^(Xong:|Để anh|Trợ lý: không cần trả lời)|không cần trả lời|ngoài lề|không phải việc|bỏ qua|CHÀO CĂN/i.test(r.why || "") && !TU_DONG.test(li)) VA.push(r);
       if (XA_GIAO.test(li) || TU_DONG.test(li) || VIEC_ANH.test(li) || /^\[(cuộc gọi|tin thoại)/i.test(li)) continue;
       // 28/12: anh bấm Xong/Bỏ trên web → why "Xong: anh đã xử lý <giờ>" (trước đây why = null nên bị mở lại). Họ nhắn tin MỚI sau giờ đó thì xét lại bình thường.
       const xa = String(r.why || "").match(/^Xong: anh đã xử lý (\S+)/);
@@ -1952,9 +1952,11 @@ async function onRedo() {
       else if (/^(Xong:|Trợ lý: không cần trả lời)|không cần trả lời|ngoài lề|không phải việc|bỏ qua|CHÀO CĂN/i.test(r.why || "")) continue;
       if (Date.now() - (REDO_N[r.conv] || 0) < 3 * 3600e3 && REDO_N[r.conv] > 1) continue;   // mỗi người tối đa 1 lần xét lại / 3 tiếng
       data.push(r); have.add(r.conv); }
-    if (VA.length) { const cv = VA.slice(0, 10).map(r => r.conv); const { data: lg2 } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", cv).neq("dir", "note").gte("at", new Date(Date.now() - 4 * 864e5).toISOString()).order("at", { ascending: false }).limit(300);
-      const ld = {}; (lg2 || []).forEach(m => { if (!(m.conv in ld)) ld[m.conv] = m.dir; });
-      for (const r of VA.slice(0, 10)) if (ld[r.conv] === "in") { await sb.from("zalo_chat").update({ escalate: true, why: "Để anh: " + String(r.last_in || "").slice(0, 150), updated_at: new Date().toISOString() }).eq("conv", r.conv).eq("escalate", false); ZCHAT.esc++; }
+    if (VA.length) { const ld = {};
+      for (let i = 0; i < Math.min(VA.length, 100); i += 20) { const { data: lg2 } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", VA.slice(i, i + 20).map(r => r.conv)).neq("dir", "note").gte("at", new Date(Date.now() - 4 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000);
+        (lg2 || []).forEach(m => { if (!(m.conv in ld)) ld[m.conv] = m.dir; }); }
+      const kc = r => (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1;
+      for (const r of VA.filter(r => ld[r.conv] === "in").sort((x, y) => kc(x) - kc(y)).slice(0, 10)) { await sb.from("zalo_chat").update({ escalate: true, why: "Để anh: " + String(r.last_in || "").slice(0, 150), updated_at: new Date().toISOString() }).eq("conv", r.conv).eq("escalate", false); ZCHAT.esc++; }
       onChange(); } }
   const C = (data || []).filter(r => !/\bMTG\b/i.test(r.name || "") && Date.now() - (REDO_AT[r.conv] || 0) > 10 * 60e3).map(r => r.conv);   // 27/12: khoá 30 → 10 phút (chen tin sau 4 phút)
   if (!C.length) { sb.from("assist_log").insert({ kind: "nao", body: `[redo] 0 hội thoại (ứng viên ${(data || []).length}, đều vừa mở lại <30 phút)`, done: true }).then(() => {}, () => {}); return { convs: [] }; }
