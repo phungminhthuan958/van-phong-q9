@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102f";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102f";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102f";
-import { sb } from "./supa.js?v=20270102f";
-import { xet as naoXet } from "./nao.js?v=20270102f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102f";
+import { chotChan } from "./chot-chan.js?v=20270102g";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102g";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102g";
+import { sb } from "./supa.js?v=20270102g";
+import { xet as naoXet } from "./nao.js?v=20270102g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1754,8 +1754,8 @@ async function onFbStrat(c) {
   const cur = (H || []).find(h => h.hk === hk);
   if (cur && c.set && FB_STRATS[c.set]) { await sb.from("fb_hours").update({ strat: c.set }).eq("id", cur.id); return { strat: c.set }; }   // giữa giờ đổi cách (cách cũ không chạy được)
   if (cur) return { strat: cur.strat };
-  // 28/12: điểm cũ đếm cả SĐT sales (vd 20h 27/12: 343 điểm) → chỉ so các giờ chấm theo cách mới (từ 29/12)
-  const done = (H || []).filter(h => h.done && h.hk >= "2026-12-29T00"), keys = Object.keys(FB_STRATS);
+  // 28/12: điểm cũ đếm cả SĐT sales (vd 20h 27/12: 343 điểm) → chỉ so các giờ chấm theo cách mới (từ 8h 28/12)
+  const done = (H || []).filter(h => h.done && h.hk >= "2026-12-28T08"), keys = Object.keys(FB_STRATS);
   const avg = s => { const L = done.filter(h => h.strat === s).slice(0, 6); return L.length ? L.reduce((a, h) => a + +h.score, 0) / L.length : -1; };
   let strat = keys.find(s => done.filter(h => h.strat === s).length < 2);   // mỗi cách thử ít nhất 2 giờ
   if (!strat) { const best = keys.sort((a, b) => avg(b) - avg(a))[0]; strat = Math.random() < 0.2 ? keys.filter(s => s !== best)[Math.floor(Math.random() * 2)] : best; }   // giữ cách tốt nhất, thỉnh thoảng thử lại cách khác
