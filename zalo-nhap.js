@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102n";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102n";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102n";
-import { sb } from "./supa.js?v=20270102n";
-import { xet as naoXet } from "./nao.js?v=20270102n";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102n";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102n";
+import { chotChan } from "./chot-chan.js?v=20270102o";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102o";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102o";
+import { sb } from "./supa.js?v=20270102o";
+import { xet as naoXet } from "./nao.js?v=20270102o";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102o";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102o";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1730,7 +1730,7 @@ async function onFbDone(c) {
 const FB_MAIN = "vinhomegrandparktpthuduc";
 const vnDay0 = () => { const d = new Date(Date.now() + 7 * 3600e3); d.setUTCHours(0, 0, 0, 0); return new Date(d.getTime() - 7 * 3600e3).toISOString(); };
 // 24/12 21h06 ANH CHỐT LỊCH: mỗi giờ FB đăng 1 căn THUÊ + 1 căn BÁN, mỗi bài nhóm chính + 5–9 nhóm (Thêm nhóm), có 3 nhóm top tương tác.
-const FB_MOI_NGAY = 1, FB_NGUNG = ["1704837003231530"];
+const FB_MOI_NGAY = 99, FB_NGUNG = ["1704837003231530", "339682368844529"];   // 28/12 9h30: tạm ngưng đăng 2 nhóm đang gỡ bài mình; số bài/nhóm/ngày chờ anh chốt (99 = chưa giới hạn)
 const FB_PRI = ["VINHOMES GRAND PARK QUẬN 9 - BÁN NHANH - MUA ĐÚNG"];   // anh dặn dạo trước mỗi giờ FB
 const gk = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
 // 28/12 7h32 anh: chỉ nhóm CĂN HỘ Vinhomes Q9, bỏ nhóm chợ / rao vặt. Xét chữ "chợ" trên tên CÓ dấu (bỏ dấu thì "cho" trùng "cho thuê").
