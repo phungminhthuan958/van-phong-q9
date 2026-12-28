@@ -299,9 +299,10 @@
       const sig = top.map(e => key(candName(e))).join("|"); if (ex.length && sig === last) { if (++same >= 2) break; } else { same = 0; last = sig; }
       dbg = top.length + " dòng: " + top.slice(0, 3).map(e => (e.id || String(e.className).slice(0, 25)) + "=" + candName(e).replace(/\d{6,}/g, "#").slice(0, 25)).join(" ; "); }
     // 2.0.96: 0 dòng → chỉ ĐỌC (không bấm) mọi chữ đang hiện trùng khít tên, ghi class 4 cấp cha để sửa đúng chỗ kết quả tìm của Zalo
-    if (!ex.length) { const hit = [...document.querySelectorAll("div,span,p,a")].filter(e => e.children.length === 0 && vis(e) && key(e.innerText) === k && !e.closest("#chatViewContainer, .threadChat__title, #q9z")).slice(0, 2);
+    if (!ex.length) { const hit = [...document.querySelectorAll("div,span,p,a")].filter(e => e.children.length <= 2 && vis(e) && key(e.innerText) === k && !e.closest("#chatViewContainer, .threadChat__title, #q9z")).slice(0, 2);
       if (hit.length) dbg += " | chữ trùng tên ở: " + hit.map(e => { const ch = []; let x = e; for (let i = 0; i < 5 && x; i++, x = x.parentElement) ch.push((x.id ? "#" + x.id.slice(0, 20) : "") + "." + String(x.className || "").split(" ")[0].slice(0, 25)); return ch.join("<"); }).join(" ; "); }
     if (ex.length !== 1) { await clearSearch(); return { err: (ex.length ? "tìm tên ra " + ex.length + " người trùng tên, bỏ" : "tìm tên không ra đúng người") + " (" + dbg + ")" }; }
+    if (Date.now() - lastAct < 15e3 || document.activeElement !== inp || inp.value !== String(q || name).slice(0, 60)) { await clearSearch(); return { err: "anh vừa dùng Zalo, dừng tìm" }; }   // 2.0.97
     clickEl(ex[0]);
     for (let i = 0; i < 12; i++) { await sleep(500); const t = ttl(); if (t && t !== before) break; }
     const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && vis(e) && key(e.innerText) === "dong"); close?.click(); inp.blur();
@@ -533,8 +534,8 @@
         if (nf && Date.now() - lastAct > 15e3) { const I = r.info[nf]; S.srch = Object.fromEntries(Object.entries({ ...(S.srch || {}), [nf]: Date.now() }).filter(([, t]) => Date.now() - t < 3 * 3600e3));
           S.msg = "🔎 Tìm " + I.name + " bằng ô tìm kiếm"; paint(); let o = await openBySearch(I.name, I.last_in);
           // tên lưu có SĐT ở đuôi mà tìm không ra → thử lần 2 bằng SĐT đó (vẫn phải khớp khít tên + tin cuối)
-          if (!o.ok && /không ra đúng người/.test(o.err || "")) { const sh = I.name.split(/\s+/).slice(0, 2).join(" "); if (sh.length >= 4 && sh !== I.name) { const o3 = await openBySearch(I.name, I.last_in, sh); if (o3.ok) o = o3; else o.err += " | tìm '" + sh.replace(/\d{6,}/g, "#") + "': " + o3.err; } }
-          if (!o.ok && /không ra đúng người/.test(o.err || "")) { const ph = (I.name.match(/(0\d{9})\s*$/) || [])[1]; if (ph) { const o2 = await openBySearch(I.name, I.last_in, ph); if (o2.ok) o = o2; else o.err += " | lần 2 SĐT: " + o2.err; } }
+          if (!o.ok && /không ra đúng người/.test(o.err || "") && Date.now() - lastAct > 15e3) { const sh = I.name.split(/\s+/).slice(0, 2).join(" "); if (sh.length >= 4 && sh !== I.name) { const o3 = await openBySearch(I.name, I.last_in, sh); if (o3.ok) o = o3; else o.err += " | tìm '" + sh.replace(/\d{6,}/g, "#") + "': " + o3.err; } }
+          if (!o.ok && /không ra đúng người/.test(o.err || "") && Date.now() - lastAct > 15e3) { const ph = (I.name.match(/(0\d{9})\s*$/) || [])[1]; if (ph) { const o2 = await openBySearch(I.name, I.last_in, ph); if (o2.ok) o = o2; else o.err += " | lần 2 SĐT: " + o2.err; } }
           ask("redofind", { conv: nf, name: I.name, ok: !!o.ok, err: o.err || "" }).catch(() => {});
           if (o.ok) { sf = { el: null, id: nf, name: I.name, prev: I.last_in, opened: 1 }; S.pend[nf] = { t: 0, w: 0, grp: 0 }; S.msg = "🔎 Đã mở " + I.name; }
           else { S.msg = "🔎 " + I.name + ": " + o.err; await clearSearch(); } }
@@ -562,6 +563,7 @@
       if (grp && !mentionedInChat()) { S.msg = "💬 Nhóm " + c.name + ": không ai nhắc tới anh"; return; }   // KHÔNG trả lời nhóm khi không nhắc tới anh
       const msgs = readChat();
       if (!msgs.length) return;
+      if (msgs[msgs.length - 1].dir === "out" && c.opened) { await ask("learn", { conv: c.id, name: c.name, msgs, group: 0 }); S.msg = "🔎 " + c.name + ": tin cuối là của mình, đã ghi về web"; return; }   // 2.0.97: mở bằng ô tìm → không có trong L, learnQ không chạy được
       if (msgs[msgs.length - 1].dir === "out") { S.learnQ.push({ id: c.id, name: c.name }); S.anhBusy = { ...(S.anhBusy || {}), [c.id]: Date.now() }; save(); return; }   // anh đã trả lời
 
       S.msg = "💬 Đang soạn trả lời " + c.name; paint();
