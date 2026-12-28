@@ -1916,7 +1916,8 @@ async function onRedo() {
   const { data: o } = await sb.from("zalo_chat_log").select("conv,ext").in("conv", C).eq("dir", "out").gte("at", new Date(Date.now() - 4 * 60e3).toISOString());
   const anh = new Set((o || []).filter(m => !/^bot:/.test(m.ext || "")).map(m => m.conv));
   // 27/12 15h: người đã được trả lời (tin cuối là của mình) cứ bị chọn lại mãi → chiếm chỗ, 8 người thật sự chờ không tới lượt. Chỉ trả người có tin cuối là của HỌ.
-  const { data: lg } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", C).neq("dir", "note").gte("at", new Date(Date.now() - 2 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000);
+  // 28/12: 48h có >1000 dòng nhật ký → limit cắt mất dòng cũ nhất (đúng người chờ lâu nhất) → đọc từng nhóm 20 hội thoại
+  const lg = []; for (let i = 0; i < C.length; i += 20) { const { data: part } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", C.slice(i, i + 20)).neq("dir", "note").gte("at", new Date(Date.now() - 2 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000); lg.push(...(part || [])); }
   const lastDir = {}; (lg || []).forEach(m => { if (!(m.conv in lastDir)) lastDir[m.conv] = m.dir; });
   // 28/12 7h40: 35 người chờ mà mỗi lượt chỉ 3 → xếp: khách/chủ có câu hỏi thật trước, ai chờ lâu nhất (sắp quá 48h) trước; tin xã giao/tự động sau; người vừa mở lại <3 tiếng xếp cuối
   { const { data: mt } = await sb.from("zalo_chat").select("conv,who,name,last_in,last_in_at").in("conv", C); const M = {}; (mt || []).forEach(r => { M[r.conv] = r; });
