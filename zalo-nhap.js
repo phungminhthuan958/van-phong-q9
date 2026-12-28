@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270102i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102i";
-import { sb } from "./supa.js?v=20270102i";
-import { xet as naoXet } from "./nao.js?v=20270102i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102i";
+import { chotChan } from "./chot-chan.js?v=20270102j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270102j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270102j";
+import { sb } from "./supa.js?v=20270102j";
+import { xet as naoXet } from "./nao.js?v=20270102j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270102j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270102j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1922,18 +1922,20 @@ async function onRedo() {
   // 28/12: 48h có >1000 dòng nhật ký → limit cắt mất dòng cũ nhất (đúng người chờ lâu nhất) → đọc từng nhóm 20 hội thoại
   const lg = []; for (let i = 0; i < C.length; i += 20) { const { data: part } = await sb.from("zalo_chat_log").select("conv,dir,at").in("conv", C.slice(i, i + 20)).neq("dir", "note").gte("at", new Date(Date.now() - 2 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000); lg.push(...(part || [])); }
   const lastDir = {}; (lg || []).forEach(m => { if (!(m.conv in lastDir)) lastDir[m.conv] = m.dir; });
-  // 28/12 7h40: 35 người chờ mà mỗi lượt chỉ 3 → xếp: khách/chủ có câu hỏi thật trước, ai chờ lâu nhất (sắp quá 48h) trước; tin xã giao/tự động sau; người vừa mở lại <3 tiếng xếp cuối
+  // 28/12 7h40: 35 người chờ mà mỗi lượt chỉ 3 → xếp: khách/chủ có câu hỏi thật trước, ai chờ lâu nhất (sắp quá 48h) trước; tin xã giao/tự động sau; đã trả mà chưa mở được xếp sau người chưa thử; người vừa mở lại <3 tiếng xếp cuối
   let K = C; { const { data: mt } = await sb.from("zalo_chat").select("conv,who,name,last_in,last_in_at,updated_at").in("conv", C); const M = {}; (mt || []).forEach(r => { M[r.conv] = r; });
     // 28/12 8h24: tiện ích chỉ mở được 1 người/lượt, mà web khoá cả 3 người 3 tiếng → 21 người bị khoá oan. Giờ chỉ khoá 3 tiếng khi tiện ích đã mở thật (updated_at mới hơn lúc trả ra) hoặc đã trả 3 lần.
     K.forEach(c => { if (REDO_AT[c] && M[c]?.updated_at && new Date(M[c].updated_at).getTime() > REDO_AT[c] + 5e3) { REDO_N[c] = REDO_AT[c]; REDO_G[c] = 0; } });
     K = K.filter(c => M[c]?.who !== "khac");   // anh gắn Trắng → không trả lời bù
-    const rk = c => { const r = M[c] || {}, li = String(r.last_in || "").trim(); if (Date.now() - (REDO_N[c] || 0) < 3 * 3600e3) return 3; if (XA_GIAO.test(li) || TU_DONG.test(li)) return 2; return (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1; };
+    const rk = c => { const r = M[c] || {}, li = String(r.last_in || "").trim(); if (Date.now() - (REDO_N[c] || 0) < 3 * 3600e3) return 4; if (XA_GIAO.test(li) || TU_DONG.test(li) || XONG_NHE.test(li)) return 3; if (REDO_G[c]) return 2; return (r.who === "khach" || r.who === "chu" || /^cn\b/i.test(r.name || "")) ? 0 : 1; };
     K.sort((x, y) => rk(x) - rk(y) || String(M[x]?.last_in_at || "").localeCompare(String(M[y]?.last_in_at || ""))); }
   const out = K.filter(c => !anh.has(c) && lastDir[c] === "in").slice(0, 3); out.forEach(c => { REDO_AT[c] = Date.now(); REDO_G[c] = (REDO_G[c] || 0) + 1; if (REDO_G[c] >= 3) { REDO_N[c] = Date.now(); REDO_G[c] = 0; } });   // 27/12: mỗi lượt Zalo chỉ tìm được 1–2 người → trả 2, người khác chưa bị khoá 30 phút
   sb.from("assist_log").insert({ kind: "nao", body: `[redo] trả ${out.length} hội thoại cho Zalo mở lại (ứng viên ${C.length}, anh đang nhắn ${anh.size})`, ref: { convs: out.slice(0, 15) }, done: true }).then(() => {}, () => {});
   return { convs: out };
 }
 const REDO_AT = {}, REDO_G = {};
+// 28/12 8h52: tin kiểu "Ok, thoải mái nha e", "em cập nhật lại nha", sticker → không cần trả lời, xếp sau
+const XONG_NHE = /^\[sticker\]$|^(ok|oke|okela|okie|dạ|vâng|ừ|uk)\b[^?]{0,30}$|(cập nhật|báo) (lại )?(sau |cho )?(nha|nhé|nhe|em|e|anh|a)\b[^?]{0,10}$/i;
 // 26/12: nhật ký nhường giờ giữa Zalo và FB (assist_log kind "nhuong")
 async function onNhuong(c) {
   const z = c.ben === "zalo", bat = c.ev === "bat";
