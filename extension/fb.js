@@ -201,6 +201,9 @@
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
   }
+  // 2.0.75 (28/12 anh): chỉ dạo nhóm CĂN HỘ Vinhomes Q9, bỏ nhóm chợ / phòng trọ / rao vặt (giống nhomCanHo trên web)
+  const gkx = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const canHo = L => { const r = (L || []).filter(g => g && (g.id === "vinhomegrandparktpthuduc" || (/vinhome|grandpark|vhgp|masteri|lumiere|glory|beverly|origami|rainbow|opus/.test(gkx(g.name)) && !/chợ|ph[oò]ng tr[oọ]|nh[aà] nguy[eê]n c[aă]n|review|thanh l[yý]|vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(String(g.name || "").normalize("NFC"))))); return r.length ? r : (L || []); };
   const TIM = ["cần thuê căn hộ vinhomes grand park", "cần tìm căn hộ vinhomes grand park", "tìm căn 1pn vinhomes grand park", "cần thuê gấp vinhomes q9", "chủ nhà cần cho thuê căn hộ vinhomes grand park", "chính chủ cần bán căn hộ vinhomes grand park", "cần tìm khách thuê vinhomes grand park", "sale cần tìm căn vinhomes grand park", "cần mua căn hộ vinhomes grand park", "tìm thuê căn hộ vinhomes quận 9", "cần thuê studio vinhomes grand park", "cần thuê 2pn vinhomes grand park", "chính chủ cho thuê căn hộ vinhomes grand park", "chính chủ bán căn hộ vinhomes grand park"];
   async function doRead(A, canAct, sp = {}) {
     await bgsleep(rnd(2000, 4000));
@@ -547,7 +550,7 @@
         // 1.9.0 vị trí đo kết quả: mỗi giờ FB web chọn 1 cách dạo (cách giờ trước kém thì đổi)
         const st = await ask("fbstrat", { hk }); A.strat = st?.strat || "deu";
         const t = await ask("fbtop", { groups: A.groups, n: A.strat === "san" ? 12 : 5 }); A.pri = (t?.ids || []).slice();
-        A.san = A.strat === "san" ? [...A.pri, ...A.groups.map(g => g.id).filter(id => !A.pri.includes(id))].slice(0, 12) : []; A.si = 0; }
+        A.san = A.strat === "san" ? [...A.pri, ...canHo(A.groups).map(g => g.id).filter(id => !A.pri.includes(id))].slice(0, 12) : []; A.si = 0; }
       A.acts = A.acts.filter(t => Date.now() - t < 3600e3);
       const canAct = Date.now() >= A.next && A.acts.length < HOUR_MAX;
       A.iq = (A.iq || []).slice(-30);
@@ -604,7 +607,7 @@
       }
       if (Date.now() - A.lastRead >= READ_GAP) {
         // dạo đều: nhóm ưu tiên trước, sau đó lần lượt hết các nhóm (nối tiếp qua các giờ FB, phủ đủ)
-        const gid = (A.pri || []).length ? A.pri.shift() : A.groups[A.gi++ % A.groups.length].id;
+        const GH = canHo(A.groups), gid = (A.pri || []).length ? A.pri.shift() : GH[A.gi++ % GH.length].id;
         return go({ k: "read", gid }, "https://www.facebook.com/groups/" + encodeURIComponent(gid) + "/?sorting_setting=CHRONOLOGICAL");
       }
       await store(A);
