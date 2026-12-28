@@ -397,6 +397,8 @@ const HOUR = [];
 let UCACHE = null, UCACHE_AT = 0;
 // 28/12 9h15: tin không lọc được nhu cầu thì gửi CẢ GIỎ (~360 căn ≈ 100k token/lượt; Sonnet $0,31/câu, 8h–9h15 xài $1,26) → tối đa 40 căn: Giá tốt, hạng A→D trước
 // text: chữ trong hội thoại → căn được nhắc đích danh (mã căn, MT, id) luôn đứng đầu, không bị cắt
+// căn mới về (new_unit) có thể bị fitNeed loại → thêm lại sau khi lọc
+function keepNu(it, A, f, need) { const L = f(A, need); const nu = it.ref?.new_unit && A.find(u => u.id === it.ref.new_unit); return nu && !L.includes(nu) ? [nu, ...L] : L; }
 function capU(U, n = 40, text = "") { if ((U || []).length <= n) return U || []; const hr = u => ({ A: 0, B: 1, C: 2, D: 3 }[u.hang] ?? 4);
   const T = String(text || "").toUpperCase(), T2 = T.replace(/[\s.\-]/g, ""), nhac = u => !!T && ((u.id && T.includes(String(u.id).toUpperCase())) || (u.mt && new RegExp("\\b" + u.mt + "\\b").test(T.replace(/MT\s+/g, "MT"))) || (u.ma && String(u.ma).replace(/[\s.\-]/g, "").length >= 5 && T2.includes(String(u.ma).toUpperCase().replace(/[\s.\-]/g, ""))));
   return [...U].sort((a, b) => (nhac(b) - nhac(a)) || (!a.gia_tot - !b.gia_tot) || hr(a) - hr(b)).slice(0, n); }
@@ -1329,7 +1331,7 @@ async function onOutCheck(c) {
     known = l ? [l.who && "là " + ({ khach: "khách", chu: "chủ nhà", sales: "sales" }[l.who] || l.who), l.need && "nhu cầu/căn: " + l.need, l.note && "ghi chú: " + String(l.note).slice(0, 300), l.next_step && "VIỆC TIẾP THEO anh ghi (làm đúng việc này): " + l.next_step].filter(Boolean).join(". ") : "";
     const { data: M } = await sb.from("lead_msgs").select("dir,body,at").eq("lead_id", it.ref.lead_id).order("at", { ascending: false }).limit(20);
     msgs = mergeHist((M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at })), msgs);
-    if (it.kind === "cham") { UCACHE = null; const tx = msgs.slice(-20).map(m => m.text).join(" "); units = capU(fitNeed((await unitsForAI()).filter(u => u.anh >= 1), (l?.need || "") + " " + msgs.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ")).units, 40, tx + " " + (it.ref?.new_unit || "")); }   // 28/12: trước gửi cả giỏ (~106k token)
+    if (it.kind === "cham") { UCACHE = null; const tx = msgs.slice(-20).map(m => m.text).join(" "); units = capU(keepNu(it, (await unitsForAI()).filter(u => u.anh >= 1), (A, need) => fitNeed(A, need).units, (l?.need || "") + " " + msgs.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ")), 40, tx + " " + (it.ref?.new_unit || "")); }   // 28/12: trước gửi cả giỏ (~106k token)
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit); if (nu) { units = [nu, ...units.filter(u => u !== nu)]; known += `. CĂN MỚI VỀ (id ${nu.id}) có thể hợp nhu cầu, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Chỉ gửi nếu ĐÚNG thuê/mua họ cần, và giải thích ngắn vì sao hợp.`; } }
   } else if (it.ref?.hua) {   // 26/12: trợ lý đã hứa "để a check lại / có căn gửi" → làm tiếp: gửi căn khớp, không có thì nói thật
     const H = String(it.phone).startsWith("fb:") ? { msgs: [], name: "" } : await zaloHist(it.phone); msgs = H.msgs || [];   // 27/12: bỏ zname (không khai báo trong onOutCheck → lỗi, tin hứa gửi không được kiểm lại)
@@ -1486,7 +1488,7 @@ async function compose(it) {
     msgs = (M || []).reverse().map(m => ({ dir: m.dir, text: m.body, at: m.at }));
     // 25/12 anh báo: Btee nhắn "tìm được rồi" mà vẫn bị hỏi lại → gộp thêm tin Zalo thật (zalo_chat_log) của người này
     const H = await zaloHist(it.phone); msgs = mergeHist(msgs, H.msgs); zname = H.name || "";
-    if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; const tx = msgs.slice(-20).map(m => m.text).join(" "); units = capU(fitNeed((await unitsForAI()).filter(u => u.anh >= 1), known + " " + msgs.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ")).units, 40, tx + " " + (it.ref?.new_unit || "")); }   // chỉ đưa AI căn có đủ ảnh; 28/12: lọc theo nhu cầu + tối đa 40 căn (trước gửi cả giỏ ~106k token)
+    if (it.kind === "cham") { if (it.ref?.new_unit) UCACHE = null; const tx = msgs.slice(-20).map(m => m.text).join(" "); units = capU(keepNu(it, (await unitsForAI()).filter(u => u.anh >= 1), (A, need) => fitNeed(A, need).units, known + " " + msgs.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" ")), 40, tx + " " + (it.ref?.new_unit || "")); }   // chỉ đưa AI căn có đủ ảnh; 28/12: lọc theo nhu cầu + tối đa 40 căn (trước gửi cả giỏ ~106k token)
     if (it.ref?.new_unit) { const nu = units.find(u => u.id === it.ref.new_unit);
       if (nu) { units = [nu, ...units.filter(u => u !== nu)];
         known += `. CĂN MỚI VỀ (id ${nu.id}) hợp nhu cầu của họ, khớp ở: ${it.ref.why || "loại căn, giá, khu"}. Gửi căn này và giải thích ngắn vì sao hợp với họ.`; } }
