@@ -279,6 +279,33 @@
       if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 5) break; sc.scrollTop += Math.round(sc.clientHeight * 0.8); await sleep(500); }
     sc.scrollTop = top0; return null;
   }
+  // 2.0.87 (28/12): người chờ lâu bị trôi khỏi danh sách, cuộn không thấy → tìm bằng Ô TÌM KIẾM theo tên.
+  // An toàn: chữ chỉ đặt vào #contact-search-input (không gõ phím, không chạm ô soạn tin); kết quả phải có ĐÚNG 1 người trùng khít tên
+  // (trùng tên 2 người thì bỏ, không đoán); mở xong tiêu đề phải đúng tên, không phải nhóm, và tin cuối của họ phải khớp tin web đang giữ.
+  async function openBySearch(name, lastIn) {
+    const k = key(name); if (!k || k.length < 2) return { err: "tên trống" };
+    if ((composer()?.innerText || "").trim()) return { err: "ô soạn đang có chữ, không tìm" };
+    const inp = document.querySelector("#contact-search-input"); if (!inp || inp === composer()) return { err: "không thấy ô tìm" };
+    const ttl = () => (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].trim();
+    const before = ttl(), set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    inp.focus(); set.call(inp, String(name).slice(0, 60)); inp.dispatchEvent(new Event("input", { bubbles: true }));
+    let ex = [], last = "", same = 0;
+    for (let i = 0; i < 16; i++) { await sleep(500);
+      const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item")]
+        .filter(e => vis(e) && !/^group-item-/.test(e.id || "") && !e.closest("#q9z") && (e.innerText || "").trim());
+      const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));
+      ex = top.filter(e => key(candName(e)) === k);
+      const sig = top.map(e => key(candName(e))).join("|"); if (sig && sig === last) { if (++same >= 2) break; } else { same = 0; last = sig; } }
+    if (ex.length !== 1) { await clearSearch(); return { err: ex.length ? "tìm tên ra " + ex.length + " người trùng tên, bỏ" : "tìm tên không ra đúng người" }; }
+    clickEl(ex[0]);
+    for (let i = 0; i < 12; i++) { await sleep(500); const t = ttl(); if (t && t !== before) break; }
+    const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && vis(e) && key(e.innerText) === "dong"); close?.click(); inp.blur();
+    await sleep(2000);
+    if (key(ttl()) !== k || isGroupChat()) return { err: "mở ra \"" + ttl().slice(0, 30) + "\" không đúng tên" };
+    const li = [...readChat()].reverse().find(m => m.dir === "in"), a = key(li?.text).slice(0, 30), b = key(lastIn).slice(0, 30);
+    if (!a || !b || !(a.includes(b.slice(0, 20)) || b.includes(a.slice(0, 20)))) return { err: "tin cuối không khớp web, không trả lời" };
+    return { ok: 1 };
+  }
   async function openConv(c) {
     clickEl(c.el);
     for (let i = 0; i < 12; i++) { await sleep(400); if (key((document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0]) === key(c.name)) break; }
@@ -489,18 +516,26 @@
       for (const c of L) { const P = S.pend[c.id]; if (P && !P.grp && !P.told && now - P.t > 5 * 60e3 && !idle) { P.told = 1; save(); ask("wait", { conv: c.id, name: c.name, prev: c.prev }); } }
       if (!idle) return;
       // 2.0.26 (26/12 10h19 anh: "sao k xử lý mà đợi a"): mỗi 5 phút hỏi web hội thoại nào đang treo chờ anh mà trợ lý xử lý được → mở lại trả lời
+      let sf = null;
       if (now - (S.redoAt || 0) > (S.redoMiss ? 90e3 : 5 * 60e3)) { S.redoAt = now; const r = await ask("redo", {}); const miss = []; S.redoMiss = 0;
         (r?.convs || []).forEach(id => { if (L.some(x => x.id === id)) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; } else miss.push(id); });
         // 2.0.63 (27/12 12h45): danh sách hội thoại Zalo chỉ vẽ ~15 dòng trên màn → người nhắn 1–3 tiếng trước bị trôi xuống, trợ lý không thấy để trả lời bù.
         // Cuộn danh sách tìm từng người còn thiếu (tối đa 3 người/lượt), thấy thì đưa vào hàng chờ; lượt sau danh sách đang cuộn tới đó sẽ mở được.
         for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; S.redoMiss = 1; }   /* 2.0.76 (28/12): bỏ break — tìm đủ cả 3 người web trả, không bỏ người thứ 2, 3 */ }   // 2.0.64: còn người cần trả lời bù thì 90 giây hỏi lại 1 lần (trước 5 phút)
-        save(); if (miss.length) return; }
+        // 2.0.87: cuộn không thấy → tìm bằng ô tìm kiếm, mỗi lượt 1 người, chỉ khi web gửi kèm tên + tin cuối
+        const nf = miss.slice(0, 3).find(id => !S.pend[id] && r?.info?.[id]?.name && r.info[id].last_in && Date.now() - ((S.srch || {})[id] || 0) > 30 * 60e3);
+        if (nf && Date.now() - lastAct > 15e3) { const I = r.info[nf]; S.srch = Object.fromEntries(Object.entries({ ...(S.srch || {}), [nf]: Date.now() }).filter(([, t]) => Date.now() - t < 3 * 3600e3));
+          S.msg = "🔎 Tìm " + I.name + " bằng ô tìm kiếm"; paint(); const o = await openBySearch(I.name, I.last_in);
+          ask("redofind", { conv: nf, name: I.name, ok: !!o.ok, err: o.err || "" }).catch(() => {});
+          if (o.ok) { sf = { el: null, id: nf, name: I.name, prev: I.last_in, opened: 1 }; S.pend[nf] = { t: 0, w: 0, grp: 0 }; S.msg = "🔎 Đã mở " + I.name; }
+          else { S.msg = "🔎 " + I.name + ": " + o.err; await clearSearch(); } }
+        save(); if (miss.length && !sf) return; }
       if (!Object.keys(S.pend).length) { let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement; if (sc && sc.scrollTop > 0) sc.scrollTop = 0; }   // 2.0.63: trả lời bù xong thì cuộn danh sách về đầu để thấy tin mới
       // 2.0.69 (27/12 19h: Lê Nguyễn, Cn E2.1710… trả về để trả lời bù mà 8 tiếng không ai mở): cuộn tìm thấy rồi nhưng lượt sau danh sách đã bị cuộn/vẽ lại
       // → người đó không còn trong L, việc chờ bị xoá sau 10 phút. Giờ: việc trả lời bù (t = 0) mà không có trên màn thì cuộn tìm lại NGAY trước khi chọn người để mở.
       { const pr = Object.keys(S.pend).find(id => !S.pend[id].t && !S.pend[id].grp && !L.some(x => x.id === id));
-        if (pr && !L.some(x => S.pend[x.id] && !S.pend[x.id].t)) { const f = await scrollFind(pr); if (f) L.push(f); else { S.pend[pr].miss = (S.pend[pr].miss || 0) + 1; if (S.pend[pr].miss >= 3) delete S.pend[pr]; save(); } } }
-      const c = L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
+        if (pr && !sf && !L.some(x => S.pend[x.id] && !S.pend[x.id].t)) { const f = await scrollFind(pr); if (f) L.push(f); else { S.pend[pr].miss = (S.pend[pr].miss || 0) + 1; if (S.pend[pr].miss >= 3) delete S.pend[pr]; save(); } } }
+      const c = sf || L.find(x => S.pend[x.id] && now - S.pend[x.id].t >= Math.min(S.pend[x.id].w, 140e3));
       if (!c) { const lq = S.learnQ.shift(); save(); if (lq) return await learnConv(L.find(x => x.id === lq.id));
         // 2.0.38 (26/12 anh chốt): đổi tên gợi nhớ theo tiền tố anh dặn (Sale / CN / KM / KT) — mỗi 3 phút 1 người, chỉ khi máy rảnh
         // 2.0.46 (26/12 18h29 anh: "mở zalo ng ta ra làm gì rồi để đó"): đổi tên gợi nhớ mở bảng Thông tin tài khoản rồi kẹt → TẠM TẮT tới khi thử đúng trên Zalo thật
@@ -513,7 +548,7 @@
       const P = S.pend[c.id]; delete S.pend[c.id]; save();
       // 2.0.31 (26/12 12h28 anh): tin HẸN XEM / CHỐT / CỌC → KHÔNG mở (để nguyên CHƯA ĐỌC cho anh thấy), chỉ báo web lên Việc chờ anh
       if (!P.grp && /hẹn|xem nhà|đi xem|qua xem|coi nhà|xem căn|dẫn khách|chốt|cọc|ký h[đd]|hợp đồng|giá cuối|bớt|thương lượng/i.test(c.prev || "")) { await ask("henpeek", { conv: c.id, name: c.name, prev: c.prev }); S.msg = "📅 " + c.name + ": hẹn/chốt → Việc của anh, trợ lý trả lời phần thông tin"; paint(); }   // 2.0.40 (26/12 16h06 anh "để a làm là sao"): vẫn báo anh, nhưng mở ra trả lời phần thông tin (ảnh, toà, WC, cọc)
-      if (!(await openConv(c))) return;
+      if (!c.opened && !(await openConv(c))) return;
       const grp = P.grp || (S.grpConv || {})[c.id] || isGroupChat(); if (grp && !P.grp) { S.grpConv = { ...(S.grpConv || {}), [c.id]: 1 }; save(); }
       if (grp && !mentionedInChat()) { S.msg = "💬 Nhóm " + c.name + ": không ai nhắc tới anh"; return; }   // KHÔNG trả lời nhóm khi không nhắc tới anh
       const msgs = readChat();
@@ -533,7 +568,7 @@
       }
       try { const how = await sendSeq(r); await ask("sent", { conv: c.id, name: c.name, ok: true, text: [r.send, ...(r.items || []).map(x => x.text), r.ask].filter(Boolean).join("\n\n"), how }); S.rn = (S.rn || 0) + 1; S.msg = "💬 Đã trả lời " + c.name; }
       catch (e) { await ask("sent", { conv: c.id, name: c.name, ok: false, text: r.send, err: String(e.message || e) }); S.msg = "⚠ Chưa gửi được cho " + c.name + ": " + String(e.message || e).slice(0, 80); }
-      S.hs[c.id] = preview(c.el); delete S.pend[c.id]; save();
+      if (c.el) S.hs[c.id] = preview(c.el); delete S.pend[c.id]; save();
     } catch (e) { S.msg = "⚠ " + String(e.message || e).slice(0, 120); }
     finally { chatBusy = false; paint(); }
   }
