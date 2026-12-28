@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103s";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103s";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103s";
-import { sb } from "./supa.js?v=20270103s";
-import { xet as naoXet } from "./nao.js?v=20270103s";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103s";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103s";
+import { chotChan } from "./chot-chan.js?v=20270103t";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103t";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103t";
+import { sb } from "./supa.js?v=20270103t";
+import { xet as naoXet } from "./nao.js?v=20270103t";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103t";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103t";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -500,6 +500,10 @@ function fitNeed(U, raw, { tol = 1.1 } = {}) {
   return { units: L, note: `Đã lọc sẵn căn khớp nhu cầu khách (${crit.join(", ")})${soft.length ? `; CHƯA có căn khớp ${soft.join(", ")} → nếu gửi phải NÓI RÕ chỗ lệch (vd "căn này nhà trống, chưa có bếp rèm")` : ""}. Chỉ chọn trong danh sách này. KHÔNG hứa "để a check lại / tìm rồi gửi" khi đã có căn trong danh sách: gửi luôn.` };
 }
 // 26/12 12h: xưng hô chốt 1 lần mỗi người, lưu sổ (zalo_chat_log ext "goi"); tin trợ lý/lịch đã gửi KHÔNG tính là anh
+// 28/12 17h15 anh: "Tạm thời tắt tính năng gửi tin nhắn từ Zalo đến Facebook, đợi thứ Năm anh xem xét rồi anh xử lý lại"
+// → TẮT MỌI TIN TỰ GỬI (Zalo + Messenger: trả lời, trả lời bù, chăm, khai thác, hỏi còn/hết, nhắn riêng sau bình luận). Tin tới lên Việc chờ anh để anh tự trả lời.
+// KHÔNG tự bật lại, chờ anh nói. Đọc tin + nhập hàng 3 nhóm vẫn chạy.
+export const TAT_GUI = true;
 const TU_GUI = true;   // 26/12 12h19 anh: "phải thay anh trả lời để anh còn làm việc khác" → tự gửi, chỉ giữ chốt chặn lỗi rõ ràng
 async function botTexts(conv) {
   const { data } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").order("at", { ascending: false }).limit(200);
@@ -1057,7 +1061,10 @@ async function naoSuaSai(c) {
   await sb.from("assist_log").insert({ kind: "nao_sai", body: bai.slice(0, 500), ref: { key, out: o.id, viec: o.kind, loai: kind, conv } });
   await sb.from("assist_log").insert({ kind: "baihoc", body: bai.slice(0, 400), ref: { out: o.id } });
 }
-async function naoChat(c) { try { await naoSuaSai(c); } catch (e) { console.warn("naoSuaSai", e); } const r = await onChat(c); try { const last = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
+async function naoChat(c) {
+  if (TAT_GUI) { const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0], la = (c.msgs || []).slice(-1)[0];
+    if (!c.group && li && la?.dir === "in" && c.conv) await sb.from("zalo_chat").upsert({ conv: String(c.conv).slice(0, 200), name: c.name || null, last_in: String(li.text || "").slice(0, 500), last_in_at: li.at || new Date().toISOString(), escalate: true, why: "Anh tự trả lời (tạm tắt tự gửi từ 28/12): " + String(li.text || "").slice(0, 150), updated_at: new Date().toISOString() }).then(() => {}, () => {});
+    return { why: "Tạm tắt tự gửi: anh tự trả lời" }; } try { await naoSuaSai(c); } catch (e) { console.warn("naoSuaSai", e); } const r = await onChat(c); try { const last = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
   if (last && (r?.why || r?.send || r?.items)) sb.from("assist_log").insert({ kind: "nao", body: `tin tới · ${String(c.name || c.conv || "").slice(0, 40)}: ${r?.why ? "không trả lời — " + r.why : "trả lời"}`.slice(0, 400), ref: { viec: c.fb ? "fb_inbox" : "chat", conv: c.conv, quyet: r?.why ? "bo_qua" : "lam" } }).then(() => {}, () => {}); } catch {}
   return r; }
 const onFbChatSent = c => onSent({ ...c, conv: "fb:" + String(c.aid || "").replace(/[^A-Za-z0-9.]/g, "") });
@@ -1453,6 +1460,7 @@ async function soatSot() {
 // 28/12 8h53: não bỏ qua 1 việc là mất nguyên lượt (~3,5 phút/việc, 8h–8h53 gửi 0 tin) → bỏ qua thì xét tiếp việc kế trong CÙNG lượt, tối đa 6 việc.
 // Giãn cách 3–6 phút, 12 tin/giờ, 25 chủ/ngày giữ nguyên (chỉ tính tin đã gửi).
 async function onOut() {
+  if (TAT_GUI) return { why: "Tạm tắt tự gửi (anh 28/12)" };
   let r = {};
   const t0 = Date.now();   // tiện ích chờ tối đa 120 giây → quá 60 giây thì thôi xét thêm
   for (let i = 0; i < 6 && Date.now() - t0 < 60e3; i++) { r = await onOut1(i > 0); if (r?.id || !/^(Não bỏ qua|Bỏ qua 1 người vừa nhắn|Giữ lại: người đăng chưa xác minh|Để anh)/.test(r?.why || "")) break; }
@@ -1602,6 +1610,7 @@ async function compose(it) {
 /* 25/12 13h05 anh: "Việc chờ anh, e cài đặt cho xử lý thay anh" → căn mới hợp khách chỉ có Facebook: tiện ích FB tự nhắn Messenger
    (giờ FB, 8h–20h), soạn y như Zalo chăm (đọc nhu cầu, đúng thuê/mua, xưng hô), không cần anh bấm Gửi khách nữa. */
 async function onFbFit() {
+  if (TAT_GUI) return {};
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};   // 25/12 21h51: tới hết lịch FB
   await sb.from("zalo_out").update({ status: "queued" }).eq("status", "sending").eq("ref->>fb", "true").lt("created_at", new Date(Date.now() - 10 * 60e3).toISOString());
   const { data: L } = await sb.from("zalo_out").select("*").eq("status", "queued").eq("ref->>fb", "true").gte("day", vnDay(new Date(Date.now() - 2 * 864e5))).order("id").limit(1);
@@ -1733,7 +1742,7 @@ async function onFb(c) {
       // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
       if ((r.loai === "khach_tim" || r.loai === "sales_tim") && (r.ids || []).length) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
-      const comment = fbComment(r, U), inbox = r.loai === "khach_tim" || r.loai === "chu_dang" ? String(r.nhan || "") : "";
+      const comment = fbComment(r, U), inbox = !TAT_GUI && (r.loai === "khach_tim" || r.loai === "chu_dang") ? String(r.nhan || "") : "";
       return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
         phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
         status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : "Không có việc (bài sales đăng căn / không có căn hợp)" };
@@ -1975,6 +1984,7 @@ async function donTon() {
   if (n) sb.from("assist_log").insert({ kind: "nao", body: `[dọn tồn] ${n} việc Zalo không phải việc của anh → xong`, done: true }).then(() => {}, () => {});
 }
 async function onRedo() {
+  if (TAT_GUI) return { convs: [] };
   { const h = vnNow().getHours(); if (h >= 22 || h < 8) return { convs: [] }; }   // 27/12: sau 22h không trả lời bù, 8h sáng làm trước mọi việc
   try { await donTon(); } catch (e) { console.warn("donTon", e); }
   let { data } = await sb.from("zalo_chat").select("conv,name,last_in,why").eq("escalate", true).or("why.like.Đang đợi%,why.like.Người lạ:%,why.like.Xin hẹn xem%,why.like.Để anh:%,why.like.Trợ lý không gửi%").not("conv", "like", "fb:%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(20);
@@ -2092,7 +2102,8 @@ async function onFbNotif(c) {
   if (isSales2) reply = ["Có khách thì nhắn Zalo 0933114527 giúp em, em gửi đủ căn + link ảnh, thông tin nha", "Nhắn Zalo 0933114527 em gửi thêm mấy căn hợp kèm link xem ảnh nha", "Bên mình có khách thì Zalo 0933114527, em gửi căn + link đầy đủ liền nha"].map(x => x.replace("Bên mình", "Bên anh chị"))[Math.floor(Math.random() * 3)];
   // inbox: dùng đúng trợ lý trực tin (onChat, fb) để soạn tin như anh — có căn của bài thì đưa căn đó lên đầu
   let inbox = "";
-  if (aid && !ph && !isSales2) {   // 27/12 9h56 anh: sales chỉ bình luận, KHÔNG nhắn riêng sales
+  if (TAT_GUI) reply = "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";   // tạm tắt tự gửi: không hứa đã inbox
+  if (aid && !ph && !isSales2 && !TAT_GUI) {   // 27/12 9h56 anh: sales chỉ bình luận, KHÔNG nhắn riêng sales
     const ctx = `(${author} ${c.kind === "bai" ? "bình luận dưới bài FB anh đăng" : c.kind === "rep" ? "phản hồi bình luận của anh trên FB" : "nhắc tên anh trong bình luận FB"}${u ? ` căn ${u.mt} | ${u.pub || u.head}` : ""}${isSales2 ? ", có vẻ là sales" : ""}) ${text}`;
     const r = await onChat({ conv: "fb:" + aid, name: author, msgs: [{ dir: "in", text: ctx.slice(0, 1500), at: new Date().toISOString(), id: "fbn:" + url.slice(-40) }], fb: 1 }).catch(() => ({}));
     inbox = [r.send, ...((r.items || []).map(i => i.text)), r.ask].filter(Boolean).join("\n\n").trim();
@@ -2131,6 +2142,7 @@ async function onFbChk(c) {
   return { ok: true };
 }
 async function onFbIbBu() {
+  if (TAT_GUI) return {};
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};
   const { data } = await sb.from("fb_posts").select("url,kind,inbox,updated_at").in("kind", ["khach_tim", "chu_dang"]).eq("status", "done").eq("note", "🤖 Tiện ích tự bình luận").not("inbox", "is", null).like("url", "%/posts/%").gte("updated_at", new Date(Date.now() - 2 * 864e5).toISOString()).limit(60);
   const r = (data || []).filter(x => String(x.inbox || "").trim()).sort((a, b) => (a.kind === "khach_tim" ? 0 : 1) - (b.kind === "khach_tim" ? 0 : 1) || String(b.updated_at).localeCompare(String(a.updated_at)))[0];
