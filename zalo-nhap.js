@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103k";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103k";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103k";
-import { sb } from "./supa.js?v=20270103k";
-import { xet as naoXet } from "./nao.js?v=20270103k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103k";
+import { chotChan } from "./chot-chan.js?v=20270103l";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103l";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103l";
+import { sb } from "./supa.js?v=20270103l";
+import { xet as naoXet } from "./nao.js?v=20270103l";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103l";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103l";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -706,6 +706,14 @@ async function onChat(c) {
   const allIn = msgs.filter(m => m.dir === "in").map(m => m.text).join("\n");
   const W = c.group ? { who: "", chac: false } : await laAi(conv, c.name, allIn, row?.phone).catch(() => ({ who: "", chac: false }));
   if (!c.group) known = (W.who ? `NGƯỜI NÀY LÀ: ${nhanAi(W)}${W.chac ? " (chắc chắn)" : " (đoán, chưa chắc: " + W.ly_do + ")"}. ` : "CHƯA RÕ người này là khách, chủ hay sales. ") + (LAM[W.who] || LAM[""]) + (known ? " " + known : "");
+  // 28/12 (Khải Minh, Thuỳ): MÌNH là bên đi hỏi căn của họ → họ là chủ/sales có căn, câu "tìm để ở hay tìm cho khách" luôn sai
+  { const iL = msgs.map(m => m.dir).lastIndexOf("out"), po = iL >= 0 ? String(msgs[iL].text || "") : "";
+    if (!c.group && /căn (này|đó|kia|của (anh|chị|a|c))?\s*còn|cho (em|e) hỏi căn|xin (mã căn|thông tin căn|giá chốt)|có cho thuê hay|còn cho thuê|còn bán/i.test(po)) {
+      known = (known ? known + ". " : "") + "MÌNH LÀ BÊN ĐI HỎI CĂN CỦA HỌ (tin mình vừa nhắn: «" + po.slice(0, 200) + "»): họ là chủ hoặc sales đang có căn. TUYỆT ĐỐI KHÔNG hỏi họ tìm để ở hay tìm cho khách, không gửi căn cho họ";
+      if (/căn nào|căn gì|căn đâu|mã (căn )?nào/i.test(burstT)) {
+        const { data: fp } = await sb.from("fb_posts").select("body,need").in("kind", ["chu_dang", "sales_dang"]).ilike("author", String(c.name || "").replace(/[%_]/g, "")).order("updated_at", { ascending: false }).limit(1);
+        if (fp?.[0]) known += ". Họ hỏi lại căn nào: là căn trong bài họ đăng: «" + String(fp[0].need || fp[0].body || "").slice(0, 250) + "» → nói đúng căn đó (không nêu mã căn thật nếu bài không ghi)";
+        else { await sb.from("zalo_chat").update({ escalate: true, why: "Để anh: họ hỏi lại mình hỏi căn nào, không tìm thấy bài gốc: " + String(burstT).slice(0, 120) }).eq("conv", conv); return { why: "Họ hỏi căn nào: để anh" }; } } } }
   if (c.retry) known = `LẦN TRƯỚC EM VIẾT SAI (${c.retry}). Đọc lại toàn bộ hội thoại, viết lại đúng như anh Thuận sẽ nhắn (đúng xưng hô dòng GỌI HỌ, không lặp câu cũ, không hứa suông: làm luôn hoặc chọn de_anh). ` + known;
   // 26/12 16h06 anh hỏi "để a làm là sao" (Mogivi xin ảnh/toà/WC/cọc + hẹn xem, 3 tin không ai trả lời): tin có phần việc của anh
   // (hẹn xem, giá, cọc, phí) → trợ lý VẪN trả lời phần THÔNG TIN, còn giờ xem / giá / chốt để anh (Việc của anh)
