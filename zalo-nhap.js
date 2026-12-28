@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103b";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103b";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103b";
-import { sb } from "./supa.js?v=20270103b";
-import { xet as naoXet } from "./nao.js?v=20270103b";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103b";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103b";
+import { chotChan } from "./chot-chan.js?v=20270103c";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103c";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103c";
+import { sb } from "./supa.js?v=20270103c";
+import { xet as naoXet } from "./nao.js?v=20270103c";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103c";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103c";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -775,7 +775,7 @@ async function onChat(c) {
   if (ai.viec === "gui_can" && !items.length && upd.who === "khach" && !c.retry && !c.khongCan) {
     await choCan(conv, c.name, upd.need || burstT).catch(() => {});
     return onChat({ ...c, khongCan: 1, retry: "GIỎ KHÔNG CÓ CĂN HỢP nhu cầu này: KHÔNG gửi căn (viec = tra_loi). Nói thật ngắn gọn là hiện chưa có căn đúng ý, bên e đang tìm thêm, có căn hợp là gửi liền; nếu nhu cầu còn thiếu ý gì (khu, giá, nội thất, ngày vào) thì hỏi thêm 1 ý" }); }
-  if (ai.viec === "de_anh" || (ai.viec === "gui_can" && !items.length)) { if (waiting) await sb.from("zalo_chat").update({ escalate: true, why: `Để anh: ${String(ai.ly_do || ai.need || burstT).slice(0, 200)}` }).eq("conv", conv); return { why: "Để anh" }; }
+  if (ai.viec === "de_anh" || (ai.viec === "gui_can" && !items.length)) { if (waiting) await sb.from("zalo_chat").update({ escalate: true, why: ai.ly_do || ai.need ? `Để anh: ${String(ai.ly_do || ai.need).slice(0, 200)}` : `Để anh: AI chưa chắc: ${String(burstT).slice(0, 180)}` }).eq("conv", conv); return { why: "Để anh" }; }
   // 18/12 8h anh dặn: việc trợ lý không xử lý được (hẹn xem, trả giá, cọc, phí…) thì KHÔNG trả lời, để anh — chỉ báo 🔔
   if (HEN && (reply || items.length)) { await sb.from("zalo_chat").update({ escalate: true, why: `Xin hẹn xem · ${HEN} (trợ lý đã trả lời phần thông tin, giờ xem/giá anh lo): ${burstT.slice(0, 180)}` }).eq("conv", conv); }
   else if (ai.escalate) return { why: "Cần anh: " + String(ai.ly_do || "").slice(0, 80) };
