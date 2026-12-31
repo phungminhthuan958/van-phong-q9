@@ -2,9 +2,11 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20270103y";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270103y";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20270103y";
+import { sb } from "./supa.js?v=20270103z";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270103z";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20270103z";
+// 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
+async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const VN = d => d ? new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
@@ -258,7 +260,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div data-pn="ht" ${PANE === "ht" ? "" : "hidden"}><div class="hp" id="htBox"><div class="muted">Đang tải hội thoại…</div></div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20270103y").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  import("./hoi-thoai.js?v=20270103z").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
   box.onclick = async e => {
@@ -285,7 +287,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       r?.remove(); toast?.("Đã xong"); return; }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { if (!had.dataset.wait) had.remove(); return; }
       r.insertAdjacentHTML("beforeend", '<div class="cw-hs" data-wait="1" style="flex-basis:100%;font-size:13px;color:#5b6575">Đang mở hồ sơ…</div>');
-      const { hoSo } = await import("./zalo-nhap.js?v=20270103y"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20270103z"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -295,7 +297,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
       const r = ga.closest(".cw-r"); if (r) r.hidden = true; const bd = box.querySelector('[data-pane="gan"] b'), n0 = bd ? +bd.textContent : 0; if (bd) { if (n0 > 1) bd.textContent = n0 - 1; else bd.hidden = true; }
       toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name);
-      const { ganLoai } = await import("./zalo-nhap.js?v=20270103y"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
+      const { ganLoai } = await import("./zalo-nhap.js?v=20270103z"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
       if (err) { if (r) r.hidden = false; if (bd) { bd.textContent = n0; bd.hidden = false; } return toast?.("Chưa gắn được, anh bấm lại: " + err.message); }
       r?.remove(); return; }
     if (e.target.closest("[data-zin]")) return go?.("zin");
@@ -371,11 +373,11 @@ export async function dailyReport() {
   // 27/12 18h39 anh "tạm ổn" 5 vị trí: mỗi vị trí Đạt/Chưa đạt + Làm / Ra / Vướng (số việc chỉ đi kèm, kết quả lên trước)
   const hoiBai = fbp.filter(p => /^\[Bình luận dưới bài MÌNH đăng/.test(p.body || "") && p.kind === "khach_tim");
   // 27/12 18h41: chỉ tính khách/chủ THẬT (bỏ sales nhận nhầm); chủ "đạt" khi đã báo GIÁ RÕ, không phải chỉ trả lời
-  const salesC = new Set(((await sb.from("zalo_chat").select("conv").eq("who", "sales").like("conv", "fb:%").limit(2000)).data || []).map(r => r.conv));
+  const salesC = new Set(((await allRows(() => sb.from("zalo_chat").select("conv").eq("who", "sales").like("conv", "fb:%").order("conv"), 2000)).data || []).map(r => r.conv));
   const fbIn = new Set(zl.filter(m => m.dir === "in" && /^fb:/.test(m.conv) && !salesC.has(m.conv)).map(m => m.conv)).size;
   const phK = fbp.filter(p => p.phone && p.kind === "khach_tim").length, phC = fbp.filter(p => p.phone && p.kind === "chu_dang").length;
   const ktConv = [...new Set(ZS.filter(o => o.kind === "khai_thac" && o.conv).map(o => o.conv))];
-  const giaRo = new Set(ktConv.length ? (((await sb.from("zalo_chat_log").select("conv,body").eq("dir", "in").in("conv", ktConv).gte("at", P.from.toISOString()).limit(2000)).data || [])
+  const giaRo = new Set(ktConv.length ? (((await allRows(() => sb.from("zalo_chat_log").select("conv,body").eq("dir", "in").in("conv", ktConv).gte("at", P.from.toISOString()).order("id", { ascending: false }), 2000)).data || [])
     .filter(m => /\d+([.,]\d+)?\s*(tỷ|ty|tỉ|tr\b|triệu|trieu|m\b)/i.test(m.body || "")).map(m => m.conv)) : []);
   const chuCho = cho.filter(c => /^cn\b|^chủ\b/i.test(c.name || "")), khCho = cho.filter(c => !/^cn\b|^chủ\b|^sales?\b/i.test(c.name || ""));
   const nm = A => A.slice(0, 3).map(c => String(c.name || "").replace(/(?:\+?84|0)\d{8,10}/g, "").trim()).filter(Boolean).join(", ");
@@ -419,13 +421,13 @@ function byHour(D) {
 }
 /* 25/12 22h14 anh: "đào tạo Zalo, FB cách chăm khách & chủ nhà… phiên bản thứ 2 của anh" → đọc hội thoại Zalo anh TỰ nhắn, máy chủ rút sổ tay theo tình huống, anh duyệt ở Trung tâm */
 export async function buildSoTay({ exclude = [], save = false } = {}) {
-  const out = (await sb.from("zalo_chat_log").select("conv").eq("dir", "out").not("ext", "like", "bot:%").limit(5000)).data || [];
+  const out = (await allRows(() => sb.from("zalo_chat_log").select("conv").eq("dir", "out").not("ext", "like", "bot:%").order("id", { ascending: false }), 5000)).data || [];
   const C = [...new Set(out.map(x => x.conv))].filter(c => !exclude.includes(c) && !/^g-/.test(c));
   // 26/12: tin trợ lý/lịch gửi qua zalo_out cũng là BOT (trước chỉ nhận ext bot:) → không học giọng máy
-  const ZB = ((await sb.from("zalo_out").select("body").eq("status", "sent").not("body", "is", null).limit(3000)).data || []).map(x => String(x.body).replace(/\s+/g, " ").trim()).filter(b => b.length > 8);
+  const ZB = ((await allRows(() => sb.from("zalo_out").select("body").eq("status", "sent").not("body", "is", null).order("id", { ascending: false }), 3000)).data || []).map(x => String(x.body).replace(/\s+/g, " ").trim()).filter(b => b.length > 8);
   const isZB = t => { const k = String(t || "").replace(/\s+/g, " ").trim(); return k.length > 8 && ZB.some(b => b.includes(k) || k.includes(b.slice(0, 60))); };
   const meta = Object.fromEntries(((await sb.from("zalo_chat").select("conv,who,need").in("conv", C)).data || []).map(r => [r.conv, r]));
-  const L = []; for (let i = 0; i < C.length; i += 20) { const { data } = await sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("conv", C.slice(i, i + 20)).in("dir", ["in", "out"]).order("at").limit(3000); L.push(...(data || [])); }
+  const L = []; for (let i = 0; i < C.length; i += 20) { const { data } = await allRows(() => sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("conv", C.slice(i, i + 20)).in("dir", ["in", "out"]).order("at"), 3000); L.push(...(data || [])); }
   const mask = t => String(t || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").slice(0, 220);
   const blocks = C.map(c => { const m = meta[c] || {}; const rows = L.filter(x => x.conv === c).slice(-40).map(x => (x.dir === "in" ? "H: " : /^bot:/.test(x.ext || "") || isZB(x.body) ? "BOT: " : "A: ") + mask(x.body));
     return `### ${m.who || "?"} | ${mask(m.need).slice(0, 80)}\n` + rows.join("\n"); });

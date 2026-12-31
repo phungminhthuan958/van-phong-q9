@@ -1,8 +1,10 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20270103y";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270103y";
+import { sb } from "./supa.js?v=20270103z";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270103z";
+// 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
+async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const hidePhone = s => String(s || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***");
@@ -14,11 +16,11 @@ const UI = { open: "", draft: {}, sua: {}, img: {}, emo: "" };
 
 async function load() {
   const since = new Date(Date.now() - 864e5).toISOString();
-  const { data: R } = await sb.from("zalo_chat_log").select("conv,at").in("dir", ["in", "out"]).gte("at", since).order("at", { ascending: false }).limit(1500);
+  const { data: R } = await allRows(() => sb.from("zalo_chat_log").select("conv,at").in("dir", ["in", "out"]).gte("at", since).order("at", { ascending: false }), 1500);
   const convs = [...new Set((R || []).map(r => r.conv).filter(c => /^(u-|fb:)/.test(c || "")))].slice(0, 20);
   if (!convs.length) return [];
   const [{ data: L }, { data: Z }, { data: P }] = await Promise.all([
-    sb.from("zalo_chat_log").select("id,conv,dir,body,at,ext").in("conv", convs).in("dir", ["in", "out", "fail"]).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at").limit(2500),
+    allRows(() => sb.from("zalo_chat_log").select("id,conv,dir,body,at,ext").in("conv", convs).in("dir", ["in", "out", "fail"]).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at"), 2500),
     sb.from("zalo_chat").select("conv,name,escalate,why").in("conv", convs),
     sb.from("zalo_out").select("id,status,err,body,ref,created_at").eq("kind", "duyet").eq("ref->>tu_anh", "true").gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id")]);
   const Zm = Object.fromEntries((Z || []).map(z => [z.conv, z]));

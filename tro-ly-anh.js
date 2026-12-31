@@ -1,9 +1,11 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20270103y";
-import { choAnh } from "./cho-anh.js?v=20270103y";
-import { esc, needFits, suggestUnits } from "./data.js?v=20270103y";
+import { sb } from "./supa.js?v=20270103z";
+import { choAnh } from "./cho-anh.js?v=20270103z";
+import { esc, needFits, suggestUnits } from "./data.js?v=20270103z";
+// 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
+async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
 const OWNER = "tab-" + Math.random().toString(36).slice(2, 8);
 const VN = d => new Date(d).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
@@ -113,7 +115,7 @@ async function tick() {
     { const { data: NU } = await sb.from("units").select("id,code,zone,type,area,price,deal,status,pending,dir,view,furnish,tier").eq("status", "ok").eq("pending", false).gte("created_at", new Date(now - 2 * 864e5).toISOString()).limit(80);
       if (NU?.length) {
         const { data: FL } = await sb.from("leads").select("id,name,phone,need,status").eq("who", "khach").not("status", "in", "(da_chot,khong_nhu_cau)").not("need", "is", null).limit(400);
-        const { data: OLD } = await sb.from("assist_log").select("ref").in("kind", ["anh", "lam"]).not("ref->>fit", "is", null).gte("at", new Date(now - 30 * 864e5).toISOString()).limit(2000);
+        const { data: OLD } = await allRows(() => sb.from("assist_log").select("ref").in("kind", ["anh", "lam"]).not("ref->>fit", "is", null).gte("at", new Date(now - 30 * 864e5).toISOString()).order("id", { ascending: false }), 2000);
         const seen = new Set((OLD || []).map(r => r.ref?.lead + ":" + r.ref?.unit)); let n = 0;
         for (const l of FL || []) { if (n >= 60) break;   // 27/12 19h26 anh: căn mới gửi TẤT CẢ khách hợp (trước 8/lượt); Zalo vẫn giãn cách khi gửi
           if (/^0\d{9}$/.test(String(l.phone || "").replace(/\D/g, "").replace(/^84/, "0"))) continue;   // có Zalo → trợ lý Zalo tự gửi
@@ -131,10 +133,10 @@ async function tick() {
     // 27/12 anh: não tự đề xuất cho các vị trí, 4 tiếng/lần trong 8h–22h
     // 27/12 1h03 anh: "não cứ hoạt động bình thường" (câu "chưa làm" là nói vấn đề khác)
     if (h >= 8 && h < 22) { const { data: X } = await sb.from("assist_log").select("at").eq("kind", "dexuat").order("id", { ascending: false }).limit(1);
-      if (!X?.[0] || Date.now() - new Date(X[0].at) > 4 * 3600e3) { try { const { deXuat } = await import("./he-thong.js?v=20270103y"); const it = await deXuat(); did.push("não đề xuất " + it.length + " việc"); } catch (e) { did.push("não đề xuất lỗi: " + String(e.message || e).slice(0, 80)); } } }
+      if (!X?.[0] || Date.now() - new Date(X[0].at) > 4 * 3600e3) { try { const { deXuat } = await import("./he-thong.js?v=20270103z"); const it = await deXuat(); did.push("não đề xuất " + it.length + " việc"); } catch (e) { did.push("não đề xuất lỗi: " + String(e.message || e).slice(0, 80)); } } }
     // 25/12 18h40 anh dặn: sau 22h (lịch chạy xong) báo cáo 1 ngày Zalo – Web – FB: chỉ lưu trên web (anh 18h44: không cần báo điện thoại)
     if (h >= 22) { const { data: R } = await sb.from("assist_log").select("id").eq("kind", "baocao").gte("at", today).limit(1);
-      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20270103y"); const txt = await dailyReport();
+      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20270103z"); const txt = await dailyReport();
         await sb.from("assist_log").insert({ kind: "baocao", body: txt, done: true });
         did.push("gửi báo cáo ngày"); } }
     await log("tick", did.length ? did.join(", ") : "Kiểm xong, không có gì cần làm thêm", { h, phase: phaseOf(h) });
@@ -153,13 +155,13 @@ export async function loadAssist(box) {
   const t0 = dayStart(), now = Date.now(), h = vnHour();
   const q = p => p.then(r => r.data || []);
   const [ZI, ZC, ZO, FP, FO, FH, LD, LG, CH, JR] = await Promise.all([
-    q(sb.from("zalo_inbox").select("at,status").neq("grp", "diag").gte("at", t0).limit(3000)),
-    q(sb.from("zalo_chat_log").select("at").eq("dir", "out").gte("at", t0).limit(3000)),
+    q(allRows(() => sb.from("zalo_inbox").select("at,status").neq("grp", "diag").gte("at", t0).order("id", { ascending: false }), 3000)),
+    q(allRows(() => sb.from("zalo_chat_log").select("at").eq("dir", "out").gte("at", t0).order("id", { ascending: false }), 3000)),
     q(sb.from("zalo_out").select("id,kind,status,name,phone,err,sent_at,created_at").eq("day", vnDay()).limit(500)),
-    q(sb.from("fb_posts").select("created_at,kind,status").gte("created_at", t0).limit(3000)),
+    q(allRows(() => sb.from("fb_posts").select("created_at,kind,status").gte("created_at", t0).order("id", { ascending: false }), 3000)),
     q(sb.from("fb_out").select("at,status,note").gte("at", t0).limit(500)),
     q(sb.from("fb_hours").select("*").order("id", { ascending: false }).limit(14)),
-    q(sb.from("leads").select("id,name,who,status,need,next_step,due_at,call_me,created_at,phone").limit(3000)),
+    q(allRows(() => sb.from("leads").select("id,name,who,status,need,next_step,due_at,call_me,created_at,phone").order("id", { ascending: false }), 3000)),
     q(sb.from("assist_log").select("*").neq("kind", "ai_dung").gte("at", new Date(now - 24 * 3600e3).toISOString()).order("id", { ascending: false }).limit(300)),
     q(sb.from("zalo_chat").select("conv,name,why,draft,updated_at").eq("escalate", true).order("updated_at", { ascending: false }).limit(30)),
     q(sb.from("job_runs").select("*").eq("job", "assist.anh"))]);

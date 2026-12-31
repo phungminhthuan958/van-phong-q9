@@ -2,7 +2,9 @@
 // Chọn bản (Gemini miễn phí / Claude: Haiku tin thường + Sonnet câu ra tiền, Gemini dự phòng), xem mỗi ngày xài bao nhiêu, ước còn bao nhiêu.
 // Cài đặt lưu thành dòng ai_memory TẮT (không vào lời nhắc trợ lý): "AI_BAN: claude|gemini", "AI_NAP: <đô> | <ngày nạp>".
 // Khoá Claude anh tự dán vào Supabase › Edge Functions › Secrets (ANTHROPIC_API_KEY), không qua web, không vào mã nguồn.
-import { sb } from "./supa.js?v=20270103y";
+import { sb } from "./supa.js?v=20270103z";
+// 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
+async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const vnDay = (t = Date.now()) => new Date(t + 7 * 3600e3).toISOString().slice(0, 10);
@@ -24,7 +26,7 @@ export async function loadAiBan(box) {
   const isC = /claude/i.test(ban?.body || "");
   const [, napUsd = "", napDay = ""] = String(nap?.body || "").match(/AI_NAP:\s*([\d.,]+)\s*\|\s*(\d{4}-\d{2}-\d{2})/) || [];
   const since = napDay ? new Date(napDay + "T00:00:00+07:00").toISOString() : new Date(Date.now() - 30 * 864e5).toISOString();
-  const { data: L } = await sb.from("assist_log").select("at,ref").eq("kind", "ai_dung").gte("at", since).order("at", { ascending: false }).limit(5000);
+  const { data: L } = await allRows(() => sb.from("assist_log").select("at,ref").eq("kind", "ai_dung").gte("at", since).order("at", { ascending: false }), 5000);
   const rows = L || [], today = vnDay();   // lượt thử cũng tốn tiền thật → tính luôn
   const sum = f => rows.filter(f).reduce((a, x) => a + (+x.ref?.usd || 0), 0);
   const per = {}; rows.filter(x => vnDay(new Date(x.at).getTime()) === today).forEach(x => { const k = TEN(x.ref?.m); per[k] = per[k] || { n: 0, usd: 0, err: 0 }; per[k].n++; per[k].usd += +x.ref?.usd || 0; if (x.ref?.err) per[k].err++; });

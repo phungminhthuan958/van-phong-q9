@@ -1,6 +1,8 @@
 // 25/12 18h37 anh duyệt "trợ lý tổng" bước 1: MỘT CHỐT CHẶN cho mọi thứ gửi ra ngoài (tin Zalo, bình luận FB, Messenger).
 // Mọi luật "cấm" nằm ở đây; anh dặn luật mới thì thêm vào đây (hoặc dạy trợ lý "nhớ: CẤM CÂU: …"), cả Zalo lẫn FB cùng theo.
-import { sb } from "./supa.js?v=20270103y";
+import { sb } from "./supa.js?v=20270103z";
+// 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
+async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 export const ANH = "0933114527";
 const PHONE = /(?:\+?84|0)[35789](?:[\s.]?\d){8}\b/g;
 const CODE = /\b[A-Z]{1,3}\d{0,2}(?:\.\d{1,4}){2,3}\b|\b[A-Z]{1,3}\d{5,8}\b/g;
@@ -50,7 +52,7 @@ let UC = null, UC_AT = 0;
 const cp = x => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
 async function giỏ() {
   if (UC && Date.now() - UC_AT < 10 * 60e3) return UC;
-  const { data } = await sb.from("units").select("code,price,deal").limit(5000);
+  const { data } = await allRows(() => sb.from("units").select("code,price,deal").order("id", { ascending: false }), 5000);
   UC = new Map(); (data || []).forEach(u => { if (u.code) UC.set(cp(u.code), u); }); UC_AT = Date.now(); return UC;
 }
 const giaOf = t => { t = String(t || "").toLowerCase();
