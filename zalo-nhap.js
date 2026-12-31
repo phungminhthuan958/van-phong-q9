@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103w";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103w";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103w";
-import { sb } from "./supa.js?v=20270103w";
-import { xet as naoXet } from "./nao.js?v=20270103w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103w";
+import { chotChan } from "./chot-chan.js?v=20270103x";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103x";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103x";
+import { sb } from "./supa.js?v=20270103x";
+import { xet as naoXet } from "./nao.js?v=20270103x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1859,7 +1859,7 @@ async function onFbPlan(c) {
   const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id && nhomCanHo(g)).slice(0, 400);
   if (!groups.length) return { why: "Chưa có danh sách nhóm căn hộ" };
   const deal = c.deal === "ban" ? "ban" : "thue";
-  const { data: recent } = await sb.from("fb_out").select("unit_id,grp,at").gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }).limit(3000);
+  const { data: recent } = await sb.from("fb_out").select("unit_id,grp,at,note").gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }).limit(3000);
   const { data: units } = await sb.from("units").select("id,code,deal,photos,tier,hot,created_at").eq("status", "ok").eq("pending", false).eq("hot", true).eq("deal", deal).limit(500);
   const lastAt = {}; (recent || []).forEach(r => { if (!lastAt[r.unit_id]) lastAt[r.unit_id] = r.at; });
   // căn Giá tốt có ảnh, chưa đăng trong 2 ngày; căn lâu chưa đăng nhất trước
@@ -1894,9 +1894,16 @@ async function onFbPlan(c) {
   const same = (a, b) => { a = nm(a); b = nm(b); return !!a && !!b && (a === b || (a.length >= 18 && b.startsWith(a.slice(0, 30))) || (b.length >= 18 && a.startsWith(b.slice(0, 30)))); };
   const ngungTen = groups.filter(x => FB_NGUNG.includes(x.id)).map(x => x.name).filter(Boolean);
   const named = free.filter(x => x.id !== g.id && x.name && !/^xem nhóm$/i.test(x.name) && !ngungTen.some(t => same(t, x.name)));
-  // phủ đủ nhóm: nhóm lâu chưa được đăng nhất trước, 3 nhóm top tương tác luôn có
-  const order = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))];
-  const extra = order.slice(0, nX), spare = order.slice(nX, nX + 8);   // 26/12: nhóm không tìm thấy trong ô Thêm nhóm → lấy nhóm dự phòng bù cho đủ
+  // 31/12 anh chê mỗi căn chỉ thêm ~1–3 nhóm (28/12 TB 6,3 → 31/12 3,0): nhóm ô "Thêm nhóm" KHÔNG tìm ra (vd tên có ✅ 🇻🇳) chưa đăng được lần nào
+  // → luôn bị coi là "lâu chưa đăng nhất", chiếm đầu cả extra lẫn dự phòng. Nhóm "không thấy" ≥2 lần trong 3 ngày mà 7 ngày không thêm được → xếp CUỐI (7 ngày sau tự thử lại).
+  const t3 = Date.now() - 3 * 864e5, t7 = Date.now() - 7 * 864e5, khongThay = {};
+  (recent || []).forEach(r => { if (new Date(r.at) < t3) return; const m = String(r.note || "").match(/không thấy:\s*(.+)$/); if (m) m[1].split(";").map(x => nm(x.replace(/\.{3}$/, ""))).filter(Boolean).forEach(k => { khongThay[k] = (khongThay[k] || 0) + 1; }); });
+  const okGan = new Set((recent || []).filter(r => new Date(r.at) >= t7 && /Thêm nhóm cùng bài/.test(r.note || "")).map(r => r.grp));
+  const ket = x => !okGan.has(x.id) && Object.entries(khongThay).some(([k, n]) => n >= 2 && k.length >= 6 && nm(x.name).startsWith(k.slice(0, 30)));
+  // phủ đủ nhóm: nhóm lâu chưa được đăng nhất trước, 3 nhóm top tương tác luôn có; nhóm kẹt xuống cuối
+  const order0 = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))];
+  const order = [...order0.filter(x => !ket(x)), ...order0.filter(ket)];
+  const extra = order.slice(0, nX), spare = order.slice(nX, nX + 20);   // 31/12: dự phòng 8 → 20 cho đủ 5–9 nhóm   // 26/12: nhóm không tìm thấy trong ô Thêm nhóm → lấy nhóm dự phòng bù cho đủ
   return { unit_id: unit.id, deal, gid: g.id, gname: g.name || "", extra: extra.map(x => ({ id: x.id, name: x.name })), spare: spare.map(x => ({ id: x.id, name: x.name })) };
 }
 async function onFbJob(c) {
