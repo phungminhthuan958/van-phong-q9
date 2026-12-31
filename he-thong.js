@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20270104w";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270104w";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20270104w";
+import { sb } from "./supa.js?v=20270104x";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270104x";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20270104x";
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
@@ -161,7 +161,8 @@ export async function loadCenter(box, { go, toast } = {}) {
   const ZIN = await sb.from("zalo_inbox").select("id", { count: "exact", head: true }).eq("status", "wait").then(r => r.count || 0, () => 0);
   // 26/12 14h52 anh chốt: người mới chưa rõ là khách/chủ/sales → anh gắn 1 chạm (Sale / CN / KM / KT)
   const GAN = ((await sb.from("assist_log").select("id,body,ref,at").eq("kind", "ganloai").eq("done", false).gte("at", new Date(Date.now() - 7 * 864e5).toISOString()).order("id", { ascending: false }).limit(30)).data || []);
-  STATE = { ...STATE, S, W, MEM, D, Lt, GIAO, BOT, GAN, ZIN };
+  const CT = await sb.from("ai_memory").select("body").like("body", "TU_GUI_%").order("id", { ascending: false }).limit(10).then(r => { const g = k => /:\s*mo\b/.test(String((r.data || []).find(x => String(x.body).startsWith(k + ":"))?.body || "")); return { zalo: g("TU_GUI_ZALO"), fb: g("TU_GUI_FB") }; }, () => ({}));
+  STATE = { ...STATE, S, W, MEM, D, Lt, GIAO, BOT, GAN, ZIN, CT };
   // 25/12 22h08 anh hỏi "báo cáo tổng ở web cho a đâu": báo cáo ngày luôn nằm ĐẦU Trung tâm, mở sẵn (trước đây bị vẽ lại là mất)
   const BC = ((await sb.from("assist_log").select("body,at").eq("kind", "baocao").order("id", { ascending: false }).limit(1)).data || [])[0];
   const ST = ((await sb.from("assist_log").select("id,body,at,done").eq("kind", "sotay").order("id", { ascending: false }).limit(1)).data || [])[0];
@@ -190,13 +191,14 @@ export async function loadCenter(box, { go, toast } = {}) {
   const sd = STATE.side && PHONG.find(x => x.id === STATE.side), hist = STATE.chat[STATE.side] || [];
   // 28/12 0h anh: Trung tâm gọn, phần nào ra phần đó — chỉ 1 mục mở, bấm mục nào hiện mục đó (chỉ đổi hiển thị, phần chạy nền giữ nguyên)
   const nViec = W ? W.filter(isCan).length : 0, nGan = (STATE.GAN || []).length;
-  const TABS = [["viec", `🔴 Việc của anh${nViec ? ` <b>${nViec}</b>` : ""}`], ["ht", "💬 Hội thoại"], ["so", "👥 Sổ người"],
-    ["ben", `🏢 3 phòng ${order.map(id => `<i class="hdot" style="background:${DOT[Lt[id][0]]}"></i>`).join("")}`], ["bc", "📊 Báo cáo ngày"],
-    ...(nGan ? [["gan", `🏷 Gắn loại <b>${nGan}</b>`]] : []), ...(STATE.ZIN ? [["zin", `📥 Tin nhóm <b>${STATE.ZIN}</b>`]] : [])];
+  // 31/12 19h13 anh: Trung tâm còn cồng kềnh, muốn chuyên nghiệp, kiểm soát được Zalo, Facebook và thông tin
+  // → trên cùng 3 ô điều khiển (Zalo · Facebook · Web: đèn, tình trạng, công tắc tự nhắn, 2 số), dưới là 4 mục; Gắn loại / Tin nhóm nằm trong Việc của anh
+  const TABS = [["viec", `Việc của anh${nViec ? ` <b>${nViec}</b>` : ""}`], ["ht", "Tin nhắn"], ["so", "Sổ người"], ["bc", "Báo cáo"]];
+  const HID = [["ben", ""], ["gan", ""], ["zin", ""]];
   if (window.__q9Pane) { STATE.pane = window.__q9Pane; window.__q9Pane = null; STATE.side = null; STATE.open = null; try { sessionStorage.setItem("q9CPane", STATE.pane); } catch {} }   // mở từ menu ☰ 👥 Sổ người / 🏢 3 phòng
   if (STATE.side || STATE.open) STATE.pane = "ben";
   if (STATE.pane === undefined) try { STATE.pane = sessionStorage.getItem("q9CPane") || undefined; } catch {}
-  if (STATE.pane === undefined || !TABS.some(t => t[0] === STATE.pane) && STATE.pane) STATE.pane = "viec";
+  if (STATE.pane === undefined || ![...TABS, ...HID].some(t => t[0] === STATE.pane) && STATE.pane) STATE.pane = "viec";
   const PANE = STATE.pane;
   box.innerHTML = `
   <style>
@@ -224,15 +226,27 @@ export async function loadCenter(box, { go, toast } = {}) {
     .htabs{display:flex;flex-wrap:wrap;gap:6px}.htabs button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:5px;padding:8px 12px;border:1px solid #e3e8f0;border-radius:20px;background:#fff;font-size:14px;font-weight:600;color:#132a4f}
     .htabs button:hover{border-color:#e8692c}.htabs button.on{background:#132a4f;color:#fff;border-color:#132a4f}.htabs b{background:#e8692c;color:#fff;border-radius:10px;padding:0 7px;font-size:12px}
     .htabs .hdot{width:9px;height:9px}[data-pn][hidden]{display:none!important}
+    .hday{display:flex;gap:4px;flex-wrap:wrap;margin-right:auto;margin-left:10px}.hday button{all:unset;cursor:pointer;font-size:13px;color:#5b6575;padding:3px 9px;border-radius:12px;background:#f2f5f9}.hday b{color:#132a4f}
+    .hdh2{font-size:13px;color:#5b6575;text-decoration:none;white-space:nowrap}.hdh2:hover{color:#e8692c}
+    .hctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.hcc{cursor:pointer;border:1px solid #e3e8f0;border-radius:12px;background:#fff;padding:10px 12px;min-width:0;display:flex;flex-direction:column;gap:6px}
+    .hcc:hover{border-color:#132a4f}.hcc.on{border-color:#132a4f;box-shadow:inset 0 0 0 1px #132a4f}.hct{display:flex;align-items:center;gap:7px;font-size:15px;color:#132a4f}.hct b{display:inline-flex;gap:5px;align-items:center}
+    .hsw{all:unset;cursor:pointer;margin-left:auto;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:10px;background:#f2f5f9;color:#5b6575;white-space:nowrap}.hsw.on{background:#dcfce7;color:#166534}.hsw.na{cursor:default;font-weight:500}
+    .hcw{font-size:12.5px;color:#5b6575;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hcn{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:#5b6575}.hcn b{font-size:17px;color:#132a4f;margin-right:2px}
+    .hrow1{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}.htabs{border-bottom:1px solid #e3e8f0;gap:0!important}.htabs button{border:0!important;border-radius:0!important;background:none!important;color:#5b6575!important;padding:9px 14px!important;border-bottom:2px solid transparent!important;margin-bottom:-1px}
+    .htabs button.on{color:#132a4f!important;border-bottom-color:#e8692c!important}.hchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.hchips button{all:unset;cursor:pointer;font-size:13px;padding:5px 10px;border-radius:14px;background:#fff7f2;color:#9a3412;border:1px solid #fed7aa}
+    @media(max-width:760px){.hctl{grid-template-columns:1fr}.hcw{white-space:normal}.hday{display:none}}
     @media(max-width:760px){.hrow{grid-template-columns:1fr}.htop{grid-template-columns:repeat(3,minmax(0,1fr))}.htop b{font-size:22px}}
   </style>
   ${stHtml}
   <div class="hc">
-    <div class="hhead"><h3>Trung tâm</h3><a href="dieu-hanh.html" class="hdh">🛰 Phòng điều hành</a></div>
-    <div class="htop">${top.map(([l, a, g]) => `<button type="button" data-go="${g}"><b>${len(a) ?? '<span class="na" style="font-size:14px">chưa có số</span>'}</b><span>${esc(l)}</span></button>`).join("")}</div>
+    <div class="hhead"><h3>Trung tâm</h3><span class="hday">${top.map(([l, a, g]) => `<button type="button" data-go="${g}"><b>${len(a) ?? "–"}</b> ${esc(l.toLowerCase())}</button>`).join("")}</span><a href="dieu-hanh.html" class="hdh2">Phòng điều hành ›</a></div>
+    <div class="hctl">${["zalo", "fb", "web"].map(id => { const p = PHONG.find(x => x.id === id), [c, why] = Lt[id], nm = { zalo: ICO_ZALO + " Zalo", fb: ICO_FB + " Facebook", web: "🌐 Web" }[id];
+      const sw = id === "web" ? '<span class="hsw na">đầu não</span>' : `<button type="button" class="hsw ${STATE.CT?.[id] ? "on" : ""}" data-pane="so" title="Đổi trong Sổ người">Tự nhắn ${STATE.CT?.[id] ? "MỞ" : "TẮT"}</button>`;
+      return `<div class="hcc${PANE === "ben" && STATE.ben === id ? " on" : ""}" data-ben="${id}"><div class="hct"><i class="hdot" style="background:${DOT[c]}" title="${DOTN[c]}"></i><b>${nm}</b>${sw}</div>
+        <div class="hcw">${esc(why)}</div><div class="hcn">${sideNums(id, S).slice(0, 3).map(([l, a]) => `<span><b>${len(a) ?? "–"}</b> ${esc(l)}</span>`).join("")}</div></div>`; }).join("")}</div>
     <div class="htabs">${TABS.map(([k, l]) => `<button type="button" data-pane="${k}" class="${PANE === k ? "on" : ""}">${l}</button>`).join("")}</div>
-    <div data-pn="ben" ${PANE === "ben" ? "" : "hidden"}><details class="hp hsides" open><summary><b>3 phòng: Zalo · Web · Facebook</b> <span class="muted" style="font-size:12px">bấm từng việc để xem hôm nay làm gì, lỗi gì, rồi mở mục làm việc</span> <span class="hsum">${order.map(id => { const p = PHONG.find(x => x.id === id), [c] = Lt[id]; return `<span><i class="hdot" style="background:${DOT[c]}"></i>${p.icon} ${p.name}</span>`; }).join("")}</span></summary>
-    <div class="hrow">${order.map(card).join("")}</div>
+    <div data-pn="ben" ${PANE === "ben" ? "" : "hidden"}><div class="hsides">
+    <div class="hrow1">${(STATE.ben && order.includes(STATE.ben) ? [STATE.ben] : order).map(card).join("")}</div>
     ${sd ? `<div class="hchat" id="hChat"><h4 style="margin:0;display:flex;gap:6px;align-items:center;color:#132a4f">💬 Giao việc cho ${sd.icon} ${sd.name}<button class="btn sm" type="button" data-cclose style="margin-left:auto">Đóng ✕</button></h4>
       <div class="hlog">${hist.length ? hist.map(m => `<div class="hm ${m.who === "anh" ? "a" : "b"}">${esc(m.text)}${m.luu ? `<div style="margin-top:6px"><b>Lời dặn lâu dài, em hiểu là:</b> ${esc(m.luu)}<div style="display:flex;gap:6px;margin-top:4px">${m.saved ? '<span class="muted">✓ Đã lưu</span>' : `<button class="btn primary sm" type="button" data-lsave="${hist.indexOf(m)}" data-lall="1">Đúng, lưu cho cả Zalo – FB – Web</button><button class="btn sm" type="button" data-lsave="${hist.indexOf(m)}">Chỉ bên ${sd.name}</button><button class="btn sm" type="button" data-lno="${hist.indexOf(m)}">Không lưu</button>`}</div></div>` : ""}</div>`).join("") : `<div class="muted">Anh hỏi hoặc giao việc, ví dụ: “Sao hôm nay chưa đăng căn nào?”, “Giờ tới ưu tiên nhắn khách FB vừa tìm được”. ${sd.name} trả lời bằng số thật hôm nay.</div>`}</div>
       <div class="hin"><textarea id="hMsg" rows="2" placeholder="Nhắn cho ${sd.name}…"></textarea><button class="btn primary" type="button" data-csend>Gửi</button></div></div>` : ""}
@@ -249,14 +263,14 @@ export async function loadCenter(box, { go, toast } = {}) {
       <div class="t" style="margin-top:6px"><b>Lỗi hôm nay:</b> ${(() => { const e = open.err(S); if (e == null) return '<span class="muted">không có lỗi được ghi</span>'; if (!e.length) return "không có 👍"; return `<ul>${e.slice(0, 8).map(x => `<li>${esc(x.name || x.grp || x.author || x.phone || "")}: ${esc(String(x.err || x.note || "").slice(0, 120))}</li>`).join("")}</ul>`; })()}</div>
       <div class="t" style="margin-top:6px"><b>Lời anh dạy${memFor(open.id).length + memFor(open.phong.id).length + memFor("all").length ? "" : ": chưa có"}</b>
         <ul>${[...memFor(open.id), ...memFor(open.phong.id), ...memFor("all").slice(0, 5)].map(m => `<li>${esc(m.body)} <span class="muted">· ${VN(m.created_at)}</span> <button class="btn sm ghost" type="button" data-mdel="${m.id}">Bỏ</button></li>`).join("")}</ul></div></div>` : ""}
-    </details>
+    </div>
     </div>
     <div data-pn="bc" ${PANE === "bc" ? "" : "hidden"}>${bcHtml.replace('<details class="bcngay"', '<details class="bcngay" open')}</div>
     <div data-pn="viec" ${PANE === "viec" ? "" : "hidden"}>
     ${(() => { if (W == null) return '<div class="hp"><h4>📅 Việc chờ anh</h4><div class="na">chưa có số</div></div>';
       const C = W.filter(isCan), K = W.filter(x => !isCan(x));
       const row = (x, i) => { const z = zLink(x); return `<div class="cw-r" data-cwr="${esc(x.conv || "")}"><div class="cw-t">${String(x.conv || "").startsWith("fb:") || String(z || "").includes("m.me") ? ICO_FB + " " : x.conv || z ? ICO_ZALO + " " : ""}${x.icon} ${x.name ? `<b>${esc(x.name)}</b>: ` : ""}${esc(tomTat(x))}</div><div class="cw-b">${z ? `<a class="btn sm" href="${esc(z)}" target="_blank" rel="noopener">${z.includes("m.me") ? ICO_FB + " Messenger" : ICO_ZALO + " Zalo"}</a>` : ""}${x.conv ? `<button class="btn sm ghost" type="button" data-hoso="${esc(x.conv)}">Hồ sơ</button>` : `<button class="btn sm ghost" type="button" data-go="${x.go}">Xem</button>`}<button class="btn sm ghost" type="button" data-cwok="${W.indexOf(x)}">Xong</button></div></div>`; };
-      return `<div class="hp cw"><h4>🔴 Việc của anh <span class="muted" style="font-weight:500">(${C.length})</span><button class="btn sm" type="button" data-go="ops" style="margin-left:auto">📈</button></h4>
+      return `${nGan || STATE.ZIN ? `<div class="hchips">${nGan ? `<button type="button" data-pane="gan">🏷 ${nGan} người mới chờ gắn loại</button>` : ""}${STATE.ZIN ? `<button type="button" data-pane="zin">📥 ${STATE.ZIN} tin nhóm Zalo chờ xem</button>` : ""}</div>` : ""}<div class="hp cw"><h4>Việc của anh <span class="muted" style="font-weight:500">(${C.length})</span><button class="btn sm" type="button" data-go="ops" style="margin-left:auto">📈</button></h4>
         ${C.length ? C.slice(0, 12).map(row).join("") : '<div class="muted">Không có hẹn xem / chốt / cọc nào chờ anh 👍</div>'}
         ${K.length ? `<details class="cw-k"><summary>Việc khác trợ lý đang lo (${K.length})</summary>${K.slice(0, 20).map(row).join("")}</details>` : ""}</div>`; })()}
     </div>
@@ -269,15 +283,17 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div data-pn="so" ${PANE === "so" ? "" : "hidden"}><div class="hp" id="soBox"><div class="muted">Đang tải sổ người…</div></div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20270104w").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
-  const soLoad = () => { const b = box.querySelector("#soBox"); if (b && !b.dataset.ok) { b.dataset.ok = 1; import("./so-nguoi.js?v=20270104w").then(m => m.loadSoNguoi(b, { toast })).catch(er => { b.textContent = "Chưa tải được sổ người: " + er.message; }); } };   // 31/12 bước 1 bản chốt
+  import("./hoi-thoai.js?v=20270104x").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  const soLoad = () => { const b = box.querySelector("#soBox"); if (b && !b.dataset.ok) { b.dataset.ok = 1; import("./so-nguoi.js?v=20270104x").then(m => m.loadSoNguoi(b, { toast })).catch(er => { b.textContent = "Chưa tải được sổ người: " + er.message; }); } };   // 31/12 bước 1 bản chốt
   if (PANE === "so") soLoad();
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
   box.onclick = async e => {
+    const bn = !e.target.closest("[data-pane]") && e.target.closest("[data-ben]")?.dataset.ben;
+    if (bn) { if (STATE.pane === "ben" && STATE.ben === bn) { STATE.pane = "viec"; STATE.ben = null; } else { STATE.pane = "ben"; STATE.ben = bn; STATE.vtOpen = bn; } STATE.side = null; STATE.open = null; try { sessionStorage.setItem("q9CPane", STATE.pane); } catch {} return re(); }
     const pn = e.target.closest("[data-pane]")?.dataset.pane;
     if (pn) { STATE.pane = pn; try { sessionStorage.setItem("q9CPane", pn); } catch {} if (STATE.pane !== "ben") { STATE.side = null; STATE.open = null; }
-      box.querySelectorAll("[data-pane]").forEach(b => b.classList.toggle("on", b.dataset.pane === STATE.pane));
+      box.querySelectorAll(".htabs [data-pane]").forEach(b => b.classList.toggle("on", b.dataset.pane === STATE.pane)); box.querySelectorAll(".hcc.on").forEach(b => b.classList.remove("on"));
       box.querySelectorAll("[data-pn]").forEach(d => { d.hidden = d.dataset.pn !== STATE.pane; }); if (pn === "so") soLoad(); return; }
     const stOk = e.target.closest("[data-st-ok]")?.dataset.stOk, stNo = e.target.closest("[data-st-no]")?.dataset.stNo;
     if (stOk || stNo) { e.preventDefault();
@@ -298,7 +314,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       r?.remove(); toast?.("Đã xong"); return; }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { if (!had.dataset.wait) had.remove(); return; }
       r.insertAdjacentHTML("beforeend", '<div class="cw-hs" data-wait="1" style="flex-basis:100%;font-size:13px;color:#5b6575">Đang mở hồ sơ…</div>');
-      const { hoSo } = await import("./zalo-nhap.js?v=20270104w"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20270104x"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -308,7 +324,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
       const r = ga.closest(".cw-r"); if (r) r.hidden = true; const bd = box.querySelector('[data-pane="gan"] b'), n0 = bd ? +bd.textContent : 0; if (bd) { if (n0 > 1) bd.textContent = n0 - 1; else bd.hidden = true; }
       toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name);
-      const { ganLoai } = await import("./zalo-nhap.js?v=20270104w"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
+      const { ganLoai } = await import("./zalo-nhap.js?v=20270104x"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
       if (err) { if (r) r.hidden = false; if (bd) { bd.textContent = n0; bd.hidden = false; } return toast?.("Chưa gắn được, anh bấm lại: " + err.message); }
       r?.remove(); return; }
     if (e.target.closest("[data-zin]")) return go?.("zin");
