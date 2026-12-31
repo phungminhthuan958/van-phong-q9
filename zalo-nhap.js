@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105f";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105f";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105f";
-import { sb } from "./supa.js?v=20270105f";
-import { xet as naoXet } from "./nao.js?v=20270105f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105f";
+import { chotChan } from "./chot-chan.js?v=20270105g";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105g";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105g";
+import { sb } from "./supa.js?v=20270105g";
+import { xet as naoXet } from "./nao.js?v=20270105g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -503,8 +503,10 @@ function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, 
 // 26/12 (Sam Sam cần 2PN bếp rèm 7tr GH/BS hướng Đông mà trợ lý gửi căn nhà trống): lọc căn KHỚP nhu cầu khách nêu trước khi đưa trợ lý chọn.
 // Trả { units, note } — note nói rõ đã lọc theo gì / lệch chỗ nào để trợ lý nói thật, không gửi căn lệch mà không nói.
 const KHU_ALIAS = [[/\bgh\d?\b|glory/i, /glory/i], [/\bbs\d*\b|solari/i, /solari/i], [/\bbe\d*\b|beverly(?!\s*solari)/i, /^the beverly$|beverly$/i], [/rainbow|\bs[1-5]\b/i, /rainbow/i], [/origami|\bs([6-9]|10)\b/i, /origami/i], [/masteri/i, /masteri/i], [/lumi[eè]re/i, /lumi/i], [/opus/i, /opus/i]];
+// 31/12: "1 phòng ngủ", "2 p ngủ", "2 phòng" → "1pn"/"2pn" để lọc đúng loại căn
+const pnHoa = x => String(x || "").normalize("NFC").toLowerCase().replace(/(\d)\s*(phòng\s*ngủ|phong\s*ngu|p\.?\s*ngủ|phòng(?!\s*(khách|tắm|wc|vệ)))/g, "$1pn");
 function fitNeed(U, raw, { tol = 1.1 } = {}) {
-  const t = String(raw || "").normalize("NFC").toLowerCase(); if (t.length < 6) return { units: U, note: "" };
+  const t = pnHoa(raw); if (t.length < 6) return { units: U, note: "" };
   const crit = [], soft = [];
   let L = U;
   const deal = /thuê|thue/.test(t) || /\d\s*(tr|triệu)\b/.test(t) ? "Cho thuê" : /(^|[^\p{L}])mua([^\p{L}]|$)/u.test(t) || /\d\s*(tỷ|ty)\b/.test(t) ? "Bán" : "";   // không nói thuê/mua thì đoán theo giá (tr = thuê, tỷ = mua)
@@ -1878,7 +1880,7 @@ function nganSach(text) {
   const v = rg ? rg[2] : one?.[1], u = rg ? rg[3] : one?.[2]; return v ? { v: parseFloat(v.replace(",", ".")), ty: /t/.test(u) && /ỷ|y/.test(u) } : null;
 }
 function chonCan(U, text, ids) {
-  const t = String(text || "").normalize("NFC").toLowerCase(), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
+  const t = pnHoa(text), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
   const cut = [...t.matchAll(/studio|\b\d\s*pn/g)].map(m => m.index), seg = cut.length > 1 ? cut.map((k, i) => t.slice(k, cut[i + 1] ?? t.length)) : [t];
   // bản chốt 31/12 (lời anh 29/12 20h19): lệch giá thuê tối đa 10%, bán 3–5% → lấy 5% (đè mốc 15% ngày 19/12)
   // 31/12 bản chốt mục 7: thiếu nội thất vẫn gửi tham khảo; chỉ lệch giá quá mức mới bỏ
