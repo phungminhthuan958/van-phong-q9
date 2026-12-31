@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104g";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104g";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104g";
-import { sb } from "./supa.js?v=20270104g";
-import { xet as naoXet } from "./nao.js?v=20270104g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104g";
+import { chotChan } from "./chot-chan.js?v=20270104h";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104h";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104h";
+import { sb } from "./supa.js?v=20270104h";
+import { xet as naoXet } from "./nao.js?v=20270104h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -66,13 +66,19 @@ export async function allRows(mk, max = 10000) { const out = []; for (let i = 0;
 // soát lần 3: có chữ mật khẩu/pw/pass/mk/mã cửa trong dòng → che mọi dãy ≥4 số ở dòng đó và dòng kế (giữ chữ, giữ giá "8tr", giữ mã căn có dấu chấm);
 // tin có tên ngân hàng → che dãy 9–16 số không phải SĐT; dãy 12 số (CCCD) luôn che. Áp chung cho MỌI lần gọi ai-hoi (vá sb.functions.invoke bên dưới).
 const BANK = /(^|[^\p{L}])(stk|số\s*tk|số tài khoản|tài khoản|chuyển khoản|ck|vietcombank|vcb|techcombank|tcb|mb\s*bank|mbbank|acb|bidv|vietinbank|agribank|tpbank|sacombank|vpbank|shb|ocb|momo|ngân hàng|bank)(?=[^\p{L}]|$)/iu;
-const PW = /(^|[^\p{L}])(pw|pass(?:word)?|mk|mật\s*khẩu|mat\s*khau|mã\s*(?:cửa|khoá|khóa|két|nhà|wifi)|pin)(?=[^\p{L}]|$)/iu;
-const SO4 = /(?<![\p{L}\d.,])\d{4,}(?![\d.,]*\s*(?:tr|triệu|trieu|tỷ|ty|k|đ|m2|m²|%|pn)(?![\p{L}]))(?![.,]\d)/giu;
+// "pass lại / pass căn / pass hđ / pass 8500000" là sang nhượng, không phải mật khẩu
+const PW = /(^|[^\p{L}])(pw|pass(?:word)?(?!\s*(?:lại|lai|căn|can|hđ|hd|hợp đồng|cọc|coc|\d{5,}))|mk|mật\s*khẩu|mat\s*khau|mã\s*(?:cửa|khoá|khóa|két|nhà|wifi|số)|cửa\s*bấm|bấm\s*số|khoá\s*số|khóa\s*số|pin)(?=[^\p{L}]|$)/iu;
+const ID = /(^|[^\p{L}])(cccd|cmnd|căn\s*cước|can\s*cuoc)(?=[^\p{L}]|$)/iu;
+const SO3 = /(?<![\p{L}\d.,])\d(?:[ ]?\d){2,}(?![\d.,]*\s*(?:tr|triệu|trieu|tỷ|ty|k|đ|m2|m²|%|pn)(?![\p{L}]))(?![.,]\d)/giu;
 const LAPHONE = d => /^(0|84)\d{9}$/.test(d);
+const GIA = /(giá|gia|bán|ban|thuê|thue|vay)\s*[:]?\s*$/i;
 export const cheRieng = t => { const L = String(t ?? "").split("\n"), bank = BANK.test(String(t ?? "")); let prev = false;
-  return L.map(l => { const pw = PW.test(l), hit = pw || prev; prev = pw;
-    if (hit) l = l.replace(SO4, "***");
-    if (bank) l = l.replace(/(?<![\d])\d[\d .-]{7,20}\d(?![\d])/g, m => { const d = m.replace(/\D/g, ""); return d.length >= 9 && d.length <= 16 && !LAPHONE(d) ? "***" : m; });
+  return L.map(l => { const m = l.match(PW), pw = !!m, hit = pw || prev; prev = pw;
+    if (pw) l = l.replace(new RegExp("(" + m[2].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:\\s*(?:cửa|nhà|wifi|vô|vào|là|của|cua|nha))*\\s*[:：=\\-]?\\s*)([\\p{L}\\d@#._-]*\\d[\\p{L}\\d@#._-]*)", "iu"), "$1***");   // chữ + số ngay sau từ khoá (minhthuan68, 1a2b3c)
+    if (hit) l = l.replace(SO3, "***");
+    if (ID.test(l)) l = l.replace(/\d(?:[ .-]?\d){8,}/g, "***");
+    if (bank) l = l.replace(/(?<![\d])\d[\d .-]{7,20}\d(?![\d])/g, (x, o, str) => { const d = x.replace(/\D/g, "");
+      if (d.length < 9 || d.length > 16 || LAPHONE(d)) return x; if (GIA.test(str.slice(Math.max(0, o - 12), o)) || /^\s*(đ|vnd|tr|tỷ|ty)/i.test(str.slice(o + x.length))) return x; return "***"; });
     return l.replace(/(?<!\d)\d{12}(?!\d)/g, "***"); }).join("\n"); };
 // che một bản sao body trước khi gửi ai-hoi (bỏ qua danh sách căn: units/u)
 const cheBody = (v, k = "") => k === "units" || k === "u" ? v : typeof v === "string" ? cheRieng(v) : Array.isArray(v) ? v.map(x => cheBody(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, cheBody(b, a)])) : v;
@@ -1158,21 +1164,24 @@ export async function coDong(conv) {
   const ctx = (L || []).reverse().map(m => ({ dir: m.dir, text: String(m.body || "").slice(0, 500), at: m.at }));
   if (!ctx.length) return { err: "Chưa có tin nào với người này" };
   const day = d => new Date(+new Date(d) + 7 * 3600e3).toISOString().slice(0, 10);
-  const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n").slice(-9000);
-  const ask = `Hôm nay ${day(Date.now())}. Em CÔ ĐỌNG đoạn chat dưới (HỌ = người kia, MÌNH = anh Thuận hoặc AI), KHÔNG soạn tin nhắn. Đọc HẾT tới tin cuối cùng (tin mới nhất ở dưới cùng). Tin nào MÌNH đã trả lời thì ghi là đã trả lời, đừng ghi "chưa trả lời". Ghi ĐỦ mọi ý nhu cầu họ từng nói (số phòng, giá, nội thất, rèm bếp, phân khu, tầng, view, lúc dọn vào), không bỏ ý nào. Trả lời trong "reply" đúng 5 dòng, không thêm gì khác:
-CAN: họ cần gì / có căn gì (loại căn, thuê hay mua, giá, phân khu, nội thất); chưa rõ thì để trống
-NOI: 1–3 câu đã trao đổi tới đâu (đã gửi căn nào, họ chê/thích gì, họ đang bận gì)
-HUA: mình đã hứa gì với họ (gửi gì, khi nào); không có thì để trống
-VIEC: việc nên làm tiếp với người này (1 câu)
-HEN: ngày nên nhắn lại dạng YYYY-MM-DD (theo lời hứa hoặc lúc họ hẹn; khách im thì 3–5 ngày sau tin cuối; chủ có khách thuê thì trước ngày trả nhà 2–3 tuần); không cần thì để trống
-ĐOẠN CHAT:
-${log}`;
-  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "", hist: [{ who: "anh", text: ask }] } });
+  const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n");
+  const ask = `Hôm nay ${day(Date.now())}. CÔ ĐỌNG đoạn chat ở SỐ LIỆU THẬT (HỌ = người kia, MÌNH = anh Thuận/AI; tin mới nhất ở cuối), không soạn tin. CHỈ ghi điều CÓ trong chat, không đoán, không thêm. Tin MÌNH đã trả lời thì ghi đã trả lời. "reply" đúng 5 dòng:
+CAN: mọi ý nhu cầu / căn họ có (trống nếu chưa rõ)
+NOI: 1–3 câu đã trao đổi tới đâu
+HUA: mình đã hứa gì (trống nếu không)
+VIEC: việc nên làm tiếp
+HEN: YYYY-MM-DD nên nhắn lại (trống nếu không cần)`;
+  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "ĐOẠN CHAT:\n" + log.slice(-6800), hist: [{ who: "anh", text: ask }] } });
   if (error || !ai) return { err: error?.message || "AI không trả lời" };
   const t = String(ai.reply || ""), g = k => (t.match(new RegExp("^[ \\t]*" + k + "[ \\t]*:[ \\t]*(.*)$", "mi"))?.[1] || "").trim();
   const hen = (g("HEN").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
   const r = { can: g("CAN").slice(0, 300), noi: g("NOI").slice(0, 800), hua: g("HUA").slice(0, 300), viec: g("VIEC").slice(0, 300), hen: hen && hen >= day(Date.now()) ? hen : "" };
   if (!r.can && !r.noi && !r.viec) return { err: "AI trả lời không đúng mẫu, anh bấm lại" };
+  // chốt: số (giá, số phòng) AI ghi mà đoạn chat không có → không điền ô đó
+  { const raw = log.toLowerCase().replace(/[.,\s]/g, ""), lack = [];
+    for (const k of ["can", "noi", "hua"]) { const bad = (r[k].match(/\d+(?:[.,]\d+)?/g) || []).filter(n => !raw.includes(n.replace(/[.,]/g, "")));
+      if (bad.length) { lack.push(bad.join(", ")); r[k] = ""; } }
+    if (lack.length) r.warn = "AI ghi số không có trong chat (" + lack.join("; ") + "), em bỏ ô đó"; }
   return r;
 }
 async function naoChat(c) {

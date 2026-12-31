@@ -7,8 +7,8 @@
 // Lưu: assist_log kind "hoso" (ref {conv,vai,gioi,goi,xung,can,noi,hua,viec,hen,giao}), kind "duyet" (ref {conv, ok}), kind "cham_ai".
 // Soát 31/12 tối (Quản lý tổng): sổ dựng cả từ zalo_chat_log (có người không có dòng zalo_chat), giữ chữ đang gõ, bỏ nhóm/người nhà khỏi danh sách duyệt,
 // điền sẵn vai theo tên (CN/Chủ = chủ, Sale = sales, KM/KT = khách), nhãn trạng thái theo công tắc, "xem thêm", gửi ảnh.
-import { sb } from "./supa.js?v=20270104g";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104g";
+import { sb } from "./supa.js?v=20270104h";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104h";
 
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,7 +19,7 @@ const vnDay = (d = new Date()) => vn(d).slice(0, 10);
 const VAI = [["khach", "Khách"], ["chu", "Chủ"], ["sales", "Sales"]];
 const UI = { q: "", f: "cho", open: "", msg: {}, viet: {}, draft: {}, form: {}, img: {}, n: 60, cd: {} };
 // nhóm, trang, ứng dụng, người nhà / người trong công ty: không đưa vào danh sách duyệt
-const KHAC = /an\s*t[íi]n\s*gia|mtgroup|\bmtg\b|zalo\s*(official|pay)|zbusiness|^(ba|bố|mẹ|má|vợ|chồng)$|official|thông báo|thong bao|ngân hàng|ngan hang|bank|shinhan|thegioididong|dienmayxanh|timviec|vieclam|game|shopee|lazada|grab|tiki|viettel|mobifone|vinaphone|fpt|\bshop\b|store|center|news|^nh[oó]m|^group/i;
+const KHAC = /an\s*t[íi]n\s*gia|mtgroup|\bmtg\b|zalo\s*(official|pay)|zbusiness|^(ba|bố|mẹ|má|vợ|chồng)$|official|thông báo|thong bao|ngân hàng|ngan hang|bank|shinhan|thegioididong|dienmayxanh|timviec|vieclam|game|shopee|lazada|grab|tiki|viettel|mobifone|vinaphone|fpt|shop|store|center|news|^nh[oó]m|^group|cty|c[oô]ng\s*ty|congdong|c[ộo]ng\s*đ[ồo]ng|nhathuoc|nhà\s*thuốc|^tiem|tiệm|^team|chotot|chợ\s*tốt|survival|homeplus|phukien|phụ\s*kiện|garage|spa\b|lock/i;
 const bo = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
 // soát lần 3: tên dính liền (lấy từ mã hội thoại, vd "cns103...", "kmtrinh") cũng đoán được vai
 const vaiTen = n => { n = String(n || "").normalize("NFC").trim(); const v = [], x = bo(n), lien = !/\s/.test(n);
@@ -191,10 +191,10 @@ export async function loadSoNguoi(el, { toast } = {}) {
     const sv = e.target.closest("[data-sviet]")?.dataset.sviet; if (sv != null) { const p = pOf(sv);
       if (UI.form[p.conv] && Object.keys(UI.form[p.conv]).length) return toast?.("Anh bấm 💾 Lưu hồ sơ trước để AI đọc đúng ghi chú mới");
       UI.viet[p.conv] = { wait: 1 }; paint();
-      const { vietThu } = await import("./zalo-nhap.js?v=20270104g"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
+      const { vietThu } = await import("./zalo-nhap.js?v=20270104h"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
     const cd = e.target.closest("[data-scd]")?.dataset.scd; if (cd != null) { const p = pOf(cd); UI.cd[p.conv] = "Đang cô đọng…"; paint();
-      try { const { coDong } = await import("./zalo-nhap.js?v=20270104g"); const r = await coDong(p.conv);
-        if (r.err) UI.cd[p.conv] = "⚠ " + r.err; else { const f = F(p.conv); ["can", "noi", "hua", "viec", "hen"].forEach(k => { if (r[k]) f[k] = r[k]; }); UI.cd[p.conv] = "AI đã điền, anh xem lại rồi bấm 💾 Lưu hồ sơ"; } }
+      try { const { coDong } = await import("./zalo-nhap.js?v=20270104h"); const r = await coDong(p.conv);
+        if (r.err) UI.cd[p.conv] = "⚠ " + r.err; else { const f = F(p.conv); ["can", "noi", "hua", "viec", "hen"].forEach(k => { if (r[k]) f[k] = r[k]; }); UI.cd[p.conv] = (r.warn ? "⚠ " + r.warn + ". " : "") + "AI đã điền, anh xem lại rồi bấm 💾 Lưu hồ sơ"; } }
       catch (er) { UI.cd[p.conv] = "⚠ " + er.message; } paint(); return; }
     const sc = e.target.closest("[data-scham]"); if (sc) { const p = pOf(sc.dataset.scham), V = UI.viet[p.conv], kq = sc.dataset.kq; let sua = "";
       if (kq === "lech") { sua = prompt("Anh sẽ nhắn thế nào? (gõ y như anh nhắn)\n\nAI viết: " + String(V.text || "").slice(0, 200)) || ""; if (!sua.trim()) return; }
