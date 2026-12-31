@@ -493,9 +493,10 @@
     try {
       // 2.0.3 (25/12 13h08 anh: "việc của thằng nào thằng đó chạy"): hết giờ FB thì bỏ luôn bước đang dở, không làm lấn sang giờ Zalo
       if (A.step) { const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), tn = ti.turn || "zalo";
-        if (ti.ovr) { A.msg = "Đang nhường Zalo trả lời tin tới, xong quay lại làm tiếp"; await store(A); return; }   // 2.0.21: giữ bước đang dở
+        const nhanh = A.step.k === "msgs" || (A.step.k === "ib" && A.step.anh);   // 2.0.116: đọc tin nhắn / gửi tin anh gõ trên web làm luôn, giờ nào cũng được
+        if (ti.ovr && !nhanh) { A.msg = "Đang nhường Zalo trả lời tin tới, xong quay lại làm tiếp"; await store(A); return; }   // 2.0.21: giữ bước đang dở
         if (ti.fovr && !/^(notif|ncmt|ib|msgs)$/.test(A.step.k)) { A.step = null; await store(A); return; }
-        if (tn !== "fb" && tn !== "both") { A.step = null; A.msg = "Hết giờ FB: dừng việc đang dở, giờ chẵn làm tiếp"; await store(A); return; } }
+        if (tn !== "fb" && tn !== "both" && !nhanh) { A.step = null; A.msg = "Hết giờ FB: dừng việc đang dở, giờ chẵn làm tiếp"; await store(A); return; } }
       // 1. Đang dở 1 bước (vừa chuyển trang) → làm nốt
       if (A.step) {
         const sp = A.step; A.step = null; await store(A);
@@ -525,6 +526,12 @@
         if (sp.k === "post") { A.hp = A.hp || {}; A.hp[sp.deal || "thue"] = 1; (A.pAt = A.pAt || {})[sp.deal || "thue"] = Date.now(); const r = await doPost(A, sp); await ask("fbposted", { unit_id: sp.unit_id, gid: sp.gid, gname: sp.gname, ok: r.ok, note: r.note, extra: r.extra || [] }); if (!r.ok) { A.hpTry = A.hpTry || {}; const dk = sp.deal || "thue"; A.hpTry[dk] = (A.hpTry[dk] || 0) + 1; if (A.hpTry[dk] < 3) A.hp[dk] = 0; }   /* 2.0.9: đăng lỗi thì thử căn khác (tối đa 3 lần/giờ) cho đủ 1 thuê + 1 bán */ A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (r.ok) A.nP++; A.kind = "post"; A.msg = r.ok ? `Đã đăng căn vào ${String(sp.gname || sp.gid).slice(0, 30)}${(r.extra || []).length ? " + " + r.extra.length + " nhóm" : ""} (${A.nP} bài)` : "Đăng lỗi: " + r.note; }
         await store(A); chrome.runtime.sendMessage({ type: "turnDone", who: "fb" }, () => void chrome.runtime.lastError); return;
       }
+      // 2.0.116 (31/12 19h03 anh: tin Messenger lên web chậm; tin anh gõ trên web phải đi NGAY): làm TRƯỚC mọi kiểm giờ Zalo/FB và "chờ anh rời máy"
+      // (cửa sổ FB riêng, không giành chuột của anh). Tin anh gõ trên web gửi ngay; đọc tin nhắn Messenger mỗi 1 phút khi tab có số chưa đọc, không thì mỗi 5 phút (8h–22h).
+      { const go0 = async (step, url) => { A.step = step; await store(A); await leave(url); };
+        const f = await ask("fbanh", {}); if (f?.aid && f.text) return go0({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid));
+        const hv = new Date(Date.now() + 7 * 3600e3).getUTCHours(), unread = +((document.title.match(/^\((\d+)\)/) || [])[1] || 0);
+        if (hv >= 8 && hv < 22 && Date.now() - (A.mAt || 0) > (unread > 0 ? 60e3 : 5 * 60e3)) { A.mAt = Date.now(); return go0({ k: "msgs" }, "https://www.facebook.com/messages/"); } }
       // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
       const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
       if (turn === "off") { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }

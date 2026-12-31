@@ -1,8 +1,8 @@
 // 26/12 18h20 anh: "Tin trợ lý vừa gửi" → mỗi người 1 dòng thu gọn, bấm mở nguyên hội thoại Zalo/Messenger,
 // ghi rõ tin của HỌ / ANH / TRỢ LÝ; anh gõ trả lời ngay trên web → tiện ích gửi nguyên văn (zalo_out kind "duyet", ref.tu_anh);
 // anh nhắn từ Zalo điện thoại cũng hiện vào (tiện ích đọc màn hình). Trợ lý học từ tin anh tự nhắn (anhPairs/onLearn đọc tin out không phải bot:).
-import { sb } from "./supa.js?v=20270104r";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104r";
+import { sb } from "./supa.js?v=20270104s";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104s";
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
@@ -102,7 +102,7 @@ export async function loadHoiThoai(el, { toast } = {}) {
   paint();
   // 27/12 anh: tin lên web chậm → tự tải lại 30 giây/lần khi đang xem, trừ lúc anh đang gõ/có bản nháp
   clearInterval(window.__htT); window.__htT = setInterval(() => { if (!el.isConnected) return clearInterval(window.__htT); if (document.hidden || el.closest("section")?.hidden) return;
-    const a = document.activeElement; if (a && el.contains(a) && /TEXTAREA|INPUT/.test(a.tagName)) return; if (Object.values(UI.draft).some(Boolean)) return; loadHoiThoai(el, { toast }); }, 30e3);
+    const a = document.activeElement; if (a && el.contains(a) && /TEXTAREA|INPUT/.test(a.tagName)) return; if (Object.values(UI.draft).some(Boolean)) return; loadHoiThoai(el, { toast }); }, 15e3);   // 31/12 anh: tin lên web chậm → 15 giây
   const swap = i => { const c = C[+i], has = (UI.draft[c.conv] || "").trim() || UI.img[c.conv];
     el.querySelector(`[data-hsend="${i}"]`)?.toggleAttribute("hidden", !has); el.querySelector(`[data-hlike="${i}"]`)?.toggleAttribute("hidden", !!has); };
   el.oninput = e => { const i = e.target.dataset?.hdraft; if (i != null) { UI.draft[C[+i].conv] = e.target.value; e.target.style.height = "auto"; e.target.style.height = Math.min(120, e.target.scrollHeight) + "px"; swap(i); } };

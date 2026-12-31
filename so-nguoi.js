@@ -7,8 +7,8 @@
 // Lưu: assist_log kind "hoso" (ref {conv,vai,gioi,goi,xung,can,noi,hua,viec,hen,giao}), kind "duyet" (ref {conv, ok}), kind "cham_ai".
 // Soát 31/12 tối (Quản lý tổng): sổ dựng cả từ zalo_chat_log (có người không có dòng zalo_chat), giữ chữ đang gõ, bỏ nhóm/người nhà khỏi danh sách duyệt,
 // điền sẵn vai theo tên (CN/Chủ = chủ, Sale = sales, KM/KT = khách), nhãn trạng thái theo công tắc, "xem thêm", gửi ảnh.
-import { sb } from "./supa.js?v=20270104r";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104r";
+import { sb } from "./supa.js?v=20270104s";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104s";
 
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -90,6 +90,7 @@ const fv = (p, k) => { const f = UI.form[p.conv] || {}; if (k in f) return f[k];
   if (k === "can") return h.can ?? p.need ?? ""; if (k === "xung") return h.xung || "em"; if (k === "viec") return h.viec ?? p.lead?.next_step ?? "";
   if (k === "hen") return h.hen || (p.lead?.due_at ? vnDay(new Date(p.lead.due_at)) : ""); return h[k] ?? ""; };
 
+const msHtml = M => M ? M.length ? M.map(m => `<div class="sn-m ${m.who}"><div class="sn-w">${{ ho: "Họ", anh: "Anh", bot: "🤖 AI", loi: "⚠ Lỗi" }[m.who]} · ${hhmm(m.at)}</div>${esc(m.body).replace(/\n/g, "<br>")}</div>`).join("") : '<div class="muted">Chưa có tin</div>' : '<div class="muted">Đang tải tin…</div>';
 function form(p, i) {
   const vai = fv(p, "vai"), M = UI.msg[p.conv], V = UI.viet[p.conv], gioi = fv(p, "gioi"), goi = fv(p, "goi"), xung = fv(p, "xung");
   return `<div class="sn-b">
@@ -109,7 +110,7 @@ function form(p, i) {
       <button class="btn sm ghost" type="button" data-sviet="${i}">🤖 AI viết thử (không gửi)</button></div>
     ${V ? `<div class="sn-v">${V.wait ? "Đang viết…" : V.err ? "⚠ " + esc(V.err) : `<div class="muted">Họ: ${esc(nx(V.ho).slice(0, 160))}</div><div class="sn-vt">${esc(V.text || "(AI im, không trả lời" + (V.viec === "de_anh" ? ": để anh" : "") + ")")}</div>
       ${V.kq ? `<div class="muted">✓ Đã chấm: ${V.kq === "giong" ? "giống anh" : "không giống"}</div>` : `<div class="sn-a"><button class="btn sm" type="button" data-scham="${i}" data-kq="giong">👍 Giống anh</button><button class="btn sm ghost" type="button" data-scham="${i}" data-kq="lech">👎 Không giống, sửa câu</button></div>`}`}</div>` : ""}
-    <div class="sn-ms">${M ? M.length ? M.map(m => `<div class="sn-m ${m.who}"><div class="sn-w">${{ ho: "Họ", anh: "Anh", bot: "🤖 AI", loi: "⚠ Lỗi" }[m.who]} · ${hhmm(m.at)}</div>${esc(m.body).replace(/\n/g, "<br>")}</div>`).join("") : '<div class="muted">Chưa có tin</div>' : '<div class="muted">Đang tải tin…</div>'}</div>
+    <div class="sn-ms">${msHtml(M)}</div>
     ${UI.img[p.conv] ? `<div><img src="${esc(UI.img[p.conv])}" style="max-width:120px;border-radius:8px"> <button class="btn sm ghost" type="button" data-simgx="${i}">✕ Bỏ ảnh</button></div>` : ""}
     <div class="sn-c">${p.fb ? "" : `<label class="sn-ib" title="Gửi ảnh">📷<input type="file" accept="image/*" data-simg="${i}" hidden></label>`}<textarea rows="1" data-sdraft="${i}" placeholder="Anh nhắn ${esc(p.name || "")}…">${esc(UI.draft[p.conv] || "")}</textarea><button class="btn sm primary" type="button" data-ssend="${i}">Gửi</button></div>
   </div>`;
@@ -137,7 +138,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
         ${t.kq ? `<div class="muted">✓ ${t.kq === "giong" ? "Giống anh" : "Anh đã sửa: " + esc(t.sua)}</div>` : `<div class="sn-a"><button class="btn sm" type="button" data-tapk="${i}" data-kq="giong">👍 Giống anh</button><button class="btn sm ghost" type="button" data-tapk="${i}" data-kq="lech">👎 Không giống, sửa câu</button></div>`}</div>` : ""}
       <div class="sn-a"><button class="btn sm ghost" type="button" data-tapv="${i}">${t.ai != null ? "Viết lại" : "🤖 Viết thử"}</button></div></div></div>`).join("")}`; };
   const tapViet1 = async i => { const t = UI.tap.L[i]; t.wait = 1; t.err = ""; t.kq = ""; paint();
-    try { const { tapViet } = await import("./zalo-nhap.js?v=20270104r"); const r = await tapViet(t); if (r.err) t.err = r.err; else { t.ai = r.text; t.viec = r.viec; } } catch (er) { t.err = er.message; }
+    try { const { tapViet } = await import("./zalo-nhap.js?v=20270104s"); const r = await tapViet(t); if (r.err) t.err = r.err; else { t.ai = r.text; t.viec = r.viec; } } catch (er) { t.err = er.message; }
     t.wait = 0; paint(); };
   const paint = () => { const A = all(), L = A.slice(0, UI.n), cnt = f => P.filter(p => locF(p, f)).length;
     el.innerHTML = `<h4>👥 Sổ người <span class="muted" style="font-weight:500">— chủ, khách, sales trên Zalo + Messenger. Anh xem, nhắn, xác nhận rồi duyệt; duyệt rồi AI mới tự nhắn người đó</span></h4>
@@ -161,6 +162,23 @@ export async function loadSoNguoi(el, { toast } = {}) {
     .sn-c{display:flex;gap:6px;align-items:flex-end}.sn-c textarea{flex:1;min-width:0;font-size:16px;border:1px solid #d5dce6;border-radius:18px;padding:8px 12px;resize:none}.sn-ib{cursor:pointer;font-size:22px;padding:4px}</style>`;
     const ms = el.querySelector(".sn-ms"); if (ms) ms.scrollTop = ms.scrollHeight; };
   paint();
+  // 31/12 19h03 anh: tin nhắn lên web chậm → mỗi 10 giây xem tin mới (chỉ đọc tin từ lần xem trước, nhẹ), có tin mới thì báo + cập nhật danh sách và khung chat đang mở.
+  // Đang gõ trong ô nào thì chỉ cập nhật khung chat, không vẽ lại cả trang (khỏi mất chữ, mất con trỏ).
+  if (el.__soTimer) clearInterval(el.__soTimer);
+  let moc = new Date().toISOString();
+  el.__soTimer = setInterval(async () => {
+    if (!el.isConnected) { clearInterval(el.__soTimer); return; } if (document.hidden || el.closest("[hidden]")) return;
+    const { data: N } = await sb.from("zalo_chat_log").select("conv,dir,body,at,ext").in("dir", ["in", "out"]).gt("at", moc).order("at").limit(200); if (!N?.length) return;
+    moc = N[N.length - 1].at; let moi = [];
+    for (const m of N) { let p = P.find(x => x.conv === m.conv);
+      if (!p) { if (!/^(u-|fb:)/.test(m.conv)) continue; p = { conv: m.conv, name: m.conv.startsWith("fb:") ? "Messenger " + m.conv.slice(3, 12) : m.conv.slice(2).replace(/[-_]+/g, " "), fb: m.conv.startsWith("fb:"), hs: null, du: null, lead: null }; P.unshift(p); }
+      if (m.dir === "in") { p.last_in = m.body; p.last_in_at = m.at; moi.push(p.name); } else p.last_out = { ...m, bot: /^bot:/.test(m.ext || "") };
+      p.last_at = m.at; if (UI.msg[m.conv]) { const L = UI.msg[m.conv].filter(x => !/⏳ máy tính đang gửi/.test(x.body)); L.push({ who: m.dir === "in" ? "ho" : /^bot:/.test(m.ext || "") ? "bot" : "anh", body: m.body, at: m.at }); UI.msg[m.conv] = L; } }
+    P.sort((a, b) => String(b.last_at || "").localeCompare(String(a.last_at || "")));
+    moi = [...new Set(moi)]; if (moi.length) toast?.("💬 Tin mới: " + moi.slice(0, 3).join(", ") + (moi.length > 3 ? ` và ${moi.length - 3} người khác` : ""));
+    const f = document.activeElement; if (f && el.contains(f) && /^(INPUT|TEXTAREA|SELECT)$/.test(f.tagName)) { const ms = el.querySelector(".sn-ms"); if (ms && UI.open) { ms.innerHTML = msHtml(UI.msg[UI.open]); ms.scrollTop = ms.scrollHeight; } return; }
+    paint();
+  }, 10000);
   const pOf = r => list()[+r];
   const F = conv => (UI.form[conv] = UI.form[conv] || {});
   const doc = p => ({ vai: fv(p, "vai"), gioi: fv(p, "gioi"), goi: fv(p, "goi"), xung: fv(p, "xung"), can: nx(fv(p, "can")).slice(0, 300), noi: String(fv(p, "noi")).trim().slice(0, 800),
@@ -192,7 +210,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
       CT = await congTac(); paint(); toast?.((mo ? "Đã MỞ" : "Đã TẮT") + " tự nhắn, có hiệu lực trong 1 phút"); return; }
     if (e.target.closest("[data-smore]")) { UI.n += 60; paint(); return; }
     const sf = e.target.closest("[data-sf]")?.dataset.sf; if (sf) { UI.f = sf; UI.open = ""; UI.n = 60; paint();
-      if (sf === "tap" && !UI.tap) { const { tapMau } = await import("./zalo-nhap.js?v=20270104r"); UI.tap = { L: await tapMau().catch(() => []) }; paint(); } return; }
+      if (sf === "tap" && !UI.tap) { const { tapMau } = await import("./zalo-nhap.js?v=20270104s"); UI.tap = { L: await tapMau().catch(() => []) }; paint(); } return; }
     const tv = e.target.closest("[data-tapv]")?.dataset.tapv; if (tv != null) { await tapViet1(+tv); return; }
     const tn = e.target.closest("[data-tapn]"); if (tn) { tn.disabled = true; const todo = UI.tap.L.map((t, i) => t.ai == null && !t.wait ? i : -1).filter(i => i >= 0).slice(0, 5); for (const i of todo) await tapViet1(i); return; }
     const tk = e.target.closest("[data-tapk]"); if (tk) { const t = UI.tap.L[+tk.dataset.tapk], kq = tk.dataset.kq; let sua = "";
@@ -214,9 +232,9 @@ export async function loadSoNguoi(el, { toast } = {}) {
     const sv = e.target.closest("[data-sviet]")?.dataset.sviet; if (sv != null) { const p = pOf(sv);
       if (UI.form[p.conv] && Object.keys(UI.form[p.conv]).length) return toast?.("Anh bấm 💾 Lưu hồ sơ trước để AI đọc đúng ghi chú mới");
       UI.viet[p.conv] = { wait: 1 }; paint();
-      const { vietThu } = await import("./zalo-nhap.js?v=20270104r"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
+      const { vietThu } = await import("./zalo-nhap.js?v=20270104s"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
     const cd = e.target.closest("[data-scd]")?.dataset.scd; if (cd != null) { const p = pOf(cd); UI.cd[p.conv] = "Đang cô đọng…"; paint();
-      try { const { coDong } = await import("./zalo-nhap.js?v=20270104r"); const r = await coDong(p.conv);
+      try { const { coDong } = await import("./zalo-nhap.js?v=20270104s"); const r = await coDong(p.conv);
         if (r.err) UI.cd[p.conv] = "⚠ " + r.err; else { const f = F(p.conv); ["can", "noi", "hua", "viec", "hen"].forEach(k => { if (r[k]) f[k] = r[k]; }); UI.cd[p.conv] = (r.warn ? "⚠ " + r.warn + ". " : "") + "AI đã điền, anh xem lại rồi bấm 💾 Lưu hồ sơ"; } }
       catch (er) { UI.cd[p.conv] = "⚠ " + er.message; } paint(); return; }
     const sc = e.target.closest("[data-scham]"); if (sc) { const p = pOf(sc.dataset.scham), V = UI.viet[p.conv], kq = sc.dataset.kq; let sua = "";
