@@ -7,8 +7,8 @@
 // Lưu: assist_log kind "hoso" (ref {conv,vai,gioi,goi,xung,can,noi,hua,viec,hen,giao}), kind "duyet" (ref {conv, ok}), kind "cham_ai".
 // Soát 31/12 tối (Quản lý tổng): sổ dựng cả từ zalo_chat_log (có người không có dòng zalo_chat), giữ chữ đang gõ, bỏ nhóm/người nhà khỏi danh sách duyệt,
 // điền sẵn vai theo tên (CN/Chủ = chủ, Sale = sales, KM/KT = khách), nhãn trạng thái theo công tắc, "xem thêm", gửi ảnh.
-import { sb } from "./supa.js?v=20270104e";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104e";
+import { sb } from "./supa.js?v=20270104f";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104f";
 
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -187,16 +187,16 @@ export async function loadSoNguoi(el, { toast } = {}) {
     const sv = e.target.closest("[data-sviet]")?.dataset.sviet; if (sv != null) { const p = pOf(sv);
       if (UI.form[p.conv] && Object.keys(UI.form[p.conv]).length) return toast?.("Anh bấm 💾 Lưu hồ sơ trước để AI đọc đúng ghi chú mới");
       UI.viet[p.conv] = { wait: 1 }; paint();
-      const { vietThu } = await import("./zalo-nhap.js?v=20270104e"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
+      const { vietThu } = await import("./zalo-nhap.js?v=20270104f"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
     const cd = e.target.closest("[data-scd]")?.dataset.scd; if (cd != null) { const p = pOf(cd); UI.cd[p.conv] = "Đang cô đọng…"; paint();
-      try { const { coDong } = await import("./zalo-nhap.js?v=20270104e"); const r = await coDong(p.conv);
+      try { const { coDong } = await import("./zalo-nhap.js?v=20270104f"); const r = await coDong(p.conv);
         if (r.err) UI.cd[p.conv] = "⚠ " + r.err; else { const f = F(p.conv); ["can", "noi", "hua", "viec", "hen"].forEach(k => { if (r[k]) f[k] = r[k]; }); UI.cd[p.conv] = "AI đã điền, anh xem lại rồi bấm 💾 Lưu hồ sơ"; } }
       catch (er) { UI.cd[p.conv] = "⚠ " + er.message; } paint(); return; }
     const sc = e.target.closest("[data-scham]"); if (sc) { const p = pOf(sc.dataset.scham), V = UI.viet[p.conv], kq = sc.dataset.kq; let sua = "";
       if (kq === "lech") { sua = prompt("Anh sẽ nhắn thế nào? (gõ y như anh nhắn)\n\nAI viết: " + String(V.text || "").slice(0, 200)) || ""; if (!sua.trim()) return; }
       const cut = x => String(x || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").replace(/"/g, "'").slice(0, 300);
       await sb.from("assist_log").insert({ kind: "cham_ai", body: `${p.name}: AI «${cut(V.text).slice(0, 160)}» → ${kq === "giong" ? "giống anh" : "anh sửa «" + cut(sua) + "»"}`, ref: { conv: p.conv, kq, ai: V.text, sua, ho: V.ho }, done: true });
-      if (sua) await sb.rpc("ai_mem_add", { p_body: `Anh sửa câu AI: HỌ nhắn "${cut(V.ho)}" → ANH trả lời "${cut(sua)}" (AI từng viết "${cut(V.text).slice(0, 160)}" là SAI). Gặp tình huống giống thì làm y như anh.`, p_kind: "mau", p_scope: "admin" }).then(() => {}, () => {});
+      if (sua) await sb.rpc("ai_mem_add", { p_body: `Anh sửa câu trợ lý: HỌ nhắn "${cut(V.ho)}" → ANH trả lời "${cut(sua)}" (AI từng viết "${cut(V.text).slice(0, 160)}" là SAI). Gặp tình huống giống thì làm y như anh.`, p_kind: "mau", p_scope: "admin" }).then(() => {}, () => {});
       V.kq = kq; paint(); toast?.("Đã lưu chấm điểm"); return; }
     const ix = e.target.closest("[data-simgx]")?.dataset.simgx; if (ix != null) { delete UI.img[pOf(ix).conv]; paint(); return; }
     const ss = e.target.closest("[data-ssend]")?.dataset.ssend; if (ss != null) { const p = pOf(ss), t = String(UI.draft[p.conv] || "").trim(), ph = UI.img[p.conv] || ""; if (!t && !ph) return toast?.("Anh gõ tin trước");

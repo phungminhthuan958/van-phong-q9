@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104e";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104e";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104e";
-import { sb } from "./supa.js?v=20270104e";
-import { xet as naoXet } from "./nao.js?v=20270104e";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104e";
+import { chotChan } from "./chot-chan.js?v=20270104f";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104f";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104f";
+import { sb } from "./supa.js?v=20270104f";
+import { xet as naoXet } from "./nao.js?v=20270104f";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104f";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104f";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -584,8 +584,8 @@ async function anhPairs() {
     out.push({ conv, ho: ho.map(cut).join(" / "), anh: anh.map(cut).join(" / ") });
   }
   // câu anh SỬA trên Trung tâm (đề xuất 1, 26/12) → ưu tiên cao nhất
-  const { data: SU } = await sb.from("ai_memory").select("body").eq("kind", "mau").eq("active", true).like("body", "Anh sửa câu trợ lý%").order("id", { ascending: false }).limit(200);
-  for (const r of SU || []) { const m = String(r.body).match(/HỌ nhắn "(.*?)" → ANH trả lời "(.*?)"/); if (m) out.push({ conv: "sua", ho: m[1], anh: m[2] + " (anh tự sửa câu trợ lý)" }); }
+  const { data: SU } = await sb.from("ai_memory").select("body").eq("kind", "mau").eq("active", true).or("body.like.Anh sửa câu trợ lý*,body.like.Mẫu câu anh:*").order("id", { ascending: false }).limit(250);
+  for (const r of SU || []) { const m = String(r.body).match(/HỌ nhắn "(.*?)" → ANH trả lời "(.*?)"/); if (m) out.push({ conv: "sua", ho: m[1], anh: m[2] + (/^Mẫu câu anh/.test(r.body) ? " (mẫu anh dạy: lấy ý, viết ngắn như anh nhắn)" : " (anh tự sửa câu trợ lý)") }); }
   PAIRS = out; PAIRS_AT = Date.now(); return out;
 }
 function giongNhau(burst, conv, P, k = 8) {
