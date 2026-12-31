@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105e";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105e";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105e";
-import { sb } from "./supa.js?v=20270105e";
-import { xet as naoXet } from "./nao.js?v=20270105e";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105e";
+import { chotChan } from "./chot-chan.js?v=20270105f";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105f";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105f";
+import { sb } from "./supa.js?v=20270105f";
+import { xet as naoXet } from "./nao.js?v=20270105f";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105f";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105f";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1652,6 +1652,8 @@ async function onOut() {
   for (let i = 0; i < 6 && Date.now() - t0 < 60e3; i++) { r = await onOut1(i > 0); if (r?.id || /đang TẮT/.test(r?.why || "") || !/^(Não bỏ qua|Bỏ qua 1 người vừa nhắn|Giữ lại: người đăng chưa xác minh|Để anh)/.test(r?.why || "")) break; }
   return r;
 }
+// 31/12 phiên máy soát: hàng chờ tồn (295 khai thác, việc chăm dính sales) KHÔNG được tự đi khi anh mở công tắc → chỉ việc tạo SAU giờ mở
+const moTu = () => new Date(MO_AT.zalo || Date.now()).toISOString();
 async function onOut1(lap) {
   if (!lap && !TAT_ZALO) await soatSot();
   { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").not("phone", "like", "fb:%").order("id").limit(1);
@@ -1673,11 +1675,11 @@ async function onOut1(lap) {
   // 26/12 18h41 anh: khai thác chủ CHỈ 25 chủ/ngày, còn lại để mai làm tiếp (giữ hàng chờ 30 ngày). Tách 2 truy vấn để 170 việc khai thác cũ không đè mất việc hỏi còn/hết hôm nay.
   const d0 = new Date(vnDay() + "T00:00:00+07:00").toISOString();
   const [{ data: Lo }, { count: ktN }] = await Promise.all([
-    sb.from("zalo_out").select("*").eq("status", "queued").eq("day", vnDay()).neq("kind", "khai_thac").order("id").limit(40),
+    sb.from("zalo_out").select("*").eq("status", "queued").gte("created_at", moTu()).eq("day", vnDay()).neq("kind", "khai_thac").order("id").limit(40),
     sb.from("zalo_out").select("id", { count: "exact", head: true }).eq("kind", "khai_thac").eq("status", "sent").gte("sent_at", d0)]);
-  const { data: Lk } = (ktN || 0) < 25 ? await sb.from("zalo_out").select("*").eq("status", "queued").eq("kind", "khai_thac").gte("day", vnDay(new Date(Date.now() - 30 * 864e5))).order("id").limit(20) : { data: [] };
+  const { data: Lk } = (ktN || 0) < 25 ? await sb.from("zalo_out").select("*").eq("status", "queued").gte("created_at", moTu()).eq("kind", "khai_thac").gte("day", vnDay(new Date(Date.now() - 30 * 864e5))).order("id").limit(20) : { data: [] };
   // 27/12 14h31 anh: chủ/khách FB để lại SĐT mà Zalo không nhắn → 5 chủ FB kẹt sau trần 25 chủ TTM/ngày (2 người từ 26/12). Trần 25 chỉ cho TTM; người FB tự để số thì nhắn ngay.
-  const { data: Lf } = await sb.from("zalo_out").select("*").eq("status", "queued").eq("kind", "khai_thac").eq("ref->>src", "FB").gte("day", vnDay(new Date(Date.now() - 7 * 864e5))).order("id").limit(10);
+  const { data: Lf } = await sb.from("zalo_out").select("*").eq("status", "queued").gte("created_at", moTu()).eq("kind", "khai_thac").eq("ref->>src", "FB").gte("day", vnDay(new Date(Date.now() - 7 * 864e5))).order("id").limit(10);
   const L0 = [...(Lo || []), ...(Lf || []), ...(Lk || []).filter(x => !(Lf || []).some(y => y.id === x.id))];
   // 31/12 (soát của máy anh): mở công tắc KHÔNG được nhắn người anh chưa duyệt, không làm dồn việc xếp trước giờ mở.
   // Khai thác chủ + hỏi còn/hết là nhắn người MỚI → TẮT riêng (MO_LOI_ZALO) tới khi anh nói.
@@ -1938,6 +1940,9 @@ async function onFb(c) {
       // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
       // 31/12 phiên máy soát: AI xếp "khách tìm" cho bài sales RAO căn (có giá + Zalo, không có chữ tìm/cần) → sales_dang, không nhắn riêng
       if (r.loai === "khach_tim" && !/c[ầa]n\s*(thuê|thue|mua|tìm|tim|căn|can|gấp|\d)|t[ìi]m|ki[ếe]m|mu[ốo]n\s*(thuê|mua)|ai\s*c[óo]|c[ăa]n\s*n[àa]o|nh[ờo]\s*(tìm|ae|anh em)|g[ấa]p|cho\s*(mình|em|e|m)\s*(xin|thuê|hỏi)|need|looking/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
+      // 31/12 phiên máy: thuê NGẮN NGÀY (checkin/out, đêm, homestay, ngày 1-2-3/1) → giỏ chỉ có căn thuê tháng, chưa có luật → không bình luận, chờ anh quyết
+      if (/khach_tim|sales_tim/.test(r.loai) && /check\s*-?\s*(in|out)|homestay|\b\d+\s*(đêm|dem|night)|theo\s*ngày|ngắn\s*ngày|thuê\s*ngày|ngày\s*\d{1,2}\s*[-–,]\s*\d{1,2}(\s*[-–,]\s*\d{1,2})?\s*\/\s*\d{1,2}|(vào|in)\s*(ngày\s*)?\d{1,2}\/\d{1,2}.{0,25}(ra|out)\s*(ngày\s*)?\d{1,2}\/\d{1,2}/i.test(String(p.text || "").normalize("NFC"))) {
+        return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300), phone: nPhone(r.sdt) || null, units: [], comment: null, inbox: null, status: "skip", note: "Thuê ngắn ngày: chờ anh quyết" }; }
       // 31/12: AI không chọn căn nào thì vẫn tự lọc giỏ theo bài (trước đây bỏ luôn → 6/18 bài khách tìm bị bỏ)
       if ((r.loai === "khach_tim" || r.loai === "sales_tim")) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
