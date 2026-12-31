@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104i";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104i";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104i";
-import { sb } from "./supa.js?v=20270104i";
-import { xet as naoXet } from "./nao.js?v=20270104i";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104i";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104i";
+import { chotChan } from "./chot-chan.js?v=20270104j";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104j";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104j";
+import { sb } from "./supa.js?v=20270104j";
+import { xet as naoXet } from "./nao.js?v=20270104j";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104j";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104j";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1169,14 +1169,14 @@ export async function coDong(conv) {
   const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n");
   const ask = `Hôm nay ${day(Date.now())}. CÔ ĐỌNG đoạn chat ở SỐ LIỆU THẬT (HỌ = người kia, MÌNH = anh Thuận/AI; tin mới nhất ở cuối), không soạn tin. CHỈ ghi điều CÓ trong chat, không đoán, không thêm. Tin MÌNH đã trả lời thì ghi đã trả lời. "reply" đúng 5 dòng:
 CAN: mọi ý nhu cầu / căn mà HỌ nói (không lấy căn MÌNH gửi; trống nếu chưa rõ)
-NOI: 1–3 câu đã trao đổi tới đâu (MÌNH mới hỏi mà họ chưa trả lời thì ghi là đang chờ họ)
-HUA: mình đã hứa gì (trống nếu không)
+NOI: 1–3 câu đã trao đổi tới đâu, nêu các căn MÌNH đã gửi (MÌNH mới hỏi mà họ chưa trả lời thì ghi là đang chờ họ)
+HUA: MÌNH đã hứa gì, kể cả câu ngắn như "để a tìm", "để a cố gắng tìm tầm đó", "xíu e gửi", "có căn e báo" (trống nếu không)
 VIEC: việc nên làm tiếp
 HEN: YYYY-MM-DD nên nhắn lại (trống nếu không cần)`;
   const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "ĐOẠN CHAT:\n" + log.slice(-6800), hist: [{ who: "anh", text: ask }] } });
   if (error || !ai) return { err: error?.message || "AI không trả lời" };
   const t = String(ai.reply || ""), g = k => (t.match(new RegExp("^[ \\t]*" + k + "[ \\t]*:[ \\t]*(.*)$", "mi"))?.[1] || "").trim();
-  const g2 = k => { const v = g(k); return /^(trống|không|không có|chưa rõ|chưa có|none|-)\.?$/i.test(v) ? "" : v; };
+  const g2 = k => { const v = g(k); return /^[(\[]?\s*(trống|không|không có|chưa rõ|chưa có|none|-)\s*[)\]]?\.?$/i.test(v) ? "" : v; };
   const hen0 = (g("HEN").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
   const r = { can: g2("CAN").slice(0, 300), noi: g2("NOI").slice(0, 800), hua: g2("HUA").slice(0, 300), viec: g2("VIEC").slice(0, 300) };
   // ngày chăm tiếp do code tính: tin cuối của họ → hôm nay; tin cuối của mình (đang chờ họ) → 1 ngày sau tin đó (mẫu anh: cứ 1 ngày có căn thì nhắn);
