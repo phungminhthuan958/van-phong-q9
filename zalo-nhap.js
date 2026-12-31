@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104d";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104d";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104d";
-import { sb } from "./supa.js?v=20270104d";
-import { xet as naoXet } from "./nao.js?v=20270104d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104d";
+import { chotChan } from "./chot-chan.js?v=20270104e";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104e";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104e";
+import { sb } from "./supa.js?v=20270104e";
+import { xet as naoXet } from "./nao.js?v=20270104e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -62,6 +62,14 @@ async function fillStack(row) {
 
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang 1.000 dòng (trả { data, error } như truy vấn thường)
 export async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
+// 31/12 (soát bước 1): che thông tin riêng trước khi gửi AI (mật khẩu nhà/cửa, số tài khoản, CCCD) — áp cho trả lời thật + viết thử + chấm thử
+const BANK = /\b(stk|số\s*tk|số tài khoản|tài khoản|chuyển khoản|ck|vietcombank|vcb|techcombank|tcb|mb\s*bank|mbbank|acb|bidv|vietinbank|agribank|tpbank|sacombank|vpbank|shb|ocb|momo)\b/i;
+export const cheRieng = t => String(t ?? "").split("\n").map(l => {
+  l = l.replace(/((?:mật\s*khẩu|mat\s*khau|pass(?:word)?|\bmk\b|mã\s*(?:cửa|khoá|khóa|két)|\bpin\b)\s*(?:cửa|nhà|wifi)?\s*[:：là=\-]?\s*)\S+/gi, "$1***");
+  if (BANK.test(l)) l = l.replace(/\d[\d .-]{6,}\d/g, "***");
+  return l.replace(/\b\d{12}\b/g, "***");   // CCCD
+}).join("\n");
+const cheMsgs = M => (M || []).map(m => ({ ...m, text: cheRieng(m.text) }));
 async function findUnit(code, deal) {
   const { data } = await sb.from("units").select("id,code,deal,status,price,photos,type,area,dir,view,furnish,floor,details,tower").eq("code", code);
   // 27/12 8h21 anh: D1.26.10 nhóm thuê đăng THUÊ 14tr, nhóm khác đăng BÁN 4ty3 → là 2 căn hàng khác nhau, KHÔNG gộp (trước lấy L[0] nên tin bán ghi đè căn thuê)
@@ -734,6 +742,7 @@ async function onChat(c) {
     // 31/12 anh: hồ sơ anh xác nhận + GHI CHÚ GIAO VIỆC từng người → ưu tiên hơn luật chung (trừ giá, cọc, giảm phí: vẫn để anh)
     const so = hs?.so; if (so) { const t = [so.vai?.length && "ANH XÁC NHẬN là " + so.vai.join(" + "), so.gioi && "giới tính " + so.gioi, so.goi && `gọi họ "${so.goi}", xưng "${so.xung || "em"}"`, so.can && "cần: " + so.can, so.noi && "đã nói: " + so.noi, so.hua && "mình đã hứa: " + so.hua].filter(Boolean).join("; ");
       if (t) known += ". HỒ SƠ: " + t.slice(0, 600);
+      known += ". " + CHAO_TIM;
       if (so.giao) known += `. ANH GIAO VIỆC CHO NGƯỜI NÀY (làm theo, ưu tiên hơn luật chung; riêng giá, cọc, giảm phí vẫn để anh): ${String(so.giao).slice(0, 600)}`; } }
   // 26/12 14h52 anh chốt: NHẬN RA LÀ AI TRƯỚC (tên gợi nhớ Sale/CN/KM/KT → chắc; họ nói rõ → chắc; còn lại đoán + hỏi khéo) rồi làm theo đúng loại
   const allIn = msgs.filter(m => m.dir === "in").map(m => m.text).join("\n");
@@ -788,7 +797,7 @@ async function onChat(c) {
     // 28/12 (trả lời bù tới 4 ngày): tin cuối của họ đã quá 1 ngày → nhắc não trả lời tự nhiên kiểu nối lại chuyện, không như vừa nhận tin
     { const li = msgs.filter(m => m.dir === "in").slice(-1)[0], h = li?.at ? (Date.now() - new Date(li.at).getTime()) / 3600e3 : 0;
       if (h >= 24) known2 = (known2 ? known2 + ". " : "") + `Tin cuối của họ đã cách đây khoảng ${Math.round(h / 24)} ngày, mình chưa trả lời: nối lại chuyện cho tự nhiên (vd 1 câu ngắn xin lỗi giờ mới trả lời), đừng trả lời như vừa nhận tin, và đừng hứa việc đã quá hạn; xưng hô đúng như dòng gọi họ`; }
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs, known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs: cheMsgs(msgs), known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
@@ -1025,7 +1034,7 @@ export async function chamThu(conv, name, ctx, ho, anh) {
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chamthu").gte("at", new Date(Date.now() - 864e5).toISOString());
   if ((count || 0) >= 40) return;   // tối đa 40 lần chấm/ngày cho đỡ tốn
   const G = await goiOfConv(conv, ctx), fit = fitNeed(await unitsForAI(), ctx.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" "));
-  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: ctx.slice(-20), known: fit.note || "", units: capU(fit.units, 40, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
+  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: cheMsgs(ctx.slice(-20)), known: fit.note || "", units: capU(fit.units, 40, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
     giong: [...giongNhau(ho, conv, (await anhPairs().catch(() => [])).filter(p => !String(anh).includes(p.anh.slice(0, 20)))), ...G.mine.slice(-12)] } });
   if (!ai) return;
   const tl = String(ai.reply || "").trim(), viec = ai.viec || (ai.escalate ? "de_anh" : tl ? "tra_loi" : "im");
@@ -1109,10 +1118,14 @@ async function liAt(c, li) {
 // anh tự nhắn (tin out không phải bot:) SAU lần duyệt gần nhất → tạm dừng người này, anh bật lại ở Sổ người (duyệt lại)
 async function anhVuaNhan(c) {
   const { data: d } = await sb.from("assist_log").select("at").eq("kind", "duyet").eq("ref->>conv", String(c.conv)).order("id", { ascending: false }).limit(1); if (!d?.[0]) return false;
-  const t = Date.parse(d[0].at), outs = (c.msgs || []).filter(m => m.dir === "out" && Date.parse(m.at || 0) > t); if (!outs.length) return false;
+  // đọc sổ tin (cả Messenger: tin không có giờ thì sổ ghi giờ lúc thấy) — tin "out" sau lần duyệt mà không phải tin AI gửi = anh tự nhắn
+  const { data: O } = await sb.from("zalo_chat_log").select("body,ext").eq("conv", String(c.conv)).eq("dir", "out").gt("at", d[0].at).limit(50);
+  const outs = [...(O || []).filter(m => !/^bot:/.test(m.ext || "")).map(m => m.body), ...(c.msgs || []).filter(m => m.dir === "out" && m.at && Date.parse(m.at) > Date.parse(d[0].at)).map(m => m.text)];
+  if (!outs.length) return false;
   const B = await botTexts(String(c.conv)).catch(() => []), nx = x => String(x || "").replace(/\s+/g, " ").trim();
-  return outs.some(m => { const x = nx(m.text); return x.length > 1 && !B.some(b => x.includes(b.slice(0, 40)) || b.includes(x.slice(0, 40))); });
+  return outs.some(t => { const x = nx(t); return x.length > 1 && !B.some(b => x.includes(b.slice(0, 40)) || b.includes(x.slice(0, 40))); });
 }
+const CHAO_TIM = "ĐỌC KỸ HỌ ĐANG LÀM GÌ: nếu họ đang CHÀO/BÁO căn của HỌ cho mình (gửi mã căn, giá, 'bên em có căn', 'em có khách thuê rồi') thì KHÔNG chào căn ngược lại; cảm ơn, hỏi thêm đúng thông tin còn thiếu của căn đó hoặc làm đúng việc họ nhờ (vd nhờ lên quay video thì trả lời việc quay video). Chỉ gửi căn khi họ đang TÌM căn.";
 // AI viết thử câu trả lời cho 1 người (KHÔNG gửi) để anh chấm "giống anh / không giống"
 export async function vietThu(conv) {
   const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(40);
@@ -1121,13 +1134,37 @@ export async function vietThu(conv) {
   const { data: z } = await sb.from("zalo_chat").select("name").eq("conv", conv).maybeSingle();
   const G = await goiOfConv(conv, ctx), fit = fitNeed(await unitsForAI(), ctx.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" "));
   const { data: hs } = await sb.from("assist_log").select("ref").eq("kind", "hoso").eq("ref->>conv", conv).order("id", { ascending: false }).limit(1);
-  const h = hs?.[0]?.ref || {}, so = [h.vai?.length && "Người này là " + h.vai.join(" + "), h.can && "Cần: " + h.can, h.noi && "Đã nói: " + h.noi, h.hua && "Mình đã hứa: " + h.hua].filter(Boolean).join(". ");
-  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: z?.name || "", msgs: ctx.slice(-20), known: [so, fit.note || ""].filter(Boolean).join("\n"), units: capU(fit.units, 30, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: G.mine.slice(-12) } });
+  const h = hs?.[0]?.ref || {}, so = [h.vai?.length && "ANH XÁC NHẬN người này là " + h.vai.join(" + "), h.gioi && "giới tính " + (h.gioi === "nu" ? "nữ" : "nam"), h.goi && `gọi họ "${h.goi}", xưng "${h.xung || "em"}"`, h.can && "Cần: " + h.can, h.noi && "Đã nói: " + h.noi, h.hua && "Mình đã hứa: " + h.hua,
+    h.giao && "ANH GIAO VIỆC CHO NGƯỜI NÀY (làm theo, ưu tiên hơn luật chung; riêng giá, cọc, giảm phí vẫn để anh): " + h.giao].filter(Boolean).join(". ");
+  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: z?.name || "", msgs: cheMsgs(ctx.slice(-20)), known: [so, CHAO_TIM, fit.note || ""].filter(Boolean).join("\n"), units: capU(fit.units, 30, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: G.mine.slice(-12) } });
   if (error || !ai) return { err: error?.message || "AI không trả lời" };
   const text = [String(ai.reply || "").trim(), ...((ai.items || []).map(i => String(i.text || "").trim()))].filter(Boolean).join("\n\n");
   const viec = ai.viec || (ai.escalate ? "de_anh" : text ? "tra_loi" : "im");
   const ho = ctx.filter(m => m.dir === "in").slice(-2).map(m => m.text).join(" / ");
   return { text, viec, why: ai.reason || ai.why || "", ho };
+}
+// 31/12 bản chốt bước 2: CÔ ĐỌNG cuộc nói chuyện (Gemini qua ai-hoi "giao", không gửi gì), anh xem rồi Lưu hồ sơ. Che SĐT, tên, mật khẩu, STK trước khi gửi AI.
+export async function coDong(conv) {
+  const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(60);
+  const ctx = (L || []).reverse().map(m => ({ dir: m.dir, text: String(m.body || "").slice(0, 500), at: m.at }));
+  if (!ctx.length) return { err: "Chưa có tin nào với người này" };
+  const day = d => new Date(+new Date(d) + 7 * 3600e3).toISOString().slice(0, 10);
+  const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n").slice(-6000);
+  const ask = `Hôm nay ${day(Date.now())}. Em CÔ ĐỌNG đoạn chat dưới (HỌ = người kia, MÌNH = anh Thuận hoặc AI), KHÔNG soạn tin nhắn. Trả lời trong "reply" đúng 5 dòng, không thêm gì khác:
+CAN: họ cần gì / có căn gì (loại căn, thuê hay mua, giá, phân khu, nội thất); chưa rõ thì để trống
+NOI: 1–3 câu đã trao đổi tới đâu (đã gửi căn nào, họ chê/thích gì, họ đang bận gì)
+HUA: mình đã hứa gì với họ (gửi gì, khi nào); không có thì để trống
+VIEC: việc nên làm tiếp với người này (1 câu)
+HEN: ngày nên nhắn lại dạng YYYY-MM-DD (theo lời hứa hoặc lúc họ hẹn; khách im thì 3–5 ngày sau tin cuối; chủ có khách thuê thì trước ngày trả nhà 2–3 tuần); không cần thì để trống
+ĐOẠN CHAT:
+${log}`;
+  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "", hist: [{ who: "anh", text: ask }] } });
+  if (error || !ai) return { err: error?.message || "AI không trả lời" };
+  const t = String(ai.reply || ""), g = k => (t.match(new RegExp("^[ \\t]*" + k + "[ \\t]*:[ \\t]*(.*)$", "mi"))?.[1] || "").trim();
+  const hen = (g("HEN").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+  const r = { can: g("CAN").slice(0, 300), noi: g("NOI").slice(0, 800), hua: g("HUA").slice(0, 300), viec: g("VIEC").slice(0, 300), hen: hen && hen >= day(Date.now()) ? hen : "" };
+  if (!r.can && !r.noi && !r.viec) return { err: "AI trả lời không đúng mẫu, anh bấm lại" };
+  return r;
 }
 async function naoChat(c) {
   { const li0 = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
