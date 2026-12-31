@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103x";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103x";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103x";
-import { sb } from "./supa.js?v=20270103x";
-import { xet as naoXet } from "./nao.js?v=20270103x";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103x";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103x";
+import { chotChan } from "./chot-chan.js?v=20270103y";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103y";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103y";
+import { sb } from "./supa.js?v=20270103y";
+import { xet as naoXet } from "./nao.js?v=20270103y";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103y";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103y";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -2277,9 +2277,12 @@ async function onSrcDone(c) {
   if (anhD) {
     // 29/12 22h59 anh: lấy TÀI KHOẢN NHẮN VỚI ANH GẦN NHẤT về đúng mã căn (kết quả tìm tin nhắn xếp mới nhất trên đầu)
     // căn anh đăng: lấy NGƯỜI TRÊN ĐẦU kết quả (bỏ nhóm, bỏ tin trong nhóm "… An Tín Gia"): "CN …" = chủ, "Sale(s) …" = sales; tên khác thì để trống
-    const top = items.find(x => { const nm = String(x.name || "").normalize("NFC").trim(); return nm && !/an\s*t[íi]n\s*gia|^bạn$/i.test(nm) && /^(cn|chủ nhà|sales?)\b/i.test(nm); });
-    const nm = String(top?.name || "").normalize("NFC").trim(), ph = phoneIn(nm), ten = nm.replace(/(?:\+?84|0)\d[\d .]{7,12}\d/g, "").replace(/\s+/g, " ").trim();
-    const first = items.find(x => String(x.name || "").trim() && !/an\s*t[íi]n\s*gia|^bạn$/i.test(String(x.name || "").normalize("NFC")));
+    // 31/12: dòng đầu kết quả tin nhắn có thể là mốc giờ ("6 giờ", "hôm qua", "28/12") → bỏ mốc giờ, lấy tên trước dấu ":" trong chữ của dòng
+    const MOC = /^(\d+\s*(giây|phút|giờ|ngày|tuần|tháng)( trước)?|vài giây|vừa xong|hôm qua|hôm nay|\d{1,2}\/\d{1,2}(\/\d{2,4})?|\d{1,2}:\d{2})$/i;
+    const tenOf = x => { let n = String(x.name || "").normalize("NFC").trim(); if (!n || MOC.test(n)) { const t = String(x.text || "").normalize("NFC").replace(MOC.source.slice(1, -1) ? new RegExp("^(" + MOC.source.slice(1, -1) + ")\\s+", "i") : /^/, "").trim(); n = (t.match(/^([^:]{2,60}?)\s*:/) || [])[1] || t.slice(0, 60); } return n.replace(/\s+/g, " ").trim(); };
+    const first = items.find(x => { const n = tenOf(x); return n && !MOC.test(n) && !/an\s*t[íi]n\s*gia|^bạn$/i.test(n); });
+    const top = first && /^(cn|chủ nhà|sales?)\b/i.test(tenOf(first)) ? first : null;
+    const nm = top ? tenOf(top) : "", ph = phoneIn(nm), ten = nm.replace(/(?:\+?84|0)\d[\d .]{7,12}\d/g, "").replace(/\s+/g, " ").trim();
     if (top && top === first && ph !== ANH_PHONE) {
       if (/^(cn|chủ nhà)\b/i.test(nm) && ph) { found = { who: "chu", ph, nm };
         await sb.from("unit_private").upsert({ unit_id: id, owner_name: ten, owner_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
@@ -2288,7 +2291,7 @@ async function onSrcDone(c) {
     }
     if (!found && !/Anh đăng bài này/.test(pv?.note || "")) await sb.from("unit_private").upsert({ unit_id: id, note: [pv?.note, ANH_DANG + " · chưa rõ nguồn"].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }, { onConflict: "unit_id" });
     ANHC = null;
-    await sb.from("assist_log").insert({ kind: "src", body: `Tìm nguồn ${q} (căn anh đăng): ${found ? (found.who === "chu" ? "Chủ nhà " : "Sales ") + found.nm : "người trên đầu không phải CN/Sale" + (first ? ` (${String(first.name).slice(0, 40)})` : ", không ra kết quả") + ", để trống"}`, ref: { unit: id, q, n: items.length, found, v2: 1, anh: 1, sample: items.slice(0, 8).map(x => x.name + " | " + String(x.text || "").slice(0, 80)) } });
+    await sb.from("assist_log").insert({ kind: "src", body: `Tìm nguồn ${q} (căn anh đăng): ${found ? (found.who === "chu" ? "Chủ nhà " : "Sales ") + found.nm : "người trên đầu không phải CN/Sale" + (first ? ` (${tenOf(first).slice(0, 40)})` : ", không ra kết quả") + ", để trống"}`, ref: { unit: id, q, n: items.length, found, v2: 1, anh: 1, sample: items.slice(0, 8).map(x => x.name + " | " + String(x.text || "").slice(0, 80)) } });
     if (found) await sb.from("assist_log").insert({ kind: "lam", body: `Điền nguồn căn ${q} (anh đăng): ${found.who === "chu" ? "Chủ nhà" : "Sales"} "${found.nm}" (tìm mã căn trong Zalo)` });
     return { ok: 1 };
   }
