@@ -584,7 +584,7 @@ async function anhPairs() {
     out.push({ conv, ho: ho.map(cut).join(" / "), anh: anh.map(cut).join(" / ") });
   }
   // câu anh SỬA trên Trung tâm (đề xuất 1, 26/12) → ưu tiên cao nhất
-  const { data: SU } = await sb.from("ai_memory").select("body").eq("kind", "mau").eq("active", true).or("body.like.Anh sửa câu trợ lý*,body.like.Mẫu câu anh:*").order("id", { ascending: false }).limit(250);
+  const { data: SU } = await sb.from("ai_memory").select("body").eq("kind", "mau").eq("active", true).or("body.like.Anh sửa câu trợ lý*,body.like.Mẫu câu anh*").order("id", { ascending: false }).limit(250);
   for (const r of SU || []) { const m = String(r.body).match(/HỌ nhắn "(.*?)" → ANH trả lời "(.*?)"/); if (m) out.push({ conv: "sua", ho: m[1], anh: m[2] + (/^Mẫu câu anh/.test(r.body) ? " (mẫu anh dạy: lấy ý, viết ngắn như anh nhắn)" : " (anh tự sửa câu trợ lý)") }); }
   PAIRS = out; PAIRS_AT = Date.now(); return out;
 }
