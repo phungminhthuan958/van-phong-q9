@@ -59,6 +59,7 @@ export function goiSo(msgs, isBot = () => false) {
 }
 // ---- 3. câu soạn có đúng xưng hô không ----
 export function sai(text, goi) {
+  if (goi && !["anh", "chị", "em"].includes(goi)) return "";   // 31/12: cô/chú/bác/ông/bà… anh tự chốt → chưa có luật soát, để AI theo hồ sơ
   // 28/12: "nhắn em nha" / "báo e" = em là MÌNH (người nói), không phải gọi họ là em → bỏ trước khi xét. Chiều ngược lại với a/anh khi mình xưng a.
   if (goi === "anh" || goi === "chị") text = String(text || "").replace(/(nhắn|báo|gọi|gửi|alo|nhờ|kêu|hỏi)\s+(em|e)(?=[\s,.!?]|$)/gi, "$1");
   else if (goi === "em") { if (/(^|[\s,.!?])(em|e)\s+(gửi|xem|check|báo|hỏi|tìm|nhắn|gọi)\s+(anh|a)(?=[\s,.!?]|$)/i.test(String(text || ""))) return "người này mình xưng a, mà câu xưng em / gọi anh";

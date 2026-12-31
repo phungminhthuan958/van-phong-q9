@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104x";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104x";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104x";
-import { sb } from "./supa.js?v=20270104x";
-import { xet as naoXet } from "./nao.js?v=20270104x";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104x";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104x";
+import { chotChan } from "./chot-chan.js?v=20270104y";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104y";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104y";
+import { sb } from "./supa.js?v=20270104y";
+import { xet as naoXet } from "./nao.js?v=20270104y";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104y";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104y";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -567,7 +567,8 @@ async function goiOfConv(conv, msgs) {
   const { data: so } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).eq("ext", "goi").maybeSingle();
   let r = goiSo(H.filter(m => !m.bot), () => false);
   // 31/12: anh tự chốt xưng hô trong 👥 Sổ người ("anh":1) → luôn theo anh, không tự đổi
-  if (/"anh":1/.test(so?.body || "") && /^(chị|anh|em)\b/.test(so.body)) return { ...r, goi: so.body.split(" ")[0], why: "", mine: H.filter(m => m.dir === "out" && !m.bot && !/^\[/.test(m.text)).map(m => String(m.text).slice(0, 280)), outs: H.filter(m => m.dir === "out" && (!m.at || +new Date(m.at) > Date.now() - 3 * 864e5)).map(m => String(m.text)) };
+  // 31/12 19h16: thêm cô/dì/chú/bác/ông/bà/ba/mẹ… lưu dạng "cô/con" (gọi/xưng)
+  if (/"anh":1/.test(so?.body || "") && /^\S+ · /.test(so.body)) { const [g0, x0] = so.body.split(" ")[0].split("/"); return { ...r, goi: g0, xung: x0 || (g0 === "em" ? "anh" : "em"), why: "", mine: H.filter(m => m.dir === "out" && !m.bot && !/^\[/.test(m.text)).map(m => String(m.text).slice(0, 280)), outs: H.filter(m => m.dir === "out" && (!m.at || +new Date(m.at) > Date.now() - 3 * 864e5)).map(m => String(m.text)) }; }
   // sổ đã chốt trước đó: chỉ dùng khi căn cứ lúc chốt đủ mạnh (≥2 dấu hiệu), không thì coi như chưa rõ (28/12: sổ "anh" chỉ dựa 1 câu mẫu máy gửi)
   if (so?.body && /^(chị|anh|em)\b/.test(so.body) && !r.goi) { let n = 2; try { const j = JSON.parse(so.body.replace(/^\S+ · /, "")); n = Object.values(j.A || {}).reduce((a, b) => a + b, 0) + Object.values(j.H || {}).reduce((a, b) => a + b, 0); } catch {}
     if (n >= 2) r = { ...r, goi: so.body.split(" ")[0], why: "" }; }
@@ -757,6 +758,7 @@ async function onChat(c) {
     if (hs?.status || hs?.note) known += `. Sổ: ${hs.status || ""} ${String(hs.note || "").slice(0, 150)}`;
     // 31/12 anh: hồ sơ anh xác nhận + GHI CHÚ GIAO VIỆC từng người → ưu tiên hơn luật chung (trừ giá, cọc, giảm phí: vẫn để anh)
     const so = hs?.so; if (so) { const t = [so.vai?.length && "ANH XÁC NHẬN là " + so.vai.join(" + "), so.gioi && "giới tính " + so.gioi, so.goi && `gọi họ "${so.goi}", xưng "${so.xung || "em"}"`, so.can && "cần: " + so.can, so.noi && "đã nói: " + so.noi, so.hua && "mình đã hứa: " + so.hua].filter(Boolean).join("; ");
+      if (so.goi) known = `XƯNG HÔ ANH CHỐT (đè dòng GỌI HỌ): gọi họ "${so.goi}", mình xưng "${so.xung || "em"}". ` + known;   // để đầu vì known bị cắt 900 ký tự
       if (t) known += ". HỒ SƠ: " + t.slice(0, 600);
       known += ". " + CHAO_TIM;
       if (so.giao) known += `. ANH GIAO VIỆC CHO NGƯỜI NÀY (làm theo, ưu tiên hơn luật chung; riêng giá, cọc, giảm phí vẫn để anh): ${String(so.giao).slice(0, 600)}`; } }
@@ -813,7 +815,7 @@ async function onChat(c) {
     // 28/12 (trả lời bù tới 4 ngày): tin cuối của họ đã quá 1 ngày → nhắc não trả lời tự nhiên kiểu nối lại chuyện, không như vừa nhận tin
     { const li = msgs.filter(m => m.dir === "in").slice(-1)[0], h = li?.at ? (Date.now() - new Date(li.at).getTime()) / 3600e3 : 0;
       if (h >= 24) known2 = (known2 ? known2 + ". " : "") + `Tin cuối của họ đã cách đây khoảng ${Math.round(h / 24)} ngày, mình chưa trả lời: nối lại chuyện cho tự nhiên (vd 1 câu ngắn xin lỗi giờ mới trả lời), đừng trả lời như vừa nhận tin, và đừng hứa việc đã quá hạn; xưng hô đúng như dòng gọi họ`; }
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs: cheMsgs(msgs), known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: c.name, msgs: cheMsgs(msgs), known: known2, units: capU(fit.units, 40, msgs.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, xung: G.xung, goi_so: 1, giong: [...giongNhau(burstT, conv, await anhPairs().catch(() => [])), ...G.mine.slice(-12), ...(await anhVoice().catch(() => []))] } });
     if (error || data?.error) throw new Error(data?.error || error.message);
     ai = data;
   } catch (e) { await sb.from("zalo_chat").upsert({ ...base, why: "Trợ lý lỗi: " + String(e.message || e).slice(0, 150) }); return { why: "Trợ lý lỗi" }; }
@@ -1053,7 +1055,7 @@ export async function chamThu(conv, name, ctx, ho, anh) {
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "chamthu").gte("at", new Date(Date.now() - 864e5).toISOString());
   if ((count || 0) >= 40) return;   // tối đa 40 lần chấm/ngày cho đỡ tốn
   const G = await goiOfConv(conv, ctx), fit = fitNeed(await unitsForAI(), ctx.filter(m => m.dir === "in").slice(-6).map(m => m.text).join(" "));
-  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: cheMsgs(ctx.slice(-20)), known: fit.note || "", units: capU(fit.units, 40, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1,
+  const { data: ai } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name, msgs: cheMsgs(ctx.slice(-20)), known: fit.note || "", units: capU(fit.units, 40, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, xung: G.xung, goi_so: 1,
     giong: [...giongNhau(ho, conv, (await anhPairs().catch(() => [])).filter(p => !String(anh).includes(p.anh.slice(0, 20)))), ...G.mine.slice(-12)] } });
   if (!ai) return;
   const tl = String(ai.reply || "").trim(), viec = ai.viec || (ai.escalate ? "de_anh" : tl ? "tra_loi" : "im");
@@ -1155,7 +1157,7 @@ export async function vietThu(conv) {
   const { data: hs } = await sb.from("assist_log").select("ref").eq("kind", "hoso").eq("ref->>conv", conv).order("id", { ascending: false }).limit(1);
   const h = hs?.[0]?.ref || {}, so = [h.vai?.length && "ANH XÁC NHẬN người này là " + h.vai.join(" + "), h.gioi && "giới tính " + (h.gioi === "nu" ? "nữ" : "nam"), h.goi && `gọi họ "${h.goi}", xưng "${h.xung || "em"}"`, h.can && "Cần: " + h.can, h.noi && "Đã nói: " + h.noi, h.hua && "Mình đã hứa: " + h.hua,
     h.giao && "ANH GIAO VIỆC CHO NGƯỜI NÀY (làm theo, ưu tiên hơn luật chung; riêng giá, cọc, giảm phí vẫn để anh): " + h.giao].filter(Boolean).join(". ");
-  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: z?.name || "", msgs: cheMsgs(ctx.slice(-20)), known: [so, CHAO_TIM, fit.note || ""].filter(Boolean).join("\n"), units: capU(fit.units, 30, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, goi_so: 1, giong: G.mine.slice(-12) } });
+  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: z?.name || "", msgs: cheMsgs(ctx.slice(-20)), known: [so, CHAO_TIM, fit.note || ""].filter(Boolean).join("\n"), units: capU(fit.units, 30, ctx.slice(-20).map(m => m.text).join(" ")).map(({ p, dl, ...u }) => u), goi: G.goi, xung: G.xung, goi_so: 1, giong: G.mine.slice(-12) } });
   if (error || !ai) return { err: error?.message || "AI không trả lời" };
   const text = [String(ai.reply || "").trim(), ...((ai.items || []).map(i => String(i.text || "").trim()))].filter(Boolean).join("\n\n");
   const viec = ai.viec || (ai.escalate ? "de_anh" : text ? "tra_loi" : "im");

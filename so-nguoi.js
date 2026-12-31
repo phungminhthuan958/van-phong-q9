@@ -7,8 +7,8 @@
 // Lưu: assist_log kind "hoso" (ref {conv,vai,gioi,goi,xung,can,noi,hua,viec,hen,giao}), kind "duyet" (ref {conv, ok}), kind "cham_ai".
 // Soát 31/12 tối (Quản lý tổng): sổ dựng cả từ zalo_chat_log (có người không có dòng zalo_chat), giữ chữ đang gõ, bỏ nhóm/người nhà khỏi danh sách duyệt,
 // điền sẵn vai theo tên (CN/Chủ = chủ, Sale = sales, KM/KT = khách), nhãn trạng thái theo công tắc, "xem thêm", gửi ảnh.
-import { sb } from "./supa.js?v=20270104x";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104x";
+import { sb } from "./supa.js?v=20270104y";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104y";
 
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -91,16 +91,22 @@ const fv = (p, k) => { const f = UI.form[p.conv] || {}; if (k in f) return f[k];
   if (k === "hen") return h.hen || (p.lead?.due_at ? vnDay(new Date(p.lead.due_at)) : ""); return h[k] ?? ""; };
 
 const msHtml = M => M ? M.length ? M.map(m => `<div class="sn-m ${m.who}"><div class="sn-w">${{ ho: "Họ", anh: "Anh", bot: "🤖 AI", loi: "⚠ Lỗi" }[m.who]} · ${hhmm(m.at)}</div>${esc(m.body).replace(/\n/g, "<br>")}</div>`).join("") : '<div class="muted">Chưa có tin</div>' : '<div class="muted">Đang tải tin…</div>';
+// 31/12 19h16 anh: xưng hô phải đủ (cô, dì, chú, bác, anh, chị, em, cha con, mẹ con…) cho phù hợp nhất
+const GOI = ["", "anh", "chị", "em", "cô", "dì", "chú", "bác", "cậu", "mợ", "thím", "ông", "bà", "ba", "mẹ", "con", "cháu", "bạn"];
+const XUNG = ["em", "anh", "chị", "con", "cháu", "cô", "chú", "mình"];
+// chọn cách gọi → tự gợi ý mình xưng (anh đổi lại được): người lớn tuổi → con; gọi em/con/cháu → anh
+export const xungGoiY = g => ["cô", "dì", "chú", "bác", "cậu", "mợ", "thím", "ông", "bà", "ba", "mẹ"].includes(g) ? "con" : ["em", "con", "cháu"].includes(g) ? "anh" : g === "bạn" ? "mình" : "em";
 function form(p, i) {
   const vai = fv(p, "vai"), M = UI.msg[p.conv], V = UI.viet[p.conv], gioi = fv(p, "gioi"), goi = fv(p, "goi"), xung = fv(p, "xung");
   // 31/12 19h07 anh: "cần gọn lại" → 1 dòng chip Là ai / Giới / Gọi / Xưng, khung chat lên trên, hồ sơ chi tiết gấp lại
   return `<div class="sn-b">
     <div class="sn-g sn-chip">${VAI.map(([k, l]) => `<label><input type="checkbox" data-sv="${k}" ${vai.includes(k) ? "checked" : ""}>${l}</label>`).join("")}<i class="sn-sep"></i>${[["nam", "Nam"], ["nu", "Nữ"]].map(([k, l]) => `<label><input type="radio" name="sg${i}" value="${k}" data-sgioi ${gioi === k ? "checked" : ""}>${l}</label>`).join("")}<i class="sn-sep"></i>
-      <span class="sn-sl">gọi <select data-sgoi>${["", "anh", "chị", "em", "cô", "chú", "bạn"].map(x => `<option ${goi === x ? "selected" : ""} value="${x}">${x || "?"}</option>`).join("")}</select> xưng <select data-sxung>${["em", "anh", "mình"].map(x => `<option ${xung === x ? "selected" : ""}>${x}</option>`).join("")}</select></span>${!p.hs && vaiTen(p.name).length ? '<span class="muted" style="font-size:12px">(đoán theo tên)</span>' : ""}</div>
+      <span class="sn-sl">gọi <select data-sgoi>${GOI.map(x => `<option ${goi === x ? "selected" : ""} value="${x}">${x || "?"}</option>`).join("")}</select> xưng <select data-sxung>${XUNG.map(x => `<option ${xung === x ? "selected" : ""}>${x}</option>`).join("")}</select></span>${!p.hs && vaiTen(p.name).length ? '<span class="muted" style="font-size:12px">(đoán theo tên)</span>' : ""}</div>
     <div class="sn-ms">${msHtml(M)}</div>
     ${UI.img[p.conv] ? `<div><img src="${esc(UI.img[p.conv])}" style="max-width:120px;border-radius:8px"> <button class="btn sm ghost" type="button" data-simgx="${i}">✕ Bỏ ảnh</button></div>` : ""}
     <div class="sn-c">${p.fb ? "" : `<label class="sn-ib" title="Gửi ảnh">📷<input type="file" accept="image/*" data-simg="${i}" hidden></label>`}<textarea rows="1" data-sdraft="${i}" placeholder="Anh nhắn ${esc(p.name || "")}…">${esc(UI.draft[p.conv] || "")}</textarea><button class="btn sm primary" type="button" data-ssend="${i}">Gửi</button></div>
-    <div class="sn-a">${p.khac && !p.du?.ok ? '<span class="muted">Nhóm / người nhà: không cho AI nhắn</span>' : p.du?.ok ? `<button class="btn sm ghost" type="button" data-sduyet="${i}" data-ok="0">⏸ Tắt AI người này</button>${trangThai(p)[0] === "dung" ? `<button class="btn sm primary" type="button" data-sduyet="${i}" data-ok="1">▶ Bật lại AI</button>` : ""}` : `<button class="btn sm primary" type="button" data-sduyet="${i}" data-ok="1">✅ Duyệt: cho AI tự nhắn</button>`}
+    <div class="sn-a"><span class="sn-ai"><b>Ai nhắn người này:</b> ${(() => { const ai = p.du?.ok && trangThai(p)[0] !== "dung";   // 31/12 19h16 anh: duyệt từng tài khoản = chọn ai được nhắn
+        return `<button type="button" class="${ai ? "" : "on"}" ${ai ? `data-sduyet="${i}" data-ok="0"` : ""}>👤 Chỉ anh</button><button type="button" class="${ai ? "on" : ""}" ${ai ? "" : `data-sduyet="${i}" data-ok="1"`}>🤖 Anh + AI</button>`; })()}</span>${p.khac && !p.du?.ok ? '<span class="muted" style="font-size:12px">nhóm / người nhà</span>' : ""}
       <button class="btn sm ghost" type="button" data-sviet="${i}">🤖 AI viết thử (không gửi)</button></div>
     ${V ? `<div class="sn-v">${V.wait ? "Đang viết…" : V.err ? "⚠ " + esc(V.err) : `<div class="muted">Họ: ${esc(nx(V.ho).slice(0, 160))}</div><div class="sn-vt">${esc(V.text || "(AI im, không trả lời" + (V.viec === "de_anh" ? ": để anh" : "") + ")")}</div>
       ${V.kq ? `<div class="muted">✓ Đã chấm: ${V.kq === "giong" ? "giống anh" : "không giống"}</div>` : `<div class="sn-a"><button class="btn sm" type="button" data-scham="${i}" data-kq="giong">👍 Giống anh</button><button class="btn sm ghost" type="button" data-scham="${i}" data-kq="lech">👎 Không giống, sửa câu</button></div>`}`}</div>` : ""}
@@ -137,7 +143,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
         ${t.kq ? `<div class="muted">✓ ${t.kq === "giong" ? "Giống anh" : "Anh đã sửa: " + esc(t.sua)}</div>` : `<div class="sn-a"><button class="btn sm" type="button" data-tapk="${i}" data-kq="giong">👍 Giống anh</button><button class="btn sm ghost" type="button" data-tapk="${i}" data-kq="lech">👎 Không giống, sửa câu</button></div>`}</div>` : ""}
       <div class="sn-a"><button class="btn sm ghost" type="button" data-tapv="${i}">${t.ai != null ? "Viết lại" : "🤖 Viết thử"}</button></div></div></div>`).join("")}`; };
   const tapViet1 = async i => { const t = UI.tap.L[i]; t.wait = 1; t.err = ""; t.kq = ""; paint();
-    try { const { tapViet } = await import("./zalo-nhap.js?v=20270104x"); const r = await tapViet(t); if (r.err) t.err = r.err; else { t.ai = r.text; t.viec = r.viec; } } catch (er) { t.err = er.message; }
+    try { const { tapViet } = await import("./zalo-nhap.js?v=20270104y"); const r = await tapViet(t); if (r.err) t.err = r.err; else { t.ai = r.text; t.viec = r.viec; } } catch (er) { t.err = er.message; }
     t.wait = 0; paint(); };
   const paint = () => { const A = all(), L = A.slice(0, UI.n), cnt = f => P.filter(p => locF(p, f)).length;
     el.innerHTML = `<h4>👥 Sổ người <span class="muted" style="font-weight:500">— chủ, khách, sales trên Zalo + Messenger. Anh xem, nhắn, xác nhận rồi duyệt; duyệt rồi AI mới tự nhắn người đó</span></h4>
@@ -159,6 +165,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
     .sn-a{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sn-v{border:1px dashed #b9a6f0;border-radius:10px;padding:8px;background:#f7f4ff}.sn-vt{margin:4px 0;white-space:pre-wrap}
     .sn-ms{display:flex;flex-direction:column;gap:5px;max-height:50vh;overflow:auto}.sn-m{max-width:85%;padding:6px 10px;border-radius:12px;background:#f1f2f4;font-size:14px;align-self:flex-start;word-break:break-word}.sn-m.anh{align-self:flex-end;background:#d9ecff}.sn-m.bot{align-self:flex-end;background:#ece4ff}.sn-m.loi{align-self:flex-end;background:#ffe1e1}.sn-w{font-size:11px;color:var(--muted)}
     .sn-c{display:flex;gap:6px;align-items:flex-end}.sn-c textarea{flex:1;min-width:0;font-size:16px;border:1px solid #d5dce6;border-radius:18px;padding:8px 12px;resize:none}.sn-ib{cursor:pointer;font-size:22px;padding:4px}
+    .sn-ai{display:inline-flex;align-items:center;gap:0;font-size:13px;margin-right:6px}.sn-ai b{font-weight:600;margin-right:6px;color:var(--muted)}.sn-ai button{all:unset;cursor:pointer;padding:5px 11px;border:1px solid #d5dce6;font-size:13px}.sn-ai button:first-of-type{border-radius:14px 0 0 14px}.sn-ai button:last-of-type{border-radius:0 14px 14px 0;border-left:0}.sn-ai button.on{background:#132a4f;color:#fff;border-color:#132a4f;cursor:default}
     .sn-chip{gap:5px}.sn-chip label{display:inline-flex!important;flex-direction:row!important;align-items:center;margin:0;padding:3px 10px;border:1px solid #d5dce6;border-radius:14px;font-size:13px;font-weight:400;cursor:pointer;color:inherit;width:auto}
     .sn-chip label input{position:absolute;opacity:0;width:0;height:0;margin:0}.sn-chip label:has(input:checked){background:#1f6feb;border-color:#1f6feb;color:#fff}.sn-sep{width:1px;height:18px;background:#d5dce6;margin:0 2px}
     .sn-sl{display:inline-flex;align-items:center;gap:4px;font-size:13px;color:var(--muted)}.sn-sl select{width:auto!important;font-size:14px!important;padding:2px 4px!important}
@@ -191,12 +198,12 @@ export async function loadSoNguoi(el, { toast } = {}) {
     if (error) return error.message;
     if (p.lead_id && (h.hen || h.viec)) await sb.from("leads").update({ ...(h.hen ? { due_at: new Date(h.hen + "T09:00:00+07:00").toISOString() } : {}), ...(h.viec ? { next_step: h.viec } : {}) }).eq("id", p.lead_id).then(() => {}, () => {});
     // xưng hô anh chốt → não dùng luôn (sổ "goi": "em" = anh xưng a gọi e; còn lại xưng em gọi anh/chị)
-    const g = h.xung === "anh" ? "em" : ["anh", "chị", "em"].includes(h.goi) ? h.goi : "";
+    const g = h.goi && h.xung === "anh" && ["em", "con", "cháu"].includes(h.goi) ? "em" : h.goi && h.xung === "em" && ["anh", "chị"].includes(h.goi) ? h.goi : h.goi ? h.goi + "/" + (h.xung || "em") : h.xung === "anh" ? "em" : "";
     if (g) await sb.from("zalo_chat_log").upsert({ conv: p.conv, dir: "note", ext: "goi", at: new Date().toISOString(), body: g + ' · {"A":{"anh":9},"H":{"anh":9},"anh":1}' }, { onConflict: "conv,ext" }).then(() => {}, () => {});
     p.hs = { conv: p.conv, ...h }; delete UI.form[p.conv]; return null; };
   const keep = e => { const t = e.target, r = t.closest?.(".sn-r"); if (!r) return; const i = r.querySelector("[data-so]")?.dataset.so, p = i != null ? pOf(i) : null; if (!p) return; const f = F(p.conv);
     if (t.dataset.sv) f.vai = [...r.querySelectorAll("[data-sv]")].filter(x => x.checked).map(x => x.dataset.sv);
-    else if (t.hasAttribute("data-sgioi")) f.gioi = t.value; else if (t.hasAttribute("data-sgoi")) f.goi = t.value; else if (t.hasAttribute("data-sxung")) f.xung = t.value;
+    else if (t.hasAttribute("data-sgioi")) f.gioi = t.value; else if (t.hasAttribute("data-sgoi")) { f.goi = t.value; if (t.value) { f.xung = xungGoiY(t.value); const xs = r.querySelector("[data-sxung]"); if (xs) xs.value = f.xung; } } else if (t.hasAttribute("data-sxung")) f.xung = t.value;
     else if (t.dataset.sf2) f[t.dataset.sf2] = t.value; };
   el.oninput = e => { if (e.target.matches("[data-sq]")) { UI.q = e.target.value; UI.n = 60; const pos = e.target.selectionStart; paint(); const q = el.querySelector("[data-sq]"); q.focus(); q.setSelectionRange(pos, pos); return; }
     const d = e.target.dataset?.sdraft; if (d != null) { UI.draft[pOf(d).conv] = e.target.value; return; } keep(e); };
@@ -214,7 +221,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
       CT = await congTac(); paint(); toast?.((mo ? "Đã MỞ" : "Đã TẮT") + " tự nhắn, có hiệu lực trong 1 phút"); return; }
     if (e.target.closest("[data-smore]")) { UI.n += 60; paint(); return; }
     const sf = e.target.closest("[data-sf]")?.dataset.sf; if (sf) { UI.f = sf; UI.open = ""; UI.n = 60; paint();
-      if (sf === "tap" && !UI.tap) { const { tapMau } = await import("./zalo-nhap.js?v=20270104x"); UI.tap = { L: await tapMau().catch(() => []) }; paint(); } return; }
+      if (sf === "tap" && !UI.tap) { const { tapMau } = await import("./zalo-nhap.js?v=20270104y"); UI.tap = { L: await tapMau().catch(() => []) }; paint(); } return; }
     const tv = e.target.closest("[data-tapv]")?.dataset.tapv; if (tv != null) { await tapViet1(+tv); return; }
     const tn = e.target.closest("[data-tapn]"); if (tn) { tn.disabled = true; const todo = UI.tap.L.map((t, i) => t.ai == null && !t.wait ? i : -1).filter(i => i >= 0).slice(0, 5); for (const i of todo) await tapViet1(i); return; }
     const tk = e.target.closest("[data-tapk]"); if (tk) { const t = UI.tap.L[+tk.dataset.tapk], kq = tk.dataset.kq; let sua = "";
@@ -236,9 +243,9 @@ export async function loadSoNguoi(el, { toast } = {}) {
     const sv = e.target.closest("[data-sviet]")?.dataset.sviet; if (sv != null) { const p = pOf(sv);
       if (UI.form[p.conv] && Object.keys(UI.form[p.conv]).length) return toast?.("Anh bấm 💾 Lưu hồ sơ trước để AI đọc đúng ghi chú mới");
       UI.viet[p.conv] = { wait: 1 }; paint();
-      const { vietThu } = await import("./zalo-nhap.js?v=20270104x"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
+      const { vietThu } = await import("./zalo-nhap.js?v=20270104y"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
     const cd = e.target.closest("[data-scd]")?.dataset.scd; if (cd != null) { const p = pOf(cd); UI.cd[p.conv] = "Đang cô đọng…"; paint();
-      try { const { coDong } = await import("./zalo-nhap.js?v=20270104x"); const r = await coDong(p.conv);
+      try { const { coDong } = await import("./zalo-nhap.js?v=20270104y"); const r = await coDong(p.conv);
         if (r.err) UI.cd[p.conv] = "⚠ " + r.err; else { const f = F(p.conv); ["can", "noi", "hua", "viec", "hen"].forEach(k => { if (r[k]) f[k] = r[k]; }); UI.cd[p.conv] = (r.warn ? "⚠ " + r.warn + ". " : "") + "AI đã điền, anh xem lại rồi bấm 💾 Lưu hồ sơ"; } }
       catch (er) { UI.cd[p.conv] = "⚠ " + er.message; } paint(); return; }
     const sc = e.target.closest("[data-scham]"); if (sc) { const p = pOf(sc.dataset.scham), V = UI.viet[p.conv], kq = sc.dataset.kq; let sua = "";
