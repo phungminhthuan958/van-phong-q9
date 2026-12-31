@@ -538,9 +538,7 @@ export const isStaffUser = me => me?.role === "admin" || STAFF_KINDS.includes(me
 export function menuFor(me) {
   const adm = me?.role === "admin", k = me?.kind, I = (key, icon, label, sub) => ({ key, icon, label, sub }), G = (key, icon, label, kids) => ({ key, icon, label, kids });
   if (adm) return [   // 18/12 2h anh dặn: menu gọn, chỉ mục CHÍNH, bấm mục chính mới xổ mục PHỤ; bỏ "Báo hàng mới cho mọi người"
-    I("today", "🧭", "Trung tâm", "FB – Web – Zalo, số chính, việc chờ anh"),   // 25/12 anh chọn: thay trang Hôm nay
-    I("so", "👥", "Sổ người", "Công tắc tự nhắn, duyệt từng người, AI tập"),   // 31/12 anh tìm Sổ người ở menu không thấy → mở thẳng tab Sổ người trong Trung tâm
-    I("phong3", "🏢", "3 phòng", "Zalo · Web · Facebook: từng việc, từng người, từng căn"),
+    I("today", "🧭", "Trung tâm", "FB – Web – Zalo, số chính, việc chờ anh"),   // 25/12 anh chọn: thay trang Hôm nay   // 31/12 19h05 anh: Sổ người + 3 phòng đã có trong Trung tâm, KHÔNG thêm mục riêng ở menu
     G("g_cart", "🛒", "Giỏ hàng", [I("cart", "🛒", "Xem giỏ hàng"), I("add", "✏️", "Nhập 1 căn"), I("follow", "🔁", "Hỏi lại còn/hết"), I("arch", "🗄", "Lưu trữ căn hết"), I("byacc", "👥", "Căn từng tài khoản"), I("trash", "🗑", "Thùng rác")]),
     G("g_lead", "📇", "Khách & chủ nhà", [I("leads", "📇", "Sổ khách & chủ nhà"), I("deals", "🤝", "Chốt hàng", "Báo chốt chờ anh xác nhận")]),
     // 25/12 12h49 anh duyệt: menu còn 4 mục; phần kỹ thuật cất hết vào Cài đặt, bỏ mục Trợ lý Zalo – FB cũ
@@ -674,7 +672,7 @@ export function attachVoice(input, before, onDone) {
             for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] || 0)) * 32767, true);
             send = new Blob([buf], { type: "audio/wav" }); sendType = "audio/wav"; ac.close?.(); } catch {}
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(send); });
-          const { sb } = await import("./supa.js?v=20270104s");
+          const { sb } = await import("./supa.js?v=20270104t");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: sendType, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -936,7 +934,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20270104s";
+export const APP_VER = "20270104t";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;
