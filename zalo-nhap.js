@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104j";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104j";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104j";
-import { sb } from "./supa.js?v=20270104j";
-import { xet as naoXet } from "./nao.js?v=20270104j";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104j";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104j";
+import { chotChan } from "./chot-chan.js?v=20270104k";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104k";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104k";
+import { sb } from "./supa.js?v=20270104k";
+import { xet as naoXet } from "./nao.js?v=20270104k";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104k";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104k";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1833,7 +1833,8 @@ function nganSach(text) {
 function chonCan(U, text, ids) {
   const t = String(text || "").normalize("NFC").toLowerCase(), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
   const cut = [...t.matchAll(/studio|\b\d\s*pn/g)].map(m => m.index), seg = cut.length > 1 ? cut.map((k, i) => t.slice(k, cut[i + 1] ?? t.length)) : [t];
-  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg, { tol: 1.15 }); if (!f.note || /CHƯA có căn khớp/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
+  // bản chốt 31/12 (lời anh 29/12 20h19): lệch giá thuê tối đa 10%, bán 3–5% → lấy 5% (đè mốc 15% ngày 19/12)
+  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg, { tol: dw === "mua " ? 1.05 : 1.1 }); if (!f.note || /CHƯA có căn khớp/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
   if (!ok.size) return [];
   const keep = (ids || []).filter(id => ok.has(id)); for (const id of ok.keys()) { if (keep.length >= 3) break; if (!keep.includes(id)) keep.push(id); }
   return keep.slice(0, 3);
@@ -1962,6 +1963,14 @@ async function fbTop(groups, n = 3) {
   const sc = x => (byName["id:" + x.id] || 0) + (byName[gk(x.name)] || 0);
   return groups.filter(x => x.id !== FB_MAIN && nhomCanHo(x) && sc(x)).sort((a, b) => sc(b) - sc(a)).slice(0, n).map(x => x.id);
 }
+// bản chốt 31/12 bước 4: xếp nhóm 3 hạng, chấm theo 7 ngày gần nhất (tự chấm lại mỗi lần lập bài, tức luôn là tuần gần nhất)
+// A = nhóm ra khách/SĐT/chính chủ thật (điểm ≥ 5) · B = có tương tác nhẹ (điểm > 0) · C = 7 ngày chưa ra gì
+export async function fbHang(groups) {
+  const { data: rel } = await allRows(() => sb.from("fb_posts").select("grp,url,kind,phone,created_at").in("kind", ["khach_tim", "chu_dang", "sales_tim"]).gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString()).order("id", { ascending: false }), 5000);
+  const by = {}; (rel || []).forEach(r => { const w = ({ khach_tim: 3, chu_dang: 2, sales_tim: 0.5 }[r.kind] || 0) + (r.phone && r.kind !== "sales_tim" ? 5 : 0); const key = gidUrl(r.url) ? "id:" + gidUrl(r.url) : gk(r.grp); by[key] = (by[key] || 0) + w; });
+  const H = {}; for (const x of groups || []) { const d = (by["id:" + x.id] || 0) + (by[gk(x.name)] || 0); H[x.id] = { diem: Math.round(d * 10) / 10, hang: d >= 5 ? "A" : d > 0 ? "B" : "C" }; }
+  return H;
+}
 /* 24/12 21h40 ANH DẶN "VỊ TRÍ ĐO KẾT QUẢ": mỗi giờ FB thử 1 cách dạo, chấm điểm, cách kém thì đổi cách khác cho tới khi ra kết quả.
    deu = dạo đều mọi nhóm (cách cũ) · san = săn bài MỚI ở nhóm ra khách nhiều nhất · tim = tìm bằng ô tìm kiếm FB (bài mới nhất).
    Điểm 1 giờ = khách×3 + chủ×3 + SĐT×5 + sales tìm căn×1 + bình luận đã gửi×1. */
@@ -2048,7 +2057,9 @@ async function onFbPlan(c) {
   const okGan = new Set((recent || []).filter(r => new Date(r.at) >= t7 && /Thêm nhóm cùng bài/.test(r.note || "")).map(r => r.grp));
   const ket = x => !okGan.has(x.id) && Object.entries(khongThay).some(([k, n]) => n >= 2 && k.length >= 6 && nm(x.name).startsWith(k.slice(0, 30)));
   // phủ đủ nhóm: nhóm lâu chưa được đăng nhất trước, 3 nhóm top tương tác luôn có; nhóm kẹt xuống cuối
-  const order0 = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))];
+  // bản chốt bước 4: sau 3 nhóm top là nhóm hạng A, rồi B, rồi C; cùng hạng thì nhóm lâu chưa đăng nhất trước (vẫn phủ dần đủ nhóm)
+  const HG = await fbHang(groups).catch(() => ({})), hr = x => ({ A: 0, B: 1, C: 2 }[HG[x.id]?.hang] ?? 2);
+  const order0 = [...named.filter(x => top3.includes(x.id)), ...named.filter(x => !top3.includes(x.id)).sort((a, b) => hr(a) - hr(b) || String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")))];
   const order = [...order0.filter(x => !ket(x)), ...order0.filter(ket)];
   const extra = order.slice(0, nX), spare = order.slice(nX, nX + 20);   // 31/12: dự phòng 8 → 20 cho đủ 5–9 nhóm   // 26/12: nhóm không tìm thấy trong ô Thêm nhóm → lấy nhóm dự phòng bù cho đủ
   return { unit_id: unit.id, deal, gid: g.id, gname: g.name || "", extra: extra.map(x => ({ id: x.id, name: x.name })), spare: spare.map(x => ({ id: x.id, name: x.name })) };
