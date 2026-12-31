@@ -7,8 +7,8 @@
 // Lưu: assist_log kind "hoso" (ref {conv,vai,gioi,goi,xung,can,noi,hua,viec,hen,giao}), kind "duyet" (ref {conv, ok}), kind "cham_ai".
 // Soát 31/12 tối (Quản lý tổng): sổ dựng cả từ zalo_chat_log (có người không có dòng zalo_chat), giữ chữ đang gõ, bỏ nhóm/người nhà khỏi danh sách duyệt,
 // điền sẵn vai theo tên (CN/Chủ = chủ, Sale = sales, KM/KT = khách), nhãn trạng thái theo công tắc, "xem thêm", gửi ảnh.
-import { sb } from "./supa.js?v=20270104f";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104f";
+import { sb } from "./supa.js?v=20270104g";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104g";
 
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -19,9 +19,13 @@ const vnDay = (d = new Date()) => vn(d).slice(0, 10);
 const VAI = [["khach", "Khách"], ["chu", "Chủ"], ["sales", "Sales"]];
 const UI = { q: "", f: "cho", open: "", msg: {}, viet: {}, draft: {}, form: {}, img: {}, n: 60, cd: {} };
 // nhóm, trang, ứng dụng, người nhà / người trong công ty: không đưa vào danh sách duyệt
-const KHAC = /an\s*t[íi]n\s*gia|mtgroup|\bmtg\b|zalo (official|pay)|^(ba|bố|mẹ|má|vợ|chồng)$|official|thông báo|ngân hàng|\bbank\b|shopee|lazada|grab|tiki/i;
-const vaiTen = n => { n = String(n || "").normalize("NFC").trim(); const v = [];
-  const B = "(?=[\\s.:,_-]|$)"; if (new RegExp("^(cn|chủ|chu)" + B, "i").test(n)) v.push("chu"); if (new RegExp("^(sales?|sl)" + B, "i").test(n)) v.push("sales"); if (new RegExp("^(km|kt|khách|khach)" + B, "i").test(n)) v.push("khach"); return v; };
+const KHAC = /an\s*t[íi]n\s*gia|mtgroup|\bmtg\b|zalo\s*(official|pay)|zbusiness|^(ba|bố|mẹ|má|vợ|chồng)$|official|thông báo|thong bao|ngân hàng|ngan hang|bank|shinhan|thegioididong|dienmayxanh|timviec|vieclam|game|shopee|lazada|grab|tiki|viettel|mobifone|vinaphone|fpt|\bshop\b|store|center|news|^nh[oó]m|^group/i;
+const bo = s => String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase();
+// soát lần 3: tên dính liền (lấy từ mã hội thoại, vd "cns103...", "kmtrinh") cũng đoán được vai
+const vaiTen = n => { n = String(n || "").normalize("NFC").trim(); const v = [], x = bo(n), lien = !/\s/.test(n);
+  const B = "(?=[\\s.:,_-]|s?\\d|$)"; if (lien ? /^(cn|chunha|chu\d)/.test(x) : new RegExp("^(cn|chu)" + B, "i").test(x)) v.push("chu"); if (lien ? /^(sales?|sl\d)/.test(x) : new RegExp("^(sales?|sl)" + B, "i").test(x)) v.push("sales"); if (new RegExp("^(km|kt|khach)" + (lien ? "" : B), "i").test(x)) v.push("khach"); return v; };
+// không phải người: tên kiểu trang / dịch vụ, hoặc chỉ có tin tới mà tên toàn chữ số
+const khongNguoi = (n, coOut) => KHAC.test(n) || KHAC.test(bo(n)) || (!coOut && /\d{3,}/.test(n) && !vaiTen(n).length);
 
 async function congTac() {
   const { data } = await sb.from("ai_memory").select("id,body").like("body", "TU_GUI_%").order("id", { ascending: false }).limit(10);
@@ -46,7 +50,7 @@ async function load() {
   (D || []).forEach(r => r.ref?.conv && DU.set(r.ref.conv, { ok: !!r.ref.ok, at: r.at }));
   // nhật ký tin: tin cuối của họ / của mình theo từng cuộc (bảng zalo_chat có thể thiếu người hoặc giờ cũ)
   for (const m of G || []) { if (!/^(u-|fb:)/.test(m.conv || "")) continue; const g = LG.get(m.conv) || {}; if (!g.at) g.at = m.at;
-    if (m.dir === "in" && !g.in) g.in = m; if (m.dir === "out" && !g.out) g.out = { ...m, bot: /^bot:/.test(m.ext || "") }; LG.set(m.conv, g); }
+    if (m.dir === "in" && !g.in) g.in = m; if (m.dir === "out") g.coOut = 1; if (m.dir === "out" && !g.out) g.out = { ...m, bot: /^bot:/.test(m.ext || "") }; LG.set(m.conv, g); }
   const convs = [...new Set([...LG.keys(), ...(Z || []).map(z => z.conv).filter(c => /^(u-|fb:)/.test(c || ""))])];
   const ids = [...new Set(convs.map(c => ZM.get(c)?.lead_id).filter(Boolean))], LD = new Map();
   for (let i = 0; i < ids.length; i += 150) { const { data } = await sb.from("leads").select("id,status,next_step,due_at").in("id", ids.slice(i, i + 150)); (data || []).forEach(l => LD.set(l.id, l)); }
@@ -54,7 +58,7 @@ async function load() {
     const name = z.name || (conv.startsWith("fb:") ? "Messenger " + conv.slice(3, 12) : conv.slice(2).replace(/[-_]+/g, " "));
     const li = g.in && (!z.last_in_at || g.in.at > z.last_in_at) ? { t: g.in.body, at: g.in.at } : { t: z.last_in, at: z.last_in_at };
     return { ...z, conv, name, fb: conv.startsWith("fb:"), last_in: li.t, last_in_at: li.at, last_out: g.out || null, last_at: g.at || z.updated_at,
-      khac: z.who === "khac" || z.who === "nha" || KHAC.test(name), hs: HS.get(conv) || null, du: DU.get(conv) || null, lead: LD.get(z.lead_id) || null };
+      khac: z.who === "khac" || z.who === "nha" || khongNguoi(name, g.coOut || z.last_reply_at), hs: HS.get(conv) || null, du: DU.get(conv) || null, lead: LD.get(z.lead_id) || null };
   }).sort((a, b) => String(b.last_at || "").localeCompare(String(a.last_at || "")));
 }
 
@@ -70,7 +74,7 @@ const trangThai = p => {
 };
 
 async function chat(conv) {
-  const { data } = await sb.from("zalo_chat_log").select("id,dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out", "fail"]).order("at", { ascending: false }).limit(50);
+  const { data } = await sb.from("zalo_chat_log").select("id,dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out", "fail"]).order("at", { ascending: false, nullsFirst: false }).limit(50);
   return (data || []).reverse().map(m => ({ who: m.dir === "in" ? "ho" : m.dir === "fail" ? "loi" : /^bot:/.test(m.ext || "") ? "bot" : "anh", body: m.body, at: m.at }));
 }
 async function guiTuWeb(p, text, photo) {
@@ -119,7 +123,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
   const gan = p => p.last_in_at && Date.now() - new Date(p.last_in_at) < 30 * 864e5;
   const locF = (p, f) => { const k = trangThai(p)[0], hen = fv(p, "hen");
     return f === "tat" ? true : f === "cho" ? k === "moi" && gan(p) : f === "ai" ? ["ai", "duyet"].includes(k) : f === "dung" ? ["dung", "ngung"].includes(k) : f === "hen" ? k !== "khac" && !!hen && hen <= vnDay() : f === "khac" ? k === "khac" : true; };
-  const all = () => { const q = UI.q.toLowerCase(); return P.filter(p => (!q || String(p.name || "").toLowerCase().includes(q) || String(fv(p, "can")).toLowerCase().includes(q)) && locF(p, UI.f)); };
+  const all = () => { const q = bo(UI.q).trim(), q2 = q.replace(/\s+/g, ""); return P.filter(p => { if (!q) return locF(p, UI.f); const n = bo(p.name), c = bo(fv(p, "can")); return (n.includes(q) || n.replace(/\s+/g, "").includes(q2) || bo(p.conv).includes(q2) || c.includes(q)) && locF(p, UI.f); }); };
   const list = () => all().slice(0, UI.n);
   const paint = () => { const A = all(), L = A.slice(0, UI.n), cnt = f => P.filter(p => locF(p, f)).length;
     el.innerHTML = `<h4>👥 Sổ người <span class="muted" style="font-weight:500">— chủ, khách, sales trên Zalo + Messenger. Anh xem, nhắn, xác nhận rồi duyệt; duyệt rồi AI mới tự nhắn người đó</span></h4>
@@ -187,9 +191,9 @@ export async function loadSoNguoi(el, { toast } = {}) {
     const sv = e.target.closest("[data-sviet]")?.dataset.sviet; if (sv != null) { const p = pOf(sv);
       if (UI.form[p.conv] && Object.keys(UI.form[p.conv]).length) return toast?.("Anh bấm 💾 Lưu hồ sơ trước để AI đọc đúng ghi chú mới");
       UI.viet[p.conv] = { wait: 1 }; paint();
-      const { vietThu } = await import("./zalo-nhap.js?v=20270104f"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
+      const { vietThu } = await import("./zalo-nhap.js?v=20270104g"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
     const cd = e.target.closest("[data-scd]")?.dataset.scd; if (cd != null) { const p = pOf(cd); UI.cd[p.conv] = "Đang cô đọng…"; paint();
-      try { const { coDong } = await import("./zalo-nhap.js?v=20270104f"); const r = await coDong(p.conv);
+      try { const { coDong } = await import("./zalo-nhap.js?v=20270104g"); const r = await coDong(p.conv);
         if (r.err) UI.cd[p.conv] = "⚠ " + r.err; else { const f = F(p.conv); ["can", "noi", "hua", "viec", "hen"].forEach(k => { if (r[k]) f[k] = r[k]; }); UI.cd[p.conv] = "AI đã điền, anh xem lại rồi bấm 💾 Lưu hồ sơ"; } }
       catch (er) { UI.cd[p.conv] = "⚠ " + er.message; } paint(); return; }
     const sc = e.target.closest("[data-scham]"); if (sc) { const p = pOf(sc.dataset.scham), V = UI.viet[p.conv], kq = sc.dataset.kq; let sua = "";

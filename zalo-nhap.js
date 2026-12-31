@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104f";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104f";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104f";
-import { sb } from "./supa.js?v=20270104f";
-import { xet as naoXet } from "./nao.js?v=20270104f";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104f";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104f";
+import { chotChan } from "./chot-chan.js?v=20270104g";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104g";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104g";
+import { sb } from "./supa.js?v=20270104g";
+import { xet as naoXet } from "./nao.js?v=20270104g";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104g";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104g";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -63,12 +63,20 @@ async function fillStack(row) {
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang 1.000 dòng (trả { data, error } như truy vấn thường)
 export async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 // 31/12 (soát bước 1): che thông tin riêng trước khi gửi AI (mật khẩu nhà/cửa, số tài khoản, CCCD) — áp cho trả lời thật + viết thử + chấm thử
-const BANK = /\b(stk|số\s*tk|số tài khoản|tài khoản|chuyển khoản|ck|vietcombank|vcb|techcombank|tcb|mb\s*bank|mbbank|acb|bidv|vietinbank|agribank|tpbank|sacombank|vpbank|shb|ocb|momo)\b/i;
-export const cheRieng = t => String(t ?? "").split("\n").map(l => {
-  l = l.replace(/((?:mật\s*khẩu|mat\s*khau|pass(?:word)?|\bmk\b|mã\s*(?:cửa|khoá|khóa|két)|\bpin\b)\s*(?:cửa|nhà|wifi)?\s*[:：là=\-]?\s*)\S+/gi, "$1***");
-  if (BANK.test(l)) l = l.replace(/\d[\d .-]{6,}\d/g, "***");
-  return l.replace(/\b\d{12}\b/g, "***");   // CCCD
-}).join("\n");
+// soát lần 3: có chữ mật khẩu/pw/pass/mk/mã cửa trong dòng → che mọi dãy ≥4 số ở dòng đó và dòng kế (giữ chữ, giữ giá "8tr", giữ mã căn có dấu chấm);
+// tin có tên ngân hàng → che dãy 9–16 số không phải SĐT; dãy 12 số (CCCD) luôn che. Áp chung cho MỌI lần gọi ai-hoi (vá sb.functions.invoke bên dưới).
+const BANK = /(^|[^\p{L}])(stk|số\s*tk|số tài khoản|tài khoản|chuyển khoản|ck|vietcombank|vcb|techcombank|tcb|mb\s*bank|mbbank|acb|bidv|vietinbank|agribank|tpbank|sacombank|vpbank|shb|ocb|momo|ngân hàng|bank)(?=[^\p{L}]|$)/iu;
+const PW = /(^|[^\p{L}])(pw|pass(?:word)?|mk|mật\s*khẩu|mat\s*khau|mã\s*(?:cửa|khoá|khóa|két|nhà|wifi)|pin)(?=[^\p{L}]|$)/iu;
+const SO4 = /(?<![\p{L}\d.,])\d{4,}(?![\d.,]*\s*(?:tr|triệu|trieu|tỷ|ty|k|đ|m2|m²|%|pn)(?![\p{L}]))(?![.,]\d)/giu;
+const LAPHONE = d => /^(0|84)\d{9}$/.test(d);
+export const cheRieng = t => { const L = String(t ?? "").split("\n"), bank = BANK.test(String(t ?? "")); let prev = false;
+  return L.map(l => { const pw = PW.test(l), hit = pw || prev; prev = pw;
+    if (hit) l = l.replace(SO4, "***");
+    if (bank) l = l.replace(/(?<![\d])\d[\d .-]{7,20}\d(?![\d])/g, m => { const d = m.replace(/\D/g, ""); return d.length >= 9 && d.length <= 16 && !LAPHONE(d) ? "***" : m; });
+    return l.replace(/(?<!\d)\d{12}(?!\d)/g, "***"); }).join("\n"); };
+// che một bản sao body trước khi gửi ai-hoi (bỏ qua danh sách căn: units/u)
+const cheBody = (v, k = "") => k === "units" || k === "u" ? v : typeof v === "string" ? cheRieng(v) : Array.isArray(v) ? v.map(x => cheBody(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, cheBody(b, a)])) : v;
+if (sb) sb.__che = b => b.mode === "ntfy" ? b : cheBody(b);   // supa.js gọi trước mọi lần gửi ai-hoi
 const cheMsgs = M => (M || []).map(m => ({ ...m, text: cheRieng(m.text) }));
 async function findUnit(code, deal) {
   const { data } = await sb.from("units").select("id,code,deal,status,price,photos,type,area,dir,view,furnish,floor,details,tower").eq("code", code);
@@ -907,6 +915,7 @@ async function onPeek(c) {
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
   await sb.from("zalo_chat_log").insert({ conv, dir: out ? "out" : "in", body: body.slice(0, 2000), ext: "pv:" + Date.now() }).then(() => {}, () => {});
+  if (c.name) await sb.from("zalo_chat").upsert({ conv, name: String(c.name).slice(0, 120), updated_at: new Date().toISOString() }, { onConflict: "conv", ignoreDuplicates: true }).then(() => {}, () => {});   // soát lần 3: giữ tên Zalo thật (có dấu) cho Sổ người
   return { ok: 1 };
 }
 const pvXoa = conv => sb.from("zalo_chat_log").delete().eq("conv", conv).like("ext", "pv:%").then(() => {}, () => {});
@@ -1128,7 +1137,7 @@ async function anhVuaNhan(c) {
 const CHAO_TIM = "ĐỌC KỸ HỌ ĐANG LÀM GÌ: nếu họ đang CHÀO/BÁO căn của HỌ cho mình (gửi mã căn, giá, 'bên em có căn', 'em có khách thuê rồi') thì KHÔNG chào căn ngược lại; cảm ơn, hỏi thêm đúng thông tin còn thiếu của căn đó hoặc làm đúng việc họ nhờ (vd nhờ lên quay video thì trả lời việc quay video). Chỉ gửi căn khi họ đang TÌM căn.";
 // AI viết thử câu trả lời cho 1 người (KHÔNG gửi) để anh chấm "giống anh / không giống"
 export async function vietThu(conv) {
-  const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(40);
+  const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false, nullsFirst: false }).limit(40);
   const ctx = (L || []).reverse().map(m => ({ dir: m.dir, text: String(m.body || "").slice(0, 600), at: m.at }));
   if (!ctx.length) return { err: "Chưa có tin nào với người này" };
   const { data: z } = await sb.from("zalo_chat").select("name").eq("conv", conv).maybeSingle();
@@ -1145,12 +1154,12 @@ export async function vietThu(conv) {
 }
 // 31/12 bản chốt bước 2: CÔ ĐỌNG cuộc nói chuyện (Gemini qua ai-hoi "giao", không gửi gì), anh xem rồi Lưu hồ sơ. Che SĐT, tên, mật khẩu, STK trước khi gửi AI.
 export async function coDong(conv) {
-  const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(60);
+  const { data: L } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", conv).in("dir", ["in", "out"]).not("at", "is", null).order("at", { ascending: false }).limit(120);
   const ctx = (L || []).reverse().map(m => ({ dir: m.dir, text: String(m.body || "").slice(0, 500), at: m.at }));
   if (!ctx.length) return { err: "Chưa có tin nào với người này" };
   const day = d => new Date(+new Date(d) + 7 * 3600e3).toISOString().slice(0, 10);
-  const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n").slice(-6000);
-  const ask = `Hôm nay ${day(Date.now())}. Em CÔ ĐỌNG đoạn chat dưới (HỌ = người kia, MÌNH = anh Thuận hoặc AI), KHÔNG soạn tin nhắn. Trả lời trong "reply" đúng 5 dòng, không thêm gì khác:
+  const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n").slice(-9000);
+  const ask = `Hôm nay ${day(Date.now())}. Em CÔ ĐỌNG đoạn chat dưới (HỌ = người kia, MÌNH = anh Thuận hoặc AI), KHÔNG soạn tin nhắn. Đọc HẾT tới tin cuối cùng (tin mới nhất ở dưới cùng). Tin nào MÌNH đã trả lời thì ghi là đã trả lời, đừng ghi "chưa trả lời". Ghi ĐỦ mọi ý nhu cầu họ từng nói (số phòng, giá, nội thất, rèm bếp, phân khu, tầng, view, lúc dọn vào), không bỏ ý nào. Trả lời trong "reply" đúng 5 dòng, không thêm gì khác:
 CAN: họ cần gì / có căn gì (loại căn, thuê hay mua, giá, phân khu, nội thất); chưa rõ thì để trống
 NOI: 1–3 câu đã trao đổi tới đâu (đã gửi căn nào, họ chê/thích gì, họ đang bận gì)
 HUA: mình đã hứa gì với họ (gửi gì, khi nào); không có thì để trống

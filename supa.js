@@ -3,6 +3,8 @@ import { SUPABASE_URL, SUPABASE_ANON_KEY } from "./config.js";
 
 export const configured = !!(SUPABASE_URL && SUPABASE_ANON_KEY);
 export const sb = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+// 31/12 soát lần 3: một chỗ chung che thông tin riêng (mật khẩu, STK, CCCD) trước MỌI lần gọi ai-hoi. sb.functions là getter tạo mới mỗi lần → giữ 1 bản cố định.
+if (sb) { try { const FC = sb.functions, inv = FC.invoke.bind(FC); FC.invoke = (fn, o = {}) => fn === "ai-hoi" && o?.body && typeof sb.__che === "function" ? inv(fn, { ...o, body: sb.__che(o.body) }) : inv(fn, o); Object.defineProperty(sb, "functions", { get: () => FC, configurable: true }); } catch {} }
 
 // Mỗi ngày (giờ Việt Nam) chỉ cần đăng nhập một lần. Sang ngày mới thì phải đăng nhập lại.
 const LOGIN_DAY_KEY = "q9LoginDay";
