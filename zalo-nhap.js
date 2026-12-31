@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104k";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104k";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104k";
-import { sb } from "./supa.js?v=20270104k";
-import { xet as naoXet } from "./nao.js?v=20270104k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104k";
+import { chotChan } from "./chot-chan.js?v=20270104m";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104m";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104m";
+import { sb } from "./supa.js?v=20270104m";
+import { xet as naoXet } from "./nao.js?v=20270104m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1159,6 +1159,23 @@ export async function vietThu(conv) {
   const viec = ai.viec || (ai.escalate ? "de_anh" : text ? "tra_loi" : "im");
   const ho = ctx.filter(m => m.dir === "in").slice(-2).map(m => m.text).join(" / ");
   return { text, viec, why: ai.reason || ai.why || "", ho };
+}
+// bản chốt bước 5: AI TẬP theo mẫu câu anh dạy (ai_memory "Mẫu câu anh: HỌ nhắn … → ANH trả lời …"). Chỉ viết, KHÔNG gửi, KHÔNG ghi.
+// AI viết như lúc nhắn thật (não vẫn đọc bộ nhớ ai_memory gồm cả mẫu câu): đo xem lúc chạy thật có ra giọng anh không.
+export async function tapMau() {
+  const { data } = await sb.from("ai_memory").select("id,body").eq("kind", "mau").eq("active", true).like("body", "Mẫu câu anh%").order("id");
+  return (data || []).map(r => { const m = String(r.body).match(/HỌ nhắn "(.*?)" → ANH trả lời "(.*?)"(?:\s*\((.*)\))?/); return m ? { id: r.id, ho: m[1], anh: m[2], ghi: m[3] || "" } : null; }).filter(Boolean);
+}
+export async function tapViet(t) {
+  const ho = String(t.ho || "").replace(/^\(.*?\)\s*/, "").trim() || String(t.ho || ""), tinh = (String(t.ho).match(/^\((.*?)\)/) || [])[1] || "";
+  const vai = /sales/i.test(t.ghi + t.ho) ? "sales" : /chủ/i.test(t.ghi + t.ho) ? "chủ nhà" : /khách|mua|thuê/i.test(t.ghi + t.ho) ? "khách" : "";
+  const ctx = [{ dir: "in", text: ho || tinh, at: new Date().toISOString() }];
+  const fit = fitNeed(await unitsForAI(), ctx[0].text);
+  const known = [vai && "Người này là " + vai, tinh && "Tình huống: " + tinh, "BÀI TẬP: anh đang chấm xem em viết có giống anh không. Viết đúng như sẽ nhắn thật.", CHAO_TIM, fit.note || ""].filter(Boolean).join("\n");
+  const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "reply", name: "", msgs: ctx, known, units: capU(fit.units, 20, ctx[0].text).map(({ p, dl, ...u }) => u), goi: vai === "sales" ? "em" : "chị", goi_so: 1, giong: [] } });
+  if (error || !ai) return { err: error?.message || "AI không trả lời" };
+  const text = [String(ai.reply || "").trim(), ...((ai.items || []).map(i => String(i.text || "").trim()))].filter(Boolean).join("\n\n");
+  return { text, viec: ai.viec || (ai.escalate ? "de_anh" : text ? "tra_loi" : "im") };
 }
 // 31/12 bản chốt bước 2: CÔ ĐỌNG cuộc nói chuyện (Gemini qua ai-hoi "giao", không gửi gì), anh xem rồi Lưu hồ sơ. Che SĐT, tên, mật khẩu, STK trước khi gửi AI.
 export async function coDong(conv) {
