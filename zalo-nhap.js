@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270103v";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103v";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103v";
-import { sb } from "./supa.js?v=20270103v";
-import { xet as naoXet } from "./nao.js?v=20270103v";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103v";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103v";
+import { chotChan } from "./chot-chan.js?v=20270103w";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270103w";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270103w";
+import { sb } from "./supa.js?v=20270103w";
+import { xet as naoXet } from "./nao.js?v=20270103w";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270103w";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270103w";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -2268,12 +2268,13 @@ async function onSrcDone(c) {
   let found = null;
   const { data: pv } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone,note").eq("unit_id", id).maybeSingle();
   if (anhD) {
+    // 29/12 22h59 anh: lấy TÀI KHOẢN NHẮN VỚI ANH GẦN NHẤT về đúng mã căn (kết quả tìm tin nhắn xếp mới nhất trên đầu)
     // căn anh đăng: lấy NGƯỜI TRÊN ĐẦU kết quả (bỏ nhóm, bỏ tin trong nhóm "… An Tín Gia"): "CN …" = chủ, "Sale(s) …" = sales; tên khác thì để trống
     const top = items.find(x => { const nm = String(x.name || "").normalize("NFC").trim(); return nm && !/an\s*t[íi]n\s*gia|^bạn$/i.test(nm) && /^(cn|chủ nhà|sales?)\b/i.test(nm); });
     const nm = String(top?.name || "").normalize("NFC").trim(), ph = phoneIn(nm), ten = nm.replace(/(?:\+?84|0)\d[\d .]{7,12}\d/g, "").replace(/\s+/g, " ").trim();
     const first = items.find(x => String(x.name || "").trim() && !/an\s*t[íi]n\s*gia|^bạn$/i.test(String(x.name || "").normalize("NFC")));
     if (top && top === first && ph !== ANH_PHONE) {
-      if (/^(cn|chủ nhà)\b/i.test(nm) && ph && nm.toLowerCase().replace(/[^a-z0-9]/g, "").includes(K)) { found = { who: "chu", ph, nm };
+      if (/^(cn|chủ nhà)\b/i.test(nm) && ph) { found = { who: "chu", ph, nm };
         await sb.from("unit_private").upsert({ unit_id: id, owner_name: ten, owner_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
       else if (/^sales?\b/i.test(nm)) { found = { who: "sales", ph: ph || null, nm };
         await sb.from("unit_private").upsert({ unit_id: id, poster_name: ten, poster_phone: ph || null, ...(ph ? {} : { holder: ten }), updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
