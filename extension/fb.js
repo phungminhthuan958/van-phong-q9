@@ -501,7 +501,7 @@
     if (!A.on || !MY || A.tab !== MY) return;
     // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả tới khi anh duyệt lại): web bật cờ ngưng → FB đứng yên (không đăng, dạo, bình luận, đọc tin). Tin anh gõ trên web vẫn gửi.
     if (!window.__q9dg || Date.now() - window.__q9dg.t > 60e3) { const c = await ask("congtac", {}); window.__q9dg = { t: Date.now(), d: c?.dung !== false }; }
-    if (window.__q9dg.d) { const f = await ask("fbanh", {}); if (f?.aid && f.text && !A.step) { A.step = { k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }; await store(A); await leave("https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); return; }
+    if (window.__q9dg.d) { const f = !A.step && !anhDung() ? await ask("fbanh", {}) : null; if (f?.aid && f.text) { A.step = { k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }; await store(A); await leave("https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); return; }
       if (!(A.step && A.step.k === "ib" && A.step.anh)) { if (A.step) { A.step = null; } A.msg = "⏸ Anh tạm ngưng tất cả (chờ anh duyệt lại web)"; await store(A); return; } }
     // 2.0.45 (anh chọn 26/12 đăng mỗi tiếng): lần đầu FB báo hạn chế → NGƯNG ĐĂNG + bình luận dạo 24h, vẫn đọc/trả lời thông báo, tin nhắn; báo lần 2 (sau ≥10 phút) → tắt hẳn
     if (blocked()) { if (A.noPost > Date.now() && Date.now() - (A.blkAt || 0) > 10 * 60e3) { A.on = false; A.msg = "⚠ FB báo hạn chế lần 2 → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
