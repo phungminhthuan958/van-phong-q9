@@ -4,8 +4,8 @@
 // - Ghi chú giao việc từng người: não đọc trước khi viết, ưu tiên hơn luật chung (trừ giá, cọc, giảm phí).
 // - AI viết thử KHÔNG gửi, anh bấm "Giống anh" / "Không giống" + sửa câu → lưu mẫu cho não học.
 // Lưu: assist_log kind "hoso" (ref {conv,vai,gioi,goi,xung,can,noi,hua,giao}), kind "duyet" (ref {conv, ok}), kind "cham_ai".
-import { sb } from "./supa.js?v=20270104a";
-import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104a";
+import { sb } from "./supa.js?v=20270104b";
+import { ICO_ZALO, ICO_FB } from "./he-thong.js?v=20270104b";
 
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -146,7 +146,7 @@ export async function loadSoNguoi(el, { toast } = {}) {
       if (ok) await sb.from("zalo_chat").update({ escalate: false, why: null }).eq("conv", p.conv).like("why", "Người chưa duyệt%").then(() => {}, () => {});
       p.du = { ok, at: new Date().toISOString() }; toast?.(ok ? "Đã duyệt. AI nhắn người này khi công tắc " + (p.fb ? "Messenger" : "Zalo") + " MỞ" : "Đã tắt AI với người này"); paint(); return; }
     const sv = e.target.closest("[data-sviet]")?.dataset.sviet; if (sv != null) { const p = cur()[+sv]; UI.viet[p.conv] = { wait: 1 }; paint();
-      const { vietThu } = await import("./zalo-nhap.js?v=20270104a"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
+      const { vietThu } = await import("./zalo-nhap.js?v=20270104b"); UI.viet[p.conv] = await vietThu(p.conv).catch(er => ({ err: er.message })); paint(); return; }
     const sc = e.target.closest("[data-scham]"); if (sc) { const p = cur()[+sc.dataset.scham], V = UI.viet[p.conv], kq = sc.dataset.kq; let sua = "";
       if (kq === "lech") { sua = prompt("Anh sẽ nhắn thế nào? (gõ y như anh nhắn)\n\nAI viết: " + String(V.text || "").slice(0, 200)) || ""; if (!sua.trim()) return; }
       const cut = x => String(x || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***").replace(/\s+/g, " ").replace(/"/g, "'").slice(0, 300);
