@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104t";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104t";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104t";
-import { sb } from "./supa.js?v=20270104t";
-import { xet as naoXet } from "./nao.js?v=20270104t";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104t";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104t";
+import { chotChan } from "./chot-chan.js?v=20270104u";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104u";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104u";
+import { sb } from "./supa.js?v=20270104u";
+import { xet as naoXet } from "./nao.js?v=20270104u";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104u";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104u";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -914,7 +914,7 @@ async function onChat(c) {
 // tin anh tự nhắn từ điện thoại thì có khi không bao giờ lên. Giờ tiện ích thấy dòng xem trước đổi là báo ngay → ghi dòng tạm ext "pv:",
 // khi tiện ích mở hội thoại đọc đủ tin thì xoá dòng tạm (pvXoa).
 async function onPeek(c) {
-  const conv = String(c.conv || "").slice(0, 200), p = String(c.prev || "").normalize("NFC").replace(/\s+/g, " ").trim().replace(/^(\d+\s*(giây|phút|giờ|ngày|tuần)|vài giây|vừa xong|hôm qua)\s+/i, ""); if (!/^u-/.test(conv) || !p) return {};   // 28/12: mốc giờ đầu dòng xem trước đổi mỗi phút → ghi trùng, "Bạn:" bị tính là tin của họ
+  const conv = String(c.conv || "").slice(0, 200), p = String(c.prev || "").normalize("NFC").replace(/\s+/g, " ").trim().replace(/^(\d+\s*(giây|phút|giờ|ngày|tuần)|vài giây|vừa xong|hôm qua)\s+/i, ""); if (!/^(u-|fb:)/.test(conv) || !p) return {};   // 28/12: mốc giờ đầu dòng xem trước đổi mỗi phút → ghi trùng, "Bạn:" bị tính là tin của họ
   const out = /^Bạn\s*:/i.test(p), body = p.replace(/^Bạn\s*:\s*/i, "").trim(); if (!body) return {};
   const n = s => String(s || "").replace(/\s+/g, " ").trim().toLowerCase().replace(/…$/, ""), k = n(body).slice(0, 60);
   const same = b => { const x = n(b); return x.length > 2 && (x.startsWith(k) || k.startsWith(x.slice(0, 60))); };
@@ -923,7 +923,8 @@ async function onPeek(c) {
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
   await sb.from("zalo_chat_log").insert({ conv, dir: out ? "out" : "in", body: body.slice(0, 2000), ext: "pv:" + Date.now() }).then(() => {}, () => {});
-  if (c.name) await sb.from("zalo_chat").upsert({ conv, name: String(c.name).slice(0, 120), updated_at: new Date().toISOString() }, { onConflict: "conv", ignoreDuplicates: true }).then(() => {}, () => {});   // soát lần 3: giữ tên Zalo thật (có dấu) cho Sổ người
+  if (conv.startsWith("fb:") && !out) await sb.from("zalo_chat").upsert({ conv, ...(c.name ? { name: String(c.name).slice(0, 120) } : {}), last_in: body.slice(0, 500), last_in_at: new Date().toISOString(), escalate: true, why: "Tin Messenger mới (tự nhắn đang tắt): anh xem, trả lời", updated_at: new Date().toISOString() }, { onConflict: "conv" }).then(() => {}, () => {});   // 2.0.117: Messenger chỉ báo dòng xem trước khi công tắc TẮT
+  else if (c.name) await sb.from("zalo_chat").upsert({ conv, name: String(c.name).slice(0, 120), updated_at: new Date().toISOString() }, { onConflict: "conv", ignoreDuplicates: true }).then(() => {}, () => {});   // soát lần 3: giữ tên Zalo thật (có dấu) cho Sổ người
   return { ok: 1 };
 }
 const pvXoa = conv => sb.from("zalo_chat_log").delete().eq("conv", conv).like("ext", "pv:%").then(() => {}, () => {});
@@ -1211,6 +1212,20 @@ HEN: YYYY-MM-DD nên nhắn lại (trống nếu không cần)`;
     if (lack.length) r.warn = "AI ghi số không có trong chat (" + lack.join("; ") + "), em bỏ ô đó"; }
   return r;
 }
+// 31/12 phiên máy đo: công tắc TẮT/chưa duyệt thì tin Messenger chỉ vào zalo_chat.last_in, KHÔNG vào zalo_chat_log → Hội thoại, Sổ người không thấy khách Messenger.
+// Ghi lịch sử cả khi không trả lời. Messenger không có mã tin/giờ → chống trùng bằng so nội dung với 30 tin gần nhất của người đó.
+async function ghiLog(c) { try {
+  const conv = String(c.conv || "").slice(0, 200), M = (c.msgs || []).filter(m => m && String(m.text || "").trim()).slice(-12); if (!conv || c.group || !M.length) return;
+  // mã tin Messenger đổi theo vị trí cuộn → Messenger luôn so nội dung
+  if (M.every(m => m.id) && !conv.startsWith("fb:")) { await sb.from("zalo_chat_log").upsert(M.map(m => ({ conv, at: m.at || new Date().toISOString(), dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), ext: String(m.id) })), { onConflict: "conv,ext", ignoreDuplicates: true }); return; }
+  const n = x => String(x || "").replace(/\s+/g, " ").trim().toLowerCase().slice(0, 300);
+  const { data: L } = await sb.from("zalo_chat_log").select("body,dir").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(30);
+  const co = new Set((L || []).map(r => r.dir + "|" + n(r.body)));
+  // chỉ lấy đoạn đuôi chưa có: đi ngược tới tin đã có thì dừng (tin cũ hơn chắc đã ghi)
+  const moi = []; for (let i = M.length - 1; i >= 0; i--) { const d = M[i].dir === "out" ? "out" : "in"; if (co.has(d + "|" + n(M[i].text))) break; moi.unshift({ d, t: String(M[i].text) }); }
+  if (!moi.length) return; const t0 = Date.now() - moi.length * 1000;
+  await sb.from("zalo_chat_log").insert(moi.map((m, i) => ({ conv, dir: m.d, body: m.t.slice(0, 2000), at: new Date(t0 + i * 1000).toISOString(), ext: "nl:" + (t0 + i) })));
+} catch (e) { console.warn("ghiLog", e); } }
 async function naoChat(c) {
   { const li0 = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
     if (!tatKenh(c) && li0 && c.conv) { let t = Date.parse(li0.at || "");
@@ -1218,11 +1233,11 @@ async function naoChat(c) {
         t = z0 && String(z0.last_in || "").trim() === String(li0.text || "").slice(0, 500).trim() ? Date.parse(z0.last_in_at || 0) : Date.now(); }
       if (t < moKenhAt(c)) c = { ...c, __cu: 1 }; } }   // tin trước giờ anh mở công tắc → vẫn để anh
   if (c.group && !tatKenh(c) && NHOM_OFF) return { why: "Nhóm Zalo: AI không tự trả lời (anh chưa duyệt phần nhóm)" };
-  if (tatKenh(c) || c.__cu) { const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0], la = (c.msgs || []).slice(-1)[0];
+  if (tatKenh(c) || c.__cu) { await ghiLog(c); const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0], la = (c.msgs || []).slice(-1)[0];
     if (!c.group && li && la?.dir === "in" && c.conv) await sb.from("zalo_chat").upsert({ conv: String(c.conv).slice(0, 200), name: c.name || null, last_in: String(li.text || "").slice(0, 500), ...(await liAt(c, li)), escalate: true, why: (c.__cu ? "Tin trước lúc mở tự nhắn, anh trả lời: " : "Anh tự trả lời (tự nhắn đang TẮT): ") + String(li.text || "").slice(0, 150), updated_at: new Date().toISOString() }).then(() => {}, () => {});
     return { why: "Tạm tắt tự gửi: anh tự trả lời" }; }
   // chưa được anh duyệt → không tự trả lời, đưa lên Việc chờ anh để anh xem + duyệt trong 👥 Sổ người
-  if (!c.group && c.conv && !(await duyetSet().catch(() => new Set())).has(String(c.conv)) || (!c.group && DUNG_KHI_ANH_NHAN && await anhVuaNhan(c))) { const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
+  if (!c.group && c.conv && !(await duyetSet().catch(() => new Set())).has(String(c.conv)) || (!c.group && DUNG_KHI_ANH_NHAN && await anhVuaNhan(c))) { await ghiLog(c); const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
     if (li) await sb.from("zalo_chat").upsert({ conv: String(c.conv).slice(0, 200), name: c.name || null, last_in: String(li.text || "").slice(0, 500), ...(await liAt(c, li)), escalate: true, why: "Người chưa duyệt: anh xem, nhắn, rồi duyệt ở 👥 Sổ người: " + String(li.text || "").slice(0, 120), updated_at: new Date().toISOString() }, { onConflict: "conv" }).then(() => {}, () => {});
     return { why: "Chưa duyệt người này" }; } try { await naoSuaSai(c); } catch (e) { console.warn("naoSuaSai", e); } const r = await onChat(c); try { const last = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
   if (last && (r?.why || r?.send || r?.items)) sb.from("assist_log").insert({ kind: "nao", body: `tin tới · ${String(c.name || c.conv || "").slice(0, 40)}: ${r?.why ? "không trả lời — " + r.why : "trả lời"}`.slice(0, 400), ref: { viec: c.fb ? "fb_inbox" : "chat", conv: c.conv, quyet: r?.why ? "bo_qua" : "lam" } }).then(() => {}, () => {}); } catch {}

@@ -116,6 +116,9 @@
   // 2.0.61 (27/12 11h09 anh chụp màn hình): bình luận đã gửi nhưng ô còn sót chữ → chuyển trang bị kẹt hộp "Rời khỏi trang?" → xoá ô bình luận còn chữ + đóng hộp FB trước khi chuyển trang
   const clearBoxes = async () => { for (const ed of $$('[role="textbox"][contenteditable="true"]').filter(e => (e.innerText || "").trim())) { ed.focus(); document.execCommand("selectAll", false); document.execCommand("delete", false); }
     await bgsleep(300); $$('div[role="dialog"] [role="button"]').filter(b => /^(Rời khỏi Trang|Leave Page|Rời khỏi|Leave)$/i.test((b.innerText || "").trim())).forEach(b => b.click()); };
+  // 2.0.117 (phiên máy soát): anh đang bấm/gõ trong chính tab FB thì không tự chuyển trang (leave xoá ô gõ → mất chữ anh đang gõ)
+  let anhAt = 0; ["mousedown", "keydown", "wheel"].forEach(t => addEventListener(t, e => { if (e.isTrusted) anhAt = Date.now(); }, true));
+  const anhDung = () => Date.now() - anhAt < 60e3;
   const leave = async url => { await clearBoxes(); await bgsleep(400); location.href = url; };
   // 2.0.65 (27/12 14h31 anh: bình luận bài khách/chủ rồi mà không inbox): link người đăng dạng facebook.com/ten.nguoi (không có số id) → trước bỏ trống aid nên không nhắn được; giờ lấy tên tài khoản (messages/t/<tên> vẫn mở được)
   const vanity = h => { try { const u = new URL(h, location.href); const seg = u.pathname.split("/").filter(Boolean); if (seg.length !== 1 || /^(groups|profile\.php|pages|watch|events|marketplace|hashtag|stories|reel|photo|permalink\.php|share)$/i.test(seg[0])) return ""; return /^[A-Za-z0-9.]{5,60}$/.test(seg[0]) ? seg[0] : ""; } catch { return ""; } };
@@ -303,6 +306,15 @@
       .map(x => ({ ...x, href: x.a.getAttribute("href"), t: (x.r.textContent || "").replace(/\s+/g, " ").trim() }));
     // tin cuối không phải của mình ("Bạn: …"), trong 14 ngày, chưa xử lý đúng tin này
     const todo = list().filter(x => !/Bạn:|Bạn đã gửi|Bạn đã gọi|You:|You sent/.test(x.t) && mAge(x.t) <= 14 * 1440 && A.mseen[x.href] !== x.t.slice(-80)).slice(0, 4);
+    // 2.0.117: công tắc Messenger TẮT → KHÔNG bấm mở hội thoại (khỏi hiện "đã xem" với khách khi chưa ai trả lời), chỉ báo dòng xem trước về web như Zalo
+    if (!(await moFb())) { let n = 0;
+      for (const x of list().filter(x => mAge(x.t) <= 14 * 1440 && A.mseen[x.href] !== x.t.slice(-80)).slice(0, 12)) {
+        const aid = (x.href.match(/t\/(\d+)/) || [])[1] || ""; if (!aid) continue;
+        const sp = [...x.r.querySelectorAll('span[dir="auto"]')].map(e => (e.textContent || "").trim()).filter(Boolean), name = (sp[0] || "").slice(0, 80);
+        let prev = x.t.replace(/\s*·\s*[^·]*$/, ""); if (name && prev.startsWith(name)) prev = prev.slice(name.length);
+        prev = prev.replace(/^(Bạn|You)\s*:\s*/, "Bạn: ").trim(); if (!prev) continue;
+        await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1 }); A.mseen[x.href] = x.t.slice(-80); n++; }
+      return `công tắc TẮT, chỉ xem danh sách, báo web ${n} hội thoại có tin mới (không mở)`; }
     for (const x of todo) {
       const cur = list().find(y => y.href === x.href); if (!cur) continue; look++;
       cur.a.click(); await bgsleep(rnd(3500, 5000));
@@ -493,6 +505,7 @@
     try {
       // 2.0.3 (25/12 13h08 anh: "việc của thằng nào thằng đó chạy"): hết giờ FB thì bỏ luôn bước đang dở, không làm lấn sang giờ Zalo
       if (A.step) { const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), tn = ti.turn || "zalo";
+        if (anhDung()) { A.msg = "Anh đang dùng tab FB, chờ anh xong"; await store(A); return; }   // 2.0.117
         const nhanh = A.step.k === "msgs" || (A.step.k === "ib" && A.step.anh);   // 2.0.116: đọc tin nhắn / gửi tin anh gõ trên web làm luôn, giờ nào cũng được
         if (ti.ovr && !nhanh) { A.msg = "Đang nhường Zalo trả lời tin tới, xong quay lại làm tiếp"; await store(A); return; }   // 2.0.21: giữ bước đang dở
         if (ti.fovr && !/^(notif|ncmt|ib|msgs)$/.test(A.step.k)) { A.step = null; await store(A); return; }
@@ -528,10 +541,12 @@
       }
       // 2.0.116 (31/12 19h03 anh: tin Messenger lên web chậm; tin anh gõ trên web phải đi NGAY): làm TRƯỚC mọi kiểm giờ Zalo/FB và "chờ anh rời máy"
       // (cửa sổ FB riêng, không giành chuột của anh). Tin anh gõ trên web gửi ngay; đọc tin nhắn Messenger mỗi 1 phút khi tab có số chưa đọc, không thì mỗi 5 phút (8h–22h).
-      { const go0 = async (step, url) => { A.step = step; await store(A); await leave(url); };
+      if (!anhDung()) { const go0 = async (step, url) => { A.step = step; await store(A); await leave(url); };
         const f = await ask("fbanh", {}); if (f?.aid && f.text) return go0({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid));
         const hv = new Date(Date.now() + 7 * 3600e3).getUTCHours(), unread = +((document.title.match(/^\((\d+)\)/) || [])[1] || 0);
-        if (hv >= 8 && hv < 22 && Date.now() - (A.mAt || 0) > (unread > 0 ? 60e3 : 5 * 60e3)) { A.mAt = Date.now(); return go0({ k: "msgs" }, "https://www.facebook.com/messages/"); } }
+        // 2.0.117: cứ 3 lần thì 1 lần vào Tin nhắn chờ (người lạ nhắn lần đầu nằm ở đó). Dùng mốc riêng fmAt để không chặn lượt thông báo phía dưới
+        if (hv >= 8 && hv < 22 && Date.now() - (A.fmAt || 0) > (unread > 0 ? 60e3 : 5 * 60e3)) { A.fmAt = Date.now(); A.fmi = ((A.fmi || 0) + 1) % 3;
+          return go0({ k: "msgs" }, A.fmi === 0 ? "https://www.facebook.com/messages/requests/" : "https://www.facebook.com/messages/"); } }
       // 1.8.0 (anh chốt 24/12 21h): 8h–22h Zalo/FB đổi phiên MỖI 1 TIẾNG theo đồng hồ (ngày sau đảo giờ bắt đầu)
       const turn = await new Promise(r => chrome.runtime.sendMessage({ type: "turn" }, v => { void chrome.runtime.lastError; r(v || "zalo"); }));
       if (turn === "off") { A.msg = "Ngoài giờ 8h–22h, tự chạy nghỉ"; await store(A); return; }
@@ -568,6 +583,7 @@
       // 2.0.16: mỗi 10 phút trong giờ FB xem Hộp thư rồi Tin nhắn chờ (xen kẽ), trả lời tin căn hộ trước việc khác
       // 2.0.44 (26/12 18h07 anh: ưu tiên thông báo, tin nhắn trước): tab FB có số chưa đọc "(N)" → vào xem ngay (cách nhau ≥3 phút), thông báo rồi tin nhắn xen kẽ
       { const un = +((document.title.match(/^\((\d+)\)/) || [])[1] || 0), last = Math.max(A.nAt || 0, A.mAt || 0);
+        if (un > 0 && Date.now() - (A.nAt || 0) > 3 * 60e3) { A.nAt = Date.now(); return go({ k: "notif" }, "https://www.facebook.com/notifications"); }   // 2.0.117: thông báo xét riêng theo nAt (tin nhắn giờ đọc 1 phút/lần ở khối trên)
         if (un > 0 && Date.now() - last > 3 * 60e3) { if ((A.nAt || 0) <= (A.mAt || 0)) { A.nAt = Date.now(); return go({ k: "notif" }, "https://www.facebook.com/notifications"); }
           A.mAt = Date.now(); A.mi = ((A.mi || 0) + 1) % 2; return go({ k: "msgs" }, A.mi ? "https://www.facebook.com/messages/requests/" : "https://www.facebook.com/messages/"); } }
       if (Date.now() - (A.mAt || 0) > 10 * 60e3) { A.mAt = Date.now(); A.mi = ((A.mi || 0) + 1) % 2; return go({ k: "msgs" }, A.mi ? "https://www.facebook.com/messages/requests/" : "https://www.facebook.com/messages/"); }
