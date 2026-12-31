@@ -395,7 +395,7 @@ async function advisor(b: any, gk: string | undefined, ck: string | undefined, S
 }
 
 // 31/12 19h16 anh: xưng hô đủ (cô, dì, chú, bác, ông, bà, ba, mẹ, con, cháu…) theo hồ sơ anh chốt trong Sổ người
-const GOI_DU = ["anh", "chị", "em", "cô", "dì", "chú", "bác", "cậu", "mợ", "thím", "ông", "bà", "ba", "mẹ", "con", "cháu", "bạn"];
+const GOI_DU = ["anh", "chị", "em", "cô", "dì", "chú", "bác", "cậu", "mợ", "thím", "dượng", "ông", "bà", "cha", "ba", "mẹ", "má", "con", "cháu", "bạn"];
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
   try {

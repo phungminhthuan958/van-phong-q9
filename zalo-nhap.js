@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104y";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104y";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104y";
-import { sb } from "./supa.js?v=20270104y";
-import { xet as naoXet } from "./nao.js?v=20270104y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104y";
+import { chotChan } from "./chot-chan.js?v=20270104z";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104z";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104z";
+import { sb } from "./supa.js?v=20270104z";
+import { xet as naoXet } from "./nao.js?v=20270104z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -556,6 +556,7 @@ async function botTexts(conv) {
   const { data } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").order("at", { ascending: false }).limit(200);
   return (data || []).map(x => String(x.body || "").replace(/\s+/g, " ").trim()).filter(b => b.length > 3);
 }
+const GOI_DU_OK = false;   // đổi true sau khi deploy ai-hoi có GOI_DU (ba3756b) và soát xong
 async function goiOfConv(conv, msgs) {
   // 28/12: câu mẫu khai thác/hỏi còn-hết do máy gửi (zalo_out, không có dấu bot:) bị tính là anh nhắn → chốt nhầm xưng "anh"
   const MAU = /^(cho em hỏi căn|em chào|chào (anh|chị|a|c)?\s*,? ?em|em thấy (anh|chị|a|c) có đăng)|nếu có cho (e|em) xin thông tin|có cho thuê hay (bán|chuyển nhượng)|còn cho thuê (không|k)|căn .{0,30} còn (không|k|ko)/i;
@@ -800,6 +801,10 @@ async function onChat(c) {
   let ai, G = null;
   try {
     G = await goiOfConv(conv, msgs);
+    // 31/12: xưng hô cô/chú/bác… (anh chốt trong Sổ người) chưa có bộ soát + ai-hoi chưa deploy → KHOÁ: không tự gửi, để anh
+    if (G?.goi && !["anh", "chị", "em"].includes(G.goi) && !GOI_DU_OK) { const li = msgs.filter(m => m.dir === "in").slice(-1)[0];
+      if (li) await sb.from("zalo_chat").upsert({ conv, name: c.name || null, last_in: String(li.text || "").slice(0, 500), escalate: true, why: `Xưng hô "${G.goi}/${G.xung || ""}": AI chưa được nhắn, anh trả lời`, updated_at: new Date().toISOString() }, { onConflict: "conv" }).then(() => {}, () => {});
+      return { why: "Xưng hô " + G.goi + ": chờ bản AI mới, để anh" }; }
     // 28/12: mình vừa hỏi chủ còn cho thuê/bán không, chủ đáp ngắn "bán rồi / chưa / đang thuê / hết rồi" → chỉ cảm ơn ngắn, KHÔNG hỏi nhu cầu, không nhận chạy căn
     // (chủ đáp "Chưa" bị nhắn "để em chạy cho thuê"; chủ báo đã bán bị hỏi "tìm để ở hay cho khách")
     if (!c.group && waiting && !c.retry) { const T = String(burstT || "").trim(), iL = msgs.map(m => m.dir).lastIndexOf("out"), po = iL >= 0 ? String(msgs[iL].text || "") : "";
