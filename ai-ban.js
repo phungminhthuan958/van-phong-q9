@@ -2,7 +2,7 @@
 // Chọn bản (Gemini miễn phí / Claude: Haiku tin thường + Sonnet câu ra tiền, Gemini dự phòng), xem mỗi ngày xài bao nhiêu, ước còn bao nhiêu.
 // Cài đặt lưu thành dòng ai_memory TẮT (không vào lời nhắc trợ lý): "AI_BAN: claude|gemini", "AI_NAP: <đô> | <ngày nạp>".
 // Khoá Claude anh tự dán vào Supabase › Edge Functions › Secrets (ANTHROPIC_API_KEY), không qua web, không vào mã nguồn.
-import { sb } from "./supa.js?v=20270105a";
+import { sb } from "./supa.js?v=20270105b";
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 

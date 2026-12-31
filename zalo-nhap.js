@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105a";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105a";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105a";
-import { sb } from "./supa.js?v=20270105a";
-import { xet as naoXet } from "./nao.js?v=20270105a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105a";
+import { chotChan } from "./chot-chan.js?v=20270105b";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105b";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105b";
+import { sb } from "./supa.js?v=20270105b";
+import { xet as naoXet } from "./nao.js?v=20270105b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1593,8 +1593,9 @@ async function onOutCheck(c) {
   if (ktMoi) known += " ĐANG NHẮN THẲNG CHỦ NHÀ lần đầu, CHƯA BIẾT anh hay chị: KHÔNG dùng đại từ nào (anh/chị/em/a/c/e), không gọi tên, không mở đầu “… ơi”, KHÔNG nói “chủ” ở ngôi thứ ba (người này CHÍNH LÀ chủ), ghi mã căn ĐÚNG 1 lần y như trong tin gốc (vd S205.1702, không đổi thành S2.05.1702, không lặp mã). Mẫu: “Căn S205.1702 2PN Rainbow hiện có cho thuê hay bán k ạ? Có thì cho xin giá, nội thất, cọc với lịch xem nha”. Cấm “mình”, “bạn”, “không ạ”, cấm nói “chào khách/có khách”.";
   // 28/12: soạn lại sau khi đọc Zalo thật trước đây KHÔNG biết xưng hô đã chốt, không qua chốt chặn → "bên e đăng… k e?" gửi cho người anh gọi anh
   const gx = await goiOfConv(it.ref?.conv || ("u-" + String(c.title || it.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "")), msgs).catch(() => ({ goi: "" }));
+  if (gx.goi && !["anh", "chị", "em"].includes(gx.goi) && !GOI_DU_OK) { await sb.from("zalo_out").update({ status: "skip", err: `Xưng hô "${gx.goi}": AI chưa được nhắn người này, để anh` }).eq("id", id); return { skip: 1, why: "xưng hô " + gx.goi }; }   // 31/12 khoá xưng hô
   let ai;
-  try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { goi: gx.goi, goi_so: 1, mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
+  try { const { data, error } = await sb.functions.invoke("ai-hoi", { body: { goi: gx.goi, xung: gx.xung, goi_so: 1, mode: "out", kind: it.ref?.new_unit ? "can_moi" : it.kind === "hua" ? "cham" : it.kind, name: it.name, zname: String(c.title || "").slice(0, 80), known, msgs, units, giong: await anhVoice().catch(() => []) } });
     if (error || data?.error) throw new Error(data?.error || error.message); ai = data; }
   catch (e) { return { go: 1 }; }   // lỗi soạn lại → dùng tin đã soạn (đã qua luật cứng ở máy chủ)
   let text = String(ai.send || "").trim().slice(0, 1800);
@@ -1762,6 +1763,7 @@ async function compose(it) {
   let ai;
   // xưng hô: tính trên tin thật (bỏ tin trợ lý), hội thoại Zalo theo conv nếu có
   const gx = await goiOfConv(it.ref?.conv || ("u-" + String(zname || it.name || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[đĐ]/g, "d").toLowerCase().replace(/[^a-z0-9]/g, "")), msgs).catch(() => ({ goi: "", mine: [], outs: [] }));
+  if (gx.goi && !["anh", "chị", "em"].includes(gx.goi) && !GOI_DU_OK) { await sb.from("zalo_out").update({ status: "skip", err: `Xưng hô "${gx.goi}": AI chưa được nhắn người này, để anh` }).eq("id", it.id); return {}; }   // 31/12 khoá xưng hô
   // 26/12 19h35: chủ TTM lần đầu nhắn (chưa từng nói chuyện) → chưa biết anh hay chị → KHÔNG dùng đại từ, vào thẳng câu hỏi căn
   // (9/14 tin khai thác hôm nay soạn "Chị ơi… căn của chị…" vì đoán xưng hô từ chữ đang hiện trên màn hình)
   if (it.kind === "khai_thac" && !(gx.outs || []).length) { const tp = khaiTpl(it);
