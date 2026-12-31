@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104h";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104h";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104h";
-import { sb } from "./supa.js?v=20270104h";
-import { xet as naoXet } from "./nao.js?v=20270104h";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104h";
+import { chotChan } from "./chot-chan.js?v=20270104i";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104i";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104i";
+import { sb } from "./supa.js?v=20270104i";
+import { xet as naoXet } from "./nao.js?v=20270104i";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104i";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104i";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -67,12 +67,14 @@ export async function allRows(mk, max = 10000) { const out = []; for (let i = 0;
 // tin có tên ngân hàng → che dãy 9–16 số không phải SĐT; dãy 12 số (CCCD) luôn che. Áp chung cho MỌI lần gọi ai-hoi (vá sb.functions.invoke bên dưới).
 const BANK = /(^|[^\p{L}])(stk|số\s*tk|số tài khoản|tài khoản|chuyển khoản|ck|vietcombank|vcb|techcombank|tcb|mb\s*bank|mbbank|acb|bidv|vietinbank|agribank|tpbank|sacombank|vpbank|shb|ocb|momo|ngân hàng|bank)(?=[^\p{L}]|$)/iu;
 // "pass lại / pass căn / pass hđ / pass 8500000" là sang nhượng, không phải mật khẩu
-const PW = /(^|[^\p{L}])(pw|pass(?:word)?(?!\s*(?:lại|lai|căn|can|hđ|hd|hợp đồng|cọc|coc|\d{5,}))|mk|mật\s*khẩu|mat\s*khau|mã\s*(?:cửa|khoá|khóa|két|nhà|wifi|số)|cửa\s*bấm|bấm\s*số|khoá\s*số|khóa\s*số|pin)(?=[^\p{L}]|$)/iu;
+const PW = /(^|[^\p{L}])(pw|pass(?:word)?(?!\s*(?:lại|lai|căn|can|hđ|hd|hợp đồng|cọc|coc|\d+000(?![\d#*])))|mk|mật\s*khẩu|mat\s*khau|mã\s*(?:cửa|khoá|khóa|két|nhà|wifi|số|thang(?:\s*máy)?)|thang\s*máy|cửa\s*bấm|bấm\s*số|khoá\s*số|khóa\s*số|pin)(?=[^\p{L}]|$)/iu;
 const ID = /(^|[^\p{L}])(cccd|cmnd|căn\s*cước|can\s*cuoc)(?=[^\p{L}]|$)/iu;
 const SO3 = /(?<![\p{L}\d.,])\d(?:[ ]?\d){2,}(?![\d.,]*\s*(?:tr|triệu|trieu|tỷ|ty|k|đ|m2|m²|%|pn)(?![\p{L}]))(?![.,]\d)/giu;
 const LAPHONE = d => /^(0|84)\d{9}$/.test(d);
 const GIA = /(giá|gia|bán|ban|thuê|thue|vay)\s*[:]?\s*$/i;
-export const cheRieng = t => { const L = String(t ?? "").split("\n"), bank = BANK.test(String(t ?? "")); let prev = false;
+const URLS = /https?:\/\/\S+|\b[\w.-]+\.(?:html|com|vn)\S*/gi;   // giữ nguyên link (mã căn trong link)
+export const cheRieng = t => { const U = []; t = String(t ?? "").replace(URLS, x => "\u0000" + (U.push(x) - 1) + "\u0000"); return cheRieng0(t).replace(/\u0000(\d+)\u0000/g, (x, i) => U[+i]); };
+const cheRieng0 = t => { const L = String(t ?? "").split("\n"), bank = BANK.test(String(t ?? "")); let prev = false;
   return L.map(l => { const m = l.match(PW), pw = !!m, hit = pw || prev; prev = pw;
     if (pw) l = l.replace(new RegExp("(" + m[2].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:\\s*(?:cửa|nhà|wifi|vô|vào|là|của|cua|nha))*\\s*[:：=\\-]?\\s*)([\\p{L}\\d@#._-]*\\d[\\p{L}\\d@#._-]*)", "iu"), "$1***");   // chữ + số ngay sau từ khoá (minhthuan68, 1a2b3c)
     if (hit) l = l.replace(SO3, "***");
@@ -1166,20 +1168,28 @@ export async function coDong(conv) {
   const day = d => new Date(+new Date(d) + 7 * 3600e3).toISOString().slice(0, 10);
   const log = cheMsgs(ctx).map(m => `[${day(m.at)}] ${m.dir === "in" ? "HỌ" : "MÌNH"}: ${String(m.text || "").replace(/(?:\+?84|0)\d[\d .]{7,11}\d/g, "***")}`).join("\n");
   const ask = `Hôm nay ${day(Date.now())}. CÔ ĐỌNG đoạn chat ở SỐ LIỆU THẬT (HỌ = người kia, MÌNH = anh Thuận/AI; tin mới nhất ở cuối), không soạn tin. CHỈ ghi điều CÓ trong chat, không đoán, không thêm. Tin MÌNH đã trả lời thì ghi đã trả lời. "reply" đúng 5 dòng:
-CAN: mọi ý nhu cầu / căn họ có (trống nếu chưa rõ)
-NOI: 1–3 câu đã trao đổi tới đâu
+CAN: mọi ý nhu cầu / căn mà HỌ nói (không lấy căn MÌNH gửi; trống nếu chưa rõ)
+NOI: 1–3 câu đã trao đổi tới đâu (MÌNH mới hỏi mà họ chưa trả lời thì ghi là đang chờ họ)
 HUA: mình đã hứa gì (trống nếu không)
 VIEC: việc nên làm tiếp
 HEN: YYYY-MM-DD nên nhắn lại (trống nếu không cần)`;
   const { data: ai, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "giao", side: "zalo", facts: "ĐOẠN CHAT:\n" + log.slice(-6800), hist: [{ who: "anh", text: ask }] } });
   if (error || !ai) return { err: error?.message || "AI không trả lời" };
   const t = String(ai.reply || ""), g = k => (t.match(new RegExp("^[ \\t]*" + k + "[ \\t]*:[ \\t]*(.*)$", "mi"))?.[1] || "").trim();
-  const hen = (g("HEN").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
-  const r = { can: g("CAN").slice(0, 300), noi: g("NOI").slice(0, 800), hua: g("HUA").slice(0, 300), viec: g("VIEC").slice(0, 300), hen: hen && hen >= day(Date.now()) ? hen : "" };
+  const g2 = k => { const v = g(k); return /^(trống|không|không có|chưa rõ|chưa có|none|-)\.?$/i.test(v) ? "" : v; };
+  const hen0 = (g("HEN").match(/\d{4}-\d{2}-\d{2}/) || [""])[0];
+  const r = { can: g2("CAN").slice(0, 300), noi: g2("NOI").slice(0, 800), hua: g2("HUA").slice(0, 300), viec: g2("VIEC").slice(0, 300) };
+  // ngày chăm tiếp do code tính: tin cuối của họ → hôm nay; tin cuối của mình (đang chờ họ) → 1 ngày sau tin đó (mẫu anh: cứ 1 ngày có căn thì nhắn);
+  // AI chỉ được đặt ngày khi có lời hứa cụ thể và ngày đó còn tới
+  { const last = ctx[ctx.length - 1], today = day(Date.now()); let h = last.dir === "in" ? today : day(Date.parse(last.at) + 864e5); if (h < today) h = today;
+    if (r.hua && hen0 && hen0 >= today && hen0 <= day(Date.now() + 45 * 864e5)) h = hen0; r.hen = h; }
   if (!r.can && !r.noi && !r.viec) return { err: "AI trả lời không đúng mẫu, anh bấm lại" };
   // chốt: số (giá, số phòng) AI ghi mà đoạn chat không có → không điền ô đó
-  { const raw = log.toLowerCase().replace(/[.,\s]/g, ""), lack = [];
-    for (const k of ["can", "noi", "hua"]) { const bad = (r[k].match(/\d+(?:[.,]\d+)?/g) || []).filter(n => !raw.includes(n.replace(/[.,]/g, "")));
+  // đưa 6tr5 / 6,5tr / 6.5 triệu / 3ty45 / 3,45 tỷ về cùng dạng 6.5, 3.45 rồi mới so
+  const so = x => String(x || "").toLowerCase().replace(/(\d+)\s*(?:tr|triệu|trieu|ty|tỷ|tỉ|ti)\s*(\d+)/g, "$1.$2").replace(/(\d+),(\d+)/g, "$1.$2");
+  const nums = x => new Set((so(x).match(/\d+(?:\.\d+)?/g) || []).flatMap(n => [n, n.replace(/\.0+$/, ""), n.replace(/\./g, "")]));
+  { const have = nums(log), lack = [];
+    for (const k of ["can", "noi", "hua"]) { const bad = (so(r[k]).match(/\d+(?:\.\d+)?/g) || []).filter(n => !have.has(n) && !have.has(n.replace(/\.0+$/, "")) && !have.has(n.replace(/\./g, "")));
       if (bad.length) { lack.push(bad.join(", ")); r[k] = ""; } }
     if (lack.length) r.warn = "AI ghi số không có trong chat (" + lack.join("; ") + "), em bỏ ô đó"; }
   return r;
