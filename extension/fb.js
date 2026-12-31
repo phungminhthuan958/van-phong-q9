@@ -100,6 +100,8 @@
 
   /* ===================== 1.5.0 TỰ CHẠY ===================== */
   const ask = (kind, payload) => new Promise(r => chrome.runtime.sendMessage({ type: "ask", kind, payload }, res => r(chrome.runtime.lastError ? { why: "Mất kết nối tiện ích" } : (res || { why: "Web chưa trả lời" }))));
+  // 2.0.114 (31/12 anh: công tắc tự nhắn trên web): mọi tin Messenger AI tự gửi phải hỏi công tắc web; hỏi không được = TẮT. Tin anh gõ trên web (fbanh) vẫn đi.
+  const moFb = async () => { try { const r = await ask("congtac", {}); return r?.fb === true; } catch { return false; } };
   const bgsleep = ms => new Promise(r => chrome.runtime.sendMessage({ type: "sleep", ms }, () => { void chrome.runtime.lastError; r(); }));   // tab ẩn Chrome vẫn hẹn đúng giờ
   const wait = async (fn, ms = 10000) => { for (let t = 0; t < ms; t += 400) { const v = fn(); if (v) return v; await bgsleep(400); } return null; };
   const KEY = "q9fbA", HOUR_MAX = 18, GAP = () => (2 + Math.random() * 2) * 60e3, READ_GAP = 60e3;
@@ -320,6 +322,7 @@
       const res = await ask("fbchat", { aid, name, msgs, req: /requests/.test(x.href), bot: !!(A.ibAids || {})[aid] });
       const text = [res.send, ...((res.items || []).map(i => i.text)), res.ask].filter(Boolean).join("\n\n").trim();
       if (!text) continue;
+      if (!(await moFb())) continue;   // công tắc Messenger TẮT
       const edF = () => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /Viết cho|tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || "")));
       // 2.0.19 (26/12 giờ FB 8h: "Không thấy ô nhắn tin"): Tin nhắn chờ phải bấm "Chấp nhận" thì mới có ô nhắn (chỉ bấm khi web đã soạn câu trả lời)
       if (!edF()) { const acc = $$('[role="button"]').find(b => vis(b) && /^(Chấp nhận|Accept)$/i.test((b.innerText || b.getAttribute("aria-label") || "").trim())); if (acc) { acc.click(); await bgsleep(rnd(2500, 4000)); } }
@@ -506,6 +509,7 @@
           else { await ask("fbib", { url: sp.url, ok: false, note: "Mở lại bài vẫn không lấy được tài khoản người đăng (ẩn danh / trang)" }); A.msg = "Bài ẩn danh: không nhắn bù được"; } }
         if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); else if (sp.inbox) ask("fbib", { url: sp.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
         if (sp.k === "ib" && sp.anh) { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit, aid: sp.aid }); A.msg = r.ok ? "Đã gửi tin anh gõ trên web" : "Chưa gửi được tin anh: " + (r.note || ""); await store(A); return; }   // 2.0.50: tin anh gõ trên web, không tính giãn cách
+        if (sp.k === "ib" && !(await moFb())) { A.msg = "Công tắc tự nhắn Messenger TẮT: không nhắn riêng"; if (sp.fit) await ask("fbib", { url: sp.url, ok: false, note: "Công tắc TẮT", fit: sp.fit, aid: sp.aid }); await store(A); return; }
         if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
         if (sp.k === "chk") { await bgsleep(rnd(4000, 6000)); const seen = new Set();
           const cnt = () => $$('[role="main"] [role="article"], [role="main"] div[aria-posinset]').filter(x => !/^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "") && !x.parentElement?.closest('[role="article"]'))
@@ -565,9 +569,9 @@
       if ((A.nq || []).length && Date.now() >= (A.next || 0) - 60e3) { const j = A.nq.shift(); return go({ k: "ncmt", ...j }, j.url); }
       { const ni = (A.iq || []).findIndex(q => /comment_id=/.test(q.url)); if (canAct && ni >= 0) { const [j] = A.iq.splice(ni, 1); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); } }
       // 2.0.2 (25/12 anh: "việc chờ anh, e cài đặt cho xử lý thay anh"): căn mới hợp khách chỉ có FB → tự nhắn Messenger
-      if (canAct && A.kind !== "ib" && Date.now() - (A.fitAt || 0) > 5 * 60e3) { A.fitAt = Date.now(); const f = await ask("fbfit", {});
+      if (canAct && A.kind !== "ib" && Date.now() - (A.fitAt || 0) > 5 * 60e3 && await moFb()) { A.fitAt = Date.now(); const f = await ask("fbfit", {});
         if (f?.aid && f.text) return go({ k: "ib", url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
-      if (canAct && !A.iq.length && Date.now() - (A.buAt || 0) > 6 * 60e3) { A.buAt = Date.now(); const b = await ask("fbibbu", {}); if (b?.url && b.inbox) return go({ k: "ibbu", url: b.url, inbox: b.inbox }, b.url); }
+      if (canAct && !A.iq.length && Date.now() - (A.buAt || 0) > 6 * 60e3 && await moFb()) { A.buAt = Date.now(); const b = await ask("fbibbu", {}); if (b?.url && b.inbox) return go({ k: "ibbu", url: b.url, inbox: b.inbox }, b.url); }
       if (canAct && A.iq.length && A.kind !== "ib") { const j = A.iq.shift(); return go({ k: "ib", ...j }, "https://www.facebook.com/messages/t/" + encodeURIComponent(j.aid)); }
       // 2.0.13 (25/12 anh: "sales đăng căn mà vào xin căn sales làm gì"): trước khi bình luận/nhắn bài trong hàng chờ, hỏi web bài đó còn được làm không
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }

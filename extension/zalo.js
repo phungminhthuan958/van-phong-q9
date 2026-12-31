@@ -193,6 +193,8 @@
 
   // ===== TRỰC TIN 24/24 (anh dặn 17/12 20h46): tin riêng có tin mới → web soạn trả lời → gõ + gửi =====
   const ask = (kind, payload) => chrome.runtime.sendMessage({ type: "ask", kind, payload }).catch(e => ({ why: String(e.message || e) }));
+  // 2.0.114 (31/12 anh: công tắc tự nhắn trên web): mọi tin AI tự gửi phải hỏi công tắc web; hỏi không được = TẮT. Tin anh gõ trên web (kind duyet) vẫn đi.
+  const moZalo = async () => { try { const r = await ask("congtac", {}); return r?.zalo === true; } catch { return false; } };
   const SKIPNAME = /^(cloud của tôi|my cloud|zalo|zalopay|zalo official|media box|tin nhắn từ người lạ|thông báo)/i;
   const preview = e => { const L = (e.innerText || "").split("\n").map(x => x.trim()).filter(Boolean); return L.slice(2).join(" ").slice(0, 200); };
   function convs() {
@@ -440,6 +442,7 @@
     try {
       const r = await ask("out", {});
       if (!r?.id) { if (r?.why && !/Ngoài giờ|Chờ giãn|hết việc/.test(r.why)) S.msg = "📤 " + r.why; return; }
+      if (r.kind !== "duyet" && !(await moZalo())) { await ask("outdone", { id: r.id, ok: false, err: "Công tắc tự nhắn Zalo TẮT" }); S.msg = "📤 Công tắc tự nhắn Zalo đang TẮT"; return; }
       S.msg = "📤 Đang nhắn " + (r.name || r.phone); paint();
       // 2.0.39 (26/12 15h13 anh): hỏi còn/hết ngay trong nhóm An Tín Gia khi người đăng chưa trả lời tin riêng → mở nhóm, gửi 1 tin chữ
       if (r.grp) { S.msg = "📤 Hỏi trong nhóm " + r.grp; paint();
@@ -570,6 +573,7 @@
       const r = await ask("chat", { conv: c.id, name: c.name, msgs, group: grp ? 1 : 0 });
       if (!r?.send) { if (/Anh vừa nhắn|không chen|Anh đang nói/i.test(r?.why || "")) { S.anhBusy = Object.fromEntries(Object.entries({ ...(S.anhBusy || {}), [c.id]: Date.now() }).filter(([, t]) => Date.now() - t < 3600e3)); save(); }
         S.msg = r?.why ? "💬 " + c.name + ": " + r.why : ""; return; }
+      if (!(await moZalo())) { S.msg = "💬 Công tắc tự nhắn Zalo TẮT: không trả lời " + c.name; return; }
       await sleep(r.wait || 8000);
       // kiểm lại: vẫn đúng người, không có tin mới chen, anh không đang gõ
       const now2 = readChat();
