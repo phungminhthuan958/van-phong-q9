@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270104z";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270104z";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270104z";
-import { sb } from "./supa.js?v=20270104z";
-import { xet as naoXet } from "./nao.js?v=20270104z";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270104z";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270104z";
+import { chotChan } from "./chot-chan.js?v=20270105a";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105a";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105a";
+import { sb } from "./supa.js?v=20270105a";
+import { xet as naoXet } from "./nao.js?v=20270105a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -569,7 +569,8 @@ async function goiOfConv(conv, msgs) {
   let r = goiSo(H.filter(m => !m.bot), () => false);
   // 31/12: anh tự chốt xưng hô trong 👥 Sổ người ("anh":1) → luôn theo anh, không tự đổi
   // 31/12 19h16: thêm cô/dì/chú/bác/ông/bà/ba/mẹ… lưu dạng "cô/con" (gọi/xưng)
-  if (/"anh":1/.test(so?.body || "") && /^\S+ · /.test(so.body)) { const [g0, x0] = so.body.split(" ")[0].split("/"); return { ...r, goi: g0, xung: x0 || (g0 === "em" ? "anh" : "em"), why: "", mine: H.filter(m => m.dir === "out" && !m.bot && !/^\[/.test(m.text)).map(m => String(m.text).slice(0, 280)), outs: H.filter(m => m.dir === "out" && (!m.at || +new Date(m.at) > Date.now() - 3 * 864e5)).map(m => String(m.text)) }; }
+  if (/"anh":1/.test(so?.body || "") && /^\S+ · /.test(so.body)) { const [g0, x0] = so.body.split(" ")[0].split("/"), chuan = !x0 || (g0 === "em" && x0 === "anh") || (["anh", "chị"].includes(g0) && x0 === "em");
+    return { ...r, goi: chuan ? g0 : g0 + "/" + x0, xung: x0 || (g0 === "em" ? "anh" : "em"), why: "", mine: H.filter(m => m.dir === "out" && !m.bot && !/^\[/.test(m.text)).map(m => String(m.text).slice(0, 280)), outs: H.filter(m => m.dir === "out" && (!m.at || +new Date(m.at) > Date.now() - 3 * 864e5)).map(m => String(m.text)) }; }
   // sổ đã chốt trước đó: chỉ dùng khi căn cứ lúc chốt đủ mạnh (≥2 dấu hiệu), không thì coi như chưa rõ (28/12: sổ "anh" chỉ dựa 1 câu mẫu máy gửi)
   if (so?.body && /^(chị|anh|em)\b/.test(so.body) && !r.goi) { let n = 2; try { const j = JSON.parse(so.body.replace(/^\S+ · /, "")); n = Object.values(j.A || {}).reduce((a, b) => a + b, 0) + Object.values(j.H || {}).reduce((a, b) => a + b, 0); } catch {}
     if (n >= 2) r = { ...r, goi: so.body.split(" ")[0], why: "" }; }
