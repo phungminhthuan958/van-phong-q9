@@ -636,7 +636,10 @@
       // 2.0.46: bảng "Thông tin tài khoản" do máy mở rồi kẹt → anh không đụng Zalo 1 phút thì tự đóng
       if (Date.now() - lastAct > 60e3) { if (profDlg()) await closeDlg(); }
       if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
+      // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả): web bật cờ ngưng → Zalo không đọc nhóm, không chuyển nhóm, không gửi. Tin anh gõ trên web vẫn đi (anhTick riêng).
+      if (!S.dgT || Date.now() - S.dgT > 60e3) { const c = await ask("congtac", {}); S.dgT = Date.now(); S.dg = c?.dung !== false; }
       await scan(); S.lastScan = Date.now();
+      if (S.dg) { S.msg = "⏸ Anh tạm ngưng tất cả: chỉ đọc màn hình đang mở, không chuyển nhóm, không gửi"; running = false; paint(); return; }
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
       // 1.6.0: tới phiên FB (máy rảnh, Zalo/FB thay phiên) thì Zalo chỉ đọc, không chuyển nhóm / gửi tin
       const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), turn = ti.turn || "zalo";

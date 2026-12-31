@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105g";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105g";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105g";
-import { sb } from "./supa.js?v=20270105g";
-import { xet as naoXet } from "./nao.js?v=20270105g";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105g";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105g";
+import { chotChan } from "./chot-chan.js?v=20270105h";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105h";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105h";
+import { sb } from "./supa.js?v=20270105h";
+import { xet as naoXet } from "./nao.js?v=20270105h";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105h";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105h";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -411,7 +411,7 @@ async function retryErr() {
 }
 
 async function pump() {
-  if (busy) return; busy = true;
+  if (busy || DUNG) return; busy = true;   // anh tạm ngưng: không tự nhập
   try { while (Q.length) { const p = Q.shift(); try { await handle(p); } catch (e) { console.warn("zalo-nhap", e); } onChange(); } }
   finally { busy = false; }
 }
@@ -537,12 +537,18 @@ function fitNeed(U, raw, { tol = 1.1 } = {}) {
 // Lưu dòng ai_memory TẮT "TU_GUI_ZALO: mo <giờ mở>" / "TU_GUI_FB: …". Không có dòng / "tat" = TẮT (mặc định TẮT, chỉ anh bấm mở).
 // Lúc mở KHÔNG trả lời dồn tin cũ: chỉ tin tới SAU giờ mở mới được trợ lý trả lời; tin trước đó vẫn để anh.
 export let TAT_GUI = true, TAT_ZALO = true, TAT_FB = true;
+// 31/12 20h32 anh: "Web này a k duyệt, tạm cho ngưng tất cả, a cần điều chỉnh lại, ok hết a mới cho chạy" → cờ NGƯNG CHUNG (ai_memory "DUNG_TAT_CA: dung <giờ>")
+// Ngưng: mọi việc tự chạy (FB đăng/dạo/bình luận/nhắn, Zalo nhập hàng/hỏi/khai thác/chăm/trả lời, trợ lý của anh). Vẫn chạy: ghi tin tới vào lịch sử, tin ANH tự gõ trên web.
+// Bật lại (chỉ khi anh nói): thêm dòng ai_memory "DUNG_TAT_CA: chay <giờ>" (dòng mới nhất thắng).
+export let DUNG = true;   // mặc định NGƯNG tới khi đọc được cờ "chay"
+const CHO_KHI_DUNG = new Set(["congtac", "peek", "chat", "fbchat", "learn", "sent", "fbchatsent", "outdone", "diag", "fbbeat", "anhout", "fbanh", "fbposted", "fbdone", "fbok"]);
 export const MO_AT = { zalo: 0, fb: 0 };
 export async function docCongTac() {
-  try { const { data } = await sb.from("ai_memory").select("body").like("body", "TU_GUI_%").order("id", { ascending: false }).limit(10);
+  try { const { data } = await sb.from("ai_memory").select("body").or("body.like.TU_GUI_%,body.like.DUNG_TAT_CA:%").order("id", { ascending: false }).limit(20);
     const v = k => { const r = (data || []).find(x => String(x.body).startsWith(k + ":")); const m = String(r?.body || "").match(/:\s*(mo|tat)\s*(\S*)/); return m && m[1] === "mo" ? (Date.parse(m[2]) || Date.now()) : 0; };
+    { const r = (data || []).find(x => String(x.body).startsWith("DUNG_TAT_CA:")); DUNG = !r || !/:\s*chay\b/.test(String(r.body)); window.__q9Dung = DUNG; }
     MO_AT.zalo = v("TU_GUI_ZALO"); MO_AT.fb = v("TU_GUI_FB"); TAT_ZALO = !MO_AT.zalo; TAT_FB = !MO_AT.fb; TAT_GUI = TAT_ZALO && TAT_FB; } catch {}
-  return { zalo: !TAT_ZALO, fb: !TAT_FB, at: { ...MO_AT } };
+  return { zalo: !TAT_ZALO, fb: !TAT_FB, at: { ...MO_AT }, dung: DUNG };
 }
 docCongTac(); setInterval(docCongTac, 60e3);
 const tatKenh = c => (c?.fb || String(c?.conv || "").startsWith("fb:")) ? TAT_FB : TAT_ZALO;
@@ -2549,6 +2555,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
       const H = { congtac: docCongTac, peek: onPeek, fbchk: onFbChk, fbibbu: onFbIbBu, doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: naoChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, redofind: onRedoFind, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      if (DUNG && !CHO_KHI_DUNG.has(e.data.kind)) { postMessage({ type: "q9-zalo-ans", id: e.data.id, res: { why: "⏸ Anh tạm ngưng tất cả", dung: 1 } }, location.origin); return; }
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
         .then(res => postMessage({ type: "q9-zalo-ans", id: e.data.id, res }, location.origin));
@@ -2568,12 +2575,13 @@ export function startZaloInbox({ changed } = {}) {
           if (!error || /duplicate/.test(error.message)) ok.push(p); else console.warn("zalo-nhap ghi bài", error.message);
         }));
         if (!ok.length) return;
+        if (DUNG) { postMessage({ type: "q9-zalo-ack", ids: ok.map(p => p.ext) }, location.origin); return; }   // anh tạm ngưng: giữ bài trong zalo_inbox (chờ), không tự nhập
         Q.push(...ok); postMessage({ type: "q9-zalo-ack", ids: ok.map(p => p.ext) }, location.origin); pump();
       })();
     }
   });
   postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin);
-  setTimeout(() => retryErr().catch(() => {}), 20e3); setInterval(() => retryErr().catch(() => {}), 5 * 60e3);
+  setTimeout(() => DUNG || retryErr().catch(() => {}), 20e3); setInterval(() => DUNG || retryErr().catch(() => {}), 5 * 60e3);
 }
 export const zinQueue = () => Q.length + (busy ? 1 : 0);
 if (typeof window !== "undefined") window.__q9Busy = () => Q.length > 0 || busy;
