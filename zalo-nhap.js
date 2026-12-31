@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105c";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105c";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105c";
-import { sb } from "./supa.js?v=20270105c";
-import { xet as naoXet } from "./nao.js?v=20270105c";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105c";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105c";
+import { chotChan } from "./chot-chan.js?v=20270105d";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105d";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105d";
+import { sb } from "./supa.js?v=20270105d";
+import { xet as naoXet } from "./nao.js?v=20270105d";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105d";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105d";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -929,7 +929,7 @@ async function onPeek(c) {
   // 31/12 phiên máy: Messenger ghi giờ thật (có khi 1 ngày trước) → lọc 12h không thấy dòng vừa ghi → ghi trùng. fb: so 10 dòng mới nhất theo id
   const { data: L } = conv.startsWith("fb:") ? await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).order("id", { ascending: false }).limit(10)
     : await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).gte("at", new Date(Date.now() - 12 * 3600e3).toISOString()).order("at", { ascending: false }).limit(3);
-  if ((L || []).some(r => same(r.body))) return {};   // đã có (tin mới nhất trùng)
+  if ((conv.startsWith("fb:") && (+c.phut || 0) < 720 ? (L || []).slice(0, 1) : (L || [])).some(r => same(r.body))) return {};   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
   const atPv = new Date(Date.now() - (Math.min(+c.phut || 0, 1440)) * 60e3).toISOString();   // Messenger báo "· N phút" → ghi giờ thật
@@ -1879,7 +1879,8 @@ function chonCan(U, text, ids) {
   const t = String(text || "").normalize("NFC").toLowerCase(), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
   const cut = [...t.matchAll(/studio|\b\d\s*pn/g)].map(m => m.index), seg = cut.length > 1 ? cut.map((k, i) => t.slice(k, cut[i + 1] ?? t.length)) : [t];
   // bản chốt 31/12 (lời anh 29/12 20h19): lệch giá thuê tối đa 10%, bán 3–5% → lấy 5% (đè mốc 15% ngày 19/12)
-  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg, { tol: dw === "mua " ? 1.05 : 1.1 }); if (!f.note || /CHƯA có căn khớp/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
+  // 31/12 bản chốt mục 7: thiếu nội thất vẫn gửi tham khảo; chỉ lệch giá quá mức mới bỏ
+  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg, { tol: dw === "mua " ? 1.05 : 1.1 }); if (!f.note || /CHƯA có căn khớp[^.]*giá/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
   if (!ok.size) return [];
   const keep = (ids || []).filter(id => ok.has(id)); for (const id of ok.keys()) { if (keep.length >= 3) break; if (!keep.includes(id)) keep.push(id); }
   return keep.slice(0, 3);
@@ -1935,12 +1936,15 @@ async function onFb(c) {
       if (r.loai === "chu_dang" && /h[ỗo]\s*tr[ợo]\s*(tìm|xem|khách)|nh[ậa]n\s*(ký|kí)\s*g[ửu]i|k[ýí]\s*g[ửu]i|t[ưu]\s*v[ấa]n|nhiều căn|giỏ hàng|em nhận|chuyên (cho thuê|mua bán)/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       // 27/12 9h30 soát: AI chọn căn lệch bài (tìm thuê 3PN 8tr → gửi 3PN 10tr + 1 căn BÁN; cần TV máy giặt bếp rèm → gửi nhà trống; mua 2 tỷ → 2,5 tỷ + studio)
       // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
-      if ((r.loai === "khach_tim" || r.loai === "sales_tim") && (r.ids || []).length) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
+      // 31/12 phiên máy soát: AI xếp "khách tìm" cho bài sales RAO căn (có giá + Zalo, không có chữ tìm/cần) → sales_dang, không nhắn riêng
+      if (r.loai === "khach_tim" && !/c[ầa]n\s*(thuê|thue|mua|tìm|tim|căn|can|gấp|\d)|t[ìi]m|ki[ếe]m|mu[ốo]n\s*(thuê|mua)|ai\s*c[óo]|c[ăa]n\s*n[àa]o|nh[ờo]\s*(tìm|ae|anh em)|g[ấa]p|cho\s*(mình|em|e|m)\s*(xin|thuê|hỏi)|ib\s*(mình|em|m)|inbox|need|looking/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
+      // 31/12: AI không chọn căn nào thì vẫn tự lọc giỏ theo bài (trước đây bỏ luôn → 6/18 bài khách tìm bị bỏ)
+      if ((r.loai === "khach_tim" || r.loai === "sales_tim")) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = false && (r.loai === "khach_tim" || r.loai === "chu_dang") ? String(r.nhan || "") : "";
       return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
         phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
-        status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : "Không có việc (bài sales đăng căn / không có căn hợp)" };
+        status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : /khach_tim|sales_tim/.test(r.loai) ? `Chưa có căn khớp (đúng loại + khu, giá lệch ≤${/mua|tỷ|ty/i.test(String(p.text)) ? 5 : 10}%): ${String(r.can || "").slice(0, 120)}` : r.loai === "sales_dang" ? "Bài sales rao căn: bỏ qua" : "Không có việc" };
     });
     // 27/12 16h38 anh: sales "Vy" đăng 1 bài "chính chủ" ở nhiều nhóm → trợ lý nhắn Messenger 2 lần, xưng chị rồi anh.
     // Chốt chung: (1) cùng người + cùng nội dung bài đã làm trong 14 ngày → bỏ hẳn; (2) đã nhắn riêng người này rồi → không nhắn nữa (chưa trả lời thì chờ);
