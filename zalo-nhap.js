@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105d";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105d";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105d";
-import { sb } from "./supa.js?v=20270105d";
-import { xet as naoXet } from "./nao.js?v=20270105d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105d";
+import { chotChan } from "./chot-chan.js?v=20270105e";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105e";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105e";
+import { sb } from "./supa.js?v=20270105e";
+import { xet as naoXet } from "./nao.js?v=20270105e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1937,7 +1937,7 @@ async function onFb(c) {
       // 27/12 9h30 soát: AI chọn căn lệch bài (tìm thuê 3PN 8tr → gửi 3PN 10tr + 1 căn BÁN; cần TV máy giặt bếp rèm → gửi nhà trống; mua 2 tỷ → 2,5 tỷ + studio)
       // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
       // 31/12 phiên máy soát: AI xếp "khách tìm" cho bài sales RAO căn (có giá + Zalo, không có chữ tìm/cần) → sales_dang, không nhắn riêng
-      if (r.loai === "khach_tim" && !/c[ầa]n\s*(thuê|thue|mua|tìm|tim|căn|can|gấp|\d)|t[ìi]m|ki[ếe]m|mu[ốo]n\s*(thuê|mua)|ai\s*c[óo]|c[ăa]n\s*n[àa]o|nh[ờo]\s*(tìm|ae|anh em)|g[ấa]p|cho\s*(mình|em|e|m)\s*(xin|thuê|hỏi)|ib\s*(mình|em|m)|inbox|need|looking/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
+      if (r.loai === "khach_tim" && !/c[ầa]n\s*(thuê|thue|mua|tìm|tim|căn|can|gấp|\d)|t[ìi]m|ki[ếe]m|mu[ốo]n\s*(thuê|mua)|ai\s*c[óo]|c[ăa]n\s*n[àa]o|nh[ờo]\s*(tìm|ae|anh em)|g[ấa]p|cho\s*(mình|em|e|m)\s*(xin|thuê|hỏi)|need|looking/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       // 31/12: AI không chọn căn nào thì vẫn tự lọc giỏ theo bài (trước đây bỏ luôn → 6/18 bài khách tìm bị bỏ)
       if ((r.loai === "khach_tim" || r.loai === "sales_tim")) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";

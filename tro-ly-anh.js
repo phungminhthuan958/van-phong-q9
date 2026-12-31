@@ -1,9 +1,9 @@
 // "Trợ lý của anh" (24/12/2026 23h, anh chọn trên thẻ quyết định):
 // bám sát lịch Zalo – FB và sổ Khách & chủ nhà, tự xử lý như anh, chỉ để lại cho anh việc giá / cọc / hẹn xem / lỗi không tự sửa được.
 // Chạy trong tab app.html của Admin, 10 phút/lần (7h30–22h30), khoá job "assist.anh" để nhiều tab không chạy trùng.
-import { sb } from "./supa.js?v=20270105d";
-import { choAnh } from "./cho-anh.js?v=20270105d";
-import { esc, needFits, suggestUnits } from "./data.js?v=20270105d";
+import { sb } from "./supa.js?v=20270105e";
+import { choAnh } from "./cho-anh.js?v=20270105e";
+import { esc, needFits, suggestUnits } from "./data.js?v=20270105e";
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
@@ -133,10 +133,10 @@ async function tick() {
     // 27/12 anh: não tự đề xuất cho các vị trí, 4 tiếng/lần trong 8h–22h
     // 27/12 1h03 anh: "não cứ hoạt động bình thường" (câu "chưa làm" là nói vấn đề khác)
     if (h >= 8 && h < 22) { const { data: X } = await sb.from("assist_log").select("at").eq("kind", "dexuat").order("id", { ascending: false }).limit(1);
-      if (!X?.[0] || Date.now() - new Date(X[0].at) > 4 * 3600e3) { try { const { deXuat } = await import("./he-thong.js?v=20270105d"); const it = await deXuat(); did.push("não đề xuất " + it.length + " việc"); } catch (e) { did.push("não đề xuất lỗi: " + String(e.message || e).slice(0, 80)); } } }
+      if (!X?.[0] || Date.now() - new Date(X[0].at) > 4 * 3600e3) { try { const { deXuat } = await import("./he-thong.js?v=20270105e"); const it = await deXuat(); did.push("não đề xuất " + it.length + " việc"); } catch (e) { did.push("não đề xuất lỗi: " + String(e.message || e).slice(0, 80)); } } }
     // 25/12 18h40 anh dặn: sau 22h (lịch chạy xong) báo cáo 1 ngày Zalo – Web – FB: chỉ lưu trên web (anh 18h44: không cần báo điện thoại)
     if (h >= 22) { const { data: R } = await sb.from("assist_log").select("id").eq("kind", "baocao").gte("at", today).limit(1);
-      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20270105d"); const txt = await dailyReport();
+      if (!R?.length) { const { dailyReport } = await import("./he-thong.js?v=20270105e"); const txt = await dailyReport();
         await sb.from("assist_log").insert({ kind: "baocao", body: txt, done: true });
         did.push("gửi báo cáo ngày"); } }
     await log("tick", did.length ? did.join(", ") : "Kiểm xong, không có gì cần làm thêm", { h, phase: phaseOf(h) });
