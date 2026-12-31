@@ -308,13 +308,13 @@
     const todo = list().filter(x => !/Bạn:|Bạn đã gửi|Bạn đã gọi|You:|You sent/.test(x.t) && mAge(x.t) <= 14 * 1440 && A.mseen[x.href] !== x.t.slice(-80)).slice(0, 4);
     // 2.0.117: công tắc Messenger TẮT → KHÔNG bấm mở hội thoại (khỏi hiện "đã xem" với khách khi chưa ai trả lời), chỉ báo dòng xem trước về web như Zalo
     if (!(await moFb())) { let n = 0;
-      const kx = x => "pv|" + x.t.replace(/\s*·\s*[^·]*$/, "").slice(-80);   // 2.0.118 (phiên máy vá): bỏ mốc "· 5 phút" khỏi khoá, chỉ xét tin trong 1 ngày
-      for (const x of list().filter(x => mAge(x.t) <= 1440 && A.mseen[x.href] !== kx(x)).slice(0, 12)) {
+      const kx = x => "pv|" + x.t.replace(/\s*·\s*[^·]*$/, "").slice(-80), ka = x => "aid:" + ((x.href.match(/t\/(\d+)/) || [])[1] || x.href);   // 2.0.119: khoá theo aid (href /messages/ và /requests/ khác nhau)   // 2.0.118 (phiên máy vá): bỏ mốc "· 5 phút" khỏi khoá, chỉ xét tin trong 1 ngày
+      for (const x of list().filter(x => mAge(x.t) <= 1440 && A.mseen[ka(x)] !== kx(x)).slice(0, 12)) {
         const aid = (x.href.match(/t\/(\d+)/) || [])[1] || ""; if (!aid) continue;
         const sp = [...x.r.querySelectorAll('span[dir="auto"]')].map(e => (e.textContent || "").trim()).filter(Boolean), name = (sp[0] || "").slice(0, 80);
         let prev = x.t.replace(/\s*·\s*[^·]*$/, ""); if (name && prev.startsWith(name)) prev = prev.slice(name.length);
-        prev = prev.replace(/^(Bạn|You)\s*:\s*/, "Bạn: ").trim(); if (!prev) continue;
-        await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1, phut: mAge(x.t) }); A.mseen[x.href] = kx(x); n++; }
+        prev = prev.replace(/^(Bạn|You)\s*:\s*/, "Bạn: ").replace(/^(Bạn đã (gửi|gọi)|You sent)/, "Bạn: $1").trim(); if (!prev) continue;
+        await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1, phut: mAge(x.t) }); A.mseen[ka(x)] = kx(x); n++; }
       return `công tắc TẮT, chỉ xem danh sách, báo web ${n} hội thoại có tin mới (không mở)`; }
     for (const x of todo) {
       const cur = list().find(y => y.href === x.href); if (!cur) continue; look++;
