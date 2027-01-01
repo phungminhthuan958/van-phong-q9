@@ -3592,3 +3592,68 @@ select 'ok 90 ' || case when position('is_approved' in pg_get_functiondef('publi
 -- ============ 91. (01/01/2027 12h51, anh bấm "Ẩn ngay" trên thẻ) ẨN 9 ẢNH GIẤY TỜ khỏi khách, CTV: thêm 9 dòng vào photo_block. Ảnh gốc giữ nguyên.
 -- Không ghi đường dẫn ảnh ở đây vì kho mã này công khai; câu lệnh đủ nằm ở máy anh: Documents/MTGroup/quan-ly/91-an-9-anh-giay-to.sql
 -- ROLLBACK 91: delete from public.photo_block where note like '%anh duyệt ẩn 01/01/2027';
+
+-- ============ 92. (01/01/2027, luật anh chốt 24/12 + 1/1 2h24) KHÁCH CHỈ THẤY PHÂN KHU: BỎ TÊN TOÀ TRONG CHỮ GỬI RA CHO KHÁCH ============
+-- CHƯA CHẠY. Anh/Quản lý tổng chạy trong Supabase SQL Editor khi duyệt. Dữ liệu gốc (units.view, details, furnish) KHÔNG đổi, Admin/Sales vẫn thấy nguyên văn.
+-- Trước đây web khách đã che tên toà trên màn hình (TOA trong moi/khach.js, can.html), nhưng dữ liệu public_units / public_unit vẫn gửi nguyên chữ "view qua S6", "GH5"…
+-- ra trình duyệt, ai mở công cụ mạng là đọc được. Giờ lọc ngay trong hàm trả dữ liệu.
+-- bo_toa: cùng mẫu với TOA ở web (S1–S10 có/không số nhánh như S3.02, S10.01; BE, BS, GH, OS + số), kèm chữ dẫn "nhìn", "qua", "đối diện", "toà" đứng ngay trước.
+-- Giữ nguyên tên phân khu, view sông, công viên, số PN, diện tích. Mã căn đầy đủ (S3.02.15.08) cũng bị bỏ cả cụm.
+create or replace function public.bo_toa(t text) returns text language sql immutable as $$
+  select case when t is null or t = '' then t else
+    nullif(regexp_replace(regexp_replace(regexp_replace(t,
+      '[ \t]*[,;]?[ \t]*(nhìn\s+)?(qua\s+|đối diện\s+)?(toà\s+|tòa\s+)?\m(S[0-9]{1,2}(\.[0-9]{1,4})*|BE[0-9]{1,2}|BS[0-9]{1,2}|GH[0-9]{1,2}|OS[0-9]{1,2})(\.[0-9]{1,4})*\M', '', 'gi'),
+      '[ \t]*[,;][ \t]*[,;]+', ',', 'g'),
+      '^[\s,;]+|[\s,;]+$', '', 'g'), '') end   -- [ \t] ở đầu mẫu: không nuốt xuống dòng của details
+$$;
+-- Thử (không đụng bảng): phải ra 'Sông, công viên' / 'Nội khu' / 'Full nội thất' / NULL
+select public.bo_toa('Qua S6, sông, công viên') a, public.bo_toa('Nội khu, nhìn qua toà GH5') b, public.bo_toa('Full nội thất') c, public.bo_toa('S3.02') d;
+
+-- 92a. Trang chủ (public_units): như mục 85, thêm bo_toa cho view, dir, furnish, phaply
+create or replace function public.public_units(p_limit int default 400) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+    select jsonb_build_object('id', u.id, 'ref', u.ref, 'zone', u.zone, 'type', u.type, 'area', u.area, 'dir', public.bo_toa(u.dir), 'view', public.bo_toa(public.mask_unit_text(u.view, u.code)),
+             'furnish', public.bo_toa(public.mask_unit_text(u.furnish, u.code)), 'price', u.price, 'deal', u.deal, 'hot', coalesce(u.hot,false),
+             'phaply', public.bo_toa(public.mask_unit_text(substring(u.details from '(?im)^\s*Pháp lý\s*:\s*([^\n]+)'), u.code)),
+             'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+    from units u where u.status = 'ok' and coalesce(u.pending, false) = false
+    order by coalesce(u.hot,false) desc, u.created_at desc limit least(greatest(coalesce(p_limit, 400), 1), 600)) t
+$$;
+grant execute on function public.public_units(int) to anon, authenticated;
+
+-- 92b. Trang xem căn (public_unit, đã vá nhiều lần bằng thay chữ): đổi tên hàm cũ thành public_unit_goc, hàm mới cùng tên gọi hàm cũ rồi lọc chữ.
+-- Căn có 'code' trong kết quả = link Sales/Admin không ẩn mã (showc) → giữ nguyên văn. Còn lại: bỏ tên toà ở view, dir, furnish, details, note của căn và 3 căn tương tự, và bỏ 'tower' của căn tương tự.
+-- LƯU Ý cho lần vá sau: mọi lệnh pg_get_functiondef('public.public_unit(...)') + replace phải đổi sang public.public_unit_goc.
+do $$ begin
+  if to_regprocedure('public.public_unit_goc(uuid,uuid,boolean)') is null then
+    alter function public.public_unit(uuid, uuid, boolean) rename to public_unit_goc;
+  end if;
+end $$;
+revoke execute on function public.public_unit_goc(uuid, uuid, boolean) from public, anon, authenticated;
+create or replace function public.bo_toa_can(j jsonb) returns jsonb language plpgsql immutable as $$
+declare k text;
+begin
+  if j is null or jsonb_typeof(j) <> 'object' then return j; end if;
+  foreach k in array array['view', 'dir', 'furnish', 'details', 'note'] loop
+    if j ? k and jsonb_typeof(j->k) = 'string' then j := jsonb_set(j, array[k], coalesce(to_jsonb(public.bo_toa(j->>k)), 'null'::jsonb)); end if;
+  end loop;
+  return j;
+end $$;
+create or replace function public.public_unit(p_id uuid, p_ref uuid default null, p_hide boolean default false) returns jsonb
+language plpgsql stable security definer set search_path = public as $$   -- security definer: anon không gọi thẳng được public_unit_goc
+declare r jsonb;
+begin
+  r := public.public_unit_goc(p_id, p_ref, p_hide);
+  if coalesce((r->>'ok')::boolean, false) is false or nullif(r->'unit'->>'code', '') is not null then return r; end if;
+  return r || jsonb_build_object('unit', public.bo_toa_can(r->'unit'),
+    'similar', coalesce((select jsonb_agg(public.bo_toa_can(s) - 'tower') from jsonb_array_elements(coalesce(r->'similar', '[]'::jsonb)) s), '[]'::jsonb));
+end $$;
+grant execute on function public.public_unit(uuid, uuid, boolean) to anon, authenticated;
+
+-- Kiểm: 0 căn còn tên toà trong dữ liệu trang chủ; hàm xem căn đã bọc
+select 'ok 92 / public_units con ten toa: ' || (select count(*) from jsonb_array_elements(public.public_units(600)) e
+    where coalesce(e->>'view','') || ' ' || coalesce(e->>'furnish','') || ' ' || coalesce(e->>'dir','') ~* '\m(S[0-9]{1,2}|BE[0-9]{1,2}|BS[0-9]{1,2}|GH[0-9]{1,2}|OS[0-9]{1,2})\M')
+  || ' / public_unit bọc: ' || case when position('public_unit_goc' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'co' else 'KHONG' end as ket_qua;
+-- ROLLBACK 92: drop function public.public_unit(uuid,uuid,boolean); alter function public.public_unit_goc(uuid,uuid,boolean) rename to public_unit;
+--   grant execute on function public.public_unit(uuid,uuid,boolean) to anon, authenticated; rồi chạy lại khối public_units ở mục 85.
