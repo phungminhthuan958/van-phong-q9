@@ -3575,3 +3575,16 @@ create policy assist_admin on public.assist_log for all using (public.is_admin()
 insert into public.job_runs(job, window_from, window_to) values ('assist.anh', '07:30', '22:30') on conflict (job) do nothing;
 select 'ok 89' as ket_qua, (select count(*) from public.assist_log) as so_dong;
 -- ROLLBACK 89: drop table public.assist_log; delete from public.job_runs where job = 'assist.anh';
+
+-- ============ 90. (01/01/2027 10h50, anh duyệt) GHI CHÚ CĂN: người chưa được duyệt tài khoản chỉ nhận dòng Pháp lý ============
+-- Trước đây public_unit trả cả Vay, Hiện trạng, Nguồn hàng, PASS thẻ, Cọc cho bất kỳ ai. Sales, CTV, Admin đã duyệt vẫn xem đủ.
+do $$ declare src text; a text := $a$'details', nullif($a$; b text := $b$'g')), ''),$b$; begin
+  src := pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure);
+  if position('is_approved' in src) > 0 then return; end if;
+  if (length(src) - length(replace(src, a, ''))) / length(a) <> 1 or (length(src) - length(replace(src, b, ''))) / length(b) <> 1 then raise exception 'KHONG KHOP, chua sua gi'; end if;
+  src := replace(src, b, $b$'g')), '') else 'Pháp lý: ' || public.mask_unit_text(substring(u.details from '(?im)^\s*Pháp lý\s*:\s*([^\n]+)'), u.code) end,$b$);
+  src := replace(src, a, $a$'details', case when coalesce(public.is_approved(), false) then nullif($a$);
+  execute src;
+end $$;
+select 'ok 90 ' || case when position('is_approved' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'pu' else 'NO-pu' end as ket_qua;
+-- ROLLBACK 90: trong public_unit, bỏ "case when coalesce(public.is_approved(), false) then" và phần "else 'Pháp lý: ' ... end" quanh 'details'.
