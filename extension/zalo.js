@@ -199,9 +199,10 @@
   const preview = e => { const L = (e.innerText || "").split("\n").map(x => x.trim()).filter(Boolean); return L.slice(2).join(" ").slice(0, 200); };
   function convs() {
     // Zalo Web: hội thoại riêng KHÔNG có id (nhóm có id "group-item-…") → nhận diện theo tên
+    // 2.0.122 (01/01 máy soát: 10 nhóm không có id group-item bị ghi như chat riêng, xem trước "Tên: …"): tên trong GROUPS hoặc đã biết là nhóm (S.grpConv) → grp
     return [...document.querySelectorAll(".conv-item")].filter(e => !/^group-item-/.test(e.id || "")).map(e => {
-      const name = (e.querySelector(".conv-item-title__name")?.innerText || "").trim();
-      return { el: e, id: e.id || "u-" + key(name), name, prev: preview(e) }; })
+      const name = (e.querySelector(".conv-item-title__name")?.innerText || "").trim(), id = e.id || "u-" + key(name);
+      return { el: e, id, name, prev: preview(e), ...(GROUPS.some(g => key(g) === key(name)) || (S.grpConv || {})[id] ? { grp: 1 } : {}) }; })
       .filter(c => c.name && !SKIPNAME.test(c.name));
   }
   const isOut = m => !!m.querySelector("[data-id^='div_Sent'], [data-id^='div_LastSent']") || /\bme\b/.test(m.closest(".chat-item")?.className || "");
@@ -589,7 +590,7 @@
     finally { chatBusy = false; paint(); }
   }
   // Chẩn đoán cấu trúc Zalo Web (chỉ đọc) gửi về web 1 lần mỗi giờ: để sửa tiện ích khi Zalo đổi giao diện
-  let diagAt = 0;
+  let diagAt = 0, beatAt = 0;
   function diag() {
     if (Date.now() - diagAt < 5 * 60e3) return; diagAt = Date.now();
     const c = composer(), root = c?.closest("footer, [class*='chat-input'], [class*='chatInput'], #chatInput");
@@ -632,6 +633,8 @@
     finally { running = false; outBusy = false; paint(); }
   }
   async function tick() {
+    // 2.0.122 (01/01: 14h10–17h39 không tin Zalo nào về web mà không ai biết): báo web "tab Zalo còn sống" mỗi 3 phút, kể cả lúc ngưng / tắt
+    if (Date.now() - beatAt > 3 * 60e3) { beatAt = Date.now(); ask("zbeat", { on: !!S.on, dg: !!S.dg, hid: document.hidden, v: chrome.runtime.getManifest().version }); }
     if (!S.on || running) return; running = true;
     S.since = Math.max(S.since || 0, Date.now() - 36 * 3600e3);   // chỉ đọc ngược tối đa 36 tiếng
     try {

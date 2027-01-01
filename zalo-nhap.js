@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106d";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106d";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106d";
-import { sb } from "./supa.js?v=20270106d";
-import { xet as naoXet } from "./nao.js?v=20270106d";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106d";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106d";
+import { chotChan } from "./chot-chan.js?v=20270106e";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106e";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106e";
+import { sb } from "./supa.js?v=20270106e";
+import { xet as naoXet } from "./nao.js?v=20270106e";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106e";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106e";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -541,7 +541,7 @@ export let TAT_GUI = true, TAT_ZALO = true, TAT_FB = true;
 // Ngưng: mọi việc tự chạy (FB đăng/dạo/bình luận/nhắn, Zalo nhập hàng/hỏi/khai thác/chăm/trả lời, trợ lý của anh). Vẫn chạy: ghi tin tới vào lịch sử, tin ANH tự gõ trên web.
 // Bật lại (chỉ khi anh nói): thêm dòng ai_memory "DUNG_TAT_CA: chay <giờ>" (dòng mới nhất thắng).
 export let DUNG = true;   // mặc định NGƯNG tới khi đọc được cờ "chay"
-const CHO_KHI_DUNG = new Set(["congtac", "peek", "chat", "fbchat", "learn", "sent", "fbchatsent", "outdone", "diag", "fbbeat", "anhout", "fbanh", "fbposted", "fbdone", "fbok", "fbib"]);   // 01/01: fbib = tab FB báo kết quả gửi; chặn nó lúc ngưng thì tin anh gõ bị coi là chưa gửi, 5 phút sau gửi lại
+const CHO_KHI_DUNG = new Set(["congtac", "peek", "chat", "fbchat", "learn", "sent", "fbchatsent", "outdone", "diag", "fbbeat", "zbeat", "anhout", "fbanh", "fbposted", "fbdone", "fbok", "fbib"]);   // 01/01: fbib = tab FB báo kết quả gửi; chặn nó lúc ngưng thì tin anh gõ bị coi là chưa gửi, 5 phút sau gửi lại
 export const MO_AT = { zalo: 0, fb: 0 };
 export async function docCongTac() {
   try { const { data } = await sb.from("ai_memory").select("body").or("body.like.TU_GUI_%,body.like.DUNG_TAT_CA:%").order("id", { ascending: false }).limit(20);
@@ -941,7 +941,9 @@ async function onPeek(c) {
     // "Cùng nội dung": bằng nhau; chỉ so phần đầu khi một bên bị cắt "…" (xét trước khi bỏ dấu); bỏ "[cuộc gọi: ]". Không so hai chiều kiểu cũ để khỏi sót "Ok" của khách sau "Ok em mai chị xem"
     const cat = t => /(\.\.\.|…)\s*$/.test(String(t || "").trim()), m = t => String(t || "").replace(/^\[cuộc gọi:\s*|\]$/gi, "").replace(/(\.\.\.|…)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
     const giong = r => { const a = m(body), b = m(r.body); if (!a || !b) return false; return cat(body) ? b.startsWith(a.slice(0, 60)) : cat(r.body) ? a.startsWith(b.slice(0, 60)) : a === b; }, d0 = out ? "out" : "in";
-    if ((L || []).some((r, i) => r.dir === d0 && giong(r) && (i === 0 || Date.now() - Date.parse(r.at || 0) < 12 * 3600e3))) return {}; }   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
+    if ((L || []).some((r, i) => r.dir === d0 && giong(r) && (i === 0 || Date.now() - Date.parse(r.at || 0) < 12 * 3600e3))) return {}; 
+    // 01/01 máy soát: "Hình ảnh /-heart <tên>" = tin cũ vừa được thả cảm xúc, không phải tin mới → cắt đuôi, trùng 1 trong 3 dòng mới nhất (chiều nào cũng được) thì bỏ qua
+    const tha = body.replace(/\s*\/-(heart|strong|like|ok|haha|sad|angry|cry|kiss)\s+\S.*$/i, "").trim(); if (tha !== body && tha && (L || []).some(r => m(r.body) === m(tha) || (cat(r.body) && m(tha).startsWith(m(r.body).slice(0, 60))))) return {}; }   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
   const atPv = new Date(Date.now() - (Math.min(+c.phut || 0, 1440)) * 60e3).toISOString();   // Messenger báo "· N phút" → ghi giờ thật
@@ -1901,6 +1903,8 @@ async function onFbBeat(c) {   // 25/12: tình trạng tab FB (tiện ích 1.9.9
   await sb.from("zalo_inbox").upsert({ ext: "diag-fb", grp: "diag-fb", sender: "tiện ích FB", body: JSON.stringify({ on: !!c.on, mine: !!c.mine, par: !!c.par, msg: String(c.msg || "").slice(0, 200), url: c.url, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Tình trạng tab FB" }, { onConflict: "ext" });
   return {};
 }
+// 01/01: nhịp tab Zalo (tiện ích ≥2.0.122) → 1 dòng zalo_inbox "diag-zalo"; trang quản lý thấy cũ >10 phút thì báo "Zalo trên máy tính chưa mở, tin chưa về"
+async function onZBeat(c) { await sb.from("zalo_inbox").upsert({ ext: "diag-zalo", grp: "diag-zalo", sender: "tiện ích Zalo", body: JSON.stringify({ on: !!c.on, dg: !!c.dg, hid: !!c.hid, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Nhịp tab Zalo" }, { onConflict: "ext" }).then(() => {}, () => {}); return {}; }
 async function onDiag(c) {
   await sb.from("zalo_inbox").upsert({ ext: "diag-" + new Date().toISOString().slice(0, 13), grp: "diag", sender: "tiện ích", body: JSON.stringify({ ...(c.d || {}), t: new Date().toISOString() }).slice(0, 20000), status: "skip", action: "khac", note: "Chẩn đoán Zalo Web" }, { onConflict: "ext" });
   return {};
@@ -2582,7 +2586,7 @@ export function startZaloInbox({ changed } = {}) {
     if (e.data.type === "q9-zalo-hello") { ZIN.ext = true; onChange(); postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin); }
     if (e.data.type === "q9-zalo-ask" && e.data.id) {
       ZIN.ext = true;
-      const H = { congtac: docCongTac, peek: onPeek, fbchk: onFbChk, fbibbu: onFbIbBu, doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: naoChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, redofind: onRedoFind, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
+      const H = { congtac: docCongTac, peek: onPeek, fbchk: onFbChk, fbibbu: onFbIbBu, doiten: onDoiTen, doitenxong: onDoiTenXong, fbtimq: onFbTimQ, chat: naoChat, learn: onLearn, sent: onSent, diag: onDiag, out: onOut, outcheck: onOutCheck, outdone: onOutDone, fbbeat: onFbBeat, zbeat: onZBeat, fbok: onFbOk, fb: onFb, fbdone: onFbDone, fbplan: onFbPlan, fbtop: onFbTop, fbstrat: onFbStrat, fbjob: onFbJob, fbposted: onFbPosted, fbcmt: onFbCmt, fbib: onFbIb, fbfit: onFbFit, anhout: onAnhOut, fbanh: onFbAnh, fbchat: onFbChat, fbchatsent: onFbChatSent, fbnotif: onFbNotif, wait: onWait, waitdone: onWaitDone, redo: onRedo, redofind: onRedoFind, henpeek: onHenPeek, nhuong: onNhuong, srcnext: onSrcNext, srcdone: onSrcDone }[e.data.kind];
       if (DUNG && !CHO_KHI_DUNG.has(e.data.kind)) { postMessage({ type: "q9-zalo-ans", id: e.data.id, res: { why: "⏸ Anh tạm ngưng tất cả", dung: 1 } }, location.origin); return; }
       sb.auth.getSession().catch(() => {}).then(() => H ? H(e.data.payload || {}) : {}).then(res => chotChan(e.data.kind, e.data.payload || {}, res))   // 25/12: mọi thứ gửi ra ngoài qua 1 chốt chặn
         .catch(err => ({ why: "Lỗi web: " + String(err.message || err).slice(0, 120) }))
