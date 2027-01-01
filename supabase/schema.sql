@@ -3588,3 +3588,7 @@ do $$ declare src text; a text := $a$'details', nullif($a$; b text := $b$'g')), 
 end $$;
 select 'ok 90 ' || case when position('is_approved' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'pu' else 'NO-pu' end as ket_qua;
 -- ROLLBACK 90: trong public_unit, bỏ "case when coalesce(public.is_approved(), false) then" và phần "else 'Pháp lý: ' ... end" quanh 'details'.
+
+-- ============ 91. (01/01/2027 12h51, anh bấm "Ẩn ngay" trên thẻ) ẨN 9 ẢNH GIẤY TỜ khỏi khách, CTV: thêm 9 dòng vào photo_block. Ảnh gốc giữ nguyên.
+-- Không ghi đường dẫn ảnh ở đây vì kho mã này công khai; câu lệnh đủ nằm ở máy anh: Documents/MTGroup/quan-ly/91-an-9-anh-giay-to.sql
+-- ROLLBACK 91: delete from public.photo_block where note like '%anh duyệt ẩn 01/01/2027';
