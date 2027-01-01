@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106m";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106m";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106m";
-import { sb } from "./supa.js?v=20270106m";
-import { xet as naoXet } from "./nao.js?v=20270106m";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106m";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106m";
+import { chotChan } from "./chot-chan.js?v=20270106n";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106n";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106n";
+import { sb } from "./supa.js?v=20270106n";
+import { xet as naoXet } from "./nao.js?v=20270106n";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106n";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106n";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -115,11 +115,13 @@ export async function chuCan(code, text) {
 /* 18/12 anh dặn: anh lưu danh bạ Zalo dạng "Tên 09xxxxxxxx" → tên Zalo + SĐT người đăng lấy từ tên người gửi trước, tin không có mới lấy trong bài */
 export function posterOf(x, post) {
   // 27/12: tiện ích 2.0.59 ghi sender "ANH" cho tin anh tự đăng → không có người đăng (sales), web tìm chủ nhà
-  if (String(post?.sender || "") === "ANH") return { pname: null, pphone: null, anh: true };
-  const snd = String(post?.sender || ""), re = /(?:\+?84|0)\d[\d .-]{7,12}\d/;
-  const pname = snd.replace(new RegExp(re.source, "g"), "").replace(/[\s·|,-]+$/, "").trim() || String(x?.poster_name || "").trim() || null;
+  // 01/01/2027: tin TRẢ LỜI có trích bài của người khác ("↪ Kim Điệp 09…: bài gốc") → căn chỉ nằm trong phần trích thì người gửi là người được trích, không phải người trả lời
+  const gon = v => String(v || "").toUpperCase().replace(/[^A-Z0-9]/g, ""), ma = gon(x?.code), dong = String(post?.text || "").split("\n"), rieng = gon(dong.filter(l => !/^\s*↪/.test(l)).join("\n")), tr = ma.length > 4 && !rieng.includes(ma) ? dong.find(l => /^\s*↪/.test(l) && gon(l).includes(ma)) : "";
+  if (String(post?.sender || "") === "ANH" && !tr) return { pname: null, pphone: null, anh: true };
+  const snd = tr ? (tr.replace(/^\s*↪\s*/, "").match(/^.{2,40}?\s*(?:\+?84|0)\d{9}(?!\d)/) || [""])[0] : String(post?.sender || ""), re = /(?:\+?84|0)\d[\d .-]{7,12}\d/;
+  const pname = snd.replace(new RegExp(re.source, "g"), "").replace(/[\s·|,-]+$/, "").trim() || (tr ? "" : String(x?.poster_name || "").trim()) || null;
   // 01/01/2027 anh: bấm Zalo phải ra ĐÚNG người gửi căn → số chỉ lấy từ tên Zalo người gửi, KHÔNG lấy số AI nhặt trong bài (số đó có thể của người khác)
-  const pphone = nPhone((snd.match(re) || [])[0]) || (snd.trim() ? null : nPhone(x?.poster_phone)) || null;
+  const pphone = nPhone((snd.match(re) || [])[0]) || (snd.trim() || tr ? null : nPhone(x?.poster_phone)) || null;
   return { pname, pphone };
 }
 // Tên Zalo lần này không kèm SĐT (vd "Mai Bắc") → tìm SĐT ở tin trước cùng người ("Mai Bắc 0983…") hoặc căn khác cùng người đăng
