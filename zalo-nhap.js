@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106n";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106n";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106n";
-import { sb } from "./supa.js?v=20270106n";
-import { xet as naoXet } from "./nao.js?v=20270106n";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106n";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106n";
+import { chotChan } from "./chot-chan.js?v=20270106o";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106o";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106o";
+import { sb } from "./supa.js?v=20270106o";
+import { xet as naoXet } from "./nao.js?v=20270106o";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106o";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106o";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1957,6 +1957,23 @@ function fbComment(r, U) {
   if (r.loai === "chu_dang") return "Căn này còn k ạ? Bên em có tệp khách tìm khu này, cho em xin thông tin căn với Zalo nha. Zalo em 0933114527";   // không hứa dẫn khách khi chưa có khách thật
   return "";
 }
+// 01/01/2027 anh: tài khoản FB anh đã lưu là sales thì lần sau gặp lại KHÔNG lấy thông tin nữa, chỉ bình luận căn.
+// Nhận ra theo: nút "Lưu là sales" ở mục Facebook, đoạn chat Messenger đã gắn sales, hồ sơ sales từ Facebook cùng tên, hoặc SĐT trong bài là số sales đã lưu.
+const AN_DANH = /ẩn danh|anonymous|^người (tham gia|dùng)/i, tenFb = t => String(t || "").normalize("NFC").trim();
+async function salesFb(L) {   // L: [{ author, phone, aid }] → mảng đúng/sai cùng thứ tự
+  const ten = [...new Set(L.map(x => tenFb(x.author)).filter(t => t && !AN_DANH.test(t)))], so = [...new Set(L.map(x => nPhone(x.phone)).filter(Boolean))], aid = [...new Set(L.map(x => x.aid).filter(Boolean))].map(a => "fb:" + a);
+  const lay = async q => { const { data, error } = await q; if (error) throw error; return data || []; }, ko = Promise.resolve([]);
+  const [A, P, T, C, D] = await Promise.all([
+    ten.length ? lay(sb.from("assist_log").select("body,ref").eq("kind", "fbsales").in("body", ten).order("id")) : ko,
+    so.length ? lay(sb.from("leads").select("phone").eq("who", "sales").in("phone", so)) : ko,
+    ten.length ? lay(sb.from("leads").select("name,phone").eq("who", "sales").in("name", ten).or("source.ilike.%FB%,source.ilike.%facebook%,dept.eq.facebook")) : ko,
+    ten.length ? lay(sb.from("zalo_chat").select("name").eq("who", "sales").like("conv", "fb:%").in("name", ten)) : ko,
+    aid.length ? lay(sb.from("zalo_chat").select("conv").eq("who", "sales").in("conv", aid)) : ko]);
+  const luu = new Map(); A.forEach(r => luu.set(tenFb(r.body), !r.ref?.bo));   // bấm sau cùng thắng
+  return L.map(x => { const t = tenFb(x.author), s = nPhone(x.phone); if (s && P.some(r => nPhone(r.phone) === s)) return true; if (x.aid && D.some(r => r.conv === "fb:" + x.aid)) return true;
+    if (!t || AN_DANH.test(t)) return false; if (luu.has(t)) return luu.get(t);
+    return T.some(r => tenFb(r.name) === t && (!s || nPhone(r.phone) === s)) || C.some(r => tenFb(r.name) === t); });   // cùng tên mà khác số là người khác
+}
 async function onFb(c) {
   const posts = (Array.isArray(c.posts) ? c.posts : []).filter(p => p && /^https:\/\/(www|m|web)\.facebook\.com\//.test(p.url || "") && String(p.text || "").trim().length > 15).slice(0, 30);
   if (!posts.length) return { n: 0, drafts: [] };
@@ -2009,6 +2026,9 @@ async function onFb(c) {
     // 27/12 16h38 anh: sales "Vy" đăng 1 bài "chính chủ" ở nhiều nhóm → trợ lý nhắn Messenger 2 lần, xưng chị rồi anh.
     // Chốt chung: (1) cùng người + cùng nội dung bài đã làm trong 14 ngày → bỏ hẳn; (2) đã nhắn riêng người này rồi → không nhắn nữa (chưa trả lời thì chờ);
     // (3) người anh đã xác nhận là sales (note "anh xác nhận sales") → coi là sales_dang, không bình luận/nhắn.
+    const SL = new Set(); { const K = rows.filter(r => /khach_tim|sales_tim|chu_dang/.test(r.kind)), la = K.length ? await salesFb(K.map(r => ({ author: r.author, phone: r.phone, aid: String(part.find(p => p.url === r.url)?.aid || "") }))).catch(() => []) : [];
+      K.forEach((r, i) => { if (!la[i]) return; SL.add(r.url); r.phone = null; r.inbox = null;
+        if (r.kind === "chu_dang") Object.assign(r, { kind: "sales_dang", comment: null, status: "skip", note: "Tài khoản anh đã lưu là sales: không lấy thông tin nữa" }); else { r.kind = "sales_tim"; if (!r.comment) r.status = "skip"; } }); }
     { const au = [...new Set(rows.filter(r => r.comment || r.inbox).map(r => r.author).filter(Boolean))];
       if (au.length) { const { data: old } = await allRows(() => sb.from("fb_posts").select("url,author,body,kind,inbox,note,status").in("author", au).gte("created_at", new Date(Date.now() - 30 * 864e5).toISOString()).order("id", { ascending: false }), 2000);
         const O = (old || []).filter(o => !rows.some(r => r.url === o.url)), k80 = t => String(t || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
@@ -2019,7 +2039,7 @@ async function onFb(c) {
           if (r.kind === "chu_dang") { const k = k80(r.body), khac = new Set(mine.map(o => k80(o.body)).filter(x => x && x !== k)), lap = mine.filter(o => k80(o.body) === k).length;
             const mau = (String(r.body || "").match(/^[^\n:]{2,20}:\s*\S/gm) || []).length >= 4, chu = /h[oa]{1,2}\s*h[ồo]ng|\bHH\b|ph[íi]\s*(mg|môi giới|sale)|\bLH\b|li[êe]n h[ệe]\s*(em|e|ngay)|\bib\b|inbox|k[ýí]\s*g[ửu]i|nhi[ềe]u c[ăa]n|còn nhiều|qu[ỹy] c[ăa]n|giỏ hàng/i.test(String(r.body || ""));
             if (khac.size >= 1 || lap >= 1 || mau || chu) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, phone: null, status: "skip", note: "Bài ghi chính chủ nhưng là sales (" + [khac.size ? "đăng " + (khac.size + 1) + " bài khác nhau" : "", lap ? "rải nhiều nhóm" : "", mau ? "bài kiểu mẫu sales" : "", chu ? "có chữ phí/LH/ib" : ""].filter(Boolean).join(", ") + "): bỏ qua, anh chỉ lấy hàng chủ" }); return; } }
-          if (TEN_CTY.test(r.author || "") || mine.some(o => /anh xác nhận sales/i.test(o.note || ""))) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, status: "skip", note: "Anh đã xác nhận người này là sales: bỏ qua" }); return; }
+          if (!SL.has(r.url) && (TEN_CTY.test(r.author || "") || mine.some(o => /anh xác nhận sales/i.test(o.note || "")))) { Object.assign(r, { kind: "sales_dang", comment: null, inbox: null, status: "skip", note: "Anh đã xác nhận người này là sales: bỏ qua" }); return; }
           if (mine.some(o => k80(o.body) === k80(r.body) && o.status !== "skip" && o.status !== "err")) { Object.assign(r, { comment: null, inbox: null, status: "skip", note: "Trùng bài người này đã đăng (nhóm khác), đã làm rồi: bỏ qua" }); return; }
           if (r.inbox && mine.some(o => o.inbox && /Đã nhắn riêng|đang mở lại bài/.test(o.note || ""))) { r.inbox = null; if (!r.comment) { r.status = "skip"; r.note = "Đã nhắn riêng người này rồi: chờ họ trả lời"; } } }); } }
     const redo = rows.filter(r => seen.get(r.url)?.status === "err"), neu = rows.filter(r => !redo.includes(r));
@@ -2370,7 +2390,7 @@ async function onFbNotif(c) {
   const U = await unitsForAI(); const mt = (post.match(/\bMT\s?(\d{2,6})\b/i) || [])[1]; const u = mt ? U.find(x => x.mt === "MT" + mt) : null;
   const isSales = /\b(sale|sales|môi giới|mg|phí|hh|hoa hồng|chia phí|%|khách (em|mình|bên em))\b/i.test(text);
   // 28/12: "khách nét cần chốt căn X, bạn nào nắm chủ mình ib" là SALES tìm hàng cho khách của họ (trước bị coi là khách → hứa nhắn Zalo mà Zalo bỏ vì sales)
-  const isSales2 = isSales || /nắm chủ|có chủ (căn|không|ko|k)\b|nắm (căn|hàng)|khách (nét|đang cần|cần chốt|thiện chí|chốt)|có khách (cần|thuê|mua|chốt)/i.test(text);
+  const isSales2 = isSales || (await salesFb([{ author, phone: phoneIn(text), aid }]).catch(() => []))[0] || /nắm chủ|có chủ (căn|không|ko|k)\b|nắm (căn|hàng)|khách (nét|đang cần|cần chốt|thiện chí|chốt)|có khách (cần|thuê|mua|chốt)/i.test(text);
   const ph = nPhone(phoneIn(text)); const R = ["Em inbox rồi nha, check tin nhắn giúp em ạ", "Em nhắn tin gửi thêm ảnh + thông tin rồi nha", "Em gửi thông tin qua tin nhắn rồi nha, xem giúp em ạ", "Đã inbox, mình xem tin nhắn giúp em nha"].filter(x => !/mình/.test(x));
   let reply = aid ? R[Math.floor(Math.random() * R.length)] : "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";
   if (ph) reply = "Em nhắn Zalo số mình để lại rồi nha, xem giúp em ạ".replace("số mình để lại", "số đã để lại");
