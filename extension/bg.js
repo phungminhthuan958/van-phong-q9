@@ -4,6 +4,44 @@ async function appTab() {
   const L = await chrome.tabs.query({ url: "https://mtgroupq9.com/app.html*" });
   return L.find(t => t.status === "complete") || L[0] || null;
 }
+// 2.0.124 (01/01 19h18 anh: "Sao mở nhiều tab trên Google vậy? Tắt đi"): web trên máy bị thoát → app.html chuyển sang login.html → tiện ích không thấy app.html
+// nên lần hỏi nào cũng mở thêm 1 tab, tab nào cũng thành trang đăng nhập. Giờ:
+//  - có tab trang đăng nhập mtgroupq9.com = web đang thoát → KHÔNG mở thêm, chỉ báo "Cần đăng nhập lại web" (chữ trên khung trợ lý + dấu ! trên biểu tượng tiện ích)
+//  - chỉ mở tối đa 1 tab, 2 phút mới thử mở lại 1 lần
+//  - tab do TIỆN ÍCH mở mà bị dư (cùng loại app.html / đăng nhập đã có tab khác) thì tự đóng; tab anh tự mở không bao giờ đóng
+const LOGIN = /^https:\/\/mtgroupq9\.com\/login\.html/;
+const kind = t => /^https:\/\/mtgroupq9\.com\/app\.html/.test(t.url || t.pendingUrl || "") ? "app" : LOGIN.test(t.url || t.pendingUrl || "") ? "login" : "";
+const mine = async () => (await chrome.storage.session.get("q9tabs")).q9tabs || [];
+let openAt = 0, loggedOut = false;
+async function donTab() {   // đóng tab dư do tiện ích mở; trả danh sách tab web theo loại
+  const all = (await chrome.tabs.query({ url: "https://mtgroupq9.com/*" })).filter(t => kind(t)), M = new Set(await mine()), keep = [];
+  for (const k of ["app", "login"]) { const L = all.filter(t => kind(t) === k);
+    const user = L.filter(t => !M.has(t.id)), own = L.filter(t => M.has(t.id)), giu = user.length ? [] : own.slice(0, 1);
+    // có tab app.html thì tab đăng nhập do tiện ích mở cũng là dư
+    const du = own.filter(t => !giu.includes(t) || (k === "login" && all.some(x => kind(x) === "app")));
+    for (const t of du) chrome.tabs.remove(t.id).catch(() => {});
+    keep.push(...L.filter(t => !du.includes(t))); }
+  const ids = new Set(keep.map(t => t.id)); await chrome.storage.session.set({ q9tabs: [...M].filter(id => ids.has(id)) });
+  return keep;
+}
+async function baoThoat(on) {
+  if (on === loggedOut) return; loggedOut = on;
+  chrome.action.setBadgeText({ text: on ? "!" : "" }).catch(() => {});
+  chrome.action.setTitle({ title: on ? "Cần đăng nhập lại web mtgroupq9.com (tab Admin)" : "Q9 Trợ lý nhập hàng" }).catch(() => {});
+}
+// Không có tab app.html: đang thoát → báo; chưa có tab nào → mở 1 tab (ghim, không nhảy lên), nhớ là tab tiện ích mở
+async function moApp() {
+  const keep = await donTab();
+  if (keep.some(t => kind(t) === "login")) { await baoThoat(true); return "Cần đăng nhập lại web"; }
+  if (Date.now() - openAt < 120e3) return loggedOut ? "Cần đăng nhập lại web" : "Đang mở tab web";
+  openAt = Date.now();
+  const t = await chrome.tabs.create({ url: APP, pinned: true, active: false }).catch(() => null);
+  if (t) await chrome.storage.session.set({ q9tabs: [...(await mine()), t.id] });
+  return "Đang mở tab web";
+}
+// tab web chuyển trang (đăng nhập xong vào app.html, hoặc bị thoát ra trang đăng nhập) → cập nhật báo + dọn tab dư
+chrome.tabs.onUpdated.addListener((id, ch, t) => { if (ch.status !== "complete" || !/^https:\/\/mtgroupq9\.com\//.test(t.url || "")) return;
+  chrome.tabs.query({ url: "https://mtgroupq9.com/app.html*" }).then(L => { if (L.length) baoThoat(false); donTab(); }).catch(() => {}); });
 // Tab web mất kết nối với tiện ích (vd vừa cập nhật tiện ích) → tự tải lại tab đó, tối đa 1 lần/2 phút
 let fixAt = 0;
 function fixTab(t) { if (Date.now() - fixAt < 120e3) return; fixAt = Date.now(); chrome.tabs.reload(t.id).catch(() => {}); }
@@ -30,7 +68,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "sleep") { setTimeout(() => reply(true), Math.min(+msg.ms || 0, 60e3)); return true; }   // hẹn giờ cho tab Zalo đang ẩn
   if (msg?.type === "ask") {   // hỏi web (trực tin Zalo): chuyển nguyên câu hỏi, chờ web trả lời
     (async () => {
-      const t = await appTab(); if (!t) { await chrome.tabs.create({ url: APP, pinned: true, active: false }); return reply({ why: "Đang mở tab web" }); }
+      const t = await appTab(); if (!t) return reply({ why: await moApp() }); baoThoat(false);
       try { reply(await chrome.tabs.sendMessage(t.id, msg) || { why: "Web chưa trả lời" }); } catch { fixTab(t); reply({ why: "Tab web chưa sẵn sàng (đang tải lại)" }); }
     })();
     return true;
@@ -38,7 +76,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type !== "posts") return;
   (async () => {
     let t = await appTab();
-    if (!t) { await chrome.tabs.create({ url: APP, pinned: true, active: false }); return reply({ ok: false, why: "Đang mở tab web app.html (ghim), chờ đăng nhập Admin" }); }
+    if (!t) return reply({ ok: false, why: await moApp() });
     try {
       const r = await chrome.tabs.sendMessage(t.id, { type: "posts", posts: msg.posts });
       reply(r || { ok: false, why: "Web chưa trả lời" });
