@@ -51,3 +51,5 @@ dialog.nhap{position:fixed;inset:0 0 0 238px;width:auto;max-width:none;height:au
 @media(min-width:1001px){.ad1 .db>*,.np>*:not(.nf){max-width:900px;width:100%}.ad1 .db>.bt,.ad1 .db>button:not(.chc),.ad1 .db>.uu{width:auto}}
 .vaifb{align-items:center;gap:8px;margin:0 0 4px}.vaifb .bt.chon{background:var(--ink);color:#fff;border-color:var(--ink)}.ch .vaifb{padding:10px 0 6px;flex:none}
 .fd .bt{width:max-content;margin-top:8px}
+
+.baifb{margin:8px 20px;flex:none}.baifb a{text-decoration:underline}

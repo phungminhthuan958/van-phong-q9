@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106r";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106r";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106r";
-import { sb } from "./supa.js?v=20270106r";
-import { xet as naoXet } from "./nao.js?v=20270106r";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106r";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106r";
+import { chotChan } from "./chot-chan.js?v=20270106s";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106s";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106s";
+import { sb } from "./supa.js?v=20270106s";
+import { xet as naoXet } from "./nao.js?v=20270106s";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106s";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106s";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -438,7 +438,7 @@ async function unitsForAI() {
   if (UCACHE && Date.now() - UCACHE_AT < 5 * 60e3) return UCACHE;
   const { data } = await sb.from("units").select("id,code,ref,tower,deal,zone,type,area,dir,view,furnish,price,tier,status,details,pending,photos").in("status", ["ok"]).eq("pending", false).limit(800);
   const { data: SCR } = await sb.from("unit_scores").select("unit_id,grade"); const GR = Object.fromEntries((SCR || []).map(x => [x.unit_id, x.grade]));
-  UCACHE = (data || []).map(u => ({ id: u.id, hang: GR[u.id] || "", ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: u.area + "m²",
+  UCACHE = (data || []).map(u => ({ id: u.id, hang: GR[u.id] || "", ma: u.code, mt: u.ref ? "MT" + u.ref : "", loai_gd: u.deal === "thue" ? "Cho thuê" : "Bán", phan_khu: zoneOf(u.zone).name, loai: u.type, dt: +u.area ? u.area + "m²" : "",
     huong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), gia_tot: u.tier === "tot" ? "Giá tốt" : "",
     p: +u.price || 0, dl: u.deal, chi_tiet: String(u.details || "").split("\n").filter(x => x && !/^(phí|phi)\s*:/i.test(x)).join("; "), link: unitLink(u), head: unitHead(u), pub: unitHead(u, { hide: true, zone: true }), plink: unitLink(u, true), anh: (u.photos || []).length }));
   PHOTOS = {}; (data || []).forEach(u => PHOTOS[u.id] = (u.photos || []).slice(0, 10));
@@ -1956,7 +1956,7 @@ function fbComment(r, U) {
     // 24/12 20h50 anh dặn: bình luận NGẮN GỌN nhưng đủ ý (loại, DT, khu, giá, nội thất), không link
     const mo = String(r.mo || "").split(/(?<=[.!?])\s/)[0].slice(0, 70) || "Em có căn hợp nè";
     // 26/12 22h24 anh: bình luận phải có link web để khách bấm xem ảnh căn (h=1: ẩn mã căn, tầng vì FB công khai)
-    const L = [mo, ...us.map(u => `🏠 ${u.loai} ${u.dt} ${u.phan_khu} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}${r.ngan && (u.dl === "ban") === r.ngan.ty && u.p > r.ngan.v * 1.02 ? ` · cao hơn tầm giá ~${Math.round((u.p / r.ngan.v - 1) * 100)}%` : ""}\n👉 https://mtgroupq9.com/can.html?id=${u.id}&h=1`), "Zalo 0933114527 em gửi thêm ảnh + hẹn xem nha"];
+    const L = [mo, ...us.map(u => `🏠 ${[u.loai, u.dt, u.phan_khu].filter(Boolean).join(" ")} · ${u.gia}${u.noi_that ? " · " + u.noi_that : ""}${r.ngan && (u.dl === "ban") === r.ngan.ty && u.p > r.ngan.v * 1.02 ? ` · cao hơn tầm giá ~${Math.round((u.p / r.ngan.v - 1) * 100)}%` : ""}\n👉 https://mtgroupq9.com/can.html?id=${u.id}&h=1`), "Zalo 0933114527 em gửi thêm ảnh + hẹn xem nha"];
     if (r.moi) L.push(r.moi);   // 24/12 21h51 anh dặn: thêm câu mời vào web (luật cũ 29/11: 3–5 bình luận có link/ngày)
     return L.join("\n");
   }
@@ -1983,7 +1983,7 @@ async function vaiFb(L) {   // L: [{ author, phone, aid }] → mảng "sales" | 
     return T.some(r => tenFb(r.name) === t && (!s || nPhone(r.phone) === s)) || C.some(r => tenFb(r.name) === t) ? "sales" : ""; });   // cùng tên mà khác số là người khác
 }
 async function onFb(c) {
-  const posts = (Array.isArray(c.posts) ? c.posts : []).filter(p => p && /^https:\/\/(www|m|web)\.facebook\.com\//.test(p.url || "") && String(p.text || "").trim().length > 15).slice(0, 30);
+  const posts = (Array.isArray(c.posts) ? c.posts : []).filter(p => p && /^https:\/\/(www|m|web)\.facebook\.com\//.test(p.url || "") && String(p.text || "").trim().length > 15).slice(0, 30).map(p => /^\d+\s*(giây|phút|giờ|ngày|tuần|tháng|năm)|^(vừa xong|hôm qua|hôm nay)/i.test(String(p.author || "").normalize("NFC").trim()) ? { ...p, author: "" } : p);   // đọc nhầm giờ đăng thành tên thì bỏ trống
   if (!posts.length) return { n: 0, drafts: [] };
   const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status").in("url", posts.map(p => p.url));
   const seen = new Map((old || []).map(r => [r.url, r]));
@@ -2244,7 +2244,7 @@ async function onFbJob(c) {
     ["📞 Zalo/gọi Thuận 0933114527", "Xem thêm căn giá tốt: https://mtgroupq9.com"],
     [hashTags(u)]];
   // 25/12 22h22 anh: bài "AI quá" → thân bài do trợ lý viết như người thật (cảm xúc, ngắn, đủ ý); lỗi thì dùng mẫu dòng cũ
-  try { const { data: w } = await sb.functions.invoke("ai-hoi", { body: { mode: "fbpost", u: { loai_gd: thue ? "cho thuê" : "bán", loai: u.type, khu: zn, dt: u.area + "m²", tang: fl, huong_ban_cong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), phap_ly: thue ? "" : legal, co_pass: !!u.has_pass, gia_tot: !!u.hot } } });
+  try { const { data: w } = await sb.functions.invoke("ai-hoi", { body: { mode: "fbpost", u: { loai_gd: thue ? "cho thuê" : "bán", loai: u.type, khu: zn, dt: +u.area ? u.area + "m²" : "", tang: fl, huong_ban_cong: u.dir || "", view: u.view || "", noi_that: u.furnish || "", gia: fmtPrice(u.price, u.deal), phap_ly: thue ? "" : legal, co_pass: !!u.has_pass, gia_tot: !!u.hot } } });
     const than = String(w?.than || "").trim();
     if (than.length >= 40) L.splice(0, 2, [unitHead(u, { hide: true })], [than]); } catch { /* giữ mẫu cũ */ }
   const text = L.map(g => g.filter(Boolean).join("\n")).filter(Boolean).join("\n\n")
@@ -2266,6 +2266,10 @@ async function onFbIb(c) {
   // 26/12 13h37 anh: "tự xử lý đi chứ đợi anh cái gì" → nhắn riêng không được thì KHÔNG đưa lên "cần anh" (bình luận đã có dưới bài), tiện ích tự thử lại 1 lần
   const note = (c.ok ? "🤖 Đã nhắn riêng Messenger" : "Chưa nhắn riêng được (đã bình luận dưới bài): " + String(c.note || "").slice(0, 150)) + (r?.note && !/^(🤖 Đã nhắn riêng|Nhắn riêng lỗi|Chưa nhắn riêng được)/.test(r.note) ? " · " + r.note : "");
   await sb.from("fb_posts").update({ note: note.slice(0, 300), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
+  // 01/01/2027 anh: nhắn Messenger thì phải thấy cuộc trò chuyện trên web → ghi câu đã nhắn vào đoạn của người đó
+  const aid = String(c.aid || "").replace(/[^A-Za-z0-9.]/g, ""); if (c.ok && aid) { const { data: p } = await sb.from("fb_posts").select("author,inbox").eq("url", String(c.url || "")).maybeSingle(), at = new Date().toISOString();
+    if (p?.inbox) { await sb.from("zalo_chat").upsert({ conv: "fb:" + aid, name: p.author || null }, { onConflict: "conv", ignoreDuplicates: true }); await sb.from("zalo_chat").update({ last_reply: p.inbox.slice(0, 1800), last_reply_at: at }).eq("conv", "fb:" + aid);
+      await sb.from("zalo_chat_log").upsert({ conv: "fb:" + aid, dir: "out", body: p.inbox.slice(0, 2000), at, ext: "bot:fbib:" + String(c.url).slice(-60) }, { onConflict: "conv,ext", ignoreDuplicates: true }); } }
   onChange(); return { ok: true };
 }
 /* 26/12 9h52 ANH DẶN: FB có bảng thông báo — người bình luận bài mình đăng / phản hồi bình luận của mình / nhắc tên mình
