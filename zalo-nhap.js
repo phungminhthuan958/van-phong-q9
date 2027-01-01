@@ -1854,12 +1854,22 @@ async function onAnhOut() {
   if (dangGui(GZ)) return {}; GZ = { id: 0, t: Date.now() };
   let r = {}; try { r = await anhOut1(); } finally { GZ = r.id ? { id: r.id, t: Date.now() } : null; } return r;
 }
+// 2.0.124 (01/01 "Cn S305.3310 2pn+" không gửi được vì chưa có số): tên Zalo của chủ có mã căn kiểu anh ghi "S305.3310" (= căn S3.05.33.10)
+// → lấy SĐT chủ trong sổ chủ nhà, CHỈ khi mã đó ra đúng 1 số chủ (mọi dòng thuê/bán của căn cùng 1 số). Tiện ích vẫn phải thấy tên mở ra khớp nguyên văn mới gửi.
+async function soChu(name) {
+  const M = [...String(name || "").matchAll(/\bS(\d)(\d{2})\.(\d{2})(\d{2})\b/gi)].map(m => `S${m[1]}.${m[2]}.${m[3]}.${m[4]}`);
+  if (M.length !== 1) return "";
+  const { data: U } = await sb.from("units").select("id").eq("code", M[0]).limit(5); if (!U?.length) return "";
+  const { data: P } = await sb.from("unit_private").select("owner_phone").in("unit_id", U.map(u => u.id));
+  const S = [...new Set((P || []).map(x => nPhone(x.owner_phone)).filter(Boolean))];
+  return S.length === 1 ? S[0] : "";
+}
 async function anhOut1() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").lt("created_at", new Date(Date.now() - 3 * 60e3).toISOString());
   const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").not("phone", "like", "fb:%").order("id").limit(1);
   const it = A?.[0]; if (!it || !(await giu(it.id))) return {};
   const { data: zc } = await sb.from("zalo_chat").select("phone,name").eq("conv", it.ref?.conv || "-").maybeSingle();
-  const ph = nPhone(zc?.phone) || nPhone((String(it.name || "").match(/0\d{9}/) || [])[0]);
+  const ph = nPhone(zc?.phone) || nPhone((String(it.name || "").match(/0\d{9}/) || [])[0]) || await soChu(zc?.name || it.name);
   return { id: it.id, phone: "", phone2: ph || "", conv: it.ref?.conv || "", name: zc?.name || it.name, text: it.ref?.draft?.send || "", items: it.ref?.draft?.items || [], ask: "", kind: "duyet" };
 }
 // Tab FB ghi bước gửi rồi mới chuyển trang: lượt hỏi chồng trong 4 giây nhận lại đúng tin đó để không ghi đè mất bước
