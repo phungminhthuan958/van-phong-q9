@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106q";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106q";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106q";
-import { sb } from "./supa.js?v=20270106q";
-import { xet as naoXet } from "./nao.js?v=20270106q";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106q";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106q";
+import { chotChan } from "./chot-chan.js?v=20270106r";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106r";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106r";
+import { sb } from "./supa.js?v=20270106r";
+import { xet as naoXet } from "./nao.js?v=20270106r";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106r";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106r";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -143,7 +143,8 @@ async function nameBook() {
 async function phoneByName(name) {
   const bo = s => s.replace(/^(sales?|sl) /, ""), k = bo(khongDau(name)); if (k.length < 4) return null;
   const M = await nameBook(), ph = new Set();
-  for (const [nk, set] of M) if (bo(nk) === k) set.forEach(x => ph.add(x));   // trùng nguyên tên mới nhận; hai số cùng tên thì để trống chờ anh
+  const cat = /(\.{2,}|…)\s*$/.test(String(name || ""));   // Zalo cắt bớt tên ("Sales Hoàng Kim...") thì so phần đầu
+  for (const [nk, set] of M) if (bo(nk) === k || cat && bo(nk).startsWith(k + " ")) set.forEach(x => ph.add(x));   // trùng nguyên tên mới nhận; hai số cùng tên thì để trống chờ anh
   return ph.size === 1 ? [...ph][0] : null;
 }
 // Điền SĐT cho mọi căn chỉ có tên người đăng (SĐT trống/"0"), chạy cùng buildOut
@@ -284,6 +285,7 @@ async function applyUnit(x, post, photoUrls, local) {
   if (!ch && posterOf(x, post).anh) { pname = null; pphone = null; note += "\n" + ANH_DANG; ANHC = null; }
   if (ch) await sb.from("unit_private").upsert({ unit_id: id, owner_name: ch.name, owner_phone: ch.phone, poster_name: null, poster_phone: null, holder: null, note: note + "\n🏠 Chủ nhà lấy từ " + ch.src, updated_at: new Date().toISOString() });
   else await sb.from("unit_private").upsert({ unit_id: id, poster_name: pname, poster_phone: pphone, holder: null, note, updated_at: new Date().toISOString() });
+  if (!ch && posterOf(x, post).anh) await dienNguon(id, code).catch(() => false);
   if (/có pass/i.test(k.pass || "")) await sb.rpc("set_unit_pass", { p_unit: id, p_pass: "Có pass" });
   return { act: "moi", id, note: `Nhập ${code} ${deal === "thue" ? "thuê" : "bán"} ${price}${deal === "thue" ? " tr" : " tỷ"}${miss.length ? " (thiếu " + miss.join(", ") + ")" : auto.length ? " (🤖 tự điền)" : ""}` };
 }
@@ -685,6 +687,11 @@ async function onChat(c) {
   const lastMsg = msgs[msgs.length - 1], waiting = lastMsg.dir === "in" && !XAGIAO.test(String(lastMsg.text || "")) && !TU_DONG.test(String(lastMsg.text || ""));
   const burstT = (() => { const b = []; for (let k = msgs.length - 1; k >= 0 && msgs[k].dir === "in"; k--) b.unshift(msgs[k].text); return b.join(" ").replace(/\s+/g, " "); })();
   // 26/12 22h24 anh: loại "Trắng" = tài khoản không liên quan công việc → trợ lý không trả lời, không nhắn, không đổi tên, không báo anh
+  // 01/01/2027 22h52 anh: người đã bỏ mà có tin mới thì đưa về lại để xem tin cũ và làm tiếp (vẫn chưa duyệt AI nên máy không tự trả lời)
+  if (!c.group && row?.who === "khac" && lastMsg.dir === "in" && lastIn?.at) { const { data: B } = await sb.from("assist_log").select("ref,at").eq("kind", "bohoi").eq("ref->>conv", conv).order("id", { ascending: false }).limit(1), b = B?.[0];
+    if (b?.ref?.ok && new Date(lastIn.at) > new Date(b.at)) { row.who = b.ref.cu || null; await sb.from("zalo_chat").update({ who: row.who }).eq("conv", conv);
+      await sb.from("assist_log").insert({ kind: "bohoi", body: "Có tin mới nên tự đưa về: " + (c.name || row.name || conv), done: true, ref: { conv, ok: false, tu: 1 } });
+      if (conv.startsWith("fb:")) await sb.from("assist_log").insert({ kind: "fbsales", body: tenFb(row.name || c.name || conv), done: true, ref: { bo: true } }); } }
   if (!c.group && row?.who === "khac") { await sb.from("zalo_chat").upsert({ ...base, escalate: false }); return { why: "Anh gắn Trắng (không liên quan công việc)" }; }
   if (!c.group && /\bMTG\b/i.test(String(c.name || ""))) {   // người nhà MTG: trợ lý không bao giờ tự trả lời/nhắn; họ đang đợi thì lên Việc chờ anh
     const about = waiting && (canAnh(burstT) || /căn|thuê|bán|giá|khách|chủ|\dpn|\bpn\b|studio|\b[a-z]{1,3}\d{0,2}\.\d{2}/i.test(burstT));
@@ -2394,8 +2401,8 @@ async function onFbNotif(c) {
   const U = await unitsForAI(); const mt = (post.match(/\bMT\s?(\d{2,6})\b/i) || [])[1]; const u = mt ? U.find(x => x.mt === "MT" + mt) : null;
   const isSales = /\b(sale|sales|môi giới|mg|phí|hh|hoa hồng|chia phí|%|khách (em|mình|bên em))\b/i.test(text);
   // 28/12: "khách nét cần chốt căn X, bạn nào nắm chủ mình ib" là SALES tìm hàng cho khách của họ (trước bị coi là khách → hứa nhắn Zalo mà Zalo bỏ vì sales)
-  const vaiL = (await vaiFb([{ author, phone: phoneIn(text), aid }]).catch(() => []))[0] || "";   // anh đã phân loại thì theo anh
-  if (vaiL === "bo") { await sb.from("fb_posts").upsert({ ...row, note: "Anh đã bỏ người này" }, { onConflict: "url", ignoreDuplicates: true }); return { why: "Anh đã bỏ người này" }; }
+  let vaiL = (await vaiFb([{ author, phone: phoneIn(text), aid }]).catch(() => []))[0] || "";   // anh đã phân loại thì theo anh
+  if (vaiL === "bo") { vaiL = ""; await sb.from("assist_log").insert({ kind: "fbsales", body: tenFb(author), done: true, ref: { bo: true, url } }); }   // người đã bỏ mà có thông báo mới → đưa về lại
   const isSales2 = vaiL ? vaiL === "sales" : isSales || /nắm chủ|có chủ (căn|không|ko|k)\b|nắm (căn|hàng)|khách (nét|đang cần|cần chốt|thiện chí|chốt)|có khách (cần|thuê|mua|chốt)/i.test(text);
   const ph = nPhone(phoneIn(text)); const R = ["Em inbox rồi nha, check tin nhắn giúp em ạ", "Em nhắn tin gửi thêm ảnh + thông tin rồi nha", "Em gửi thông tin qua tin nhắn rồi nha, xem giúp em ạ", "Đã inbox, mình xem tin nhắn giúp em nha"].filter(x => !/mình/.test(x));
   let reply = aid ? R[Math.floor(Math.random() * R.length)] : "Nhắn Zalo 0933114527 giúp em, em gửi đủ ảnh + thông tin căn nha";
@@ -2491,7 +2498,40 @@ async function anhDangSet() {
   (N || []).forEach(x => A.add(x.unit_id));
   ANHC = A; ANHC_AT = Date.now(); return A;
 }
+// 01/01/2027 22h55 anh: căn ANH đăng vào nhóm → tin nhắn gần nhất của anh về căn đó (tìm "toà.mã căn", vd S303.1313) nằm ở tài khoản nào thì tài khoản đó là chủ
+// hoặc là sales của căn. Xem tên / loại đã gắn là chủ hay sales rồi điền đúng ô. Khách, người nhà thì bỏ qua; chưa rõ là ai thì để trống, không đoán.
+const maRe = code => { const p = String(code || "").trim().split(".").filter(Boolean); return p.length < 3 ? null : new RegExp("(?<![A-Za-z0-9])" + p.map(x => x.replace(/[^A-Za-z0-9]/g, "")).join("[.\\s-]*") + "(?!\\d)", "i"); };
+async function vaiNguoi(name, who, phone) {   // "chu" | "sales" | "bo" (không phải nguồn) | "" (chưa rõ)
+  const n = String(name || "").normalize("NFC").trim(); if (/^(cn|chủ|chu)(?![\p{L}])/iu.test(n)) return "chu"; if (/^(sales?|sl)(?![\p{L}])/iu.test(n)) return "sales";
+  if (["chu", "sales"].includes(who)) return who; if (["khach", "khac", "nha"].includes(who)) return "bo";
+  const ph = nPhone(phoneIn(n)) || nPhone(phone); if (!ph) return "";
+  const { data } = await sb.from("zalo_inbox").select("id").neq("sender", "ANH").neq("grp", "diag").ilike("sender", "%" + ph + "%").limit(1); return data?.length ? "sales" : "";   // số này từng gửi căn trong nhóm hàng
+}
+async function nguonGanNhat(code) {
+  const re = maRe(code); if (!re) return null; const p = String(code).trim().split("."), a = p.at(-2), b = p.at(-1);
+  const { data: CN } = await allRows(() => sb.from("zalo_chat").select("conv,name,phone").or("name.ilike.cn %,name.ilike.chủ %").order("conv"), 3000);
+  const cn = (CN || []).filter(z => re.test(z.name || "")), soCN = z => nPhone(phoneIn(z.name)) || nPhone(z.phone) || nPhone("0" + ((String(z.name).match(/(?<!\d)[35789]\d{8}(?!\d)/) || [])[0] || ""));   // số lưu thiếu số 0 đầu ("3pn904…")
+  if (cn.length && new Set(cn.map(z => z.name)).size === 1) return { vai: "chu", name: cn[0].name, ph: cn.map(soCN).find(Boolean) || "", conv: cn[0].conv };   // tên anh lưu có chữ CN và đúng mã căn này = chủ
+  const { data: L } = await sb.from("zalo_chat_log").select("conv,body,at").in("dir", ["in", "out"]).like("conv", "u-%").or(`body.ilike.%${a}.${b}%,body.ilike.%${a}${b}%,body.ilike.%${a} ${b}%`).order("at", { ascending: false }).limit(300);
+  const V = [...new Set((L || []).filter(m => re.test(m.body || "")).map(m => m.conv))].slice(0, 8); if (!V.length) return null;
+  const sg = V.find(c => /^u-(cn|chu)/.test(c) && c.includes(String(code).toLowerCase().replace(/[^a-z0-9]/g, ""))); if (sg) return { vai: "chu", name: "CN " + code, ph: "", conv: sg };   // đoạn chat tên "CN <mã căn>" nhưng chưa có số: ghi là chủ, để trống số
+  const { data: N } = await sb.from("zalo_chat").select("conv,name,who,phone").in("conv", V), M = Object.fromEntries((N || []).map(z => [z.conv, z]));
+  for (const c of V) { const z = M[c]; if (!z || NO_MSG.test(z.name || "") && !phoneIn(z.name)) continue; const v = await vaiNguoi(z.name, z.who, z.phone); if (v === "bo") continue;
+    return v ? { vai: v, name: z.name, ph: nPhone(phoneIn(z.name)) || nPhone(z.phone), conv: c } : null; }   // người gần nhất chưa rõ là ai → để trống
+  return null;
+}
+const NGUON_AT = new Map();
+async function dienNguon(id, code) {
+  if (Date.now() - (NGUON_AT.get(id) || 0) < 30 * 60e3) return false; NGUON_AT.set(id, Date.now());
+  const g = await nguonGanNhat(code); if (!g || g.ph === ANH_PHONE || !g.ph && g.vai !== "chu") return false;
+  const { data: pv } = await sb.from("unit_private").select("poster_phone,owner_name,owner_phone,note").eq("unit_id", id).maybeSingle(); if (nPhone(pv?.poster_phone) || nPhone(pv?.owner_phone) || !g.ph && pv?.owner_name) return false;
+  const ten = String(g.name || "").replace(/(?:\+?84|0)\d[\d .]{7,12}\d/g, "").replace(/\s+/g, " ").trim(), chu = g.vai === "chu";
+  const { error } = await sb.from("unit_private").upsert({ unit_id: id, ...(chu ? { owner_name: ten, owner_phone: g.ph || null, poster_name: null } : { poster_name: ten, poster_phone: g.ph }), note: [pv?.note, `🔎 ${chu ? "Chủ nhà" : "Sales"} lấy từ đoạn Zalo gần nhất nhắn về căn này`].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); if (error) return false;
+  await sb.from("assist_log").insert({ kind: "lam", body: `Điền nguồn căn ${code} (anh đăng): ${chu ? "Chủ nhà" : "Sales"} "${g.name}" (đoạn Zalo gần nhất về căn này)`, ref: { unit: id, conv: g.conv } }); return true;
+}
 async function onSrcNext() {
+  try { const AD = await anhDangSet(); if (AD.size) { const { data: U0 } = await sb.from("units").select("id,code").in("status", ["ok", "hold"]).in("id", [...AD].slice(0, 200)).not("code", "is", null), { data: P0 } = await sb.from("unit_private").select("unit_id,poster_phone,owner_phone").in("unit_id", (U0 || []).map(u => u.id)), co = new Set((P0 || []).filter(x => x.poster_phone || x.owner_phone).map(x => x.unit_id));
+    for (const u of (U0 || []).filter(u => !co.has(u.id)).slice(0, 15)) await dienNguon(u.id, u.code); } } catch (e) { console.warn("nguon", e); }   // tìm trong tin đã lưu trước, không đụng ô tìm của Zalo
   const h = vnNow().getHours(); if (h < 8 || h >= 22) return {};
   const { count } = await sb.from("assist_log").select("id", { count: "exact", head: true }).eq("kind", "src").gte("at", new Date(Date.now() - 3600e3).toISOString());
   if ((count || 0) >= 10) return {};   // Zalo cảnh báo khi tìm quá nhiều (28/11: ~45 lần/15 phút) → tối đa 10 lần/giờ
@@ -2577,13 +2617,15 @@ async function onSrcDone(c) {
     // 31/12: dòng đầu kết quả tin nhắn có thể là mốc giờ ("6 giờ", "hôm qua", "28/12") → bỏ mốc giờ, lấy tên trước dấu ":" trong chữ của dòng
     const MOC = /^(\d+\s*(giây|phút|giờ|ngày|tuần|tháng)( trước)?|vài giây|vừa xong|hôm qua|hôm nay|\d{1,2}\/\d{1,2}(\/\d{2,4})?|\d{1,2}:\d{2})$/i;
     const tenOf = x => { let n = String(x.name || "").normalize("NFC").trim(); if (!n || MOC.test(n)) { const t = String(x.text || "").normalize("NFC").replace(MOC.source.slice(1, -1) ? new RegExp("^(" + MOC.source.slice(1, -1) + ")\\s+", "i") : /^/, "").trim(); n = (t.match(/^([^:]{2,60}?)\s*:/) || [])[1] || t.slice(0, 60); } return n.replace(/\s+/g, " ").trim(); };
-    const first = items.find(x => { const n = tenOf(x); return n && !MOC.test(n) && !/an\s*t[íi]n\s*gia|^bạn$/i.test(n); });
-    const top = first && /^(cn|chủ nhà|sales?)\b/i.test(tenOf(first)) ? first : null;
-    const nm = top ? tenOf(top) : "", ph = phoneIn(nm), ten = nm.replace(/(?:\+?84|0)\d[\d .]{7,12}\d/g, "").replace(/\s+/g, " ").trim();
+    const first = items.find(x => { const n = tenOf(x); return n && !MOC.test(n) && !/an\s*t[íi]n\s*gia|^bạn$|^bạn\s*:/i.test(n); });
+    // tên không có chữ CN/Sale thì xem loại anh đã gắn cho người đó, hoặc số đó có gửi căn trong nhóm hàng
+    const nf = first ? tenOf(first) : "", zf = nf ? (await sb.from("zalo_chat").select("who,phone").eq("name", nf).limit(2)).data || [] : [], vf = first ? await vaiNguoi(nf, zf.length === 1 ? zf[0].who : null, zf.length === 1 ? zf[0].phone : null) : "";
+    const top = ["chu", "sales"].includes(vf) ? first : null;
+    const nm = top ? tenOf(top) : "", ph = phoneIn(nm) || (zf.length === 1 ? nPhone(zf[0].phone) : "") || (nm && await phoneByName(nm).catch(() => null)) || "", ten = nm.replace(/(?:\+?84|0)\d[\d .]{7,12}\d/g, "").replace(/\s+/g, " ").trim();
     if (top && top === first && ph !== ANH_PHONE) {
-      if (/^(cn|chủ nhà)\b/i.test(nm) && ph) { found = { who: "chu", ph, nm };
+      if (vf === "chu" && ph) { found = { who: "chu", ph, nm };
         await sb.from("unit_private").upsert({ unit_id: id, owner_name: ten, owner_phone: ph, updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
-      else if (/^sales?\b/i.test(nm)) { found = { who: "sales", ph: ph || null, nm };
+      else if (vf === "sales") { found = { who: "sales", ph: ph || null, nm };
         await sb.from("unit_private").upsert({ unit_id: id, poster_name: ten, poster_phone: ph || null, ...(ph ? {} : { holder: ten }), updated_at: new Date().toISOString() }, { onConflict: "unit_id" }); }
     }
     if (!found && !/Anh đăng bài này/.test(pv?.note || "")) await sb.from("unit_private").upsert({ unit_id: id, note: [pv?.note, ANH_DANG + " · chưa rõ nguồn"].filter(Boolean).join("\n"), updated_at: new Date().toISOString() }, { onConflict: "unit_id" });
