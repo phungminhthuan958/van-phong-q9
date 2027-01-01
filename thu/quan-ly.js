@@ -73,8 +73,16 @@ const docZalo = async () => { const { data, error } = await sb.from("zalo_chat")
 // Lấy 1.000 tin mới nhất trong nhật ký, tin nào mới hơn thì đè giờ/nội dung trên danh sách rồi xếp lại, để Việc hôm nay và danh sách theo đúng tin mới nhất
 // 01/01 máy soát: một tin hiện 2 lần = dòng xem trước (ext "pv:", có khi cắt "…", cuộc gọi ghi "[cuộc gọi: …]") + dòng đọc đủ cùng tin; dòng pv lẽ ra bị xoá nhưng còn.
 // Khi vẽ: bỏ dòng pv nếu có dòng thật cùng chiều, cách ≤3 phút, nội dung trùng phần đầu. Dữ liệu để nguyên.
-const boPv = L => { const n = t => String(t || "").replace(/^\[cuộc gọi:\s*|\]$/gi, "").replace(/(\.\.\.|…)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase(), th = L.filter(m => !String(m.ext || "").startsWith("pv:"));
-  return L.filter(m => { if (!String(m.ext || "").startsWith("pv:")) return true; const a = n(m.body), t = Date.parse(m.at) || 0; const cat = /(\.\.\.|…)\s*$/.test(String(m.body || "")); return !th.some(x => x.dir === m.dir && Math.abs((Date.parse(x.at) || 0) - t) <= 18e4 && (() => { const b = n(x.body); return a.length > 1 && (cat ? b.startsWith(a.slice(0, 60)) : a === b); })()); }); };   // chỉ so phần đầu khi dòng pv bị cắt "…"
+// 01/01 máy soát lần 2: ảnh/sticker/cuộc gọi/tin thoại ghi khác chữ ở 2 dòng ("[gửi ảnh]" ↔ "Hình ảnh", "[cuộc gọi: Bạn bị nhỡ]" ↔ "Cuộc gọi thoại nhỡ") → quy về 1 nhãn rồi so;
+// ghép MỘT-MỘT (1 dòng thật chỉ che 1 dòng pv) để 3 cuộc gọi/ảnh liền nhau không bị nuốt. Dòng pv có đuôi thả cảm xúc "/-heart <tên>" = tin cũ vừa được thả tim: ẩn nếu cuộc đã có tin đó
+const pvTha = t => String(t || "").replace(/\s*\/-(heart|strong|like|ok|haha|sad|angry|cry|kiss)\b.*$/i, "").trim();
+const pvNhan = t => { const l = String(t || "").trim().toLowerCase(); if (/^\[gửi ảnh\]$|^hình ảnh$/.test(l)) return "#anh"; if (/^\[sticker\]$|^sticker$/.test(l)) return "#sticker";
+  if (/^\[cuộc gọi:|^cuộc gọi (thoại|video)|^bạn bị nhỡ/.test(l)) return "#goi"; if (/^\[tin thoại\]|^\[tin nhắn thoại\]|^tin nhắn thoại$/.test(l)) return "#thoai"; return null; };
+const boPv = L => { const n = t => String(t || "").replace(/^\[cuộc gọi:\s*|\]$/gi, "").replace(/(\.\.\.|…)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase(), pv = m => String(m.ext || "").startsWith("pv:"), dung = new Set();
+  const giong = (a0, b0) => { const ka = pvNhan(a0), kb = pvNhan(b0); if (ka || kb) return ka === kb; const a = n(a0), b = n(b0); return a.length > 1 && (/(\.\.\.|…)\s*$/.test(String(a0 || "")) ? b.startsWith(a.slice(0, 60)) : a === b); };
+  return L.filter(m => { if (!pv(m)) return true; const body = pvTha(m.body), t = Date.parse(m.at) || 0;
+    if (body !== String(m.body || "").trim() && L.some(x => x !== m && !pv(x) && giong(body, x.body))) return false;   // thả cảm xúc vào tin đã có
+    const i = L.findIndex((x, j) => !pv(x) && !dung.has(j) && x.dir === m.dir && Math.abs((Date.parse(x.at) || 0) - t) <= 18e4 && giong(body, x.body)); if (i < 0) return true; dung.add(i); return false; }); };
 const moiZ = async () => { ZC.forEach(z => ["last_in_at", "last_reply_at"].forEach(k => { if (z[k]) z[k] = new Date(z[k]).toISOString(); }));   // cùng một kiểu giờ để so chữ cho đúng
   const { data } = await sb.from("zalo_chat_log").select("conv,dir,body,at").in("dir", ["in", "out"]).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000); if (!data?.length) return;
   const M = Object.fromEntries(ZC.map(z => [z.conv, z])); data.forEach(x => { const z = M[x.conv]; if (!z || !x.at) return; const t = new Date(x.at).toISOString();

@@ -941,7 +941,9 @@ async function onPeek(c) {
     // "Cùng nội dung": bằng nhau; chỉ so phần đầu khi một bên bị cắt "…" (xét trước khi bỏ dấu); bỏ "[cuộc gọi: ]". Không so hai chiều kiểu cũ để khỏi sót "Ok" của khách sau "Ok em mai chị xem"
     const cat = t => /(\.\.\.|…)\s*$/.test(String(t || "").trim()), m = t => String(t || "").replace(/^\[cuộc gọi:\s*|\]$/gi, "").replace(/(\.\.\.|…)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
     const giong = r => { const a = m(body), b = m(r.body); if (!a || !b) return false; return cat(body) ? b.startsWith(a.slice(0, 60)) : cat(r.body) ? a.startsWith(b.slice(0, 60)) : a === b; }, d0 = out ? "out" : "in";
-    if ((L || []).some((r, i) => r.dir === d0 && giong(r) && (i === 0 || Date.now() - Date.parse(r.at || 0) < 12 * 3600e3))) return {}; }   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
+    if ((L || []).some((r, i) => r.dir === d0 && giong(r) && (i === 0 || Date.now() - Date.parse(r.at || 0) < 12 * 3600e3))) return {}; 
+    // 01/01 máy soát: "Hình ảnh /-heart <tên>" = tin cũ vừa được thả cảm xúc, không phải tin mới → cắt đuôi, trùng 1 trong 3 dòng mới nhất (chiều nào cũng được) thì bỏ qua
+    const tha = body.replace(/\s*\/-(heart|strong|like|ok|haha|sad|angry|cry|kiss)\b.*$/i, "").trim(); if (tha !== body && tha && (L || []).some(r => m(r.body) === m(tha) || (cat(r.body) && m(tha).startsWith(m(r.body).slice(0, 60))))) return {}; }   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
   const atPv = new Date(Date.now() - (Math.min(+c.phut || 0, 1440)) * 60e3).toISOString();   // Messenger báo "· N phút" → ghi giờ thật
