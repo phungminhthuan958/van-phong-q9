@@ -85,13 +85,18 @@ async function docHet() {
   if (v === "s" || v === "c") w.push(im1(sb.rpc("own_units")).then(d => { OWN = new Set((d || []).map(x => typeof x === "string" ? x : x.own_units)); }), im1(sb.rpc("my_level")).then(d => { LV = d; }), im1(sb.rpc("ref_rewards")).then(d => { GT = d || []; }));
   if (v === "s") w.push(tu("người đưa căn", all(() => sb.from("unit_private").select("unit_id,owner_name,owner_phone,poster_name,poster_phone,note").order("unit_id")).then(L => { CHU = Object.fromEntries(L.map(x => [x.unit_id, x])); })));
   if (v === "s") w.push(tu("ngày làm việc", sb.rpc("sales_last_work", { p_id: me.id }).then(({ data }) => { me.cuoi = data; })));
-  if (v === "a") w.push(
+  // 01/01 anh "cần tải nhanh nhất": màn đầu chỉ chờ phần cần ngay; phần nặng ít dùng ở màn đầu (toàn bộ chủ nhà, tài khoản, 1.000 bài FB, bộ não, hỏi đáp, người lâu chưa làm) đọc SAU rồi vẽ lại
+  const sau = [];
+  if (v === "a") { w.push(
+    tu("Zalo", docZalo()), tu("công tắc", docCongTac()), tu("duyệt người", docDuyet()),
+    tu("khách Facebook", sb.from("fb_posts").select("id,url,grp,author,body,kind,need,status,created_at").in("kind", ["khach_tim", "sales_tim", "chu_dang"]).not("status", "in", "(done,skip)").order("id", { ascending: false }).limit(150).then(({ data, error }) => { if (error) throw error; FP = data || []; })),
+    tu("tin nhóm", docTinNhom()), tu("tin gửi lỗi", docTinLoi()));
+    sau.push(
     tu("chủ nhà", all(() => sb.from("unit_private").select("unit_id,owner_name,owner_phone,poster_name,poster_phone,note").order("unit_id")).then(L => { CHU = Object.fromEntries(L.map(x => [x.unit_id, x])); })),
     tu("tài khoản", all(() => sb.from("profiles").select("*").order("created_at", { ascending: false })).then(L => { PF = L; })),
-    tu("Zalo", docZalo()), tu("công tắc", docCongTac()), tu("duyệt người", docDuyet()), tu("bài Facebook", docFb()),
-    tu("khách Facebook", sb.from("fb_posts").select("id,url,grp,author,body,kind,need,status,created_at").in("kind", ["khach_tim", "sales_tim", "chu_dang"]).not("status", "in", "(done,skip)").order("id", { ascending: false }).limit(150).then(({ data, error }) => { if (error) throw error; FP = data || []; })),
-    tu("bộ não", docNao()), tu("hỏi đáp", F.dochd()), tu("tin nhóm", docTinNhom()), tu("tin gửi lỗi", docTinLoi()), im1(sb.rpc("idle_list")).then(d => { LAU = d || []; }));
+    tu("bài Facebook", docFb()), tu("bộ não", docNao()), tu("hỏi đáp", F.dochd()), im1(sb.rpc("idle_list")).then(d => { LAU = d || []; })); }
   await Promise.all(w);
+  if (sau.length) Promise.all(sau).then(() => { if ($(".ws") && ranh()) draw(); }, console.error);
   if (v === "a") docHDG().then(() => { if ($(".ban") && !$("#dg").open) draw(); }).catch(console.error);   // cần tên người và mã căn nên đọc sau
 }
 
@@ -462,6 +467,12 @@ document.addEventListener("change", e => { const t = e.target, k = { fz: "z", fk
 let tre = 0; document.addEventListener("input", e => { const t = e.target; if (t.id === "gs") { GS = t.value; gsVe(); } if (t.id === "tl") SO[zc] = t.value; if (t.id === "fbbai") SO["fb" + fbu] = t.value; if (t.id === "ks" || t.id === "ns" || t.id === "zs") { clearTimeout(tre); tre = setTimeout(() => { t.id === "ks" ? ktim = t.value : t.id === "zs" ? zt = t.value : nghien = t.value; xn = 60; draw(); }, 200); } if (t.matches("#dg [name=c]")) baotrung(); });
 addEventListener("hashchange", draw);
 document.addEventListener("input", () => { goLuc = Date.now(); });
+// 01/01 anh "nhắn tin tương tác nhanh nhất": đang mở 1 cuộc chat thì cứ 4 giây lấy tin mới của riêng người đó (chỉ tin sau tin cuối, rất nhẹ), có là hiện ngay
+setInterval(async () => { const c = zc, L = ZL[c]; if (vai() !== "a" || document.hidden || !c || !Array.isArray(L) || !$("#khung")) return;
+  const t0 = L.filter(m => !m.cho && m.at).map(m => m.at).sort().pop() || new Date(Date.now() - 864e5).toISOString();
+  const { data } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", c).in("dir", ["in", "out"]).gt("at", t0).order("at").limit(30); if (!data?.length || zc !== c) return;
+  ZL[c] = [...L.filter(m => !m.cho || !data.some(x => x.dir === "out" && String(x.body).trim() === String(m.body).trim())), ...data.filter(x => !L.some(m => !m.cho && m.at === x.at && m.body === x.body))];
+  const f = document.activeElement; if (f && /^(TEXTAREA|INPUT)$/.test(f.tagName) && f.value) return; if (ranh()) draw(); }, 4000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - moiLuc > 3e5) lamMoi(500); });
 // Trung tâm tự cập nhật mỗi phút khi anh đang mở
 setInterval(() => { if (vai() === "a" && !document.hidden && /^#(a\/trungtam)?$|^$/.test(location.hash) && ranh()) Promise.all([docHDG(), docCongTac(), docZalo(), docTinLoi(), docTinNhom()]).then(() => { if (ranh() && $(".ws")) draw(); }, console.error); }, 60e3);
