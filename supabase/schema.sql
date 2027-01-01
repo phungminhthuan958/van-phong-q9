@@ -3723,3 +3723,41 @@ commit;
 --   grant execute on function public.public_unit(uuid,uuid,boolean) to anon, authenticated; grant execute on function public.public_hot_units(int) to anon, authenticated;
 --   grant execute on function public.lock_idle_accounts(), public.demote_idle_sales(), public.release_holds(), public.sales_last_work(uuid) to anon;
 --   rồi chạy lại khối public_units ở mục 85 và khối advisor_ctx ở mục 80.
+
+-- ============ 93. (01/01/2027, CHƯA CHẠY; chạy SAU mục 92 vì dùng bo_toa) TÀI KHOẢN KHÁCH ĐÃ ĐĂNG NHẬP CŨNG CHỈ THẤY PHÂN KHU ============
+-- Soát lỗ còn lại sau 92 (đọc mọi bảng/hàm trả units cho người đăng nhập):
+--   bảng units: Khách/Chủ không đọc thẳng được (units_select có "not is_ctv()", is_ctv() gồm khach/chunha).
+--   public_unit, public_units, advisor_ctx: đã che ở 92. follow_list, owner_units, deals: chỉ căn của chính người đó.
+--   CÒN LỘ: units_for_ctv cho mọi tài khoản đã duyệt gọi, Khách/Chủ gọi tay ra tower + mã "Toà S6.01 · MTxxx" + chữ toà trong view/hướng/nội thất/ghi chú của căn Giá tốt.
+--   Web không gọi units_for_ctv cho Khách (ql/, thu/, moi/app.js: Khách đọc public_units), nên che ở đây không hỏng trang nào.
+-- Sửa: Khách/Chủ (is_owner_acc) nhận tower = null, mã "MT<ref>", chữ qua bo_toa; căn của chính họ giữ nguyên. CTV GIỮ NGUYÊN như cũ (chờ anh quyết).
+begin;
+create or replace function public.units_for_ctv() returns setof jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object('id', u.id, 'ref', u.ref,
+    'code', case when k.an then 'MT' || u.ref else 'Toà ' || u.tower || ' · MT' || u.ref end,
+    'zone', u.zone, 'tower', case when k.an then null else u.tower end, 'type', u.type, 'area', u.area, 'floor', null,
+    'dir', case when k.an then public.bo_toa(public.mask_unit_text(u.dir, u.code)) else public.mask_unit_text(u.dir, u.code) end,
+    'view', case when k.an then public.bo_toa(public.mask_unit_text(u.view, u.code)) else public.mask_unit_text(u.view, u.code) end,
+    'furnish', case when k.an then public.bo_toa(public.mask_unit_text(u.furnish, u.code)) else public.mask_unit_text(u.furnish, u.code) end,
+    'price', u.price, 'status', u.status, 'deal', u.deal, 'tier', u.tier, 'hot', u.hot, 'has_pass', u.has_pass, 'pending', u.pending,
+    'posted_at', u.posted_at, 'checked_at', u.checked_at, 'created_at', u.created_at, 'updated_at', u.updated_at, 'hold_until', u.hold_until,
+    'photos', public.safe_photos(u.code, u.photos), 'source', null,
+    'holder_id', case when u.holder_id = auth.uid() then u.holder_id end,
+    'hold_note', case when u.holder_id = auth.uid() then u.hold_note end,
+    'note', case when u.holder_id = auth.uid() then u.note when o.ow then null else public.mask_unit_text(u.note, u.code) end,
+    'details', nullif(trim(both E'\n' from
+       case when o.ow then case when k.an then public.bo_toa(regexp_replace(public.mask_unit_text(u.details, u.code), '(^|\n)Phí:[^\n]*', '', 'g')) else regexp_replace(public.mask_unit_text(u.details, u.code), '(^|\n)Phí:[^\n]*', '', 'g') end
+            else public.mask_unit_text(u.details, u.code) end), ''))
+  from units u, (select public.is_owner_acc() as ow) o,
+       lateral (select o.ow and u.holder_id is distinct from auth.uid() as an) k   -- an = Khách/Chủ xem căn không phải của mình
+  where public.is_approved() and (not u.pending or u.holder_id = auth.uid()) and (not o.ow or u.hot or u.holder_id = auth.uid())
+  order by u.price
+$$;
+grant execute on function public.units_for_ctv() to authenticated;
+revoke execute on function public.units_for_ctv() from public, anon;
+commit;
+-- Kiểm (chạy được ngay sau): hàm đã có nhánh che toà cho Khách
+select 'ok 93 / units_for_ctv che toa cho khach: ' || case when position('bo_toa' in pg_get_functiondef('public.units_for_ctv()'::regprocedure)) > 0 then 'co' else 'CHUA' end
+  || ' / anon goi units_for_ctv: ' || case when has_function_privilege('anon', 'public.units_for_ctv()', 'execute') then 'CON' else 'khoa' end as ket_qua;
+-- ROLLBACK 93: chạy lại khối units_for_ctv ở mục 67 (dòng "Danh sách căn cho CTV + Khách/Chủ") và grant execute on function public.units_for_ctv() to anon.
