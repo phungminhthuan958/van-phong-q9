@@ -944,6 +944,8 @@ async function onPeek(c) {
   await sb.from("zalo_chat_log").insert({ conv, dir: out ? "out" : "in", body: body.slice(0, 2000), at: atPv, ext: "pv:" + Date.now() }).then(() => {}, () => {});
   if (conv.startsWith("fb:") && !out && (+c.phut || 0) < 720) await sb.from("zalo_chat").upsert({ conv, ...(c.name ? { name: String(c.name).slice(0, 120) } : {}), last_in: body.slice(0, 500), last_in_at: atPv, escalate: true, why: "Tin Messenger mới (tự nhắn đang tắt): anh xem, trả lời", updated_at: new Date().toISOString() }, { onConflict: "conv" }).then(() => {}, () => {});   // 2.0.117: Messenger chỉ báo dòng xem trước khi công tắc TẮT
   else if (c.name) await sb.from("zalo_chat").upsert({ conv, name: String(c.name).slice(0, 120), updated_at: new Date().toISOString() }, { onConflict: "conv", ignoreDuplicates: true }).then(() => {}, () => {});   // soát lần 3: giữ tên Zalo thật (có dấu) cho Sổ người
+  // 01/01 máy soát: 34 cuộc Zalo có tin mới chỉ nằm ở dòng xem trước, zalo_chat đứng ở tin cũ → danh sách, Việc hôm nay xếp sai. Cập nhật giờ tin, KHÔNG bật 🔔
+  if (conv.startsWith("u-")) await sb.from("zalo_chat").update(out ? { last_reply: body.slice(0, 1800), last_reply_at: atPv, updated_at: new Date().toISOString() } : { last_in: body.slice(0, 500), last_in_at: atPv, updated_at: new Date().toISOString() }).eq("conv", conv).then(() => {}, () => {});
   return { ok: 1 };
 }
 const pvXoa = conv => sb.from("zalo_chat_log").delete().eq("conv", conv).like("ext", "pv:%").then(() => {}, () => {});
