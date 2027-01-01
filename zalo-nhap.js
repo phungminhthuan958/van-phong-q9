@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106v";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106v";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106v";
-import { sb } from "./supa.js?v=20270106v";
-import { xet as naoXet } from "./nao.js?v=20270106v";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106v";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106v";
+import { chotChan } from "./chot-chan.js?v=20270106w";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106w";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106w";
+import { sb } from "./supa.js?v=20270106w";
+import { xet as naoXet } from "./nao.js?v=20270106w";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106w";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106w";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1903,7 +1903,7 @@ async function fbAnh1() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").like("phone", "fb:%").lt("created_at", new Date(Date.now() - 5 * 60e3).toISOString());
   const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").like("phone", "fb:%").order("id").limit(1);
   const it = A?.[0]; if (!it || !(await giu(it.id))) return {};
-  return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text: String(it.body || "").slice(0, 3500), photos: (it.ref?.draft?.items || []).flatMap(x => x.photos || []).slice(0, 10) };
+  return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text: (it.ref?.draft ? [it.ref.draft.send, ...(it.ref.draft.items || []).map(x => x.text)].filter(x => String(x || "").trim()).join("\n\n") : String(it.body || "")).slice(0, 3500), photos: (it.ref?.draft?.items || []).flatMap(x => x.photos || []).slice(0, 10) };
 }
 async function onOutDone(c) {
   const id = +c.id; if (!id) return {}; if (GZ?.id === id) GZ = null; if (GF?.id === id) GF = null;
