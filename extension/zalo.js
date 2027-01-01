@@ -504,6 +504,11 @@
     const msgs = readChat(); if (msgs.length < 2 || msgs[msgs.length - 1].dir !== "out") return;
     await ask("learn", { conv: c.id, name: c.name, msgs, group: c.grp ? 1 : 0 }); S.msg = "🧠 Học cách anh trả lời " + c.name; paint();
   }
+  // 2.0.123 (01/01: 13h56 ngưng thì tin Zalo không về web nữa, vì chatTick nằm sau chỗ ngưng): lúc ngưng chỉ đọc DÒNG XEM TRƯỚC danh sách hội thoại riêng,
+  // KHÔNG bấm mở (khách không thấy "đã xem"), không đưa vào hàng chờ trả lời (bật lại không trả lời dồn tin lúc ngưng), báo web qua peek
+  function peekOnly() { S.hs = S.hs || {}; let n = 0;
+    for (const c of convs()) { if (c.grp || S.hs[c.id] === c.prev) continue; S.hs[c.id] = c.prev; if (S.hsInit === 2) { ask("peek", { conv: c.id, name: c.name, prev: c.prev }); n++; } }
+    if (n || S.hsInit !== 2) { S.hsInit = 2; save(); } return n; }
   async function chatTick(idle) {
     if (!S.rep || chatBusy) return; chatBusy = true;
     try {
@@ -644,7 +649,7 @@
       // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả): web bật cờ ngưng → Zalo không đọc nhóm, không chuyển nhóm, không gửi. Tin anh gõ trên web vẫn đi (anhTick riêng).
       if (!S.dgT || Date.now() - S.dgT > 60e3) { const c = await ask("congtac", {}); S.dgT = Date.now(); S.dg = c?.dung !== false; }
       await scan(); S.lastScan = Date.now();
-      if (S.dg) { S.msg = "⏸ Anh tạm ngưng tất cả: chỉ đọc màn hình đang mở, không chuyển nhóm, không gửi"; running = false; paint(); return; }
+      if (S.dg) { const n = peekOnly(); S.msg = "⏸ Anh tạm ngưng tất cả: chỉ đọc dòng xem trước tin riêng (không mở, không trả lời), không chuyển nhóm" + (n ? `, vừa báo web ${n} tin` : ""); running = false; paint(); return; }
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
       // 1.6.0: tới phiên FB (máy rảnh, Zalo/FB thay phiên) thì Zalo chỉ đọc, không chuyển nhóm / gửi tin
       const ti = await new Promise(r => chrome.runtime.sendMessage({ type: "turnInfo" }, v => { void chrome.runtime.lastError; r(v || {}); })), turn = ti.turn || "zalo";
