@@ -1,6 +1,7 @@
 // Bản thử Cách 1 cho Admin, Sales, CTV. Ráp từ moi/app.js, không chạy máy nền, không nối tiện ích
 // Web mới Minh Thuận Group (bản riêng trong thư mục /moi/, chạy bằng dữ liệu thật của Supabase).
 // Khách chỉ thấy phân khu. CTV không thấy mã căn. Tên và số chủ chỉ Admin thấy.
+import { xemAnh } from "/moi/xem-anh.js?v=1";
 import { sb, currentProfile, requireApproved, signOut, viewAs, startViewAs } from "../supa.js?v=20270106e";
 import { ZONES, parseCode, KHAI, khaiPub, khaiFee, khaiParse } from "../data.js?v=20270106e";
 
@@ -327,7 +328,7 @@ const F = {
   anh: i => F.xemanh(U[cur].im, +i), anhkho: i => F.xemanh(U[i].im, 0), boanh(i) { anh.splice(+i, 1); veAnh(); },
   mb(a) { const [k, j = 0] = a.split(":"); if (!idKhu(k)) return; const T = MBT[k] || [["", "-lon"]], t = T[j] || T[0]; box("Mặt bằng " + k, (T.length > 1 ? `<div class="row mbt notranslate">${T.map((x, i) => `<button class="bt${x === t ? " chon" : ""}" data-f="mb:${k}:${i}">${x[0]}</button>`).join("")}</div>` : "") + `<div class="mbk"><img src="${mbA(k, t[1])}" alt="Mặt bằng ${k}${t === T[0] ? "" : " " + t[0]}" data-f="mbto" tabindex="0"></div><div class="row sp"><span>${t[2] ? t[2] + " " : ""}Bản vẽ của chủ đầu tư, để tham khảo.</span><button class="bt" id="mbt" data-f="mbto">Phóng to</button></div>`); $("#dg").className = "to"; },
   mbto() { const o = $(".mbk"), l = o.classList.toggle("lon"); $("#mbt").textContent = l ? "Thu nhỏ" : "Phóng to"; if (l) { o.scrollLeft = (o.scrollWidth - o.clientWidth) / 2; o.scrollTop = (o.scrollHeight - o.clientHeight) / 2; } },
-  xemanh(l, i) { if (!l.length) return say("Căn này chưa có ảnh"); const v = () => { $("#lb").src = l[i]; $("#ld").textContent = `Ảnh ${i + 1} trên ${l.length}`; }; box("Ảnh căn hộ", `<img id="lb" alt="Ảnh căn hộ" style="width:100%;max-height:62vh;object-fit:contain;border-radius:10px;background:var(--soft)"><div class="row sp"><button class="bt" id="lt">Ảnh trước</button><span id="ld"></span><button class="bt" id="ls">Ảnh sau</button></div>`); $("#dg").className = "to"; v(); $("#lt").onclick = () => { i = (i - 1 + l.length) % l.length; v(); }; $("#ls").onclick = () => { i = (i + 1) % l.length; v(); }; },
+  xemanh(l, i) { if (!l.length) return say("Căn này chưa có ảnh"); xemAnh(l, i); },
   mo(a) { const [k, i] = a.split(":"); moMuc(k, i); }, moCan(i) { const u = U[i]; cur = +i; ktim = ""; kt = u.s === "Chờ" ? 2 : u.s === "Hết" ? 4 : u.r ? 1 : 0; go("a/kho"); ct(); }, moNguoi(i) { ng = i; lng = ""; nghien = nguoi(i)?.ph || ""; go("a/nguoi"); ct(); },
   tach() { const o = tach($("#dg [name=tin]").value), e = n => $(`#dg [name=${n}]`), co = [], dat = (n, v, t) => { if (v == null || v === "") return; e(n).value = v; co.push(t); }; if (o.r !== undefined) e("r").value = +o.r; dat("c", o.c, "mã căn"); if (o.zid) e("z").value = TENKHU[o.zid]; dat("k", o.k, "loại căn"); dat("m", o.m && so(o.m), "diện tích"); dat("v", o.v && so(o.v), "giá"); dat("f", o.f, "nội thất"); dat("w", o.w, "view"); er(co.length ? `Máy đọc được: ${co.join(", ")}. Xem lại rồi lưu.` : "Chưa đọc được gì, nhập tay giúp em."); baotrung(); },
   themcan: () => formCan(), suacan: i => formCan(U[i]),

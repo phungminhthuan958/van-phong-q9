@@ -1,5 +1,6 @@
 // Trang khách kiểu 1. Chỉ đọc dữ liệu khách được xem; không nạp mã của trang quản lý.
 // Khách chỉ thấy phân khu: mọi chữ giống tên toà, mã căn đều bị bỏ trước khi hiện.
+import { xemAnh } from "/moi/xem-anh.js?v=1";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "../config.js";
 import { BIA, BO } from "./bia.js?v=2";
 const THU = false;
@@ -18,7 +19,7 @@ const view = s => { const L = [...new Set(sach(s).toLowerCase().replace(/vành �
 const duoi = s => String(s).split("/unit-photos/")[1] || String(s), xepAnh = (ref, a) => { const L = a.filter(x => !BO.includes(duoi(x))), b = BIA[ref]?.[0] === duoi(a[0]) && BIA[ref][1], i = b ? L.findIndex(x => duoi(x) === b) : -1; return i > 0 ? [L[i], ...L.filter((x, k) => k !== i)] : L; };
 const goi = async (d, o = {}) => { const r = await fetch(SUPABASE_URL + "/rest/v1/" + d, { ...o, headers: { apikey: SUPABASE_ANON_KEY, "Content-Type": "application/json" } }); if (!r.ok) throw Error(d + " " + r.status); return r.json(); }, rpc = (f, b) => goi("rpc/" + f, { method: "POST", body: JSON.stringify(b) });
 const REF = (() => { const s = new URLSearchParams(location.search).get("s") || ""; if (!/^[0-9a-f-]{36}$/i.test(s)) return ""; try { localStorage.setItem("q9SalesRef", s); } catch {} return s; })();
-let SDT = "0933114527", U = [], TIN = [], q, xem = 24, hen = { n: 0, b: 1 }, vay = { p: 60, l: 8, n: 20 }, anhI = 0, can = null;
+let SDT = "0933114527", U = [], TIN = [], q, xem = 24, hen = { n: 0, b: 1 }, vay = { p: 60, l: 8, n: 20 }, can = null;
 const q0 = (r = 1) => ({ r, f: "", z: "", k: "", p: "", s: "", c: "", n: 0 }); q = q0();
 const sdtv = () => SDT.replace(/(\d{4})(\d{3})(\d{3})/, "$1 $2 $3"), zalo = () => "https://zalo.me/" + SDT;
 const doi = r => ({ id: r.id, ref: String(r.ref), r: r.deal === "thue", z: r.zone, zt: KHU[r.zone] || "", k: r.type || "", v: +r.price || 0, m: +r.area || 0, f: noithat(r.furnish), w: view(r.view), d: sach(r.dir), pl: sach(r.phaply), a: r.photo && BIA[r.ref]?.[0] === duoi(r.photo) ? [SUPABASE_URL + "/storage/v1/object/public/unit-photos/" + BIA[r.ref][1]] : r.photo && !BO.includes(duoi(r.photo)) ? [r.photo] : [], hot: !!r.hot });
@@ -145,7 +146,6 @@ function draw(giu) {
   document.title = (t === "can" && can ? `${pn(can)} ${can.zt}, ${gia(can)} | ` : t === "khu" && KHU[x] ? `Căn hộ ${KHU[x]} | ` : THU ? "Bản xem thử | " : "Căn hộ Vinhomes Grand Park | ") + "Minh Thuận Group"; scrollTo({ top: y, behavior: "instant" });
 }
 const say = (t, o = $("#toast")) => { o.textContent = t; o.style.display = "block"; clearTimeout(say.t); say.t = setTimeout(() => o.style.display = "none", 4500); };
-const veAnh = () => { const a = can.a; anhI = (anhI + a.length) % a.length; $("#dg").innerHTML = `<div class="r"><span>Ảnh ${anhI + 1} trên ${a.length}</span><button class="b" data-dong>Đóng</button></div><img src="${es(a[anhI])}" alt="Ảnh ${anhI + 1}"><div class="r"><button class="b" data-lat="-1">Ảnh trước</button><button class="b" data-lat="1">Ảnh sau</button></div>`; };
 document.addEventListener("click", e => {
   const c = s => e.target.closest(s); let x;
   if (x = c("[data-chep]")) { const t = x.dataset.chep; navigator.clipboard?.writeText(t).then(() => { say("Đã chép sẵn câu nhắn, anh chị dán vào Zalo rồi gửi"); if (x.closest("#hen")) veHen("Đã chép: “" + es(t) + "” Anh chị dán vào Zalo rồi gửi giúp em."); }, () => say(can && location.hash.includes("/can/") ? "Anh chị nhắn em mã tin MT" + can.ref : "Anh chị nhắn em mấy mã tin đang giữ")); return; }
@@ -160,14 +160,14 @@ document.addEventListener("click", e => {
   if (x = c("button[data-viec]")) { VIEC = +x.dataset.viec; $("#fc").dataset.viec = VIEC; document.querySelectorAll("button[data-viec]").forEach(b => { const on = b === x; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); return; } if (x = c("[data-vao]")) { VAO = +x.dataset.vao; draw(1); return; } if (c("[data-guinua]")) { draw(); return; }
   if (c("[data-quen]")) { const e1 = $("#fdn [name=em]").value.trim(), er = t => { $("#er").textContent = t; }; if (!e1) { er("Ghi email vào ô trên rồi bấm lại giúp em"); return; } boDn().then(S => S.sb.auth.resetPasswordForEmail(e1, { redirectTo: location.origin + "/app.html" })).then(({ error }) => er(error ? LOIDN(error.message) : "Đã gửi thư đặt lại mật khẩu, mở hộp thư để làm tiếp."), e => er(e.message)); return; }
   if (x = c("[data-nc]")) { q.n = +x.dataset.nc; draw(); return; }
-  if (x = c("[data-anh]")) { anhI = +x.dataset.anh; veAnh(); $("#dg").showModal(); return; } if (x = c("[data-lat]")) { anhI += +x.dataset.lat; veAnh(); return; } if (c("[data-dong]")) { $("#dg").close(); return; }
+  if (x = c("[data-anh]")) { xemAnh(can.a, +x.dataset.anh); return; }
   if (x = c("[data-mb]")) { const l = $(".mbk").classList.toggle("lon"); x.textContent = l ? "Thu nhỏ" : "Phóng to"; return; }
   if (x = c("[data-menu]")) { const m = $("header").classList.toggle("mo"); x.textContent = m ? "Đóng" : "Menu"; x.setAttribute("aria-expanded", m); return; }
   if (x = c('a[href="#k/gui"]')) { q.n = 0; if (location.hash === "#k/gui") { e.preventDefault(); draw(); } return; } if ((x = c("header nav a")) && x.getAttribute("href") === location.hash) $("header").classList.remove("mo");
 });
 document.addEventListener("input", e => { if (e.target.id !== "go") return; q.c = e.target.value; const h = hieu(q.c); if (h.r != null && h.r !== q.r) { q.r = h.r; q.p = ""; const p = $('[data-l="p"]'); if (p) p.outerHTML = sel("p", "Khoảng giá", GIA[q.r].map((g, i) => [i + 1, g[0]])); document.querySelectorAll(".hop [data-r],main>.r [data-r]").forEach(b => b.classList.toggle("on", +b.dataset.r === q.r)); } xem = 24; ve(); });
 document.addEventListener("change", e => { const t = e.target; if (t.dataset.l) { q[t.dataset.l] = t.value; xem = 24; ve(); } if (t.dataset.vs) { vay[t.dataset.vs] = +t.value; veVay(); } });
-document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "go") { const b = $("[data-tim]"); b ? b.click() : e.target.blur(); } else if (e.key === "Enter" && e.target.matches("img[data-anh]")) e.target.click(); else if ($("#dg").open && /^Arrow(Left|Right)$/.test(e.key)) { anhI += e.key === "ArrowLeft" ? -1 : 1; veAnh(); } });
+document.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "go") { const b = $("[data-tim]"); b ? b.click() : e.target.blur(); } else if (e.key === "Enter" && e.target.matches("img[data-anh]")) e.target.click(); });
 document.addEventListener("submit", async e => { e.preventDefault(); if (/^f(dn|dk|c)$/.test(e.target.id)) { const f = e.target, o = Object.fromEntries(new FormData(f)), er = t => { $("#er").textContent = t; }, b = f.querySelector("button:not([type])"); er(""); b.disabled = true; try { await ({ fdn: dangNhap, fdk: dangKy, fc: guiChu })[f.id](o, er, f); } catch (x) { console.warn(x); er((x.message || "Có lỗi") + ". Anh chị thử lại, hoặc nhắn Zalo " + sdtv() + "."); } b.disabled = false; return; }
   const o = Object.fromEntries(new FormData(e.target)), er = t => { $("#er").textContent = t; }, v = +String(o.v).replace(",", "."), th = o.r === "1", b = e.target.querySelector("button");
   if (!q.n && !(v > 0)) return er("Anh chị cho em xin giá mong muốn, ghi bằng số"); if (q.n && o.v && !(v > 0)) return er("Tài chính ghi bằng số, ví dụ 2,5"); if (!o.n.trim()) return er("Anh chị cho em xin tên"); if (!/^0\d{9}$/.test(o.ph.replace(/[\s.]/g, ""))) return er("Số Zalo cần 10 số, bắt đầu bằng 0"); if (!o.dy) return er("Anh chị đánh dấu đồng ý để em liên hệ được"); er("");
