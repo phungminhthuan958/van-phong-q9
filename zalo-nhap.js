@@ -936,8 +936,13 @@ async function onPeek(c) {
   const same = b => { const x = n(b); return x.length > 2 && (x.startsWith(k) || k.startsWith(x.slice(0, 60))); };
   // 31/12 phiên máy: Messenger ghi giờ thật (có khi 1 ngày trước) → lọc 12h không thấy dòng vừa ghi → ghi trùng. fb: so 10 dòng mới nhất theo id
   const { data: L } = conv.startsWith("fb:") ? await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).order("id", { ascending: false }).limit(10)
-    : await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(3);   // 01/01 soát: bỏ mốc 12h (Zalo không gửi giờ → cuộc cũ mới hiện trong danh sách bị ghi thành tin "vừa nhắn"); đổi lại khách nhắn lại y câu cũ thì chờ đọc đủ mới hiện
-  if ((conv.startsWith("fb:") && (+c.phut || 0) < 720 ? (L || []).slice(0, 1) : (L || [])).some(r => same(r.body))) return {};   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
+    : await sb.from("zalo_chat_log").select("body,dir,at").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(3);
+  if (conv.startsWith("fb:")) { if (((+c.phut || 0) < 720 ? (L || []).slice(0, 1) : (L || [])).some(r => same(r.body))) return {}; }
+  else {   // 01/01 soát 2 lần: Zalo không gửi giờ → cuộc cũ mới hiện trong danh sách bị ghi thành tin "vừa nhắn". Dòng mới nhất cùng chiều + cùng nội dung: bỏ qua, không giới hạn giờ; dòng 2–3: chỉ khi trong 12h.
+    // "Cùng nội dung": bằng nhau; chỉ so phần đầu khi một bên bị cắt "…" (xét trước khi bỏ dấu); bỏ "[cuộc gọi: ]". Không so hai chiều kiểu cũ để khỏi sót "Ok" của khách sau "Ok em mai chị xem"
+    const cat = t => /(\.\.\.|…)\s*$/.test(String(t || "").trim()), m = t => String(t || "").replace(/^\[cuộc gọi:\s*|\]$/gi, "").replace(/(\.\.\.|…)\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
+    const giong = r => { const a = m(body), b = m(r.body); if (!a || !b) return false; return cat(body) ? b.startsWith(a.slice(0, 60)) : cat(r.body) ? a.startsWith(b.slice(0, 60)) : a === b; }, d0 = out ? "out" : "in";
+    if ((L || []).some((r, i) => r.dir === d0 && giong(r) && (i === 0 || Date.now() - Date.parse(r.at || 0) < 12 * 3600e3))) return {}; }   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
   const atPv = new Date(Date.now() - (Math.min(+c.phut || 0, 1440)) * 60e3).toISOString();   // Messenger báo "· N phút" → ghi giờ thật
