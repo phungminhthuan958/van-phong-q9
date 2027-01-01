@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106l";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106l";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106l";
-import { sb } from "./supa.js?v=20270106l";
-import { xet as naoXet } from "./nao.js?v=20270106l";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106l";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106l";
+import { chotChan } from "./chot-chan.js?v=20270106m";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106m";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106m";
+import { sb } from "./supa.js?v=20270106m";
+import { xet as naoXet } from "./nao.js?v=20270106m";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106m";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106m";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -118,14 +118,15 @@ export function posterOf(x, post) {
   if (String(post?.sender || "") === "ANH") return { pname: null, pphone: null, anh: true };
   const snd = String(post?.sender || ""), re = /(?:\+?84|0)\d[\d .-]{7,12}\d/;
   const pname = snd.replace(new RegExp(re.source, "g"), "").replace(/[\s·|,-]+$/, "").trim() || String(x?.poster_name || "").trim() || null;
-  const pphone = nPhone((snd.match(re) || [])[0]) || nPhone(x?.poster_phone) || null;
+  // 01/01/2027 anh: bấm Zalo phải ra ĐÚNG người gửi căn → số chỉ lấy từ tên Zalo người gửi, KHÔNG lấy số AI nhặt trong bài (số đó có thể của người khác)
+  const pphone = nPhone((snd.match(re) || [])[0]) || (snd.trim() ? null : nPhone(x?.poster_phone)) || null;
   return { pname, pphone };
 }
 // Tên Zalo lần này không kèm SĐT (vd "Mai Bắc") → tìm SĐT ở tin trước cùng người ("Mai Bắc 0983…") hoặc căn khác cùng người đăng
 // 26/12 22h36 anh: anh đã gắn SĐT vào tên Zalo (vd "Lê Phương 092…") → căn chỉ có tên người đăng thì tự điền SĐT.
 // So tên KHÔNG dấu, không phân biệt hoa thường (dữ liệu cũ lẫn kiểu gõ dấu khác nhau nên ilike không khớp).
 const khongDau = t => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
-let NAMEBOOK = null, PRIVBOOK = null, nameBookAt = 0;
+let NAMEBOOK = null, nameBookAt = 0;
 async function nameBook() {
   if (NAMEBOOK && Date.now() - nameBookAt < 20 * 60e3) return NAMEBOOK;
   const re = /(?:\+?84|0)\d[\d .-]{7,12}\d/, M = new Map();
@@ -134,17 +135,13 @@ async function nameBook() {
   (C || []).forEach(r => { const m = String(r.name || "").match(re); if (m) add(r.name, m[0]); });
   const { data: A } = await allRows(() => sb.from("zalo_inbox").select("sender").neq("grp", "diag").order("id", { ascending: false }), 5000);
   (A || []).forEach(r => { const m = String(r.sender || "").match(re); if (m) add(r.sender, m[0]); });
-  const { data: B } = await allRows(() => sb.from("unit_private").select("poster_name,poster_phone").not("poster_phone", "is", null).order("unit_id"), 5000);
-  // sổ căn (Admin) ưu tiên trước: SĐT anh tự sửa cho người đăng nằm ở đây (26/12 22h50 anh đưa SĐT cho người trùng tên)
-  const P = new Map(); (B || []).forEach(r => { const ph = nPhone(r.poster_phone), k = khongDau(r.poster_name); if (!ph || k.length < 3) return; if (!P.has(k)) P.set(k, new Set()); P.get(k).add(ph); });
-  (B || []).forEach(r => add(r.poster_name, r.poster_phone));
-  NAMEBOOK = M; PRIVBOOK = P; nameBookAt = Date.now(); return M;
+  // 01/01/2027: KHÔNG lấy số trong sổ căn làm căn cứ nữa (một số sai đã tự lan ra 24 căn cùng tên) → chỉ tin tên Zalo có kèm số
+  NAMEBOOK = M; nameBookAt = Date.now(); return M;
 }
 async function phoneByName(name) {
-  const k = khongDau(name); if (k.length < 4) return null;
+  const bo = s => s.replace(/^(sales?|sl) /, ""), k = bo(khongDau(name)); if (k.length < 4) return null;
   const M = await nameBook(), ph = new Set();
-  if (PRIVBOOK?.get(k)?.size === 1) return [...PRIVBOOK.get(k)][0];
-  for (const [nk, set] of M) if (nk === k || nk.startsWith(k + " ")) set.forEach(x => ph.add(x));   // "lam oanh" khớp "lam oanh vinhomes"
+  for (const [nk, set] of M) if (bo(nk) === k) set.forEach(x => ph.add(x));   // trùng nguyên tên mới nhận; hai số cùng tên thì để trống chờ anh
   return ph.size === 1 ? [...ph][0] : null;
 }
 // Điền SĐT cho mọi căn chỉ có tên người đăng (SĐT trống/"0"), chạy cùng buildOut
@@ -253,6 +250,8 @@ async function applyUnit(x, post, photoUrls, local) {
     if (!(+ex.area > 0) && add.area && typeOf(x.type) === ex.type) { patch.area = add.area; said.push("thêm DT " + add.area); }
     if (!ex.details && x.khai && Object.values(x.khai).some(Boolean)) { const k = x.khai; const d = khaiPub(ex.deal, { phaply: k.phaply, vay: k.vay, hientrang: k.hientrang, coc: k.coc, pass: k.pass, ghichu: k.ghichu, nguon: ex.deal === "thue" ? "Nhóm hàng" : "", phi: k.phi || FEE_DEFAULT[ex.deal] }); if (d) { patch.details = d; said.push("thêm khai thác"); } }
     if (patch.dir || patch.area) learn({ ...ex, ...patch }, "nhom_zalo");
+    // 01/01/2027: giá lấy theo bài của người khác thì người liên hệ cũng phải là người đó, không thì bấm Zalo ra sai người
+    if (patch.price && !same && me0.pphone) { const { error: e1 } = await sb.from("unit_private").update({ poster_name: me0.pname, poster_phone: me0.pphone, updated_at: new Date().toISOString() }).eq("unit_id", ex.id); if (!e1) said.push("đổi người gửi: " + (me0.pname || "") + " (trước là " + (pv0?.poster_name || "chưa rõ") + ")"); }
     const fp = await fillPoster(ex.id, x, post).catch(() => ""); if (fp && !Object.keys(patch).length) return { act: "co_roi", id: ex.id, note: `${code}: ${fp}` }; if (fp) said.push(fp);
     if (!said.length) return { act: "co_roi", id: ex.id, note: `${code} đã có trên giỏ (giá ${ex.price}), không đổi` };
     const { error } = await sb.rpc("save_unit", { p_id: ex.id, p: patch, p_force: true });
@@ -2506,7 +2505,9 @@ async function xacMinh(id, code, items) {
     if (!/mã căn|loại căn|\dpn|studio|tr\/|tỷ|ty\d|triệu|giá/i.test(m[2])) continue;   // chỉ tính bài đăng căn, không tính tin hỏi/nhắc
     sen.push(m[1].trim()); }
   const ban = sen.some(n => /^bạn$/i.test(n)), khac = [...new Set(sen.filter(n => !/^bạn$/i.test(n)))];
-  const mine = khac.some(n => tenK(n) && tenK(n) === tenK(pv.poster_name)) || khac.some(n => phoneIn(n) && phoneIn(n) === nPhone(pv.poster_phone));
+  // cùng tên mà khác số (hai người cùng tên "Mai Bắc") thì không tính là đúng người
+  const khacSo = khac.length === 1 && phoneIn(khac[0]) && phoneIn(khac[0]) !== nPhone(pv.poster_phone);
+  const mine = !khacSo && (khac.some(n => tenK(n) && tenK(n) === tenK(pv.poster_name)) || khac.some(n => phoneIn(n) && phoneIn(n) === nPhone(pv.poster_phone)));
   let kq = "chua_ro", note = "";
   if (mine) { kq = "dung"; note = "đúng " + pv.poster_name + " đăng"; }
   else if (ban && !khac.length) { kq = "anh";
@@ -2532,9 +2533,9 @@ async function onSrcDone(c) {
   const own = new Map(), sal = new Map();
   // 25/12: kết quả tìm ra TIN NHẮN trong nhóm dạng "Hoang Khai 0934…: Mã căn: BS11.15.16 …" → người gửi tin đó là người đăng căn
   for (const x of items) { const t = String(x.text || "").normalize("NFC"), m = t.match(/(?:^|\s)([^:\n]{2,60}?(?:\+?84|0)[35789][\d.\s]{7,10}\d)\s*:\s*(.*)$/);
-    if (m && m[2].toLowerCase().replace(/[^a-z0-9]/g, "").includes(K)) { const nm = m[1].replace(/^.*?(\d{1,2}\/\d{1,2}(\/\d{2,4})?|\d{1,2}:\d{2}|hôm qua|hôm nay)\s+/i, "").replace(/^.*An\s*Tín\s*Gia\s*/i, "").trim(), ph = phoneIn(nm); if (ph && ph !== ANH_PHONE) (/^(cn|chủ|chu)\b/i.test(nm) ? own : sal).set(ph, nm); } }
+    if (m && !/^\s*bạn\s*:/i.test(t) && !/:/.test(m[1]) && m[2].toLowerCase().replace(/[^a-z0-9]/g, "").includes(K)) { const nm = m[1].replace(/^.*?(\d{1,2}\/\d{1,2}(\/\d{2,4})?|\d{1,2}:\d{2}|hôm qua|hôm nay)\s+/i, "").replace(/^.*An\s*Tín\s*Gia\s*/i, "").trim(), ph = phoneIn(nm); if (ph && ph !== ANH_PHONE) (/^(cn|chủ|chu)\b/i.test(nm) ? own : sal).set(ph, nm); } }
   for (const x of items) {
-    const nm = String(x.name || "").normalize("NFC").trim(), ph = phoneIn(nm); if (!ph || ph === ANH_PHONE) continue;
+    const nm = String(x.name || "").normalize("NFC").trim(), ph = phoneIn(nm); if (!ph || ph === ANH_PHONE || /^bạn\b|:/i.test(nm)) continue;   // tên có dấu ":" là nội dung tin, số trong đó không phải của người gửi
     if (/^(cn|chủ|chu)\b/i.test(nm) && nm.toLowerCase().replace(/[^a-z0-9]/g, "").includes(K)) own.set(ph, nm);
     else if (/^(sales?|sale|sl)\b/i.test(nm)) sal.set(ph, nm);
     else if (nhom && !/^(cn|chủ|chu)\b/i.test(nm)) sal.set(ph, nm);   // căn từ nhóm: người đăng anh lưu "Tên + SĐT" = sales
