@@ -1855,7 +1855,7 @@ async function onFbFit() {
   // 31/12: tin ANH gõ trên web (kind duyet) luôn đi; việc AI chỉ đi khi công tắc Messenger MỞ, người đã duyệt, việc xếp SAU giờ mở
   const D = TAT_FB ? new Set() : await duyetSet().catch(() => new Set());
   const { data: L0 } = await sb.from("zalo_out").select("*").eq("status", "queued").eq("ref->>fb", "true").gte("day", vnDay(new Date(Date.now() - 2 * 864e5))).order("id").limit(30);
-  const L = (L0 || []).filter(x => x.kind === "duyet" || (!TAT_FB && D.has(String(x.phone)) && Date.parse(x.created_at) >= MO_AT.fb));
+  const L = (L0 || []).filter(x => x.kind === "duyet" ? !x.ref?.tu_anh : (!TAT_FB && D.has(String(x.phone)) && Date.parse(x.created_at) >= MO_AT.fb));
   const it = L[0]; if (!it) return {};
   await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
   if (it.kind === "duyet") return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text: String(it.body || "").slice(0, 3500) };
