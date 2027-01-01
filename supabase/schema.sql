@@ -3650,12 +3650,21 @@ begin
   end loop;
   return j;
 end $$;
+-- Quyền xem mã căn/tầng/toà KHÔNG còn dựa vào link: trước đây ai có link Sales (chứa mã tài khoản Sales) tự gọi lại với p_hide=false là ra mã căn, tầng, toà của mọi căn,
+-- và link cũ không có đuôi ẩn mã cũng hiện mã cho khách. Giờ: chỉ NGƯỜI XEM đăng nhập bằng tài khoản đã duyệt là Admin / Sales / Nhân viên mới theo p_hide;
+-- còn lại (khách lạ, Khách, CTV) luôn gọi hàm cũ với p_hide=true (ẩn mã, tầng, toà). p_ref vẫn giữ → link cũ vẫn mở, vẫn hiện đúng người giới thiệu.
+-- CTV: theo luật CTV (không mã căn, không tầng), không lọc chữ toà. Khách lạ / Khách: lọc thêm chữ toà.
 create or replace function public.public_unit(p_id uuid, p_ref uuid default null, p_hide boolean default false) returns jsonb
 language plpgsql stable security definer set search_path = public as $$   -- security definer: anon không gọi thẳng được public_unit_goc
-declare r jsonb;
+declare r jsonb; v profiles%rowtype; staff boolean := false;
 begin
-  r := public.public_unit_goc(p_id, p_ref, p_hide);
-  if coalesce((r->>'ok')::boolean, false) is false or nullif(r->'unit'->>'code', '') is not null then return r; end if;
+  if auth.uid() is not null then select * into v from profiles where id = auth.uid() and status = 'approved'; end if;
+  staff := v.id is not null and (v.role = 'admin' or v.kind in ('sales', 'nhanvien'));
+  r := public.public_unit_goc(p_id, p_ref, case when staff then coalesce(p_hide, false) else true end);
+  if coalesce((r->>'ok')::boolean, false) is false then return r; end if;
+  if staff and nullif(r->'unit'->>'code', '') is not null then return r; end if;
+  r := jsonb_set(r, '{unit}', (coalesce(r->'unit', '{}'::jsonb) - 'code' - 'floor') || case when v.kind = 'ctv' and not staff then '{}'::jsonb else '{"tower":null}'::jsonb end);
+  if v.id is not null and v.kind = 'ctv' and not staff then return r; end if;
   return r || jsonb_build_object('unit', public.bo_toa_can(r->'unit'),
     'similar', coalesce((select jsonb_agg(public.bo_toa_can(s) - 'tower') from jsonb_array_elements(coalesce(r->'similar', '[]'::jsonb)) s), '[]'::jsonb));
 end $$;
@@ -3689,13 +3698,28 @@ grant execute on function public.advisor_ctx(text) to anon, authenticated;
 -- → khoá quyền gọi, giữ hàm để hoàn lại được.
 revoke execute on function public.public_hot_units(int) from public, anon, authenticated;
 
+-- 92e. Hàm GHI dữ liệu mà khách lạ đang gọi được (Supabase mặc định cho anon chạy mọi hàm): web chỉ gọi khi đã đăng nhập (ql/, thu/, moi/app.js sau khi me đã duyệt),
+-- tiện ích và trang đăng nhập không gọi → khoá với khách, giữ cho người đã đăng nhập.
+--   lock_idle_accounts: khoá tài khoản 30 ngày không vào; demote_idle_sales: hạ Sales 15 ngày không cập nhật → CTV; release_holds: nhả căn hết giờ giữ;
+--   sales_last_work(p_id): lộ giờ làm việc cuối của một tài khoản nếu biết mã.
+revoke execute on function public.lock_idle_accounts() from public, anon;
+revoke execute on function public.demote_idle_sales() from public, anon;
+revoke execute on function public.release_holds() from public, anon;
+revoke execute on function public.sales_last_work(uuid) from public, anon;
+grant execute on function public.lock_idle_accounts() to authenticated;
+grant execute on function public.demote_idle_sales() to authenticated;
+grant execute on function public.release_holds() to authenticated;
+grant execute on function public.sales_last_work(uuid) to authenticated;
+
 -- Kiểm: 0 căn còn tên toà trong dữ liệu trang chủ; hàm xem căn đã bọc; public_hot_units đã khoá với anon
 select 'ok 92 / public_units con ten toa: ' || (select count(*) from jsonb_array_elements(public.public_units(600)) e
     where coalesce(e->>'view','') || ' ' || coalesce(e->>'furnish','') || ' ' || coalesce(e->>'dir','') ~* '\m(S[0-9]{1,2}|(BE|BS|GH|OS)[ -]?[0-9]{1,2})[A-Z]?\M')
   || ' / public_unit boc: ' || case when position('public_unit_goc' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'co' else 'KHONG' end
   || ' / anon goi hot_units: ' || case when has_function_privilege('anon', 'public.public_hot_units(int)', 'execute') then 'CON' else 'da khoa' end
-  || ' / anon goi unit_goc: ' || case when has_function_privilege('anon', 'public.public_unit_goc(uuid,uuid,boolean)', 'execute') then 'CON' else 'da khoa' end as ket_qua;
+  || ' / anon goi unit_goc: ' || case when has_function_privilege('anon', 'public.public_unit_goc(uuid,uuid,boolean)', 'execute') then 'CON' else 'da khoa' end
+  || ' / anon goi lock_idle, demote, release, last_work: ' || (select string_agg(case when has_function_privilege('anon', f, 'execute') then 'CON' else 'khoa' end, ',') from unnest(array['public.lock_idle_accounts()', 'public.demote_idle_sales()', 'public.release_holds()', 'public.sales_last_work(uuid)']) f) as ket_qua;
 commit;
 -- ROLLBACK 92 (cũng trong begin … commit): drop function public.public_unit(uuid,uuid,boolean); alter function public.public_unit_goc(uuid,uuid,boolean) rename to public_unit;
 --   grant execute on function public.public_unit(uuid,uuid,boolean) to anon, authenticated; grant execute on function public.public_hot_units(int) to anon, authenticated;
+--   grant execute on function public.lock_idle_accounts(), public.demote_idle_sales(), public.release_holds(), public.sales_last_work(uuid) to anon;
 --   rồi chạy lại khối public_units ở mục 85 và khối advisor_ctx ở mục 80.
