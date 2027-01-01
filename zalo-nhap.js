@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106k";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106k";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106k";
-import { sb } from "./supa.js?v=20270106k";
-import { xet as naoXet } from "./nao.js?v=20270106k";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106k";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106k";
+import { chotChan } from "./chot-chan.js?v=20270106l";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106l";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106l";
+import { sb } from "./supa.js?v=20270106l";
+import { xet as naoXet } from "./nao.js?v=20270106l";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106l";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106l";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -82,8 +82,9 @@ const cheRieng0 = t => { const L = String(t ?? "").split("\n"), bank = BANK.test
     if (bank) l = l.replace(/(?<![\d])\d[\d .-]{7,20}\d(?![\d])/g, (x, o, str) => { const d = x.replace(/\D/g, "");
       if (d.length < 9 || d.length > 16 || LAPHONE(d)) return x; if (GIA.test(str.slice(Math.max(0, o - 12), o)) || /^\s*(đ|vnd|tr|tỷ|ty)/i.test(str.slice(o + x.length))) return x; return "***"; });
     return l.replace(/(?<!\d)\d{12}(?!\d)/g, "***"); }).join("\n"); };
-// che một bản sao body trước khi gửi ai-hoi (bỏ qua danh sách căn: units/u)
-const cheBody = (v, k = "") => k === "units" || k === "u" ? v : typeof v === "string" ? cheRieng(v) : Array.isArray(v) ? v.map(x => cheBody(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, cheBody(b, a)])) : v;
+// che một bản sao body trước khi gửi ai-hoi (bỏ qua danh sách căn: units/u; bỏ qua ảnh: 31/12–01/01 che nhầm vào mã hoá ảnh làm AI không đọc được tin có ảnh)
+const ANHK = new Set(["images", "image"]);
+const cheBody = (v, k = "") => k === "units" || k === "u" || ANHK.has(k) ? v : typeof v === "string" ? cheRieng(v) : Array.isArray(v) ? v.map(x => cheBody(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([a, b]) => [a, cheBody(b, a)])) : v;
 if (sb) sb.__che = b => b.mode === "ntfy" ? b : cheBody(b);   // supa.js gọi trước mọi lần gửi ai-hoi
 const cheMsgs = M => (M || []).map(m => ({ ...m, text: cheRieng(m.text) }));
 async function findUnit(code, deal) {
