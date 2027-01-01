@@ -132,3 +132,5 @@ dialog.to{width:min(1180px,calc(100vw - 24px));background:#10191e;color:#fff}dia
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 #fg .two label,dialog .two label{display:flex;flex-direction:column;justify-content:flex-end}
+
+footer .bct{border:1px solid #ffffff59;border-radius:var(--r);padding:7px 12px;color:#fff}
