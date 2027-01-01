@@ -337,5 +337,6 @@ for (const s of ["mouseover", "focusin"]) document.addEventListener(s, e => { co
 /* ---------- mở trang ---------- */
 try { if (sb) me = await currentProfile(); } catch (e) { console.error(e); }
 if (me && me.status !== "approved") { const g = me; me = null; if (g.status === "pending") setTimeout(() => say("Tài khoản của bạn đang chờ Thuận duyệt"), 600); }
+if (location.hash === "#k/gui/khach") q.n = "1";   // link #lien-he cũ: mở thẳng ô gửi nhu cầu
 await docHet();
 if (loi.includes("căn hộ")) $("#v").innerHTML = hd() + `<div class="w" style="padding:60px 0"><h1 style="font-size:28px">Chưa tải được danh sách căn</h1><p>Bạn tải lại trang, hoặc nhắn Zalo 0933 114 527 để được gửi căn.</p></div>` + ft(); else draw();
