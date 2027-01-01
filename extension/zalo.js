@@ -509,7 +509,7 @@
   // chỉ ghi "đã báo" khi web nhận (kết quả không có why): tab quản lý đóng/đang tải thì lượt sau báo lại, không mất tin
   async function peekOnly() { S.hs = S.hs || {}; let n = 0;
     if (S.hsInit !== 2) { convs().forEach(c => { S.hs[c.id] = c.prev; }); S.hsInit = 2; save(); return 0; }
-    for (const c of convs()) { if (c.grp || S.hs[c.id] === c.prev) continue; const r = await ask("peek", { conv: c.id, name: c.name, prev: c.prev }); if (r && !r.why) { S.hs[c.id] = c.prev; n++; } }
+    for (const c of convs()) { if (c.grp || S.hs[c.id] === c.prev) continue; const r = await ask("peek", { conv: c.id, name: c.name, prev: c.prev }); if (!r || r.why) break; S.hs[c.id] = c.prev; n++; }   // web chưa nhận → dừng lượt này (bg có thể đang mở tab quản lý, hỏi dồn sẽ mở nhiều tab)
     if (n) save(); return n; }
   async function chatTick(idle) {
     if (!S.rep || chatBusy) return; chatBusy = true;

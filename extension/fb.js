@@ -307,7 +307,7 @@
         const sp = [...x.r.querySelectorAll('span[dir="auto"]')].map(e => (e.textContent || "").trim()).filter(Boolean), name = (sp[0] || "").slice(0, 80);
         let prev = x.t.replace(/\s*·\s*[^·]*$/, ""); if (name && prev.startsWith(name)) prev = prev.slice(name.length);
         prev = prev.replace(/^(Bạn|You)\s*:\s*/, "Bạn: ").replace(/^(Bạn đã (gửi|gọi)|You sent)/, "Bạn: $1").trim(); if (!prev) continue;
-        const r = await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1, phut: mAge(x.t) }); if (r && !r.why) { A.mseen[ka(x)] = kx(x); n++; } }   // 2.0.123: web chưa nhận thì lượt sau báo lại
+        const r = await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1, phut: mAge(x.t) }); if (!r || r.why) break; A.mseen[ka(x)] = kx(x); n++; }   // 2.0.123: web chưa nhận thì lượt sau báo lại
       return `chỉ xem danh sách, báo web ${n} hội thoại có tin mới (không mở)`; }
   async function doMsgs(A) {
     await bgsleep(rnd(4000, 6000));
