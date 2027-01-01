@@ -102,7 +102,15 @@ async function goIfApproved(){
   else if(p.status==="pending") sayWait("Tài khoản của bạn đã đăng ký xong và đang chờ Admin duyệt.");
   else { say("Tài khoản này đã bị khoá. Bạn liên hệ quản trị nhé."); await sb.auth.signOut({ scope: "local" }); }
 }
-if(configured) goIfApproved();
+// 01/01: web đang thoát thì tiện ích cứ mở thêm app.html → mỗi tab thành một trang đăng nhập. Tab dư (từ app.html chuyển qua, đang ẩn, chưa gõ gì) tự đóng, chừa 1 tab
+const tabDu = async () => { try {
+  if(!navigator.locks || !/\/app\.html/.test(document.referrer) || history.length>1) return false;
+  const giu = await new Promise(r=>navigator.locks.request("q9login",{ifAvailable:true},l=>{ r(!!l); return l ? new Promise(()=>{}) : null; }).catch(()=>r(true)));
+  const moi = Date.now()-(+localStorage.getItem("q9LoginTab")||0) < 15e3;
+  if(giu && !moi){ localStorage.setItem("q9LoginTab",Date.now()); return false; }
+  if(!document.hidden || $("#inPass").value) return false;
+  window.close(); return true; } catch { return false; } };
+if(configured) tabDu().then(d=>{ if(!d) goIfApproved(); });
 // Nhớ sẵn email lần đăng nhập trước (không lưu mật khẩu: mật khẩu do trình duyệt tự nhớ nếu người dùng chọn Lưu)
 try { const em = localStorage.getItem("q9LastEmail"); if (em) { if (!$("#inEmail").value) $("#inEmail").value = em; $("#inKeep").checked = true; } } catch {}
 
