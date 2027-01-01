@@ -60,3 +60,5 @@ dialog{border:0;padding:0;width:100vw;max-width:none;height:100dvh;max-height:no
 input,select,textarea{font-size:16px}@media(max-width:860px){header.mo{max-height:100dvh;overflow-y:auto}}
 #v{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}#v>main{flex:1 0 auto;width:100%}#v>.cho{margin:0}
 html{scroll-padding-top:84px}header{border-bottom:1px solid #EBE9E5}.v5f{padding-left:max(24px,calc(100% - 592px))}.pk>div{padding-right:max(24px,calc(90% - 592px))}@media(max-width:860px){header .w{min-height:62px}.v5f{padding-left:16px}.pk>div{padding-right:16px}}
+/* ô chọn ngôn ngữ trên đầu trang */
+header .ngon{margin-left:auto}header .ngon .q9-lang{font:500 15px/1 "Be Vietnam Pro","Segoe UI",Arial,sans-serif;height:44px;border:0;background:#fff;color:#222425;max-width:132px;padding:0}@media(max-width:1180px){header nav{gap:18px}header .ngon .q9-lang{max-width:96px}}@media(max-width:860px){header .w{gap:12px}#v header .ngon .q9-lang{max-width:58px}}@media(max-width:350px){.lg{font-size:15px;gap:7px}}

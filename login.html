@@ -12,93 +12,56 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Web nội bộ của Minh Thuận Group: giỏ hàng căn hộ Grand Park Q9 cho khách hàng, chủ nhà và sales của Minh Thuận Group. Không phải trang chính thức của chủ đầu tư.">
 <meta name="robots" content="noindex">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20270105h">
-<style>
-.wrap{min-height:100vh;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
-.side{padding:48px max(24px,5vw);display:flex;flex-direction:column;justify-content:flex-end;gap:14px;
-  background:radial-gradient(120% 80% at 20% 10%,rgba(255,255,255,.16),transparent 60%),linear-gradient(160deg,#1d3d6e,#0f2444);border-right:1px solid var(--line)}
-.side{color:#fff}.side h1{font-size:clamp(26px,3.4vw,40px);line-height:1.15;max-width:16ch;color:#fff}.side a,.side .org,.side [class*=org]{color:#fff!important}.side li::before{background:#fff!important}
-.side p{color:rgba(255,255,255,.9);max-width:46ch;margin:0}
-.side ul{margin:0;padding:0;list-style:none;display:grid;gap:6px;color:rgba(255,255,255,.92);font-size:13px}
-.side li::before{content:"";display:inline-block;width:6px;height:6px;border-radius:2px;background:var(--brass);margin-right:8px;vertical-align:middle}
-.formcol{display:flex;align-items:center;justify-content:center;padding:32px 16px}
-.card{width:100%;max-width:400px;display:grid;gap:16px}
-.tabs{display:flex;border-bottom:1px solid var(--line)}
-.tab{flex:1;background:none;border:none;border-bottom:2px solid transparent;padding:10px 8px;font-family:var(--display);font-weight:600;color:var(--muted)}
-.tab[aria-selected="true"]{color:var(--text);border-bottom-color:var(--brass)}
-form{display:grid;gap:12px}
-.kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
-@media (max-width:420px){.kinds{grid-template-columns:repeat(2,1fr)}}
-.ownerbox{border:1px solid rgba(214,167,92,.45);background:rgba(214,167,92,.08);border-radius:10px;padding:10px 12px;font-size:13.5px;display:grid;gap:8px}
-.ownerbox .acts{display:flex;gap:8px;flex-wrap:wrap}
-.kinds label{border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;font-size:13px;cursor:pointer}
-.kinds input{position:absolute;opacity:0;width:1px;height:1px}
-.kinds label:has(input:checked){border-color:var(--brass);background:rgba(214,167,92,.12);font-weight:600}
-.kinds label:has(input:focus-visible){outline:2px solid var(--brass)}
-.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.small{font-size:12.5px;color:var(--muted)}
-.linkbtn{background:none;border:none;color:var(--brass);padding:0;text-decoration:underline;font-size:12.5px}
-@media (max-width:820px){.wrap{grid-template-columns:1fr}.side{padding:32px 16px;border-right:none;border-bottom:1px solid var(--line)}}
-</style>
+<link rel="icon" href="/moi/img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/moi/khach.css?v=2">
+<link rel="stylesheet" href="/moi/phu.css?v=1">
 </head>
 <body>
-<div class="wrap">
-  <section class="side">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><div class="small" style="letter-spacing:.08em;text-transform:uppercase;color:#fff;font-weight:700">Minh Thuận Group</div><span data-lang-host></span></div>
-    <h1>Giỏ hàng căn hộ Grand Park Q9</h1>
-    <p>Web nội bộ của Minh Thuận Group, đơn vị môi giới căn hộ độc lập tại Grand Park (TP Thủ Đức). Đăng ký tài khoản để xem giỏ hàng cập nhật mỗi ngày: giá, toà, hướng và tình trạng còn hàng.</p>
-    <ul>
-      <li>Đăng ký xong, liên hệ Admin để được duyệt</li>
-      <li>Mỗi ngày chỉ cần đăng nhập một lần</li>
-      <li>Hỗ trợ: Admin Minh Thuận · 0933114527 (gọi hoặc Zalo)</li>
-    </ul>
-    <p class="small">Đây không phải trang chính thức của chủ đầu tư Vinhomes hay Vingroup. <a href="gioi-thieu.html">Giới thiệu &amp; chính sách bảo mật</a> · <a href="can-ho-grand-park.html">Xem căn giá tốt</a></p>
-  </section>
-
-  <section class="formcol">
-    <div class="card">
+<header><div class="w"><a href="/" class="lg"><img src="/moi/img/logo.svg" alt="">Minh Thuận Group</a><div class="ngon"><a class="sdt" href="tel:0933114527">0933 114 527</a><span data-lang-host></span></div></div></header>
+<main class="v5">
+  <section class="v5f">
+    <h1 class="h5">Tài khoản làm việc</h1>
+    <p class="m" style="margin-top:10px">Dành cho Sales và cộng tác viên của Minh Thuận Group.</p>
+    <div>
       <div class="tabs" role="tablist">
-        <button class="tab" role="tab" data-tab="in" aria-selected="true">Đăng nhập</button>
-        <button class="tab" role="tab" data-tab="up" aria-selected="false">Đăng ký</button>
+        <button class="tab" role="tab" type="button" data-tab="in" aria-selected="true">Đăng nhập</button>
+        <button class="tab" role="tab" type="button" data-tab="up" aria-selected="false">Đăng ký</button>
       </div>
-      <div id="msg" class="msg" hidden></div>
+      <div id="msg" class="msg" role="status" hidden></div>
 
       <form id="fIn">
-        <label class="f">Email<input id="inEmail" type="email" autocomplete="username" required></label>
-        <label class="f">Mật khẩu<input id="inPass" type="password" autocomplete="current-password" required></label>
-        <label class="small" style="display:flex;gap:10px;align-items:flex-start;justify-content:flex-start;text-align:left;margin:2px 0 4px;cursor:pointer"><input id="inKeep" type="checkbox" style="margin:3px 0 0;width:18px;height:18px;flex:none"> <span>Ghi nhớ máy này (máy làm việc của Admin / nhân viên phòng ban, không phải đăng nhập lại mỗi ngày)</span></label>
-        <button class="btn primary" type="submit">Đăng nhập</button>
-        <div class="small">Quên mật khẩu? <button class="linkbtn" type="button" id="forgot">Gửi email đặt lại</button> hoặc nhắn Admin 0933114527.</div>
-        <div class="small">🔒 Tài khoản riêng của web này. Đừng dùng lại mật khẩu Gmail, Facebook hay ngân hàng.</div>
+        <label class="f">Email<input class="in" id="inEmail" type="email" autocomplete="username" required></label>
+        <label class="f">Mật khẩu<input class="in" id="inPass" type="password" autocomplete="current-password" required></label>
+        <label class="dy5"><input id="inKeep" type="checkbox"><span>Ghi nhớ máy này, khỏi đăng nhập lại mỗi ngày</span></label>
+        <button class="b c" type="submit">Đăng nhập</button>
+        <p>Quên mật khẩu? <button class="linkbtn" type="button" id="forgot">Gửi email đặt lại</button></p>
       </form>
 
       <form id="fUp" hidden>
-        <div class="f">Bạn là ai?
-          <div class="kinds">
-            <label><input type="radio" name="kind" value="sales" checked>Sales</label>
-            <label><input type="radio" name="kind" value="ctv">Cộng tác viên</label>
-          </div>
+        <div class="v5k" role="radiogroup" aria-label="Loại tài khoản">
+          <label><input type="radio" name="kind" value="sales" checked><b>Sales</b><span class="m s">Xem được mã căn</span></label>
+          <label><input type="radio" name="kind" value="ctv"><b>Cộng tác viên</b><span class="m s">Lấy bài, gửi khách</span></label>
         </div>
-        <div class="ownerbox" id="khNote"><div>Khách thuê/mua và chủ nhà <b>không cần đăng ký</b>. Vào <a href="can-ho-grand-park.html#lien-he">trang căn hộ</a> để lại tên + Zalo, em liên hệ lại ngay.</div></div>
-        <label class="f" id="salesWrap" hidden>Sales đang làm việc với bạn (tên hoặc SĐT, nếu có)<input id="upSales" autocomplete="off" maxlength="120"></label>
-        <div class="ownerbox" id="salesBox"><div>Tài khoản <b>Sales</b> được xem mã căn.</div></div>
-        <div class="ownerbox" id="ownerBox" hidden><div>Bạn tìm căn hoặc có căn cần bán / cho thuê đều dùng tài khoản này. Có căn thì vào web bấm <b>📤 Gửi thông tin căn</b> cho anh Thuận, hoặc liên hệ Admin <b id="ownPhone"></b>.</div>
-          <div class="acts"><a class="btn sm" id="ownZalo" target="_blank" rel="noopener">💬 Nhắn Zalo Admin</a><a class="btn sm" id="ownTel">📞 Gọi Admin</a></div></div>
-        <div class="ownerbox" id="approveNote"><div>Mọi tài khoản đăng ký xong đều cần <b>Admin duyệt</b>. Đăng ký xong bạn liên hệ Admin <b class="adPhone"></b> (gọi hoặc Zalo) để được duyệt nhanh.</div></div>
-        <label class="f">Họ và tên<input id="upName" autocomplete="name" required></label>
-        <div class="row2">
-          <label class="f">Số điện thoại<input id="upPhone" type="tel" autocomplete="tel" pattern="[0-9 +.]{9,15}" required></label>
-          <label class="f">Email<input id="upEmail" type="email" autocomplete="email" required></label>
-        </div>
-        <label class="f">Mật khẩu (ít nhất 8 ký tự)<input id="upPass" type="password" autocomplete="new-password" minlength="8" required></label>
-        <label class="f" style="display:flex;gap:8px;align-items:flex-start;font-size:13px"><input type="checkbox" id="upConsent" required style="width:auto;margin-top:3px"> <span>Tôi đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ về căn hộ. Xem <a href="gioi-thieu.html#bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span></label>
-        <button class="btn primary" type="submit">Đăng ký</button>
-        <div class="small">Thông tin của bạn chỉ dùng để Minh Thuận Group tư vấn căn hộ. Đặt mật khẩu mới, đừng dùng lại mật khẩu Gmail hay Facebook. Xem <a href="gioi-thieu.html">chính sách bảo mật</a>.</div>
+        <span id="salesBox" hidden></span>
+        <label class="f" id="salesWrap" hidden>Sales đang làm việc với bạn (tên hoặc SĐT, nếu có)<input class="in" id="upSales" autocomplete="off" maxlength="120"></label>
+        <div id="ownerBox" hidden><b id="ownPhone"></b><a id="ownZalo" target="_blank" rel="noopener">Nhắn Zalo Admin</a><a id="ownTel">Gọi Admin</a></div>
+        <label class="f">Họ và tên<input class="in" id="upName" autocomplete="name" required></label>
+        <label class="f">Số điện thoại<input class="in" id="upPhone" type="tel" autocomplete="tel" pattern="[0-9 +.]{9,15}" required></label>
+        <label class="f">Email<input class="in" id="upEmail" type="email" autocomplete="email" required></label>
+        <label class="f">Mật khẩu, ít nhất 8 ký tự<input class="in" id="upPass" type="password" autocomplete="new-password" minlength="8" required></label>
+        <label class="dy5"><input type="checkbox" id="upConsent" required><span>Tôi đồng ý cho Minh Thuận Group lưu tên, số điện thoại để liên hệ về căn hộ. Xem <a class="u5" href="gioi-thieu.html#bao-mat" target="_blank" rel="noopener">chính sách bảo mật</a>.</span></label>
+        <button class="b c" type="submit">Đăng ký</button>
+        <p class="m">Đăng ký xong, nhắn Admin <b class="adPhone"></b> để được duyệt. Thông tin của bạn chỉ dùng để Minh Thuận Group tư vấn căn hộ. Đừng dùng lại mật khẩu Gmail hay Facebook.</p>
       </form>
     </div>
+    <p class="ve" style="margin-top:30px;padding-top:20px">Anh chị tìm căn hoặc có căn cần gửi thì không cần tài khoản. <a class="u5" href="/#k/gui/khach">Để lại nhu cầu</a> hoặc <a class="u5" href="/#k/gui">gửi thông tin căn</a>.</p>
   </section>
-</div>
+  <div class="v5a"><img src="/moi/img/nha.jpg" alt="Căn hộ ở Vinhomes Grand Park"></div>
+</main>
+<footer><div class="w"><div class="k"><b style="font-size:18px">Minh Thuận Group</b><a href="https://zalo.me/0933114527" target="_blank" rel="noopener">Gọi hoặc Zalo 0933 114 527</a><a href="/">Xem kho căn</a></div><div class="k s"><span>Môi giới độc lập, không phải trang của chủ đầu tư.</span><span>Chủ sở hữu website: Phùng Minh Thuận. MST 075096022867. Địa chỉ: 339A, Tổ 4, KP1, Tân Hạnh, TP. Biên Hòa, Đồng Nai.</span><span><a href="/gioi-thieu.html">Giới thiệu</a>, <a href="/chinh-sach.html">Chính sách</a>, <a href="https://online.gov.vn/nen-tang/900d279a-5ef7-4bf1-b642-472c6d3ae47c" target="_blank" rel="noopener">Đã thông báo Bộ Công Thương</a></span></div></div></footer>
 
 <script src="lib/supabase.js"></script>
 <script type="module">
@@ -109,7 +72,7 @@ const appUrl = new URL("app.html", location.href).href;
 function say(text, type="err"){ const m=$("#msg"); m.textContent=text; m.className="msg "+type; m.hidden=false; }
 // Chờ duyệt: báo rõ liên hệ Admin, có nút gọi / Zalo
 function sayWait(lead){ const m=$("#msg"), ph=CONTACT.phone;
-  m.innerHTML=`<div>${lead} Bạn <b>liên hệ Admin ${ph}</b> để được duyệt tài khoản. Duyệt xong bạn đăng nhập lại là vào được.</div><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a class="btn sm" href="https://zalo.me/${ph}" target="_blank" rel="noopener">💬 Nhắn Zalo Admin</a><a class="btn sm" href="tel:${ph}">📞 Gọi Admin</a></div>`;
+  m.innerHTML=`<div>${lead} Bạn <b>liên hệ Admin ${ph}</b> để được duyệt tài khoản. Duyệt xong bạn đăng nhập lại là vào được.</div><div class="acts" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px"><a  href="https://zalo.me/${ph}" target="_blank" rel="noopener">Nhắn Zalo Admin</a><a  href="tel:${ph}">Gọi Admin</a></div>`;
   m.className="msg warn"; m.hidden=false; m.scrollIntoView({block:"nearest"}); }
 function tab(t){ document.querySelectorAll(".tab").forEach(b=>b.setAttribute("aria-selected",b.dataset.tab===t)); $("#fIn").hidden=t!=="in"; $("#fUp").hidden=t!=="up"; $("#msg").hidden=true; }
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>tab(b.dataset.tab)));
@@ -181,6 +144,5 @@ $("#fUp").addEventListener("submit", async e=>{
 });
 </script>
 <script type="module" src="lang.js?v=20270105h"></script>
-<script src="footer.js?v=20270105h" defer></script>
 </body>
 </html>

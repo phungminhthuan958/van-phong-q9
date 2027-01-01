@@ -1,0 +1,21 @@
+/* Trang phụ cho khách: xem căn (can.html), đăng nhập, giới thiệu, chính sách. Nạp SAU khach.css. */
+[hidden]{display:none!important}
+body{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}body>main{flex:1 0 auto;width:100%}
+header .ngon{display:flex;align-items:center;gap:22px}header .q9-lang{font:500 15px/1 inherit;font-family:inherit;height:44px;border:0;background:#fff;max-width:132px;padding:0}
+header .w{flex-wrap:nowrap}.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#222425;color:#fff;padding:13px 22px;border-radius:8px;z-index:9;width:max-content;max-width:90vw;text-align:center}
+/* xem căn */
+.galw{position:relative}.ga.trong img{height:260px!important;object-fit:cover}.ga.nhieu{cursor:zoom-in}.dem{display:none}
+.xong{background:#F3F1ED;border-radius:10px;padding:14px 16px;margin-top:16px}
+.ai2{font-size:18px;font-weight:600}.tuong{padding-top:60px;padding-bottom:72px}.chi-tuong .tuong{padding-top:30px}.chi-tuong .tuong h2{font-size:32px}
+.lb{position:fixed;inset:0;background:#101214;z-index:20;display:flex;align-items:center;justify-content:center}.lb img{width:auto;max-width:100%;max-height:100%;object-fit:contain;background:none}
+.lb button{position:absolute;min-width:48px;height:48px;padding:0 14px;border:0;border-radius:5px;background:#101214b3;color:#fff;font-weight:600}.lb .x{top:12px;right:12px}.lb .pv{left:12px;top:calc(50% - 24px)}.lb .nx{right:12px;top:calc(50% - 24px)}.lb .n{position:absolute;bottom:16px;left:0;right:0;text-align:center;color:#fff}
+/* đăng nhập */
+.v5{flex:1 0 auto}.v5f{display:flex;flex-direction:column;justify-content:center}.v5f>*{width:100%}.v5 form{display:grid;gap:18px;margin-top:26px}.v5 .f{display:block;font-weight:500}.v5 .in{margin-top:6px;height:52px}.v5 .b.c{min-height:52px;width:100%}
+.tabs{display:flex;gap:26px;margin-top:22px;border-bottom:1px solid #DAD8D4}.tab{min-height:46px;padding:0;border:0;border-bottom:2px solid transparent;margin-bottom:-1px;background:none;color:#63676B;font-weight:500}.tab[aria-selected="true"]{color:#222425;border-color:#C94300;font-weight:600}
+.msg{margin-top:20px;padding:14px 16px;border-radius:10px;background:#F3F1ED}.msg.err{background:#FBEDE8;color:#8E2A07}.msg .acts{display:flex;gap:18px;flex-wrap:wrap}.msg .acts a{font-weight:600;text-decoration:underline;text-underline-offset:4px;padding:10px 0}
+.linkbtn{border:0;background:none;padding:10px 0;font-weight:600;text-decoration:underline;text-underline-offset:4px}
+/* giới thiệu, chính sách */
+.doc{max-width:824px;padding-top:44px;padding-bottom:72px}.doc h1{font-size:40px}.doc h2{font-size:22px;margin-bottom:10px}.doc section{margin-top:38px;scroll-margin-top:90px}.doc p,.doc li{font-size:17px;line-height:1.7;max-width:68ch}.doc h1+p{margin-top:14px;color:#55595C}.doc ul{margin:0;padding-left:20px}.doc li+li{margin-top:8px}.doc a{text-decoration:underline;text-underline-offset:4px}.doc p+p{margin-top:12px}
+@media(max-width:860px){header .ngon .sdt{display:none}.ga.nhieu{margin:0 -16px;padding-top:0;gap:0;scroll-padding:0}.ga.nhieu img,.ga.nhieu .an,.ga.n1 img{flex:0 0 100%;width:100%;aspect-ratio:4/5;border-radius:0;scroll-snap-align:center}.ga.n1{margin:0 -16px;padding-top:0}.ga.trong img{aspect-ratio:16/9}
+.dem{display:block;position:absolute;right:0;bottom:14px;background:#101214b3;color:#fff;border-radius:5px;padding:4px 10px;font-size:14px;font-weight:600}.hang-duong{display:none}
+.tuong{padding-top:44px;padding-bottom:48px}.chi-tuong .tuong h2{font-size:27px}.v5a{display:none}.v5f{justify-content:flex-start}.doc{padding-top:26px;padding-bottom:48px}.doc h1{font-size:29px}.doc h2{font-size:20px}.doc p,.doc li{font-size:16px}}

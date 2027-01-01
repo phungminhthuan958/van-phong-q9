@@ -13,93 +13,20 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta property="og:title" content="Ảnh và thông tin căn hộ Grand Park Q9">
 <meta property="og:description" content="Bấm để xem ảnh và đầy đủ thông tin căn.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&family=Be+Vietnam+Pro:wght@400;500;600&family=Lexend:wght@500;600;700&display=swap">
-<link rel="stylesheet" href="app.css?v=20270105h">
-<style>
-body{background:var(--ink)}
-.wrap{max-width:760px;margin:0 auto;padding:12px 16px 110px}
-.top{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:4px 0 12px;font-size:12px;color:var(--muted)}
-.top b{font-family:var(--display);letter-spacing:.14em;color:var(--brass);font-size:12px}
-.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:12px;scrollbar-width:none}
-.gal::-webkit-scrollbar{display:none}
-.gal img{flex:0 0 100%;width:100%;aspect-ratio:4/3;object-fit:cover;scroll-snap-align:center;border-radius:12px;background:var(--panel);cursor:zoom-in}
-.gal .noimg{flex:0 0 100%;aspect-ratio:16/7;display:grid;place-items:center;border-radius:12px;background:var(--panel);color:var(--muted);text-align:center;padding:16px}
-.dots{display:flex;justify-content:center;gap:5px;margin:8px 0 0}
-.dots i{width:6px;height:6px;border-radius:50%;background:var(--line)}.dots i.on{background:var(--brass)}
-.cnt{font-size:12px;color:var(--muted);text-align:center;margin-top:4px}
-h1{font-size:20px;margin:14px 0 4px}
-.price{font-family:var(--display);font-size:24px;color:var(--brass);font-weight:600}
-.price small{font-size:13px;color:var(--muted);font-weight:400;margin-left:6px}
-.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:14px 0}
-.info div{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 11px}
-.info span{display:block;font-size:11.5px;color:var(--muted)}.info b{font-weight:500;overflow-wrap:anywhere}
-.st{display:inline-block;padding:2px 9px;border-radius:999px;font-size:12px;border:1px solid}
-.st.ok{color:var(--ok)}.st.hold{color:var(--hold)}.st.sold,.st.rented{color:var(--sold)}
-.done{background:rgba(211,106,92,.1);border:1px solid rgba(211,106,92,.45);border-radius:10px;padding:10px 12px;margin:12px 0}
-.contact{background:var(--panel);border:1px solid var(--brass);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin:16px 0}
-.contact .who{flex:1;min-width:180px}.contact .who span{font-size:12px;color:var(--muted);display:block}.contact .who b{font-size:16px}
-.contact .acts{display:flex;gap:8px;flex-wrap:wrap}
-h2{font-size:16px;margin:22px 0 10px}
-.sims{display:grid;gap:10px}
-.sim{display:flex;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px;align-items:center}
-.sim img,.sim .ph{width:96px;height:72px;object-fit:cover;border-radius:8px;flex:0 0 auto;background:var(--ink)}
-.sim .m{flex:1;min-width:0;font-size:13px}.sim .m b{display:block}.sim .m .p{color:var(--brass);font-weight:600}
-.sim .btn{flex:0 0 auto}
-.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(15,26,31,.96);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;justify-content:center;z-index:5}
-.bar .btn{white-space:nowrap;flex:1;max-width:260px;justify-content:center;font-size:15px;padding:11px 14px}
-.note{font-size:11.5px;color:var(--muted);text-align:center;margin-top:24px}
-.lb{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:20;display:flex;align-items:center;justify-content:center}
-.lb img{max-width:100%;max-height:100%;object-fit:contain}
-.lb button{position:absolute;background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:999px;width:44px;height:44px;font-size:20px}
-.lb .x{top:12px;right:12px}.lb .pv{left:10px;top:50%}.lb .nx{right:10px;top:50%}
-.lb .n{position:absolute;bottom:14px;left:0;right:0;text-align:center;color:#ddd;font-size:13px}
-.toast{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);background:var(--panel);border:1px solid var(--brass);border-radius:10px;padding:8px 14px;z-index:30;font-size:13px;max-width:90vw;text-align:center}
-.load{padding:60px 0;text-align:center;color:var(--muted)}
-
-/* 18/12 anh duyệt đề xuất: trang chi tiết kiểu OneHousing/Batdongsan */
-.wrap{padding-top:0}
-.top{position:sticky;top:0;z-index:6;background:#fff;margin:0 -16px 12px;padding:10px 16px;border-bottom:1px solid var(--line)}
-.top{display:flex;align-items:center;gap:10px}.top .q9-lang{max-width:132px;font-size:13px;padding:6px 6px;flex:none}
-.top .lg{display:flex;align-items:center;gap:9px;text-decoration:none;color:var(--text)}
-.top .lg img{width:32px;height:32px;border-radius:6px;display:block}
-.top .lg b{letter-spacing:0;color:var(--navy);font-size:14.5px;font-family:var(--display);font-weight:600;line-height:1.15}
-.top .lg small{display:block;font-size:11px;color:var(--muted);font-weight:400;font-family:var(--body)}
-.galw{position:relative}
-.gal img{border-radius:14px;max-height:480px}
-.gnav{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:0;background:rgba(255,255,255,.88);color:#1f2328;font-size:26px;line-height:1;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.2);display:grid;place-items:center;padding:0 0 3px}.gnav.p{left:10px}.gnav.n{right:10px}@media (hover:none){.gnav{display:none}}
-.gcnt{position:absolute;right:10px;bottom:10px;background:rgba(0,0,0,.6);color:#fff;font-size:12px;font-weight:600;padding:3px 9px;border-radius:7px;pointer-events:none}
-.ghot{position:absolute;left:10px;top:10px;background:var(--brass);color:#fff;font-size:11.5px;font-weight:700;letter-spacing:.03em;padding:4px 9px;border-radius:7px;pointer-events:none}
-.crumb{font-size:12px;color:var(--muted);margin-top:14px}
-.uhead{margin-top:6px;font-weight:600;font-size:14px;color:#16325c}
-h1{font-size:21px;line-height:1.3;margin:4px 0 0}
-.kpi{display:flex;gap:0;margin:12px 0 4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-.kpi div{flex:1;padding:10px 0;font-size:12px;color:var(--muted)}
-.kpi div+div{padding-left:14px;border-left:1px solid var(--line)}
-.kpi b{display:block;font-family:var(--display);font-size:18px;font-weight:700;color:var(--text);letter-spacing:-.01em}
-.kpi .pv{color:var(--brass)}
-.info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px;margin:6px 0 10px}
-.info div{background:none;border:none;border-bottom:1px solid var(--line);border-radius:0;padding:10px 0;display:flex;gap:8px;align-items:baseline;font-size:13.5px}
-.info span{display:inline;flex:0 0 76px;font-size:12.5px}
-.contact{background:#fff;border:1px solid var(--line);box-shadow:0 1px 3px rgba(20,20,30,.06)}
-.sim{background:#fff;border-radius:12px}
-.sim .m .p{font-family:var(--display);font-weight:700;color:var(--brass)}
-.bar{background:#fff;box-shadow:0 -4px 16px rgba(20,20,30,.08);align-items:center}
-.bar .who{display:flex;align-items:center;gap:9px;flex:1;min-width:0;max-width:300px;font-size:13px;font-weight:600;line-height:1.2}
-.bar .who i{width:36px;height:36px;flex:none;border-radius:50%;background:#e6ecf5;color:var(--navy);display:grid;place-items:center;font-style:normal;font-weight:700;font-size:13px}
-.bar .who small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
-.bar .btn{flex:0 0 auto}
-@media (max-width:560px){.gal img{border-radius:0}.galw{margin:0 -16px}.gal{border-radius:0}.top{margin-bottom:0}.bar .who{display:none}.bar .btn{flex:1}}
-</style>
+<link rel="icon" href="/moi/img/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="/moi/khach.css?v=2">
+<link rel="stylesheet" href="/moi/phu.css?v=1">
 </head>
 <body>
-<div class="wrap">
-  <div class="top"><a class="lg" href="can-ho-grand-park.html"><img src="logo-mtg.svg" alt="" width="32" height="32"><b>Minh Thuận Group<small>Căn hộ Vinhomes Grand Park Q9</small></b></a><span data-lang-host style="margin-left:auto"></span></div>
-  <main id="main"><div class="load">Đang tải thông tin căn…</div></main>
-  <p class="note">Trang của Minh Thuận Group, không phải trang chính thức của chủ đầu tư. Giá và tình trạng có thể thay đổi, vui lòng liên hệ để xác nhận.</p>
-</div>
+<header><div class="w"><a href="/" class="lg"><img src="/moi/img/logo.svg" alt="">Minh Thuận Group</a><div class="ngon"><span data-lang-host></span></div></div></header>
+<main id="main"><p class="cho">Đang tải thông tin căn...</p></main>
+<footer><div class="w"><div class="k"><b style="font-size:18px">Minh Thuận Group</b><a href="/">Xem kho căn</a></div><div class="k s"><span>Môi giới độc lập, không phải trang của chủ đầu tư.</span><span>Chủ sở hữu website: Phùng Minh Thuận. MST 075096022867. Địa chỉ: 339A, Tổ 4, KP1, Tân Hạnh, TP. Biên Hòa, Đồng Nai.</span><span><a href="/gioi-thieu.html">Giới thiệu</a>, <a href="/chinh-sach.html">Chính sách</a>, <a href="https://online.gov.vn/nen-tang/900d279a-5ef7-4bf1-b642-472c6d3ae47c" target="_blank" rel="noopener">Đã thông báo Bộ Công Thương</a></span></div></div></footer>
 <div class="bar" id="bar" hidden></div>
 <div class="toast" id="toast" hidden></div>
-<div class="lb" id="lb" hidden><img alt=""><button class="x" type="button" aria-label="Đóng">✕</button><button class="pv" type="button" aria-label="Ảnh trước">‹</button><button class="nx" type="button" aria-label="Ảnh sau">›</button><div class="n"></div></div>
+<div class="lb" id="lb" hidden><img alt=""><button class="x" type="button" >Đóng</button><button class="pv" type="button" >Trước</button><button class="nx" type="button" >Sau</button><div class="n"></div></div>
 
 <script src="lib/supabase.js"></script>
 <script type="module">
@@ -107,7 +34,8 @@ h1{font-size:21px;line-height:1.3;margin:4px 0 0}
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, fmtPrice, unitHead, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20270105h";
+import { zoneOf, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20270105h";
+import { BIA, BO } from "./moi/bia.js?v=2";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
 const digits = s => String(s || "").replace(/\D/g, "");
@@ -131,76 +59,46 @@ async function load(){
     similar: all.filter(x => x !== u && x.zone === u.zone && x.type === u.type).slice(0, 3).map(x => ({ ...x, photo: x.photos?.[0] })) };
 }
 
+const so = (n, c = 3) => String(+(+n).toFixed(c)).replace(".", ","), gia = u => u.price == null ? "Giá nhắn em báo" : so(u.price) + (u.deal === "thue" ? " triệu/tháng" : " tỷ");
+const pn = t => String(t || "Căn hộ").replace(/^(\d)PN/, "$1 phòng ngủ").replace(/(\d)WC/, "$1 vệ sinh").replace(/ngủ\+/, "ngủ, thêm phòng nhỏ");
+const sdtv = p => digits(p).replace(/^(\d{4})(\d{3})(\d{3})$/, "$1 $2 $3"), mt = r => r ? (/^MT/.test(r) ? r : "MT" + r) : "";
+// Link ẩn mã (không có code): bỏ tên toà, mã căn, SĐT lọt trong chữ ghi tay, như trang khách
+const TOA = /\s*[,;]?\s*(?:nhìn\s+)?(?:qua\s+|đối diện\s+)?(?:toà\s+|tòa\s+)?\b(?:S\d{1,2}(?:\.\d{1,4})*|BE\d{1,2}|BS\d{1,2}|GH\d{1,2}|OS\d{1,2})(?:\.\d{1,4})*\b/gi;
+let AN = true; const sach = s => { s = String(s || ""); return (AN ? s.replace(TOA, "") : s).replace(/(\+?84|0)(\s|\.|-)?\d([\s.-]?\d){7,9}/g, "").replace(/^[\s,;]+|[\s,;]+$/g, ""); };
+const duoi = s => String(s).split("/unit-photos/")[1] || String(s);
+const xepAnh = (ref, a) => { ref = String(ref || "").replace(/^MT/, ""); const L = a.filter(x => x && !BO.includes(duoi(x))), b = a[0] && BIA[ref]?.[0] === duoi(a[0]) && BIA[ref][1], i = b ? L.findIndex(x => duoi(x) === b) : -1; return i > 0 ? [L[i], ...L.filter((x, k) => k !== i)] : L; };
+const TRONG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#F3F1ED"/><text x="200" y="156" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#63676B">Chưa có ảnh, nhắn em gửi</text></svg>');
+const nut = (c, cls = "b") => `<a class="${cls} c" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">Nhắn Zalo</a><a class="${cls}" href="tel:${digits(c.phone)}">Gọi ${cls === "b" ? sdtv(c.phone) : ""}</a>`;
+function thanh(c){ const b = $("#bar"); b.innerHTML = `<a class="b c" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">Nhắn Zalo</a><a class="b" href="tel:${digits(c.phone)}">Gọi</a>`; b.hidden = false; }
+const ADMIN = { name: "Minh Thuận", phone: CONTACT.phone, admin: true };
+function trong(a, b){ $("#main").innerHTML = `<div class="w" style="padding-top:60px;padding-bottom:72px"><h1 style="font-size:32px">${a}</h1><p style="margin:12px 0 24px;max-width:52ch">${b}</p><div class="r wr">${nut(ADMIN)}</div></div>`; thanh(ADMIN); }
+
 function render(d){
-  if (!d?.ok) { $("#main").innerHTML = `<div class="load">Không tìm thấy căn này. Có thể căn đã được gỡ khỏi giỏ hàng.</div>`; return contactBar(null); }
-  const u = d.unit, c = d.contact && digits(d.contact.phone) ? { ...d.contact, phone: vnPhone(d.contact.phone) } : { name: "Admin", phone: CONTACT.phone, admin: true };
-  const who = c.admin ? `Admin ${c.phone}` : c.name, zn = zoneOf(u.zone).name, photos = (u.photos || []).filter(Boolean);
-  const title = `${u.deal === "thue" ? "Cho thuê" : "Bán"} căn ${u.type} ${zn}${u.view ? ", view " + String(u.view).toLowerCase() : ""}, ${u.area} m²`;
-  const crumb = `Grand Park Q9 › ${zn}${u.tower ? " › Toà " + u.tower : ""}${u.code ? " › " + u.code : ""}${u.ref ? " · Mã tin " + u.ref : ""}`;
-  document.title = `${u.type} ${u.area}m² · ${zn} · ${fmtPrice(u.price, u.deal)}`;
-  const ppm = u.deal !== "thue" && u.area ? `<small>~${Math.round(u.price * 1000 / u.area)} tr/m²</small>` : "";
-  const cell = (l, v) => v ? `<div><span>${l}</span><b>${esc(v)}</b></div>` : "";
-  $("#main").innerHTML = `
-    <div class="galw"><div class="gal" id="gal">${photos.length ? photos.map((p, i) => `<img src="${esc(p)}" alt="Ảnh căn ${i + 1}" loading="${i ? "lazy" : "eager"}" data-i="${i}">`).join("")
-      : `<div class="noimg">Căn này chưa có ảnh trên web.<br>Nhắn ${esc(who)} để nhận ảnh và video thực tế.</div>`}</div>${(u.hot || u.tier === "tot") && !isDone(u.status) ? `<span class="ghot">GIÁ TỐT</span>` : ""}${photos.length > 1 ? `<span class="gcnt" id="gcnt">1/${photos.length}</span>` : ""}</div>
-    ${photos.length > 1 ? `<div class="dots" id="dots">${photos.map((_, i) => `<i${i ? "" : ` class="on"`}></i>`).join("")}</div>` : ""}
-    <div class="crumb">${esc(crumb)}</div>
-    <div class="uhead">${esc(unitHead(u, { hide: !u.code, zone: !u.code }))}</div>
-    <h1>${esc(title)}</h1>
-    <div class="kpi"><div>${u.deal === "thue" ? "Giá thuê" : "Giá bán"}<b class="pv">${fmtPrice(u.price, u.deal)}</b></div><div>Diện tích<b>${esc(u.area)} m²</b></div>${u.deal !== "thue" && u.area ? `<div>Đơn giá<b>${Math.round(u.price * 1000 / u.area)} tr/m²</b></div>` : `<div>Loại căn<b>${esc(u.type)}</b></div>`}</div>
-    ${isDone(u.status) ? `<div class="done">Căn này <b>${esc(stOf(u.status))}</b>. Nhắn ${esc(who)} để được gửi căn tương tự đang còn.</div>` : ""}
-    <div class="info">
-      ${cell("Loại căn", u.type)}${u.floor != null ? cell("Tầng", String(u.floor)) : ""}
-      ${cell("Ban công", u.dir)}${cell("View", u.view)}${cell("Nội thất", u.furnish || FURN[furnLevel(u.furnish)])}
-      <div><span>Tình trạng</span><b><span class="st ${esc(u.status)}">${esc(stOf(u.status))}</span></b></div>
-      ${u.has_pass ? cell("Xem nhà", "🔑 Có pass, xem nhà dễ") : ""}
-      ${String(u.details || "").split("\n").map(x => x.trim()).filter(x => x.includes(":") && !/^(phí|phi|SĐT)/i.test(x)).map(x => cell(esc(x.slice(0, x.indexOf(":")).trim()), x.slice(x.indexOf(":") + 1).trim())).join("")}
-    </div>
-    <div class="contact"><div class="who"><span>Liên hệ tư vấn căn này</span><b>${esc(c.admin ? "Admin" : c.name)}</b> · ${esc(c.phone)}</div>
-      <div class="acts"><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a></div></div>
-    ${d.similar?.length ? `<h2 id="tuong-tu">Căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span></h2><div class="sims">${d.similar.map(s => `<a class="sim" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "_" + encodeURIComponent(REF) : ""}_h` : "#"}" style="color:inherit;text-decoration:none">${s.photo ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : `<div class="ph"></div>`}
-      <div class="m"><b>${esc(zoneOf(s.zone).name)}${s.tower ? " · Toà " + esc(s.tower) : ""}${s.ref ? " · " + esc(s.ref) : ""}</b>${esc(s.type)} · ${esc(s.area)}m²${s.dir ? " · BC " + esc(s.dir) : ""}<div class="p">${s.deal === "thue" ? "Thuê " : ""}${fmtPrice(s.price, s.deal)}</div></div>
-      <span class="btn sm">Xem căn ›</span></a>`).join("")}</div>` : ""}
-    <h2 style="font-size:14px;font-weight:500;color:var(--muted)">Cần xem thêm căn khác? Nhắn ${esc(who)} để được gửi đúng căn theo nhu cầu.</h2>`;
-  contactBar(c, u);
-  const msg = `Chào ${c.admin ? "anh" : c.name}, em quan tâm căn ${u.code || (u.tower ? "Toà " + u.tower : "MT" + (u.ref || ""))} (${zn}, ${u.type} ${u.area}m², ${fmtPrice(u.price, u.deal)}). Link: ${location.href}`;
-  document.addEventListener("click", async e => {
-    const a = e.target.closest("[data-zalo],[data-ask]"); if (!a) return;
-    const t = a.dataset.ask ? `Chào ${c.admin ? "anh" : c.name}, em muốn hỏi căn ${a.dataset.ask}.` : msg;
-    if (await copy(t)) toast("Đã chép sẵn tin nhắn, mở Zalo rồi dán vào để gửi");
-  });
-  const gal = $("#gal"), dots = [...document.querySelectorAll("#dots i")];
-  gal.addEventListener("scroll", () => { const i = Math.round(gal.scrollLeft / gal.clientWidth); dots.forEach((x, k) => x.classList.toggle("on", k === i)); const gc = $("#gcnt"); if (gc) gc.textContent = `${i + 1}/${photos.length}`; }, { passive: true });
-  gal.addEventListener("click", e => { const im = e.target.closest("img"); if (im) openLb(photos, +im.dataset.i); });
-  // Tự qua hình (anh dặn 18/12): 3,5 giây/ảnh, quay vòng; dừng khi rê chuột, chạm, hoặc đang xem ảnh lớn
-  if (photos.length > 1) {
-    const go = k => { const n = (k + photos.length) % photos.length; gal.scrollTo({ left: n * gal.clientWidth, behavior: "smooth" }); };
-    const cur = () => Math.round(gal.scrollLeft / gal.clientWidth);
-    let hold = 0;
-    const pause = ms => { hold = Date.now() + ms; };
-    gal.addEventListener("mouseenter", () => pause(864e5)); gal.addEventListener("mouseleave", () => pause(0));
-    gal.addEventListener("touchstart", () => pause(8000), { passive: true });
-    setInterval(() => { if (Date.now() < hold || document.hidden || !$("#lb").hidden) return; go(cur() + 1); }, 3500);
-    const w = $(".galw");
-    w.insertAdjacentHTML("beforeend", `<button class="gnav p" aria-label="Ảnh trước">&#8249;</button><button class="gnav n" aria-label="Ảnh sau">&#8250;</button>`);
-    w.querySelector(".gnav.p").onclick = () => { pause(8000); go(cur() - 1); };
-    w.querySelector(".gnav.n").onclick = () => { pause(8000); go(cur() + 1); };
-  }
-  // Link "Xem thêm 3 căn tương tự" (anh dặn 3/12): bài + ảnh căn chính khách đã có trong Zalo → trang chỉ hiện căn tương tự
-  const tt = document.getElementById("tuong-tu");
-  if ((location.hash === "#tuong-tu" || IDP.includes("t")) && tt) {
-    const m = $("#main"), ct = m.querySelector(".contact");
-    [...m.children].forEach(el => { if (el === tt) return; if (el.compareDocumentPosition(tt) & Node.DOCUMENT_POSITION_FOLLOWING) el.remove(); });
-    tt.innerHTML = `${d.similar.length} căn tương tự đang còn hàng <span style="font-size:12px;font-weight:400;color:var(--muted)">· bấm để xem ảnh</span>`;
-    tt.style.marginTop = "4px";
-    m.querySelector(".sims").after(ct);
-    window.scrollTo(0, 0);
-  }
-}
-function contactBar(c, u){
-  const bar = $("#bar"); c = c || { name: "Admin", phone: CONTACT.phone, admin: true };
-  bar.innerHTML = `<div class="who"><i>${c.admin ? "MT" : esc(String(c.name || "?").trim().split(/\s+/).pop().slice(0, 2).toUpperCase())}</i><div>${esc(c.admin ? "Minh Thuận Group" : c.name)}<small>Môi giới độc lập</small></div></div><a class="btn" href="tel:${digits(c.phone)}">📞 Gọi</a><a class="btn primary" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">💬 Nhắn Zalo</a>`;
-  bar.hidden = false;
+  if (!d?.ok) return trong("Căn này không còn trên web", "Có thể căn đã cho thuê hoặc đã bán. Anh chị nhắn em, em gửi căn tương tự đang còn.");
+  const u = d.unit, c = d.contact && digits(d.contact.phone) ? { ...d.contact, phone: vnPhone(d.contact.phone) } : ADMIN, thue = u.deal === "thue", het = isDone(u.status);
+  AN = !u.code;
+  const zn = zoneOf(u.zone).name, photos = xepAnh(u.ref, u.photos || []), n = photos.length, dt = u.area ? so(u.area, 1) + " m²" : "", m2 = !thue && u.area && u.price ? so(u.price * 1000 / u.area, 1) + " triệu/m²" : "";
+  const hoa = s => s && s[0].toUpperCase() + s.slice(1), nt = (sach(u.furnish) || FURN[furnLevel(u.furnish)] || "").replace(/^full( nt| nội thất)?/i, "Đủ nội thất");
+  document.title = `${pn(u.type)} ở ${zn}, ${gia(u)}`;
+  const dong = [["Mã căn", u.code], ["Toà", u.code && u.tower], ["Tầng", u.floor != null && String(u.floor)], ["Diện tích", dt], ["Loại căn", pn(u.type)], ["Nội thất", nt], ["View", hoa(sach(u.view))], ["Hướng", sach(u.dir)], ["Tình trạng", stOf(u.status)], ["Xem nhà", u.has_pass && "Có sẵn pass, hẹn là xem được"],
+    ...String(u.details || "").split("\n").map(x => x.trim()).filter(x => x.includes(":") && !/^(phí|phi|SĐT)/i.test(x)).map(x => [sach(x.slice(0, x.indexOf(":")).trim()), sach(x.slice(x.indexOf(":") + 1).trim())])].filter(x => x[0] && x[1]);
+  $("#main").innerHTML = `<div class="w hang" id="can"><div class="galw"><div class="ga n${Math.min(n || 1, 3)}${n > 1 ? " nhieu" : n ? "" : " trong"}" id="gal">${n ? photos.map((p, i) => `<img src="${esc(p)}" alt="Ảnh ${i + 1} của căn, bấm để phóng to" class="${i > 2 ? "an" : ""}" loading="${i > 2 ? "lazy" : "eager"}" data-i="${i}" tabindex="0">`).join("") : `<img src="${TRONG}" alt="Căn này chưa có ảnh" style="cursor:default">`}</div>${n > 1 ? `<span class="dem" id="gcnt">1/${n}</span>` : ""}</div>${n > 3 ? `<button type="button" class="u mt" data-i="0">Xem đủ ${n} ảnh</button>` : ""}
+<div class="ct"><div><section><h1>${esc(pn(u.type))} ở ${esc(zn)}${dt ? ", " + dt : ""}</h1><p class="to1 dtgia">${gia(u)}${m2 ? `<span class="m">${m2}</span>` : ""}</p>${u.ref ? `<p class="m" style="margin-top:12px">${thue ? "Cho thuê" : "Đang bán"}. Mã tin ${esc(mt(u.ref))}.</p>` : ""}${het ? `<p class="xong">Căn này ${esc(String(stOf(u.status)).toLowerCase())} rồi. Anh chị nhắn em, em gửi căn tương tự đang còn.</p>` : ""}</section>
+<section><h2>Thông tin căn</h2><dl class="tt">${dong.map(x => `<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join("")}</dl></section></div>
+<aside><div class="dinh"><p class="to1 mt">${gia(u)}</p>${m2 ? `<p class="m mt">${m2}</p>` : ""}<p class="m" style="margin-top:14px">Người tư vấn căn này</p><p class="ai2">${esc(c.name)}</p><div class="mt">${nut(c)}</div></div></aside></div></div>
+${d.similar?.length ? `<section class="w tuong" id="tuong-tu"><h2 style="margin-bottom:20px">Căn tương tự đang còn</h2><div class="ba3">${d.similar.map(s => `<a class="th" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "_" + encodeURIComponent(REF) : ""}_h` : "#"}"><img src="${s.photo && !BO.includes(duoi(s.photo)) ? esc(s.photo) : TRONG}" alt="" loading="lazy"><span class="gia">${gia(s)}</span><b>${esc([pn(s.type), s.area && so(s.area, 1) + " m²", zoneOf(s.zone).name].filter(Boolean).join(", "))}</b><span class="m s">${esc([s.dir && "Hướng " + sach(s.dir), mt(s.ref)].filter(Boolean).join(", "))}</span></a>`).join("")}</div></section>` : `<div class="pb"></div>`}`;
+  thanh(c);
+  const msg = `Chào ${c.admin ? "anh" : c.name}, em quan tâm căn ${u.code || mt(u.ref) || "này"} (${zn}, ${u.type} ${dt}, ${gia(u)}). Link: ${location.href}`;
+  document.addEventListener("click", async e => { if (e.target.closest("[data-zalo]") && await copy(msg)) toast("Đã chép sẵn tin nhắn, mở Zalo rồi dán vào để gửi"); });
+  const moAnh = e => { const x = e.target.closest("[data-i]"); if (x && n) openLb(photos, +x.dataset.i); };
+  $("#can").addEventListener("click", moAnh); $("#can").addEventListener("keydown", e => { if (e.key === "Enter" && e.target.matches("img")) moAnh(e); });
+  const gal = $("#gal"), cur = () => Math.round(gal.scrollLeft / gal.clientWidth);
+  gal.addEventListener("scroll", () => { const g = $("#gcnt"); if (g) g.textContent = `${cur() + 1}/${n}`; }, { passive: true });
+  // Điện thoại: tự qua hình 3,5 giây/ảnh (anh dặn 18/12); chạm vào thì đứng 8 giây. Máy tính bày 3 ảnh nên không chạy.
+  if (n > 1) { let hold = 0; const nghi = () => hold = Date.now() + 8000; gal.addEventListener("touchstart", nghi, { passive: true }); gal.addEventListener("touchmove", nghi, { passive: true });
+    setInterval(() => { if (Date.now() < hold || document.hidden || !$("#lb").hidden || gal.scrollWidth <= gal.clientWidth + 4 || matchMedia("(prefers-reduced-motion:reduce)").matches) return; gal.scrollTo({ left: (cur() + 1) % n * gal.clientWidth, behavior: "smooth" }); }, 3500); }
+  // Link "Xem thêm 3 căn tương tự" (anh dặn 3/12): chỉ hiện căn tương tự
+  if ((location.hash === "#tuong-tu" || IDP.includes("t")) && d.similar?.length) { $("#can").remove(); $("#main").classList.add("chi-tuong"); scrollTo(0, 0); }
 }
 let LB = [], LI = 0;
 function openLb(list, i){ LB = list; LI = i; showLb(); $("#lb").hidden = false; }
@@ -214,9 +112,8 @@ let sx = 0; $("#lb").addEventListener("touchstart", e => sx = e.touches[0].clien
 $("#lb").addEventListener("touchend", e => { const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 40) { LI = (LI + (dx < 0 ? 1 : -1) + LB.length) % LB.length; showLb(); } });
 addEventListener("keydown", e => { if ($("#lb").hidden) return; if (e.key === "Escape") $("#lb").hidden = true; if (e.key === "ArrowRight") { LI = (LI + 1) % LB.length; showLb(); } if (e.key === "ArrowLeft") { LI = (LI - 1 + LB.length) % LB.length; showLb(); } });
 
-load().then(render).catch(err => { console.error(err); $("#main").innerHTML = `<div class="load">Chưa tải được thông tin căn. Bạn thử tải lại trang.</div>`; contactBar(null); });
+load().then(render).catch(err => { console.error(err); trong("Chưa tải được thông tin căn", "Anh chị tải lại trang giúp em, hoặc nhắn Zalo để em gửi căn."); });
 </script>
 <script type="module" src="lang.js?v=20270105h"></script>
-<script src="footer.js?v=20270105h" defer></script>
 </body>
 </html>
