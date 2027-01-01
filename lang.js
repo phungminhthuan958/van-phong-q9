@@ -32,7 +32,10 @@ function guard() {
     document.querySelectorAll("b,strong,span,a,td,code,small,i,em,.code,[data-code]").forEach(e => { if (!e.classList.contains("notranslate") && e.childElementCount === 0 && KEEP.test(e.textContent || "")) e.classList.add("notranslate"); });
     document.querySelectorAll("input,textarea,[contenteditable=true]").forEach(e => e.classList.add("notranslate")); });
 }
-window.q9Lang = { cur, set: code => pick(code, false) };
+// Trang khách vẽ lại cả trang mỗi lần đổi mục, Google không tự dịch phần mới: chuyển qua tiếng khác rồi về lại thì Google dịch lại từ đầu
+let RE = 0;
+const again = () => { if (cur() === "vi" || !GTP) return; clearTimeout(RE); RE = setTimeout(async () => { const c = await gt(), v = cur(); if (!c || v === "vi") return; const f = x => { c.value = x; c.dispatchEvent(new Event("change")); }; f(v === "fr" ? "en" : "fr"); setTimeout(() => { f(v); guard(); }, 200); }, 250); };
+window.q9Lang = { cur, set: code => pick(code, false), again };
 setTimeout(() => dispatchEvent(new Event("q9lang-ready")), 0);
 const lang = cur();
 document.head.insertAdjacentHTML("beforeend", `<style id="q9LangCss">

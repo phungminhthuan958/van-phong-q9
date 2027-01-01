@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106a";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106a";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106a";
-import { sb } from "./supa.js?v=20270106a";
-import { xet as naoXet } from "./nao.js?v=20270106a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106a";
+import { chotChan } from "./chot-chan.js?v=20270106b";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106b";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106b";
+import { sb } from "./supa.js?v=20270106b";
+import { xet as naoXet } from "./nao.js?v=20270106b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -541,7 +541,7 @@ export let TAT_GUI = true, TAT_ZALO = true, TAT_FB = true;
 // Ngưng: mọi việc tự chạy (FB đăng/dạo/bình luận/nhắn, Zalo nhập hàng/hỏi/khai thác/chăm/trả lời, trợ lý của anh). Vẫn chạy: ghi tin tới vào lịch sử, tin ANH tự gõ trên web.
 // Bật lại (chỉ khi anh nói): thêm dòng ai_memory "DUNG_TAT_CA: chay <giờ>" (dòng mới nhất thắng).
 export let DUNG = true;   // mặc định NGƯNG tới khi đọc được cờ "chay"
-const CHO_KHI_DUNG = new Set(["congtac", "peek", "chat", "fbchat", "learn", "sent", "fbchatsent", "outdone", "diag", "fbbeat", "anhout", "fbanh", "fbposted", "fbdone", "fbok"]);
+const CHO_KHI_DUNG = new Set(["congtac", "peek", "chat", "fbchat", "learn", "sent", "fbchatsent", "outdone", "diag", "fbbeat", "anhout", "fbanh", "fbposted", "fbdone", "fbok", "fbib"]);   // 01/01: fbib = tab FB báo kết quả gửi; chặn nó lúc ngưng thì tin anh gõ bị coi là chưa gửi, 5 phút sau gửi lại
 export const MO_AT = { zalo: 0, fb: 0 };
 export async function docCongTac() {
   try { const { data } = await sb.from("ai_memory").select("body").or("body.like.TU_GUI_%,body.like.DUNG_TAT_CA:%").order("id", { ascending: false }).limit(20);
@@ -1666,7 +1666,7 @@ async function onOut1(lap) {
   if (!lap && !TAT_ZALO) await soatSot();
   { const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").not("phone", "like", "fb:%").order("id").limit(1);
     const it = A?.[0];
-    if (it) { await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+    if (it && !dangGui(GZ) && await giu(it.id)) { GZ = { id: it.id, t: Date.now() };
       const d = it.ref?.draft || {};
       return { id: it.id, phone: "", conv: it.ref?.conv || "", name: it.name, text: d.send || "", items: d.items || [], ask: d.ask || "", kind: "duyet" }; } }
   // 31/12: tin ANH gõ trên web (trên) luôn đi; việc AI tự nhắn chỉ khi công tắc Zalo MỞ (trước đây chặn cả tin anh gõ trên web)
@@ -1827,24 +1827,35 @@ async function onFbFit() {
   return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text };
 }
 // 26/12 19h03 anh: tin anh gõ trên web gửi NGAY (tiện ích hỏi mỗi 5 giây), không qua hàng chờ nhắn chủ động
+// 01/01: web đẩy mỗi 3 giây nên 2 lượt hỏi có thể chồng nhau → mỗi lúc chỉ giao 1 tin, và chỉ giao khi tin còn "queued" (không gửi trùng)
+let GZ = null, GF = null;
+const dangGui = g => !!g && Date.now() - g.t < 150e3;
+const giu = async id => { const { data } = await sb.from("zalo_out").update({ status: "sending" }).eq("id", id).eq("status", "queued").select("id"); return !!data?.length; };
 async function onAnhOut() {
+  if (dangGui(GZ)) return {}; GZ = { id: 0, t: Date.now() };
+  let r = {}; try { r = await anhOut1(); } finally { GZ = r.id ? { id: r.id, t: Date.now() } : null; } return r;
+}
+async function anhOut1() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").lt("created_at", new Date(Date.now() - 3 * 60e3).toISOString());
   const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").not("phone", "like", "fb:%").order("id").limit(1);
-  const it = A?.[0]; if (!it) return {};
-  await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+  const it = A?.[0]; if (!it || !(await giu(it.id))) return {};
   const { data: zc } = await sb.from("zalo_chat").select("phone,name").eq("conv", it.ref?.conv || "-").maybeSingle();
   const ph = nPhone(zc?.phone) || nPhone((String(it.name || "").match(/0\d{9}/) || [])[0]);
   return { id: it.id, phone: "", phone2: ph || "", conv: it.ref?.conv || "", name: zc?.name || it.name, text: it.ref?.draft?.send || "", items: it.ref?.draft?.items || [], ask: "", kind: "duyet" };
 }
+// Tab FB ghi bước gửi rồi mới chuyển trang: lượt hỏi chồng trong 4 giây nhận lại đúng tin đó để không ghi đè mất bước
 async function onFbAnh() {
+  if (GF && Date.now() - GF.t < 4e3) return GF.p; if (dangGui(GF)) return {};
+  const g = GF = { id: 0, t: Date.now(), p: fbAnh1() }; let r = {}; try { r = await g.p; } finally { if (r.id) { g.id = r.id; g.t = Date.now(); } else if (GF === g) GF = null; } return r;
+}
+async function fbAnh1() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").like("phone", "fb:%").lt("created_at", new Date(Date.now() - 5 * 60e3).toISOString());
   const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").like("phone", "fb:%").order("id").limit(1);
-  const it = A?.[0]; if (!it) return {};
-  await sb.from("zalo_out").update({ status: "sending" }).eq("id", it.id);
+  const it = A?.[0]; if (!it || !(await giu(it.id))) return {};
   return { id: it.id, aid: String(it.phone).replace(/^fb:/, ""), text: String(it.body || "").slice(0, 3500) };
 }
 async function onOutDone(c) {
-  const id = +c.id; if (!id) return {};
+  const id = +c.id; if (!id) return {}; if (GZ?.id === id) GZ = null; if (GF?.id === id) GF = null;
   if (!c.ok && c.retry) { await sb.from("zalo_out").update({ status: "queued", err: String(c.err || "").slice(0, 300) }).eq("id", id); return {}; }
   const { data: it } = await sb.from("zalo_out").select("*").eq("id", id).maybeSingle(); if (!it) return {};
   if (!c.ok) { ZOUT.fail++; await sb.from("zalo_out").update({ status: "fail", err: String(c.err || "").slice(0, 300) }).eq("id", id); ZOUT.last = { at: Date.now(), ok: false, name: it.name, err: c.err }; onChange(); return {}; }
