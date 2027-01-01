@@ -3594,20 +3594,29 @@ select 'ok 90 ' || case when position('is_approved' in pg_get_functiondef('publi
 -- ROLLBACK 91: delete from public.photo_block where note like '%anh duyệt ẩn 01/01/2027';
 
 -- ============ 92. (01/01/2027, luật anh chốt 24/12 + 1/1 2h24) KHÁCH CHỈ THẤY PHÂN KHU: BỎ TÊN TOÀ TRONG CHỮ GỬI RA CHO KHÁCH ============
--- CHƯA CHẠY. Anh/Quản lý tổng chạy trong Supabase SQL Editor khi duyệt. Dữ liệu gốc (units.view, details, furnish) KHÔNG đổi, Admin/Sales vẫn thấy nguyên văn.
--- Trước đây web khách đã che tên toà trên màn hình (TOA trong moi/khach.js, can.html), nhưng dữ liệu public_units / public_unit vẫn gửi nguyên chữ "view qua S6", "GH5"…
--- ra trình duyệt, ai mở công cụ mạng là đọc được. Giờ lọc ngay trong hàm trả dữ liệu.
--- bo_toa: cùng mẫu với TOA ở web (S1–S10 có/không số nhánh như S3.02, S10.01; BE, BS, GH, OS + số), kèm chữ dẫn "nhìn", "qua", "đối diện", "toà" đứng ngay trước.
--- Giữ nguyên tên phân khu, view sông, công viên, số PN, diện tích. Mã căn đầy đủ (S3.02.15.08) cũng bị bỏ cả cụm.
-create or replace function public.bo_toa(t text) returns text language sql immutable as $$
-  select case when t is null or t = '' then t else
-    nullif(regexp_replace(regexp_replace(regexp_replace(t,
-      '[ \t]*[,;]?[ \t]*(nhìn\s+)?(qua\s+|đối diện\s+)?(toà\s+|tòa\s+)?\m(S[0-9]{1,2}(\.[0-9]{1,4})*|BE[0-9]{1,2}|BS[0-9]{1,2}|GH[0-9]{1,2}|OS[0-9]{1,2})(\.[0-9]{1,4})*\M', '', 'gi'),
-      '[ \t]*[,;][ \t]*[,;]+', ',', 'g'),
-      '^[\s,;]+|[\s,;]+$', '', 'g'), '') end   -- [ \t] ở đầu mẫu: không nuốt xuống dòng của details
-$$;
--- Thử (không đụng bảng): phải ra 'Sông, công viên' / 'Nội khu' / 'Full nội thất' / NULL
-select public.bo_toa('Qua S6, sông, công viên') a, public.bo_toa('Nội khu, nhìn qua toà GH5') b, public.bo_toa('Full nội thất') c, public.bo_toa('S3.02') d;
+-- CHƯA CHẠY. Chạy NGUYÊN KHỐI trong Supabase SQL Editor (begin … commit: lỗi giữa chừng thì tự huỷ hết, không sửa nửa vời).
+-- Dữ liệu gốc (units.view, details, furnish) KHÔNG đổi; Admin đọc bảng gốc nên thấy nguyên văn; link Sales/Admin không ẩn mã vẫn thấy đủ.
+-- Trước đây web khách chỉ che tên toà trên màn hình (TOA trong moi/khach.js, can.html); dữ liệu public_units / public_unit / advisor_ctx / public_hot_units
+-- vẫn gửi nguyên chữ "view qua S6", "GH5"… ra trình duyệt (ai mở công cụ mạng là đọc được). Giờ lọc ngay trong hàm trả dữ liệu.
+begin;
+
+-- bo_toa: bỏ tên toà S1–S10 (S6, S3.02, S10A, "S 6"), BE/BS/GH/OS + số ("GH5", "GH 5", "BE-10"), dãy toà ("S6-S7", "S1/S2", "GH1 & GH2"),
+-- mã căn đầy đủ (S3.02.15.08), kèm chữ dẫn đứng ngay trước: "nhìn", "qua", "sang", "đối diện", "toà/tòa/block".
+-- Giữ nguyên tên phân khu, view sông, công viên, số PN, diện tích. "S 65" (không phải toà) không bị bỏ.
+create or replace function public.bo_toa(t text) returns text language plpgsql immutable as $$
+declare tok text := '(S[0-9]{1,2}|S (10|[1-9])|(BE|BS|GH|OS)[ -]?[0-9]{1,2})[A-Z]?(\.[0-9]{1,4})*\M';
+begin
+  if t is null or t = '' then return t; end if;
+  t := regexp_replace(t, '[ \t]*[,;]?[ \t]*(nhìn\s+)?(qua\s+|sang\s+|đối diện\s+)?((toà|tòa|block)\s+)?\m' || tok || '([ \t]*[-/&+][ \t]*' || tok || ')*', '', 'gi');
+  t := regexp_replace(t, '[ \t]*[,;][ \t]*([,;][ \t]*)+', ', ', 'g');       -- ", ," còn sót → ", "
+  t := regexp_replace(t, '^[\s,;/&+-]+|[\s,;/&+-]+$', '', 'g');               -- dấu thừa đầu/cuối
+  t := regexp_replace(t, '(^|[,;][ \t]*)(view|nhìn ra|nhìn|qua|hướng ra)[ \t]*$', '', 'i');      -- chữ dẫn còn trơ ở cuối ("view S6-S7" → trống)
+  t := regexp_replace(t, '^[\s,;/&+-]+|[\s,;/&+-]+$', '', 'g');
+  return nullif(t, '');
+end $$;
+-- Thử (không đụng bảng). Phải ra: sông, công viên | Nội khu | Full nội thất | (trống) | (trống) | hồ bơi | hồ bơi | (trống) | (trống) | diện tích S 65
+select public.bo_toa('Qua S6, sông, công viên') a, public.bo_toa('Nội khu, nhìn qua toà GH5') b, public.bo_toa('Full nội thất') c, public.bo_toa('S3.02') d,
+       public.bo_toa('view S6-S7') e, public.bo_toa('S1/S2, hồ bơi') f, public.bo_toa('GH 5, hồ bơi') g, public.bo_toa('BE-10') h, public.bo_toa('S10A') i, public.bo_toa('diện tích S 65') k;
 
 -- 92a. Trang chủ (public_units): như mục 85, thêm bo_toa cho view, dir, furnish, phaply
 create or replace function public.public_units(p_limit int default 400) returns jsonb
@@ -3622,8 +3631,9 @@ language sql stable security definer set search_path = public as $$
 $$;
 grant execute on function public.public_units(int) to anon, authenticated;
 
--- 92b. Trang xem căn (public_unit, đã vá nhiều lần bằng thay chữ): đổi tên hàm cũ thành public_unit_goc, hàm mới cùng tên gọi hàm cũ rồi lọc chữ.
--- Căn có 'code' trong kết quả = link Sales/Admin không ẩn mã (showc) → giữ nguyên văn. Còn lại: bỏ tên toà ở view, dir, furnish, details, note của căn và 3 căn tương tự, và bỏ 'tower' của căn tương tự.
+-- 92b. Trang xem căn (public_unit, đã vá nhiều lần bằng thay chữ): đổi tên hàm cũ thành public_unit_goc (khoá, khách không gọi thẳng được),
+-- hàm mới cùng tên gọi hàm cũ rồi lọc chữ. Căn có 'code' trong kết quả = link Sales/Admin không ẩn mã (showc) → giữ nguyên văn.
+-- Còn lại: bỏ tên toà ở view, dir, furnish, details, note của căn và 3 căn tương tự, bỏ 'tower' của căn tương tự.
 -- LƯU Ý cho lần vá sau: mọi lệnh pg_get_functiondef('public.public_unit(...)') + replace phải đổi sang public.public_unit_goc.
 do $$ begin
   if to_regprocedure('public.public_unit_goc(uuid,uuid,boolean)') is null then
@@ -3651,9 +3661,41 @@ begin
 end $$;
 grant execute on function public.public_unit(uuid, uuid, boolean) to anon, authenticated;
 
--- Kiểm: 0 căn còn tên toà trong dữ liệu trang chủ; hàm xem căn đã bọc
+-- 92c. Trợ lý tư vấn trang đầu (advisor_ctx, ai-hoi mode tư vấn gọi bằng khoá anon): như mục 80, bỏ 'tower' và tên toà trong view/dir/furnish/details.
+-- Admin (is_admin) vẫn nhận nguyên văn nếu có lúc gọi bằng phiên Admin; trợ lý của Admin trong trang quản lý KHÔNG dùng hàm này.
+create or replace function public.advisor_ctx(p_session text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare ad boolean := coalesce(public.is_admin(), false);
+begin
+  if not public.rate_hit('adv:' || left(coalesce(nullif(p_session,''),'?'), 64), 30, 3600) then return jsonb_build_object('ok', false, 'err', 'busy_me'); end if;
+  if not public.rate_hit('adv:all', 400, 3600) then return jsonb_build_object('ok', false, 'err', 'busy_all'); end if;
+  return jsonb_build_object('ok', true,
+    'units', (select coalesce(jsonb_agg(x), '[]'::jsonb) from (
+      select jsonb_build_object('id', u.id, 'ref', u.ref, 'zone', u.zone, 'tower', case when ad then u.tower end, 'type', u.type, 'area', u.area,
+        'dir', case when ad then u.dir else public.bo_toa(u.dir) end,
+        'view', case when ad then public.mask_unit_text(u.view, u.code) else public.bo_toa(public.mask_unit_text(u.view, u.code)) end,
+        'furnish', case when ad then public.mask_unit_text(u.furnish, u.code) else public.bo_toa(public.mask_unit_text(u.furnish, u.code)) end,
+        'price', u.price, 'deal', u.deal, 'hot', coalesce(u.hot, false), 'has_pass', u.has_pass,
+        'details', (select case when ad then d else public.bo_toa(d) end from (select nullif(trim(both E'\n' from regexp_replace(public.mask_unit_text(u.details, u.code), '(^|\n)(Phí|SĐT|Nguồn)[^\n]*', '', 'gi')), '') d) dd),
+        'photo', (select p from unnest(public.public_photos(u.code, u.photos)) p where position(upper(replace(u.code,' ','')) in upper(p)) = 0 limit 1)) x
+      from units u where u.status = 'ok' and coalesce(u.pending, false) = false
+      order by coalesce(u.hot,false) desc, u.created_at desc limit 500) t),
+    'kb', (select coalesce(jsonb_agg(m.body order by m.kind, m.id), '[]'::jsonb) from ai_memory m where m.active and m.scope = 'all'));
+end $$;
+revoke all on function public.advisor_ctx(text) from public;
+grant execute on function public.advisor_ctx(text) to anon, authenticated;
+
+-- 92d. public_hot_units (mục 74): trả tên toà + view gốc của căn Giá tốt cho bất kỳ ai. Web và tiện ích KHÔNG còn gọi (đã tìm cả repo, extension, supabase/functions, 01/01)
+-- → khoá quyền gọi, giữ hàm để hoàn lại được.
+revoke execute on function public.public_hot_units(int) from public, anon, authenticated;
+
+-- Kiểm: 0 căn còn tên toà trong dữ liệu trang chủ; hàm xem căn đã bọc; public_hot_units đã khoá với anon
 select 'ok 92 / public_units con ten toa: ' || (select count(*) from jsonb_array_elements(public.public_units(600)) e
-    where coalesce(e->>'view','') || ' ' || coalesce(e->>'furnish','') || ' ' || coalesce(e->>'dir','') ~* '\m(S[0-9]{1,2}|BE[0-9]{1,2}|BS[0-9]{1,2}|GH[0-9]{1,2}|OS[0-9]{1,2})\M')
-  || ' / public_unit bọc: ' || case when position('public_unit_goc' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'co' else 'KHONG' end as ket_qua;
--- ROLLBACK 92: drop function public.public_unit(uuid,uuid,boolean); alter function public.public_unit_goc(uuid,uuid,boolean) rename to public_unit;
---   grant execute on function public.public_unit(uuid,uuid,boolean) to anon, authenticated; rồi chạy lại khối public_units ở mục 85.
+    where coalesce(e->>'view','') || ' ' || coalesce(e->>'furnish','') || ' ' || coalesce(e->>'dir','') ~* '\m(S[0-9]{1,2}|(BE|BS|GH|OS)[ -]?[0-9]{1,2})[A-Z]?\M')
+  || ' / public_unit boc: ' || case when position('public_unit_goc' in pg_get_functiondef('public.public_unit(uuid,uuid,boolean)'::regprocedure)) > 0 then 'co' else 'KHONG' end
+  || ' / anon goi hot_units: ' || case when has_function_privilege('anon', 'public.public_hot_units(int)', 'execute') then 'CON' else 'da khoa' end
+  || ' / anon goi unit_goc: ' || case when has_function_privilege('anon', 'public.public_unit_goc(uuid,uuid,boolean)', 'execute') then 'CON' else 'da khoa' end as ket_qua;
+commit;
+-- ROLLBACK 92 (cũng trong begin … commit): drop function public.public_unit(uuid,uuid,boolean); alter function public.public_unit_goc(uuid,uuid,boolean) rename to public_unit;
+--   grant execute on function public.public_unit(uuid,uuid,boolean) to anon, authenticated; grant execute on function public.public_hot_units(int) to anon, authenticated;
+--   rồi chạy lại khối public_units ở mục 85 và khối advisor_ctx ở mục 80.
