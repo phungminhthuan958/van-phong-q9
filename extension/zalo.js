@@ -724,7 +724,7 @@
       if (Date.now() - lastAct > 60e3) { if (profDlg()) await closeDlg(); }
       if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
       // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả): web bật cờ ngưng → Zalo không đọc nhóm, không chuyển nhóm, không gửi. Tin anh gõ trên web vẫn đi (anhTick riêng).
-      if (!S.dgT || Date.now() - S.dgT > 60e3) { const c = await ask("congtac", {}); S.dgT = Date.now(); S.dg = c?.dung !== false; }
+      if (!S.dgT || Date.now() - S.dgT > 60e3) { const c = await ask("congtac", {}); S.dgT = Date.now(); S.dg = c?.dung !== false; S.aiZ = c?.zalo === true; }
       await scan(); S.lastScan = Date.now();
       if (S.dg) { const n = await peekOnly(); S.msg = "⏸ Anh tạm ngưng tất cả: chỉ đọc dòng xem trước tin riêng (không mở, không trả lời), không chuyển nhóm" + (n ? `, vừa báo web ${n} tin` : ""); running = false; paint(); return; }
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
@@ -740,7 +740,10 @@
         { const old = GROUPS.slice(0, 3).filter(g => Date.now() - ((S.gOpen || {})[g] || 0) > 15 * 60e3).sort((a, b) => ((S.gOpen || {})[a] || 0) - ((S.gOpen || {})[b] || 0))[0]; if (old) S.gi = GROUPS.indexOf(old); }
         if (curGroup() !== GROUPS[S.gi] || Date.now() - ((S.gOpen || {})[GROUPS[S.gi]] || 0) > 15 * 60e3) { const ok = await openGroup(GROUPS[S.gi]); if (ok) { S.gOpen = { ...(S.gOpen || {}), [GROUPS[S.gi]]: Date.now() }; S.gRead = { ...(S.gRead || {}), [GROUPS[S.gi]]: ((S.gRead || {})[GROUPS[S.gi]] || 0) }; } S.lastOpen = GROUPS[S.gi] + (ok ? " ✓" : " ✗ " + (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0].slice(0, 30)); if (ok) { const k = await scan(); S.gRead[GROUPS[S.gi]] += k || 0; save(); } }
       }
-      await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
+      // 2.0.124 (01/01 19h06 anh bật máy chạy chung cho FB + nhập hàng, chưa cho nhắn riêng): công tắc AI Zalo TẮT → tin riêng chỉ đọc DÒNG XEM TRƯỚC
+      // như lúc ngưng (không bấm mở → khách không thấy "đã xem" mà không ai trả lời), không học/đổi tên/trả lời bù. Nhóm An Tín Gia vẫn đọc ở trên, tin anh gõ vẫn đi (anhTick).
+      if (!S.aiZ) { const n = await peekOnly(); if (!pause) S.msg = "💬 AI Zalo TẮT: tin riêng chỉ đọc dòng xem trước (không mở)" + (n ? `, vừa báo web ${n} tin` : ""); }
+      else await chatTick(!pause && !draft && Date.now() - lastAct > 45e3);
       // 2.0.21 (26/12 anh: "sao tin nhắn tới k ưu tiên trả lời"): còn người nhắn riêng đang chờ trả lời thì KHÔNG làm việc chủ động (nhắn chủ động, tìm nguồn căn)
       // 2.0.41 (26/12 17h34 anh: khai thác chủ không chạy): tin chờ của hội thoại đã trôi khỏi danh sách đang hiện (không mở được nữa) bị kẹt mãi
       // → waitIn luôn đúng → chặn hết nhắn chủ động từ 15h52. Dọn tin chờ kẹt >10 phút không còn trong danh sách; hội thoại "mở lại" (t=0) không chặn việc chủ động.
