@@ -17,7 +17,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap">
-<link rel="stylesheet" href="/moi/khach.css?v=4">
+<link rel="stylesheet" href="/moi/khach.css?v=5">
 <link rel="stylesheet" href="/moi/phu.css?v=1">
 </head>
 <body>
@@ -34,7 +34,7 @@
    Hiện liên hệ của NGƯỜI GỬI link (?s=), không hiện Admin khi sales gửi. Dưới căn: 3 căn tương tự, không mã căn.
    Không có nút đăng ký: khách muốn xem thêm thì nhắn người gửi. */
 import { SUPABASE_URL, SUPABASE_ANON_KEY, CONTACT } from "./config.js";
-import { zoneOf, stOf, isDone, FURN, furnLevel, sampleUnits } from "./data.js?v=20270106l";
+import { zoneOf, stOf, isDone, FURN, furnLevel } from "./data.js?v=20270106l";
 import { BIA, BO } from "./moi/bia.js?v=2";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c]));
@@ -53,10 +53,7 @@ async function load(){
     if (error) throw error;
     return data;
   }
-  // Xem thử (chưa nối máy chủ / link mẫu): dùng căn mẫu
-  const all = sampleUnits(), u = all.find(x => x.photos?.length) || all[0];
-  return { ok: true, contact: { name: "Sales Minh Anh", phone: "0909000000" }, unit: { ...u, photos: u.photos || [] },
-    similar: all.filter(x => x !== u && x.zone === u.zone && x.type === u.type).slice(0, 3).map(x => ({ ...x, photo: x.photos?.[0] })) };
+  return null;   // link thiếu hoặc sai mã căn
 }
 
 const so = (n, c = 3) => String(+(+n).toFixed(c)).replace(".", ","), gia = u => u.price == null ? "Giá nhắn em báo" : so(u.price) + (u.deal === "thue" ? " triệu/tháng" : " tỷ");
@@ -67,7 +64,7 @@ const TOA = /\s*[,;]?\s*(?:nhìn\s+)?(?:qua\s+|đối diện\s+)?(?:toà\s+|tòa
 let AN = true; const sach = s => { s = String(s || ""); return (AN ? s.replace(TOA, "") : s).replace(/(\+?84|0)(\s|\.|-)?\d([\s.-]?\d){7,9}/g, "").replace(/^[\s,;]+|[\s,;]+$/g, ""); };
 const duoi = s => String(s).split("/unit-photos/")[1] || String(s);
 const xepAnh = (ref, a) => { ref = String(ref || "").replace(/^MT/, ""); const L = a.filter(x => x && !BO.includes(duoi(x))), b = a[0] && BIA[ref]?.[0] === duoi(a[0]) && BIA[ref][1], i = b ? L.findIndex(x => duoi(x) === b) : -1; return i > 0 ? [L[i], ...L.filter((x, k) => k !== i)] : L; };
-const TRONG = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300"><rect width="400" height="300" fill="#F3F1ED"/><text x="200" y="156" text-anchor="middle" font-family="sans-serif" font-size="18" fill="#63676B">Chưa có ảnh, nhắn em gửi</text></svg>');
+const TRONG = '<span class="ca" role="img" aria-label="Căn này đang cập nhật ảnh"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 5-5 4 4 3-3 6 5"/><circle cx="15.5" cy="9" r="1.2"/></svg><span>Đang cập nhật ảnh</span></span>';
 const nut = (c, cls = "b") => `<a class="${cls} c" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">Nhắn Zalo</a><a class="${cls}" href="tel:${digits(c.phone)}">Gọi ${cls === "b" ? sdtv(c.phone) : ""}</a>`;
 function thanh(c){ const b = $("#bar"); b.innerHTML = `<a class="b c" data-zalo href="https://zalo.me/${digits(c.phone)}" target="_blank" rel="noopener">Nhắn Zalo</a><a class="b" href="tel:${digits(c.phone)}">Gọi</a>`; b.hidden = false; }
 const ADMIN = { name: "Minh Thuận", phone: CONTACT.phone, admin: true };
@@ -82,11 +79,11 @@ function render(d){
   document.title = `${pn(u.type)} ở ${zn}, ${gia(u)}`;
   const dong = [["Mã căn", u.code], ["Toà", u.code && u.tower], ["Tầng", u.floor != null && String(u.floor)], ["Diện tích", dt], ["Loại căn", pn(u.type)], ["Nội thất", nt], ["View", hoa(sach(u.view))], ["Hướng", sach(u.dir)], ["Tình trạng", stOf(u.status)], ["Xem nhà", u.has_pass && "Có sẵn pass, hẹn là xem được"],
     ...String(u.details || "").split("\n").map(x => x.trim()).filter(x => x.includes(":") && !/^(phí|phi|SĐT)/i.test(x)).map(x => [sach(x.slice(0, x.indexOf(":")).trim()), sach(x.slice(x.indexOf(":") + 1).trim())])].filter(x => x[0] && x[1]);
-  $("#main").innerHTML = `<div class="w hang" id="can"><div class="galw"><div class="ga n${Math.min(n || 1, 3)}${n > 1 ? " nhieu" : n ? "" : " trong"}" id="gal">${n ? photos.map((p, i) => `<img src="${esc(p)}" alt="Ảnh ${i + 1} của căn, bấm để phóng to" class="${i > 2 ? "an" : ""}" loading="${i > 2 ? "lazy" : "eager"}" data-i="${i}" tabindex="0">`).join("") : `<img src="${TRONG}" alt="Căn này chưa có ảnh" style="cursor:default">`}</div>${n > 1 ? `<span class="dem" id="gcnt">1/${n}</span>` : ""}</div>${n > 3 ? `<button type="button" class="u mt" data-i="0">Xem đủ ${n} ảnh</button>` : ""}
+  $("#main").innerHTML = `<div class="w hang" id="can"><div class="galw"><div class="ga n${Math.min(n, 3)}${n > 1 ? " nhieu" : n ? "" : " trong"}" id="gal">${n ? photos.map((p, i) => `<img src="${esc(p)}" alt="Ảnh ${i + 1} của căn, bấm để phóng to" class="${i > 2 ? "an" : ""}" loading="${i > 2 ? "lazy" : "eager"}" data-i="${i}" tabindex="0">`).join("") : TRONG}</div>${n > 1 ? `<span class="dem" id="gcnt">1/${n}</span>` : ""}</div>${n > 3 ? `<button type="button" class="u mt" data-i="0">Xem đủ ${n} ảnh</button>` : ""}
 <div class="ct"><div><section><h1>${esc(pn(u.type))} ở ${esc(zn)}${dt ? ", " + dt : ""}</h1><p class="to1 dtgia">${gia(u)}${u.ref ? `<span class="masotin notranslate">${esc(mt(u.ref))}</span>` : ""}${m2 ? `<span class="m">${m2}</span>` : ""}</p>${u.ref ? `<p class="m" style="margin-top:12px">${thue ? "Cho thuê" : "Đang bán"}.</p>` : ""}${het ? `<p class="xong">Căn này ${esc(String(stOf(u.status)).toLowerCase())} rồi. Anh chị nhắn em, em gửi căn tương tự đang còn.</p>` : ""}</section>
 <section><h2>Thông tin căn</h2><dl class="tt">${dong.map(x => `<div><dt>${esc(x[0])}</dt><dd>${esc(x[1])}</dd></div>`).join("")}</dl></section></div>
 <aside><div class="dinh"><p class="to1 mt">${gia(u)}</p>${m2 ? `<p class="m mt">${m2}</p>` : ""}<p class="m" style="margin-top:14px">Người tư vấn căn này</p><p class="ai2">${esc(c.name)}</p><div class="mt">${nut(c)}</div></div></aside></div></div>
-${d.similar?.length ? `<section class="w tuong" id="tuong-tu"><h2 style="margin-bottom:20px">Căn tương tự đang còn</h2><div class="ba3">${d.similar.map(s => `<a class="th" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "_" + encodeURIComponent(REF) : ""}_h` : "#"}"><img src="${s.photo && !BO.includes(duoi(s.photo)) ? esc(s.photo) : TRONG}" alt="" loading="lazy"><span class="gia">${gia(s)}${s.ref ? `<span class="masotin notranslate">${esc(mt(s.ref))}</span>` : ""}</span><b>${esc([pn(s.type), s.area && so(s.area, 1) + " m²", zoneOf(s.zone).name].filter(Boolean).join(", "))}</b><span class="m s">${esc([s.dir && "Hướng " + sach(s.dir)].filter(Boolean).join(", "))}</span></a>`).join("")}</div></section>` : `<div class="pb"></div>`}`;
+${d.similar?.length ? `<section class="w tuong" id="tuong-tu"><h2 style="margin-bottom:20px">Căn tương tự đang còn</h2><div class="ba3">${d.similar.map(s => `<a class="th" href="${s.id ? `can.html?id=${encodeURIComponent(s.id)}${REF ? "_" + encodeURIComponent(REF) : ""}_h` : "#"}">${s.photo && !BO.includes(duoi(s.photo)) ? `<img src="${esc(s.photo)}" alt="" loading="lazy">` : TRONG}<span class="gia">${gia(s)}${s.ref ? `<span class="masotin notranslate">${esc(mt(s.ref))}</span>` : ""}</span><b>${esc([pn(s.type), s.area && so(s.area, 1) + " m²", zoneOf(s.zone).name].filter(Boolean).join(", "))}</b><span class="m s">${esc([s.dir && "Hướng " + sach(s.dir)].filter(Boolean).join(", "))}</span></a>`).join("")}</div></section>` : `<div class="pb"></div>`}`;
   thanh(c);
   const msg = `Chào ${c.admin ? "anh" : c.name}, em quan tâm căn ${u.code || mt(u.ref) || "này"} (${zn}, ${u.type} ${dt}, ${gia(u)}). Link: ${location.href}`;
   document.addEventListener("click", async e => { if (e.target.closest("[data-zalo]") && await copy(msg)) toast("Đã chép sẵn tin nhắn, mở Zalo rồi dán vào để gửi"); });
