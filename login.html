@@ -65,7 +65,7 @@
 
 <script src="lib/supabase.js"></script>
 <script type="module">
-import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20270106e";
+import { sb, configured, currentProfile, markLoginToday, salesRefFromLink, setKeepLogin } from "./supa.js?v=20270106k";
 import { CONTACT } from "./config.js";
 const $ = s => document.querySelector(s);
 const appUrl = new URL("app.html", location.href).href;
@@ -100,7 +100,7 @@ async function goIfApproved(){
   if(!p) return;
   if(p.status==="approved"){ let next="app.html"; try{ next=sessionStorage.getItem("afterLogin")||next; sessionStorage.removeItem("afterLogin"); }catch{} location.replace(next); }
   else if(p.status==="pending") sayWait("Tài khoản của bạn đã đăng ký xong và đang chờ Admin duyệt.");
-  else { say("Tài khoản này đã bị khoá. Bạn liên hệ quản trị nhé."); await sb.auth.signOut(); }
+  else { say("Tài khoản này đã bị khoá. Bạn liên hệ quản trị nhé."); await sb.auth.signOut({ scope: "local" }); }
 }
 if(configured) goIfApproved();
 // Nhớ sẵn email lần đăng nhập trước (không lưu mật khẩu: mật khẩu do trình duyệt tự nhớ nếu người dùng chọn Lưu)
@@ -143,6 +143,6 @@ $("#fUp").addEventListener("submit", async e=>{
   else { markLoginToday(); goIfApproved(); }
 });
 </script>
-<script type="module" src="lang.js?v=20270106e"></script>
+<script type="module" src="lang.js?v=20270106k"></script>
 </body>
 </html>

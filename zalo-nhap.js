@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106e";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106e";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106e";
-import { sb } from "./supa.js?v=20270106e";
-import { xet as naoXet } from "./nao.js?v=20270106e";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106e";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106e";
+import { chotChan } from "./chot-chan.js?v=20270106k";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106k";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106k";
+import { sb } from "./supa.js?v=20270106k";
+import { xet as naoXet } from "./nao.js?v=20270106k";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106k";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106k";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -1854,12 +1854,25 @@ async function onAnhOut() {
   if (dangGui(GZ)) return {}; GZ = { id: 0, t: Date.now() };
   let r = {}; try { r = await anhOut1(); } finally { GZ = r.id ? { id: r.id, t: Date.now() } : null; } return r;
 }
+// 2.0.124 (01/01 "Cn S305.3310 2pn+" không gửi được vì chưa có số): tên Zalo của chủ có mã căn kiểu anh ghi "S305.3310" (= căn S3.05.33.10)
+// → lấy SĐT chủ trong sổ chủ nhà, CHỈ khi mã đó ra đúng 1 số chủ (mọi dòng thuê/bán của căn cùng 1 số). Tiện ích vẫn phải thấy tên mở ra khớp nguyên văn mới gửi.
+let ZV = 0;   // số bản tiện ích Zalo, theo nhịp tab; bản cũ mở theo SĐT mà không so tên nên không đưa số tra được
+const soBan = v => String(v || "").split(".").reduce((a, x) => a * 1000 + (+x || 0), 0);
+async function soChu(name) {
+  if (ZV < soBan("2.0.124")) return "";
+  const M = [...String(name || "").matchAll(/\bS(\d)(\d{2})\.(\d{2})(\d{2})\b/gi)].map(m => `S${m[1]}.${m[2]}.${m[3]}.${m[4]}`);
+  if (M.length !== 1) return "";
+  const { data: U } = await sb.from("units").select("id").eq("code", M[0]).limit(5); if (!U?.length) return "";
+  const { data: P } = await sb.from("unit_private").select("owner_phone").in("unit_id", U.map(u => u.id));
+  const S = [...new Set((P || []).map(x => nPhone(x.owner_phone)).filter(Boolean))];
+  return S.length === 1 ? S[0] : "";
+}
 async function anhOut1() {
   await sb.from("zalo_out").update({ status: "queued" }).eq("kind", "duyet").eq("status", "sending").eq("ref->>tu_anh", "true").lt("created_at", new Date(Date.now() - 3 * 60e3).toISOString());
   const { data: A } = await sb.from("zalo_out").select("*").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").not("phone", "like", "fb:%").order("id").limit(1);
   const it = A?.[0]; if (!it || !(await giu(it.id))) return {};
   const { data: zc } = await sb.from("zalo_chat").select("phone,name").eq("conv", it.ref?.conv || "-").maybeSingle();
-  const ph = nPhone(zc?.phone) || nPhone((String(it.name || "").match(/0\d{9}/) || [])[0]);
+  const ph = nPhone(zc?.phone) || nPhone((String(it.name || "").match(/0\d{9}/) || [])[0]) || await soChu(zc?.name || it.name);
   return { id: it.id, phone: "", phone2: ph || "", conv: it.ref?.conv || "", name: zc?.name || it.name, text: it.ref?.draft?.send || "", items: it.ref?.draft?.items || [], ask: "", kind: "duyet" };
 }
 // Tab FB ghi bước gửi rồi mới chuyển trang: lượt hỏi chồng trong 4 giây nhận lại đúng tin đó để không ghi đè mất bước
@@ -1904,7 +1917,7 @@ async function onFbBeat(c) {   // 25/12: tình trạng tab FB (tiện ích 1.9.9
   return {};
 }
 // 01/01: nhịp tab Zalo (tiện ích ≥2.0.122) → 1 dòng zalo_inbox "diag-zalo"; trang quản lý thấy cũ >10 phút thì báo "Zalo trên máy tính chưa mở, tin chưa về"
-async function onZBeat(c) { await sb.from("zalo_inbox").upsert({ ext: "diag-zalo", grp: "diag-zalo", sender: "tiện ích Zalo", body: JSON.stringify({ on: !!c.on, dg: !!c.dg, hid: !!c.hid, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Nhịp tab Zalo" }, { onConflict: "ext" }).then(() => {}, () => {}); return {}; }
+async function onZBeat(c) { ZV = soBan(c.v); await sb.from("zalo_inbox").upsert({ ext: "diag-zalo", grp: "diag-zalo", sender: "tiện ích Zalo", body: JSON.stringify({ on: !!c.on, dg: !!c.dg, hid: !!c.hid, v: c.v, t: new Date().toISOString() }), status: "skip", action: "khac", note: "Nhịp tab Zalo" }, { onConflict: "ext" }).then(() => {}, () => {}); return {}; }
 async function onDiag(c) {
   await sb.from("zalo_inbox").upsert({ ext: "diag-" + new Date().toISOString().slice(0, 13), grp: "diag", sender: "tiện ích", body: JSON.stringify({ ...(c.d || {}), t: new Date().toISOString() }).slice(0, 20000), status: "skip", action: "khac", note: "Chẩn đoán Zalo Web" }, { onConflict: "ext" });
   return {};
@@ -2374,11 +2387,12 @@ async function onFbNotif(c) {
   if (ph && !isSales2 && c.kind === "rep") {
     const { data: CP } = await sb.from("fb_posts").select("url,need,body").eq("kind", "chu_dang").ilike("author", author.replace(/[%_]/g, "")).order("updated_at", { ascending: false }).limit(1);
     if (CP?.[0]) {
+      const loi = TAT_ZALO || !MO_LOI_ZALO ? "Dạ em nhận được số rồi nha" : "Dạ em nhắn Zalo liền nha";   // máy chưa được tự nhắn thì không hứa
       try { const { data: lid } = await sb.rpc("lead_log", { p: { phone: ph, name: author, who: "chu", dept: "facebook", channel: "facebook", source: "FB chủ đăng bài, để Zalo dưới bình luận của anh", need: String(CP[0].need || CP[0].body || text).slice(0, 200), next_step: "Trợ lý Zalo: khai thác căn chủ đăng (mã căn, giá, nội thất, ảnh)", status: "co_nhu_cau" } });
         const leadId = typeof lid === "string" ? lid : lid?.id || lid?.lead_id || null;
         await sb.from("zalo_out").upsert({ day: vnDay(), kind: "khai_thac", phone: ph, name: author, ref: { lead_id: leadId, src: "FB", need: String(CP[0].need || CP[0].body || "").slice(0, 300), why: "chủ FB để Zalo dưới bình luận" } }, { onConflict: "day,kind,phone", ignoreDuplicates: true }); } catch {}
-      await sb.from("fb_posts").upsert({ ...row, kind: "chu_dang", phone: ph, comment: "Dạ em nhắn Zalo liền nha", status: "draft", note: "🔔 Chủ để Zalo: đã xếp khai thác Zalo" }, { onConflict: "url", ignoreDuplicates: true }); onChange();
-      return { reply: "Dạ em nhắn Zalo liền nha", why: "Chủ để Zalo: xếp khai thác Zalo ngay" };
+      await sb.from("fb_posts").upsert({ ...row, kind: "chu_dang", phone: ph, comment: loi, status: "draft", note: "🔔 Chủ để Zalo: đã xếp khai thác Zalo" }, { onConflict: "url", ignoreDuplicates: true }); onChange();
+      return { reply: loi, why: "Chủ để Zalo: xếp khai thác Zalo ngay" };
     }
   }
   if (ph && !isSales2) {   // khách để lại SĐT → ghi sổ + trợ lý Zalo nhắn ngay

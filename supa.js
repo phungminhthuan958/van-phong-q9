@@ -29,10 +29,10 @@ export async function currentProfile() {
   const { data: { session } } = await sb.auth.getSession();
   if (!session) return null;
   const today = loggedInToday();
-  if (!today && !keepLogin()) { await sb.auth.signOut(); return null; }
+  if (!today && !keepLogin()) { await sb.auth.signOut({ scope: "local" }); return null; }
   const { data, error } = await sb.from("profiles").select("*").eq("id", session.user.id).single();
-  if (error) { console.error(error); if (!today) { await sb.auth.signOut(); return null; } return { id: session.user.id, email: session.user.email, status: "pending" }; }
-  if (!today) { if (!isStaff(data)) { setKeepLogin(false); await sb.auth.signOut(); return null; } markLoginToday(); }
+  if (error) { console.error(error); if (!today) { await sb.auth.signOut({ scope: "local" }); return null; } return { id: session.user.id, email: session.user.email, status: "pending" }; }
+  if (!today) { if (!isStaff(data)) { setKeepLogin(false); await sb.auth.signOut({ scope: "local" }); return null; } markLoginToday(); }
   return data;
 }
 
@@ -81,7 +81,7 @@ export async function loadUnits(hideCode = false) {
   return data.map(r => ({ ...r, area: +r.area, price: +r.price }));
 }
 
-export async function signOut() { try { localStorage.removeItem(LOGIN_DAY_KEY); localStorage.removeItem(KEEP_KEY); } catch {} if (sb) await sb.auth.signOut(); location.replace("login.html"); }
+export async function signOut() { try { localStorage.removeItem(LOGIN_DAY_KEY); localStorage.removeItem(KEEP_KEY); } catch {} if (sb) await sb.auth.signOut({ scope: "local" }); location.replace("login.html"); }
 
 // ====== Thông báo "đã có nguồn hàng mới" ======
 // Hiện thông báo mới nhất trong ngày (Admin gửi, hoặc lượt nhập hàng buổi sáng tự gửi).
