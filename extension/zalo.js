@@ -379,13 +379,14 @@
   const typing = t => sleep(Math.min(10000, 1500 + String(t || "").length * 80) * (0.8 + Math.random() * 0.5));
   async function sendSeq(r) {
     const how = [];
-    if ((r.send || r.text || "").trim()) { await typing(r.send || r.text); how.push(await typeSend(r.send || r.text)); }
+    const ty = t => r.nhanh ? sleep(300) : typing(t);   // 2.0.121: tin ANH tự gõ trên web thì gửi ngay, không giả gõ chậm
+    if ((r.send || r.text || "").trim()) { await ty(r.send || r.text); how.push(await typeSend(r.send || r.text)); }
     for (const it of r.items || []) {
-      await sleep(2500 + Math.random() * 2500);
+      await sleep(r.nhanh ? 600 : 2500 + Math.random() * 2500);
       if (it.photos?.length) how.push(await sendPhotos(it.photos)), await sleep(1500);
-      if ((it.text || "").trim()) { await typing(it.text); how.push(await typeSend(it.text)); }
+      if ((it.text || "").trim()) { await ty(it.text); how.push(await typeSend(it.text)); }
     }
-    if ((r.ask || "").trim()) { await sleep(2000 + Math.random() * 3000); await typing(r.ask); how.push(await typeSend(r.ask)); }
+    if ((r.ask || "").trim()) { await sleep(r.nhanh ? 600 : 2000 + Math.random() * 3000); await ty(r.ask); how.push(await typeSend(r.ask)); }
     return how.join(", ");
   }
   // ===== NHẮN CHỦ ĐỘNG (18/12, anh chọn): web lập danh sách + soạn tin, tiện ích mở người đó bằng SĐT rồi gửi =====
@@ -611,6 +612,7 @@
   // 2.0.50 (26/12 19h03 anh: nhắn trên web chờ máy gửi lâu quá): tin ANH gõ trên web gửi NGAY, hỏi web mỗi 5 giây,
   // không chờ máy rảnh 90 giây / giãn cách / tin tới khác. Chỉ hoãn khi anh đang gõ trên chính Zalo máy tính.
   let anhAt = 0;
+  chrome.runtime.onMessage.addListener(m => { if (m?.type === "anhNow") { anhAt = 0; anhTick().catch(() => {}); } });   // 2.0.121: web báo có tin anh gõ → gửi ngay
   async function anhTick() {
     if (!S.on || running || outBusy || chatBusy || document.hidden || Date.now() - anhAt < 5e3) return; anhAt = Date.now();
     const r = await ask("anhout", {}); if (!r?.id) return;
@@ -623,8 +625,8 @@
       if (o.err && r.phone2) o = await openByPhone(r.phone2);
       if (o.err) o = await openByPhone(String(r.name || "").slice(0, 40), r.name);
       if (o.err) { await ask("outdone", { id: r.id, ok: false, err: o.err }); S.msg = "⚠ " + r.name + ": " + o.err; return; }
-      await sleep(1200);
-      await sendSeq(r); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "✉️ Đã gửi tin anh cho " + o.title;
+      await sleep(400);
+      await sendSeq({ ...r, nhanh: 1 }); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "✉️ Đã gửi tin anh cho " + o.title;
       const me = convs().find(c => key(c.name) === key(o.title)); if (me) { S.hs[me.id] = me.prev; save(); }
     } catch (e) { await ask("outdone", { id: r.id, ok: false, err: String(e.message || e) }); }
     finally { running = false; outBusy = false; paint(); }

@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270105h";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270105h";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270105h";
-import { sb } from "./supa.js?v=20270105h";
-import { xet as naoXet } from "./nao.js?v=20270105h";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270105h";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270105h";
+import { chotChan } from "./chot-chan.js?v=20270106a";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106a";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106a";
+import { sb } from "./supa.js?v=20270106a";
+import { xet as naoXet } from "./nao.js?v=20270106a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -2581,6 +2581,11 @@ export function startZaloInbox({ changed } = {}) {
     }
   });
   postMessage({ type: "q9-zalo-ready", v: 1 }, location.origin);
+  // 01/01 anh: "nhắn tin trực tiếp từ web mà đợi bên zalo hay fb nhận được thì lâu quá, a cần tốc độ nhanh nhất"
+  // → tab này (tab tiện ích) xem mỗi 3 giây có tin ANH gõ đang chờ không (gõ ở máy nào cũng vậy) → đẩy tiện ích gửi NGAY (tiện ích ≥2.0.121)
+  setInterval(async () => { if (!ZIN.ext) return; try {
+    const { data } = await sb.from("zalo_out").select("phone").eq("kind", "duyet").eq("status", "queued").eq("ref->>tu_anh", "true").gte("created_at", new Date(Date.now() - 864e5).toISOString()).limit(10);
+    if (data?.length) postMessage({ type: "q9-anh-now", fb: data.some(x => String(x.phone || "").startsWith("fb:")), zalo: data.some(x => !String(x.phone || "").startsWith("fb:")) }, location.origin); } catch {} }, 3000);
   setTimeout(() => DUNG || retryErr().catch(() => {}), 20e3); setInterval(() => DUNG || retryErr().catch(() => {}), 5 * 60e3);
 }
 export const zinQueue = () => Q.length + (busy ? 1 : 0);

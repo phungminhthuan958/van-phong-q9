@@ -283,12 +283,12 @@
   }
   // 25/12 anh dặn: tự nhắn riêng người đăng tìm căn / chủ đăng căn (Messenger), không đợi anh
   async function doInbox(job) {
-    await bgsleep(rnd(4000, 6000));
+    await bgsleep(job.anh ? 800 : rnd(4000, 6000));   // 2.0.121: tin anh gõ trên web → không chờ giả người
     if (/checkpoint|login/.test(location.pathname)) return { ok: false, note: "FB đòi đăng nhập/xác minh" };
     const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))), 15000);
     if (!ed) return { ok: false, note: /m[ãa] PIN|\bPIN\b|kh[ôo]i ph[ụu]c tin nh[ắa]n|restore/i.test(document.body.innerText.slice(0, 20000)) ? "Messenger đòi mã PIN" : "Không thấy ô nhắn tin (người này chặn tin người lạ?)" };
-    ed.focus(); await bgsleep(rnd(800, 1500));
-    paste(ed, job.inbox); await bgsleep(rnd(1200, 2000));
+    ed.focus(); await bgsleep(job.anh ? 200 : rnd(800, 1500));
+    paste(ed, job.inbox); await bgsleep(job.anh ? 400 : rnd(1200, 2000));
     if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ vào ô nhắn tin" };
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
     if (await wait(() => !(ed.innerText || "").trim(), 6000)) { await bgsleep(rnd(1500, 3000)); return { ok: true }; }
@@ -646,7 +646,9 @@
     } catch (e) { A.msg = "Lỗi tự chạy: " + String(e.message || e).slice(0, 80); await store(A); }
     finally { BUSY = false; }
   }
-  setInterval(autoTick, 15000); setTimeout(autoTick, 4000);
+  setInterval(autoTick, 15000); setTimeout(autoTick, 2000);
+  // 2.0.121 (01/01 anh: nhắn Messenger từ web nhận lâu): web báo có tin anh gõ → chạy ngay, không đợi nhịp 15 giây
+  chrome.runtime.onMessage.addListener(m => { if (m?.type === "anhNow") setTimeout(() => autoTick().catch(() => {}), 50); });
   box.addEventListener("click", e => { if (e.target.closest("[data-min]")) { box.classList.add("min"); localStorage.setItem("q9fbOpen", "0"); return; } if (e.target.closest("[data-go]")) run(); if (e.target.closest("[data-tg]")) ls.hidden = !ls.hidden || !ls.children.length; });
   // FB chuyển trang không tải lại → thanh Q9 hiện trong nhóm, hoặc mọi trang khi tab này đang tự chạy
   const tick = async () => { const A = await load(); const g = top === window && !!document.body; /* 1.5.1: hiện ở MỌI trang FB để anh bấm "Tự chạy" được */ if (g && !box.isConnected && document.body) document.body.appendChild(box); box.style.display = g ? "" : "none"; };
