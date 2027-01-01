@@ -677,7 +677,7 @@ async function onChat(c) {
   const lastIn = [...msgs].reverse().find(m => m.dir === "in");
   // ghi lịch sử (chống trùng theo mã tin)
   await sb.from("zalo_chat_log").upsert(msgs.map(m => ({ conv, at: m.at || new Date().toISOString(), dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), ext: String(m.id || "") || null })), { onConflict: "conv,ext", ignoreDuplicates: true });
-  await pvXoa(conv);
+  await pvXoa(conv, pvTu(msgs));
   const base = { conv, name: c.name || row?.name || null, last_in: lastIn?.text?.slice(0, 500) || row?.last_in || null, last_in_at: lastIn?.at || row?.last_in_at || null, updated_at: new Date().toISOString() };
   // 18/12: tên hội thoại kiểu nhóm làm việc ("Thuê S1.0304.13", "Nhóm…") → không bao giờ tự trả lời
   // 18/12 8h anh dặn: việc trợ lý không xử lý được thì ĐỂ ANH. Người nhà MTG (nhân viên/sales của anh) → không tự trả lời
@@ -936,7 +936,7 @@ async function onPeek(c) {
   const same = b => { const x = n(b); return x.length > 2 && (x.startsWith(k) || k.startsWith(x.slice(0, 60))); };
   // 31/12 phiên máy: Messenger ghi giờ thật (có khi 1 ngày trước) → lọc 12h không thấy dòng vừa ghi → ghi trùng. fb: so 10 dòng mới nhất theo id
   const { data: L } = conv.startsWith("fb:") ? await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).order("id", { ascending: false }).limit(10)
-    : await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).gte("at", new Date(Date.now() - 12 * 3600e3).toISOString()).order("at", { ascending: false }).limit(3);
+    : await sb.from("zalo_chat_log").select("body").eq("conv", conv).in("dir", ["in", "out"]).order("at", { ascending: false }).limit(3);   // 01/01 soát: bỏ mốc 12h (Zalo không gửi giờ → cuộc cũ mới hiện trong danh sách bị ghi thành tin "vừa nhắn"); đổi lại khách nhắn lại y câu cũ thì chờ đọc đủ mới hiện
   if ((conv.startsWith("fb:") && (+c.phut || 0) < 720 ? (L || []).slice(0, 1) : (L || [])).some(r => same(r.body))) return {};   // tin mới: chỉ so dòng mới nhất (khách nhắn lại "ok em" vẫn báo)   // đã có (tin mới nhất trùng)
   if (out) { const { data: Z } = await sb.from("zalo_out").select("body").not("body", "is", null).gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("id", { ascending: false }).limit(300);
     if ((Z || []).some(z => String(z.body).split(/\n\n+/).some(same))) return {}; }   // tin trợ lý gửi, không phải anh
@@ -945,15 +945,17 @@ async function onPeek(c) {
   if (conv.startsWith("fb:") && !out && (+c.phut || 0) < 720) await sb.from("zalo_chat").upsert({ conv, ...(c.name ? { name: String(c.name).slice(0, 120) } : {}), last_in: body.slice(0, 500), last_in_at: atPv, escalate: true, why: "Tin Messenger mới (tự nhắn đang tắt): anh xem, trả lời", updated_at: new Date().toISOString() }, { onConflict: "conv" }).then(() => {}, () => {});   // 2.0.117: Messenger chỉ báo dòng xem trước khi công tắc TẮT
   else if (c.name) await sb.from("zalo_chat").upsert({ conv, name: String(c.name).slice(0, 120), updated_at: new Date().toISOString() }, { onConflict: "conv", ignoreDuplicates: true }).then(() => {}, () => {});   // soát lần 3: giữ tên Zalo thật (có dấu) cho Sổ người
   // 01/01 máy soát: 34 cuộc Zalo có tin mới chỉ nằm ở dòng xem trước, zalo_chat đứng ở tin cũ → danh sách, Việc hôm nay xếp sai. Cập nhật giờ tin, KHÔNG bật 🔔
-  if (conv.startsWith("u-")) await sb.from("zalo_chat").update(out ? { last_reply: body.slice(0, 1800), last_reply_at: atPv, updated_at: new Date().toISOString() } : { last_in: body.slice(0, 500), last_in_at: atPv, updated_at: new Date().toISOString() }).eq("conv", conv).then(() => {}, () => {});
+  if (conv.startsWith("u-") && (L || []).length) await sb.from("zalo_chat").update(out ? { last_reply: body.slice(0, 1800), last_reply_at: atPv, updated_at: new Date().toISOString() } : { last_in: body.slice(0, 500), last_in_at: atPv, updated_at: new Date().toISOString() }).eq("conv", conv).then(() => {}, () => {});
   return { ok: 1 };
 }
-const pvXoa = conv => sb.from("zalo_chat_log").delete().eq("conv", conv).like("ext", "pv:%").then(r => { if (r?.error) console.warn("pvXoa", conv, r.error.message); }, e => console.warn("pvXoa", conv, e));
+// 01/01 soát: chỉ xoá dòng pv từ tin cũ nhất vừa đọc (trừ 2 phút) trở đi; không có giờ tin thì không xoá (trước xoá HẾT pv của cuộc, mất lịch sử cũ hơn 20 tin)
+const pvTu = M => { const t = (M || []).map(m => Date.parse(m.at)).filter(x => x > 0); return t.length ? new Date(Math.min(...t) - 12e4).toISOString() : null; };
+const pvXoa = (conv, tu) => !tu ? Promise.resolve() : sb.from("zalo_chat_log").delete().eq("conv", conv).like("ext", "pv:%").gte("at", tu).then(r => { if (r?.error) console.warn("pvXoa", conv, r.error.message); }, e => console.warn("pvXoa", conv, e));
 // 01/01 máy soát: ghiLog (đường dùng khi tự nhắn tắt / chưa duyệt) KHÔNG xoá dòng pv → 53 dòng trùng ở 7 cuộc. Cố ý không thêm xoá ở đó (ghiLog chỉ có 12 tin cuối, pvXoa xoá hết pv của cuộc → mất lịch sử cũ); trang quản lý bỏ trùng lúc vẽ (boPv)
 async function onLearn(c) {
   const conv = String(c.conv || ""), msgs = (c.msgs || []).filter(m => m && (m.text || "").trim()); if (!conv || msgs.length < 2) return {};
   // 27/12: tin anh tự trả lời trước đây không ghi lịch sử → web không hiện. Giờ ghi đủ như onChat
-  await sb.from("zalo_chat_log").upsert(msgs.map(m => ({ conv, at: m.at || new Date().toISOString(), dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), ext: String(m.id || "") || null })), { onConflict: "conv,ext", ignoreDuplicates: true }).then(() => pvXoa(conv), () => {});
+  await sb.from("zalo_chat_log").upsert(msgs.map(m => ({ conv, at: m.at || new Date().toISOString(), dir: m.dir === "out" ? "out" : "in", body: String(m.text).slice(0, 2000), ext: String(m.id || "") || null })), { onConflict: "conv,ext", ignoreDuplicates: true }).then(() => pvXoa(conv, pvTu(msgs)), () => {});
   const { data: bot } = await sb.from("zalo_chat_log").select("body").eq("conv", conv).like("ext", "bot:%").gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).limit(30);
   const B = (bot || []).map(x => String(x.body || "").replace(/\s+/g, " "));
   const isBot = t => { const k = String(t).replace(/\s+/g, " ").trim(); return k.length > 3 && B.some(b => b.includes(k)); };
