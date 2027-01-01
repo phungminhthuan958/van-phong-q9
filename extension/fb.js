@@ -297,25 +297,28 @@
   }
   // 2.0.16 (25/12 21h51 anh: Messenger có tin trong "Tin nhắn chờ" mà không ai trả lời) → giờ FB mở Hộp thư + Tin nhắn chờ, tin liên quan căn hộ thì trợ lý trả lời
   const mAge = t => { t = String(t || ""); const m = t.match(/·\s*(\d+)\s*(phút|giờ|ngày|tuần|năm)/); if (!m) return /·\s*(vừa xong|just)/i.test(t) || !/·/.test(t) ? 0 : 99999; return +m[1] * { "phút": 1, "giờ": 60, "ngày": 1440, "tuần": 10080, "năm": 525600 }[m[2]]; };
-  async function doMsgs(A) {
-    await bgsleep(rnd(4000, 6000));
-    if (/checkpoint|login/.test(location.pathname)) return "FB đòi đăng nhập/xác minh";
-    if (!(await wait(() => $$('[role="row"] a[href*="/messages/"]').length, 15000))) return "Không đọc được danh sách tin nhắn";
-    A.mseen = A.mseen || {}; let done = 0, look = 0;
-    const list = () => $$('[role="row"]').map(r => ({ r, a: r.querySelector('a[href*="/messages/"]') })).filter(x => x.a && /\/messages\/(requests\/)?(e2ee\/)?t\/\d+/.test(x.a.getAttribute("href")))
-      .map(x => ({ ...x, href: x.a.getAttribute("href"), t: (x.r.textContent || "").replace(/\s+/g, " ").trim() }));
-    // tin cuối không phải của mình ("Bạn: …"), trong 14 ngày, chưa xử lý đúng tin này
-    const todo = list().filter(x => !/Bạn:|Bạn đã gửi|Bạn đã gọi|You:|You sent/.test(x.t) && mAge(x.t) <= 14 * 1440 && A.mseen[x.href] !== x.t.slice(-80)).slice(0, 4);
-    // 2.0.117: công tắc Messenger TẮT → KHÔNG bấm mở hội thoại (khỏi hiện "đã xem" với khách khi chưa ai trả lời), chỉ báo dòng xem trước về web như Zalo
-    if (!(await moFb())) { let n = 0;
+  const msgList = () => $$('[role="row"]').map(r => ({ r, a: r.querySelector('a[href*="/messages/"]') })).filter(x => x.a && /\/messages\/(requests\/)?(e2ee\/)?t\/\d+/.test(x.a.getAttribute("href")))
+    .map(x => ({ ...x, href: x.a.getAttribute("href"), t: (x.r.textContent || "").replace(/\s+/g, " ").trim() }));
+  // 2.0.117: chỉ đọc dòng xem trước, không bấm mở hội thoại, báo web qua peek. 2.0.123: dùng cả lúc anh tạm ngưng (chỉ khi tab đã ở sẵn trang tin nhắn)
+  async function peekFb(A) { A.mseen = A.mseen || {}; let n = 0; const list = msgList;
       const kx = x => "pv|" + x.t.replace(/\s*·\s*[^·]*$/, "").slice(-80), ka = x => "aid:" + ((x.href.match(/t\/(\d+)/) || [])[1] || x.href);   // 2.0.119: khoá theo aid (href /messages/ và /requests/ khác nhau)   // 2.0.118 (phiên máy vá): bỏ mốc "· 5 phút" khỏi khoá, chỉ xét tin trong 1 ngày
       for (const x of list().filter(x => mAge(x.t) <= 1440 && A.mseen[ka(x)] !== kx(x)).slice(0, 12)) {
         const aid = (x.href.match(/t\/(\d+)/) || [])[1] || ""; if (!aid) continue;
         const sp = [...x.r.querySelectorAll('span[dir="auto"]')].map(e => (e.textContent || "").trim()).filter(Boolean), name = (sp[0] || "").slice(0, 80);
         let prev = x.t.replace(/\s*·\s*[^·]*$/, ""); if (name && prev.startsWith(name)) prev = prev.slice(name.length);
         prev = prev.replace(/^(Bạn|You)\s*:\s*/, "Bạn: ").replace(/^(Bạn đã (gửi|gọi)|You sent)/, "Bạn: $1").trim(); if (!prev) continue;
-        await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1, phut: mAge(x.t) }); A.mseen[ka(x)] = kx(x); n++; }
-      return `công tắc TẮT, chỉ xem danh sách, báo web ${n} hội thoại có tin mới (không mở)`; }
+        const r = await ask("peek", { conv: "fb:" + aid, name, prev, fb: 1, phut: mAge(x.t) }); if (!r || r.why) break; A.mseen[ka(x)] = kx(x); n++; }   // 2.0.123: web chưa nhận thì lượt sau báo lại
+      return `chỉ xem danh sách, báo web ${n} hội thoại có tin mới (không mở)`; }
+  async function doMsgs(A) {
+    await bgsleep(rnd(4000, 6000));
+    if (/checkpoint|login/.test(location.pathname)) return "FB đòi đăng nhập/xác minh";
+    if (!(await wait(() => $$('[role="row"] a[href*="/messages/"]').length, 15000))) return "Không đọc được danh sách tin nhắn";
+    A.mseen = A.mseen || {}; let done = 0, look = 0;
+    const list = msgList;
+    // tin cuối không phải của mình ("Bạn: …"), trong 14 ngày, chưa xử lý đúng tin này
+    const todo = list().filter(x => !/Bạn:|Bạn đã gửi|Bạn đã gọi|You:|You sent/.test(x.t) && mAge(x.t) <= 14 * 1440 && A.mseen[x.href] !== x.t.slice(-80)).slice(0, 4);
+    // 2.0.117: công tắc Messenger TẮT → KHÔNG bấm mở hội thoại (khỏi hiện "đã xem" với khách khi chưa ai trả lời), chỉ báo dòng xem trước về web như Zalo
+    if (!(await moFb())) return "công tắc TẮT, " + await peekFb(A);
     for (const x of todo) {
       const cur = list().find(y => y.href === x.href); if (!cur) continue; look++;
       cur.a.click(); await bgsleep(rnd(3500, 5000));
@@ -502,7 +505,11 @@
     // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả tới khi anh duyệt lại): web bật cờ ngưng → FB đứng yên (không đăng, dạo, bình luận, đọc tin). Tin anh gõ trên web vẫn gửi.
     if (!window.__q9dg || Date.now() - window.__q9dg.t > 60e3) { const c = await ask("congtac", {}); window.__q9dg = { t: Date.now(), d: c?.dung !== false }; }
     if (window.__q9dg.d) { const f = !A.step && !anhDung() ? await ask("fbanh", {}) : null; if (f?.aid && f.text) { A.step = { k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }; await store(A); await leave("https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); return; }
-      if (!(A.step && A.step.k === "ib" && A.step.anh)) { if (A.step) { A.step = null; } A.msg = "⏸ Anh tạm ngưng tất cả (chờ anh duyệt lại web)"; await store(A); return; } }
+      if (!(A.step && A.step.k === "ib" && A.step.anh)) { if (A.step) { A.step = null; } A.msg = "⏸ Anh tạm ngưng tất cả (chờ anh duyệt lại web)";
+        // 2.0.123 (01/01: ngưng mà tin Messenger không về web): lúc ngưng, CHỈ KHI tab FB đang ở sẵn trang tin nhắn thì mỗi phút đọc DÒNG XEM TRƯỚC (không bấm mở, không trả lời), báo web.
+        // KHÔNG tự chuyển trang sang Messenger lúc ngưng (chờ anh đồng ý; trang /messages/ có thể tự mở cuộc mới nhất → khách thấy "đã xem", chưa kiểm)
+        if (!anhDung() && !A.step && /^\/messages\//.test(location.pathname) && Date.now() - (A.pkAt || 0) > 60e3 && await wait(() => msgList().length, 8000)) { A.pkAt = Date.now(); A.msg += ". Messenger: " + await peekFb(A); }
+        await store(A); return; } }
     // 2.0.45 (anh chọn 26/12 đăng mỗi tiếng): lần đầu FB báo hạn chế → NGƯNG ĐĂNG + bình luận dạo 24h, vẫn đọc/trả lời thông báo, tin nhắn; báo lần 2 (sau ≥10 phút) → tắt hẳn
     if (blocked()) { if (A.noPost > Date.now() && Date.now() - (A.blkAt || 0) > 10 * 60e3) { A.on = false; A.msg = "⚠ FB báo hạn chế lần 2 → đã TẮT tự chạy. Anh kiểm tra nick rồi bật lại sau."; await store(A); paintAuto(); ask("fbposted", { ok: false, gid: "-", note: A.msg }); return; }
       if (!(A.noPost > Date.now())) { A.noPost = Date.now() + 864e5; A.blkAt = Date.now(); A.step = null; A.msg = "⚠ FB báo hạn chế → NGƯNG đăng căn + bình luận dạo 24h, vẫn trả lời thông báo/tin nhắn"; await store(A); ask("fbposted", { ok: false, gid: "-", note: A.msg }); leave("https://www.facebook.com/notifications"); return; } }
