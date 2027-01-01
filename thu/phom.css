@@ -63,3 +63,4 @@ html{overflow-x:clip;scrollbar-gutter:stable}body{display:block;font-size:16px;l
 
 /* hộp xác nhận bật máy */
 #dg .chac{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;background:#F3F1ED;border-radius:10px;font-weight:600}#dg .chac input{width:22px;height:22px;flex:none;margin:0;accent-color:#C94300}#dg .cv{margin:0;padding-left:20px}#dg .cv li+li{margin-top:6px}
+.ql .mn>.gap1{border-radius:14px;padding:14px 18px;margin:0 0 20px!important}.ql .ms p>span{font-size:14px}
