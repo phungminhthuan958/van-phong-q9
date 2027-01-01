@@ -1254,6 +1254,8 @@ async function naoChat(c) {
   if (c.group && !tatKenh(c) && NHOM_OFF) return { why: "Nhóm Zalo: AI không tự trả lời (anh chưa duyệt phần nhóm)" };
   if (tatKenh(c) || c.__cu) { await ghiLog(c); const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0], la = (c.msgs || []).slice(-1)[0];
     if (!c.group && li && la?.dir === "in" && c.conv) await sb.from("zalo_chat").upsert({ conv: String(c.conv).slice(0, 200), name: c.name || null, last_in: String(li.text || "").slice(0, 500), ...(await liAt(c, li)), escalate: true, why: (c.__cu ? "Tin trước lúc mở tự nhắn, anh trả lời: " : "Anh tự trả lời (tự nhắn đang TẮT): ") + String(li.text || "").slice(0, 150), updated_at: new Date().toISOString() }).then(() => {}, () => {});
+    // 01/01: anh đã trả lời rồi (tin cuối là tin ra) thì trước đây không ghi gì vào zalo_chat → danh sách đứng ở tin cũ (vd 31/12 trong khi chat có tin hôm nay). Giờ vẫn cập nhật tin tới + giờ anh trả lời, KHÔNG bật 🔔
+    else if (!c.group && li && la?.dir === "out" && c.conv) await sb.from("zalo_chat").update({ last_in: String(li.text || "").slice(0, 500), ...(await liAt(c, li)), last_reply: String(la.text || "").slice(0, 1800), last_reply_at: la.at || new Date().toISOString(), updated_at: new Date().toISOString() }).eq("conv", String(c.conv).slice(0, 200)).then(() => {}, () => {});
     return { why: "Tạm tắt tự gửi: anh tự trả lời" }; }
   // chưa được anh duyệt → không tự trả lời, đưa lên Việc chờ anh để anh xem + duyệt trong 👥 Sổ người
   if (!c.group && c.conv && !(await duyetSet().catch(() => new Set())).has(String(c.conv)) || (!c.group && DUNG_KHI_ANH_NHAN && await anhVuaNhan(c))) { await ghiLog(c); const li = (c.msgs || []).filter(m => m.dir === "in").slice(-1)[0];
