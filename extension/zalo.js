@@ -619,6 +619,83 @@
   let running = false;
   // 2.0.50 (26/12 19h03 anh: nhắn trên web chờ máy gửi lâu quá): tin ANH gõ trên web gửi NGAY, hỏi web mỗi 5 giây,
   // không chờ máy rảnh 90 giây / giãn cách / tin tới khác. Chỉ hoãn khi anh đang gõ trên chính Zalo máy tính.
+  // 2.0.124 (01/01 18h30: tin anh gõ cho "Cn S305.3310 2pn+" không gửi được: người này không nằm trong danh sách đang hiện, web chưa có số,
+  // gõ nguyên tên vào ô tìm của Zalo không ra vì dấu chấm, dấu cộng). Tìm lần lượt: danh sách đang hiện → cuộn danh sách → SĐT (web đưa: sổ chat,
+  // số trong tên, sổ chủ nhà khớp đúng 1 căn) → ô tìm với: nguyên tên, tên bỏ ký tự đặc biệt, mã căn trong tên.
+  // AN TOÀN: 2 người trở lên cùng tên (so theo chữ và số, bỏ dấu) thì KHÔNG gửi; mở ra rồi tên trên đầu khung chat phải KHỚP NGUYÊN VĂN tên cần gửi, không phải nhóm.
+  const nguyen = s => String(s || "").normalize("NFC").replace(/\s+/g, " ").trim();
+  const zTitle = () => (document.querySelector(".threadChat__title")?.innerText || "").split("\n")[0];
+  const TRUNG = n => "có từ 2 người tên giống \"" + n.slice(0, 40) + "\" trên Zalo, không gửi để khỏi nhầm người. Anh mở đúng người trên Zalo máy tính rồi bấm Gửi lại";
+  function timQ(name) {   // các chữ thử trong ô tìm, bỏ trùng
+    const Q = [name, name.replace(/[^\p{L}\p{N}\s]+/gu, " ").replace(/\s+/g, " ").trim()];
+    for (const m of name.matchAll(/\b[A-Za-z]{1,3}\d{2,4}(?:[.\-]\d{2,4})+\b/g)) Q.push(m[0], m[0].replace(/[.\-]/g, ""));
+    const seen = new Set(); return Q.filter(q => { const k = key(q); if (!q || k.length < 3 || seen.has(q)) return false; seen.add(q); return true; });
+  }
+  async function cuonTim(k) {   // cuộn danh sách tìm người trùng tên; trả { c } hoặc { trung: 1 } hoặc {}
+    let sc = document.querySelector(".conv-item")?.parentElement; while (sc && !(sc.scrollHeight > sc.clientHeight + 20)) sc = sc.parentElement;
+    if (!sc) return {}; const top0 = sc.scrollTop, raw = new Set(); let hit = null, max = 0;
+    sc.scrollTop = 0; await sleep(600);
+    for (let i = 0; i < 40; i++) {
+      const L = convs().filter(x => !x.grp && key(x.name) === k); L.forEach(x => raw.add(nguyen(x.name))); max = Math.max(max, L.length); if (L.length && !hit) hit = L[0];
+      if (sc.scrollTop + sc.clientHeight >= sc.scrollHeight - 5) break; sc.scrollTop += Math.round(sc.clientHeight * 0.8); await sleep(500);
+      if (Date.now() - lastAct < 10e3) break; }
+    if (max > 1 || raw.size > 1) { sc.scrollTop = top0; return { trung: 1 }; }
+    if (!hit) { sc.scrollTop = top0; return {}; }
+    const c = convs().find(x => !x.grp && key(x.name) === k); if (c) c.el.scrollIntoView({ block: "center" }); else sc.scrollTop = top0;
+    return c ? { c } : {};
+  }
+  async function timChon(q, k) {   // gõ q vào ô tìm (không chạm ô soạn tin), chọn khi ĐÚNG 1 người trùng tên; trả { ok } | { trung } | {}
+    const inp = document.querySelector("#contact-search-input"); if (!inp || inp === composer()) return {};
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
+    inp.focus(); set.call(inp, q.slice(0, 60)); inp.dispatchEvent(new Event("input", { bubbles: true }));
+    let ex = [], last = "", same = 0;
+    for (let i = 0; i < 16; i++) { await sleep(500);
+      const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item")]
+        .filter(e => vis(e) && !/^group-item-/.test(e.id || "") && !e.closest("#q9z") && (e.innerText || "").trim());
+      const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));
+      ex = top.filter(e => key(candName(e)) === k && !laNhom(candName(e)));
+      const sig = top.map(e => key(candName(e))).join("|"); if (ex.length && sig === last) { if (++same >= 2) break; } else { same = 0; last = sig; } }
+    // cùng 1 người có thể hiện ở cả mục "Liên hệ" và "Tin nhắn" (2 loại dòng khác nhau) → tính 1; cùng loại dòng mà 2 dòng trùng tên, hoặc 2 tên nguyên văn khác nhau = 2 người → không gửi
+    const raw = new Set(ex.map(e => nguyen(candName(e))));
+    const loai = e => (e.id || "").replace(/[-_]?[0-9a-f]{4,}.*$/i, "") || String(e.className || "").split(" ")[0], demL = {};
+    ex.forEach(e => demL[loai(e)] = (demL[loai(e)] || 0) + 1);
+    if (raw.size > 1 || Object.values(demL).some(n => n > 1)) { await clearSearch(); return { trung: 1 }; }
+    if (!ex.length) { await clearSearch(); return {}; }
+    if (Date.now() - lastAct < 10e3 || inp.value !== q.slice(0, 60)) { await clearSearch(); return { dung: 1 }; }
+    const before = zTitle(); clickEl(ex[0]);
+    for (let i = 0; i < 12; i++) { await sleep(500); const t = zTitle(); if (t && t !== before) break;
+      const mb = [...document.querySelectorAll("button, [role='button'], div")].find(e => e.children.length <= 1 && vis(e) && /^nhắn tin$/i.test((e.innerText || "").trim())); if (mb) clickEl(mb); }
+    const close = [...document.querySelectorAll("div,button,span")].find(e => e.children.length === 0 && vis(e) && key(e.innerText) === "dong"); close?.click(); inp.blur();
+    await sleep(1500); return { ok: 1 };
+  }
+  const laNhom = n => GROUPS.some(g => key(g) === key(n)) || !!(S.grpConv || {})["u-" + key(n)];
+  async function openAnh(r) {
+    const name = nguyen(r.name), k = key(name);
+    if (k.length < 2) return { err: "tin không có tên người nhận" };
+    if (laNhom(name)) return { err: "đây là nhóm, không gửi" };
+    const dung = () => nguyen(zTitle()) === name && !laNhom(name) && !isGroupChat() && !document.querySelector(".conv-item.selected[id^='group-item-']");
+    const sai = () => "mở ra \"" + nguyen(zTitle()).slice(0, 40) + "\" không khớp đúng tên \"" + name.slice(0, 40) + "\", không gửi";
+    const xong = () => dung() ? { title: name } : { err: sai() };
+    if ((composer()?.innerText || "").trim()) return { err: "ô soạn trên Zalo máy tính đang có chữ, thử lại sau" };
+    // 1) danh sách đang hiện
+    let L = convs().filter(x => !x.grp && key(x.name) === k);
+    if (L.length > 1 || new Set(L.map(x => nguyen(x.name))).size > 1) return { err: TRUNG(name) };
+    if (L.length === 1) { await openConv(L[0]); return xong(); }
+    // 2) cuộn danh sách
+    const cu = await cuonTim(k);
+    if (cu.trung) return { err: TRUNG(name) };
+    if (cu.c) { await openConv(cu.c); return xong(); }
+    // 3) SĐT web đưa (sổ chat / số trong tên / sổ chủ nhà khớp đúng 1 căn): kết quả tìm số phải ra đúng người đó, mở xong tên phải khớp nguyên văn
+    for (const ph of [...new Set([r.phone2, ...(name.match(/0\d{9}/g) || [])].filter(Boolean))]) {
+      const o = await openByPhone(ph, name); if (!o.err) { if (dung()) return { title: name }; await clearSearch(); } }
+    // 4) ô tìm: nguyên tên, tên bỏ ký tự đặc biệt, mã căn
+    for (const q of timQ(name)) {
+      const t = await timChon(q, k);
+      if (t.trung) return { err: TRUNG(name) };
+      if (t.dung) return { err: "anh đang dùng Zalo máy tính, thử lại sau" };
+      if (t.ok) return xong(); }
+    return { err: "không tìm ra \"" + name.slice(0, 40) + "\" trên Zalo (đã tìm danh sách, cuộn, số, tên bỏ dấu đặc biệt, mã căn). Anh mở người này trên Zalo máy tính một lần rồi bấm Gửi lại" };
+  }
   let anhAt = 0;
   chrome.runtime.onMessage.addListener(m => { if (m?.type === "anhNow") { anhAt = 0; anhTick().catch(() => {}); } });   // 2.0.121: web báo có tin anh gõ → gửi ngay
   async function anhTick() {
@@ -628,10 +705,8 @@
     try {
       S.msg = "✉️ Gửi tin anh gõ trên web cho " + r.name; paint();
       if (Date.now() - lastAct < 10e3 || (composer()?.innerText || "").trim()) { await ask("outdone", { id: r.id, ok: false, err: "anh đang gõ trên Zalo máy tính, thử lại sau", retry: 1 }); return; }
-      // 2.0.53 (26/12 19h14: Shironeko không nằm trong danh sách đang hiện → lỗi): không thấy trong danh sách thì tìm bằng SĐT, rồi bằng tên
-      let o = await openByName(r.name);
-      if (o.err && r.phone2) o = await openByPhone(r.phone2);
-      if (o.err) o = await openByPhone(String(r.name || "").slice(0, 40), r.name);
+      // 2.0.124: tìm người theo nhiều cách (danh sách, cuộn, SĐT, ô tìm với tên bỏ ký tự đặc biệt, mã căn); chỉ gửi khi tên mở ra khớp nguyên văn
+      const o = await openAnh(r);
       if (o.err) { await ask("outdone", { id: r.id, ok: false, err: o.err }); S.msg = "⚠ " + r.name + ": " + o.err; return; }
       await sleep(400);
       await sendSeq({ ...r, nhanh: 1 }); await ask("outdone", { id: r.id, ok: true, conv: "u-" + key(o.title) }); S.msg = "✉️ Đã gửi tin anh cho " + o.title;
