@@ -135,3 +135,7 @@ dialog.to{width:min(1180px,calc(100vw - 24px));background:#10191e;color:#fff}dia
 #fg .two label,dialog .two label{display:flex;flex-direction:column;justify-content:flex-end}
 
 footer .bct{border:1px solid #ffffff59;border-radius:var(--r);padding:7px 12px;color:#fff}
+
+/* kho riêng, AI đang dùng: mảnh lấy từ trang cũ, mặc lại áo mới */
+.cu{--brass:#0f4a59;display:block}.cu .panel{background:#fff;border:1px solid var(--line);border-radius:6px}.cu .muted{color:var(--mut)}.cu .btn{display:inline-flex;align-items:center;justify-content:center;border:1px solid #b9c3c4;background:#fff;border-radius:var(--r);padding:7px 13px;min-height:40px;font-weight:500;color:var(--ink);cursor:pointer}.cu .btn.primary{background:var(--ho);border-color:var(--ho);color:#fff}.cu .btn.sm{min-height:36px;padding:4px 10px}.cu input,.cu textarea,.cu select{border:1px solid #b9c3c4;border-radius:var(--r);padding:9px 11px;font:inherit;max-width:100%}.cu label{display:block}.cu label>input:not([type=file]),.cu label>textarea{display:block;width:100%;margin-top:4px}.cu .err{color:#a8330a}
+[data-khai]{display:grid;grid-template-columns:1fr 1fr;gap:12px}[data-khai][hidden]{display:none}dialog .ctd{padding:10px 14px}.ct2 .ctd{padding:8px 14px}.ct2 .ctd .ba{margin-top:8px}
