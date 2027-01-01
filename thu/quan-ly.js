@@ -68,7 +68,15 @@ async function docDuyet() {
   const L = await all(() => sb.from("assist_log").select("kind,ref,at").in("kind", ["hoso", "duyet"]).order("id"), 20000); HO = {}; DU = {};
   L.forEach(x => { if (!x.ref?.conv) return; if (x.kind === "hoso") HO[x.ref.conv] = x.ref; else DU[x.ref.conv] = { ok: !!x.ref.ok, at: x.at }; });
 }
-const docZalo = async () => { const { data, error } = await sb.from("zalo_chat").select("conv,name,who,phone,need,last_in,last_in_at,last_reply_at,escalate,why,lead_id").order("last_in_at", { ascending: false, nullsFirst: false }).limit(600); if (error) throw error; ZC = (data || []).filter(z => /^(u-|fb:)/.test(z.conv)); };
+const docZalo = async () => { const { data, error } = await sb.from("zalo_chat").select("conv,name,who,phone,need,last_in,last_in_at,last_reply_at,escalate,why,lead_id").order("last_in_at", { ascending: false, nullsFirst: false }).limit(600); if (error) throw error; ZC = (data || []).filter(z => /^(u-|fb:)/.test(z.conv)); await moiZ(); };
+// 01/01 máy đo: danh sách ghi tin cuối 31/12 mà mở ra có tin 12h36 hôm nay, vì có đường ghi tin vào zalo_chat_log mà không cập nhật zalo_chat.
+// Lấy 1.000 tin mới nhất trong nhật ký, tin nào mới hơn thì đè giờ/nội dung trên danh sách rồi xếp lại, để Việc hôm nay và danh sách theo đúng tin mới nhất
+const moiZ = async () => { ZC.forEach(z => ["last_in_at", "last_reply_at"].forEach(k => { if (z[k]) z[k] = new Date(z[k]).toISOString(); }));   // cùng một kiểu giờ để so chữ cho đúng
+  const { data } = await sb.from("zalo_chat_log").select("conv,dir,body,at").in("dir", ["in", "out"]).gte("at", new Date(Date.now() - 3 * 864e5).toISOString()).order("at", { ascending: false }).limit(1000); if (!data?.length) return;
+  const M = Object.fromEntries(ZC.map(z => [z.conv, z])); data.forEach(x => { const z = M[x.conv]; if (!z || !x.at) return; const t = new Date(x.at).toISOString();
+    if (x.dir === "in") { if (!z.last_in_at || t > new Date(z.last_in_at).toISOString()) { z.last_in_at = t; z.last_in = String(x.body || "").slice(0, 500); } }
+    else if (!z.last_reply_at || t > new Date(z.last_reply_at).toISOString()) z.last_reply_at = t; });
+  ZC.sort((a, b) => String(b.last_in_at || "").localeCompare(a.last_in_at || "")); };
 const docFb = async () => { const { data, error } = await sb.from("fb_out").select("*").order("at", { ascending: false }).limit(1000); if (error) throw error; FO = data || []; };
 // Tin nhóm Zalo máy chưa chắc, và tin gửi đi bị lỗi
 const docTinNhom = async () => { const { data, error } = await sb.from("zalo_inbox").select("id,grp,sender,body,at,photos,note,status").in("status", ["wait", "err", "new"]).order("at", { ascending: false }).limit(80); if (error) throw error; ZI = (data || []).filter(x => x.grp !== "diag"); };
@@ -477,6 +485,7 @@ setInterval(async () => { const c = zc, L = ZL[c]; if (vai() !== "a" || document
   const t0 = L.filter(m => !m.cho && m.at).map(m => m.at).sort().pop() || new Date(Date.now() - 864e5).toISOString();
   const { data } = await sb.from("zalo_chat_log").select("dir,body,at,ext").eq("conv", c).in("dir", ["in", "out"]).gt("at", t0).order("at").limit(30); if (!data?.length || zc !== c) return;
   ZL[c] = [...L.filter(m => !m.cho || !data.some(x => x.dir === "out" && String(x.body).trim() === String(m.body).trim())), ...data.filter(x => !L.some(m => !m.cho && m.at === x.at && m.body === x.body))];
+  { const z = ZC.find(x => x.conv === c); if (z) data.forEach(x => { const t = new Date(x.at).toISOString(); if (x.dir === "in") { if (!z.last_in_at || t > new Date(z.last_in_at).toISOString()) { z.last_in_at = t; z.last_in = String(x.body || "").slice(0, 500); } } else if (!z.last_reply_at || t > new Date(z.last_reply_at).toISOString()) z.last_reply_at = t; }); }
   const kh = $("#khung"); if (kh) { kh.innerHTML = ZL[c].map(m => `<p class="${m.dir === "out" ? "me" : ""}">${es(m.body)}<span>${ttTin(m)}${/^bot:/.test(m.ext || "") ? ", AI gửi" : ""}</span></p>`).join(""); kh.scrollTop = kh.scrollHeight; } }, 4000);   // chỉ thay khung tin, ô đang gõ và bàn phím giữ nguyên
 setInterval(() => { if (CANVE && !document.hidden) veSau(); }, 1000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - moiLuc > 3e5) lamMoi(500); });
