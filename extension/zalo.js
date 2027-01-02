@@ -4,7 +4,7 @@
 (() => {
   if (window.__q9z) return; window.__q9z = 1;
   const GROUPS = ["Cho Thuê An Tín Gia", "Trực tiếp chủ chuyên viên An Tín Gia", "Liên kết An Tín Gia", "MTGroup TTM Cty"];   // 1.8.0: + nhóm MTGroup để khai thác chủ
-  const DONE_MS = 90e3, IDLE_MS = 90e3, ROTATE_MS = 3 * 60e3, SCAN_MS = 20e3;
+  const DONE_MS = 90e3, CHO_CHU = 12 * 60e3, IDLE_MS = 90e3, ROTATE_MS = 3 * 60e3, SCAN_MS = 20e3;
   const S = { on: false, since: 0, sent: [], n: 0, lastScan: 0, msg: "", gi: 0, lastRotate: 0, rep: true, hs: {}, hsInit: 0, rn: 0, out: true, on2: 0 };
   let lastAct = Date.now();
   ["mousedown", "keydown", "wheel", "touchstart"].forEach(t => addEventListener(t, e => { if (e.isTrusted && !e.target.closest?.("#q9z")) lastAct = Date.now(); }, true));
@@ -17,7 +17,7 @@
     let bg; try { bg = chrome.runtime.sendMessage({ type: "sleep", ms }).catch(() => local); } catch { bg = local; }
     return Promise.race([local, bg]);
   };
-  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, gOpen: S.gOpen, gRead: S.gRead, cu2612: S.cu2612, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn, out: S.out, on2: S.on2, srch: S.srch } });
+  const save = () => chrome.storage.local.set({ q9z: { on: S.on, since: S.since, sent: S.sent.slice(-3000), n: S.n, gOpen: S.gOpen, gRead: S.gRead, cu2612: S.cu2612, tach: S.tach, rep: S.rep, hs: S.hs, hsInit: S.hsInit, rn: S.rn, out: S.out, on2: S.on2, srch: S.srch } });
 
   // ---- bảng nhỏ góc trái dưới ----
   const box = document.createElement("div"); box.id = "q9z";
@@ -115,15 +115,22 @@
   }
   function posts(grp) {
     const L = readMsgs(), P = [];
+    // 2.0.128 (02/01/2027 12h40 anh): người gửi ẢNH TRƯỚC CHỮ SAU (ảnh căn A, chữ A, ảnh căn B, chữ B) thì bộ ảnh tới sau chữ A là của căn B.
+    // Trước đây gộp hết vào căn A nên S1.02.18.12 không có ảnh. Giờ tách ra bài riêng, giữ chờ chữ căn B tối đa 12 phút. Chỉ áp dụng cho tin từ lúc cài bản này.
+    if (!S.tach) { S.tach = Date.now(); save(); }
+    const coAnh = m => m.hasPh || m.imgs.length;
     for (const m of L) {
       if (!m.ts || m.ts < S.since) continue;
-      const p = P[P.length - 1];
-      if (p && p.sender === m.who && m.ts - p.last < 3 * 60e3 && !(m.text && p.hasText && m.imgs.length === 0 && /mã căn|ma can|bán|thuê|giá/i.test(m.text) && /mã căn|ma can/i.test(p.text))) {
+      let p = P[P.length - 1];
+      // người khác chen tin vào giữa bộ ảnh và chữ: tìm lại bộ ảnh đang chờ chữ của đúng người này
+      if (p && p.sender !== m.who && m.text && m.ts > S.tach) p = P.slice(-15).reverse().find(x => x.sender === m.who && !x.hasText && m.ts - x.last < CHO_CHU) || p;
+      const boMoi = p && p.anhTruoc && p.hasText && !m.text && coAnh(m) && m.ts > S.tach;
+      if (p && p.sender === m.who && !boMoi && m.ts - p.last < (p.tach && !p.hasText ? CHO_CHU : 3 * 60e3) && !(m.text && p.hasText && m.imgs.length === 0 && /mã căn|ma can|bán|thuê|giá/i.test(m.text) && /mã căn|ma can/i.test(p.text))) {
         p.ids.push(m.id); p.last = m.ts; if (m.text) { p.text += (p.text ? "\n" : "") + (m.quote ? "↪ " + m.quote.replace(/\n/g, " ") + "\n" : "") + m.text; p.hasText = true; } p.imgs.push(...m.imgs); if (m.hasPh) p.ph.push(m.el);
-      } else P.push({ ph: m.hasPh ? [m.el] : [],  ext: m.id, ids: [m.id], grp, sender: m.who, at: new Date(m.ts).toISOString(), last: m.ts, text: (m.quote ? "↪ " + m.quote.replace(/\n/g, " ") + "\n" : "") + m.text, hasText: !!m.text, imgs: [...m.imgs] });
+      } else P.push({ anhTruoc: !m.text && !!coAnh(m), tach: !!boMoi, ph: m.hasPh ? [m.el] : [],  ext: m.id, ids: [m.id], grp, sender: m.who, at: new Date(m.ts).toISOString(), last: m.ts, text: (m.quote ? "↪ " + m.quote.replace(/\n/g, " ") + "\n" : "") + m.text, hasText: !!m.text, imgs: [...m.imgs] });
     }
     const sent = new Set(S.sent);
-    return P.filter(p => Date.now() - p.last > DONE_MS && !sent.has(p.ext) && (p.text.trim() || p.imgs.length));
+    return P.filter(p => Date.now() - p.last > (p.tach && !p.hasText ? CHO_CHU : DONE_MS) && !sent.has(p.ext) && (p.text.trim() || p.imgs.length));
   }
   async function scan() {
     const grp = curGroup(); if (!grp) return 0;
