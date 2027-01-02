@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106z";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106z";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106z";
-import { sb } from "./supa.js?v=20270106z";
-import { xet as naoXet } from "./nao.js?v=20270106z";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106z";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106z";
+import { chotChan } from "./chot-chan.js?v=20270107a";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270107a";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270107a";
+import { sb } from "./supa.js?v=20270107a";
+import { xet as naoXet } from "./nao.js?v=20270107a";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270107a";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270107a";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -2220,7 +2220,7 @@ async function onFbPlan(c) {
   const groups = (Array.isArray(c.groups) ? c.groups : []).filter(g => g && g.id && nhomCanHo(g)).slice(0, 400);
   if (!groups.length) return { why: "Chưa có danh sách nhóm căn hộ" };
   const deal = c.deal === "ban" ? "ban" : "thue";
-  const { data: recent } = await allRows(() => sb.from("fb_out").select("unit_id,grp,at,note").gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }), 3000);
+  const { data: recent } = await allRows(() => sb.from("fb_out").select("unit_id,grp,at,note,status").gte("at", new Date(Date.now() - 30 * 864e5).toISOString()).order("at", { ascending: false }), 3000);
   const { data: units } = await sb.from("units").select("id,code,deal,photos,tier,hot,created_at").eq("status", "ok").eq("pending", false).eq("hot", true).eq("deal", deal).limit(500);
   const lastAt = {}; (recent || []).forEach(r => { if (!lastAt[r.unit_id]) lastAt[r.unit_id] = r.at; });
   // căn Giá tốt có ảnh, chưa đăng trong 2 ngày; căn lâu chưa đăng nhất trước
@@ -2245,11 +2245,13 @@ async function onFbPlan(c) {
   // 26/12 13h: bỏ nhóm việc làm / tuyển dụng / tìm việc (không phải nhóm nhà đất)
   // 28/12 9h30: nhóm đang gỡ bài mình (FB_NGUNG) thì không đăng, vẫn dạo/bình luận. FB_MOI_NGAY = số bài/nhóm/ngày, CHƯA chốt với anh (99 = chưa giới hạn)
   const d0 = vnDay0(), homNay = {}; (recent || []).forEach(r => { if (r.at >= d0) homNay[r.grp] = (homNay[r.grp] || 0) + 1; });
-  const free = groups.filter(x => !used7.has(x.id) && !FB_NGUNG.includes(x.id) && (homNay[x.id] || 0) < FB_MOI_NGAY && !/vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(x.name || ""));
+  // 02/01/2027 12h: 2 bài liền hỏng vì nhóm đầu là nhóm mình chưa đăng được lần nào (không có ô đăng, hoặc nút Đăng mờ) → nhóm đầu lấy trong các nhóm đã từng đăng được, nhóm mới thì thử ở phần "Thêm nhóm"
+  const dangDuoc = new Set((recent || []).filter(r => r.status === "ok").map(r => r.grp)), khongO = new Set((recent || []).filter(r => r.status === "err" && /không có ô đăng bài/.test(r.note || "") && !dangDuoc.has(r.grp)).map(r => r.grp));
+  const free = groups.filter(x => !used7.has(x.id) && !khongO.has(x.id) && !FB_NGUNG.includes(x.id) && (homNay[x.id] || 0) < FB_MOI_NGAY && !/vi[eệ]c l[aà]m|tuy[eể]n d[uụ]ng|t[iì]m vi[eệ]c|lao đ[oộ]ng/i.test(x.name || ""));
   // 02/01/2027 11h17 anh: căn Giá tốt đăng vào BẤT KỲ nhóm nào kèm 5–9 nhóm bất kỳ khác, đăng đều tất cả các nhóm, KHÔNG nhóm cố định (đè nhóm chính 24/12 và hạng A/B/C 31/12)
   // → xoay vòng: nhóm lâu chưa được đăng nhất đi trước, các nhóm ngang nhau thì bốc ngẫu nhiên
   const rn = Object.fromEntries(free.map(x => [x.id, Math.random()])), deu = L => [...L].sort((a, b) => String(gLast[a.id] || "").localeCompare(String(gLast[b.id] || "")) || rn[a.id] - rn[b.id]);
-  const g = deu(free)[0];
+  const g = deu(free.filter(x => dangDuoc.has(x.id)))[0] || deu(free)[0];
   if (!g) return { done: true, why: "Căn này đã đăng hết nhóm trong 7 ngày" };
   const nX = 5 + Math.floor(Math.random() * 5);   // 5–9 nhóm thêm
   // 28/12: tiện ích "Thêm nhóm" chọn theo TÊN (30 ký tự đầu, hàm same() trong fb.js) → nhóm trùng tên nhóm ngưng có thể tick nhầm nhóm ngưng → bỏ khỏi nhóm thêm (nhóm chính mở theo id nên không sao)
