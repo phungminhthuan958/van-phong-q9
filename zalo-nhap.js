@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106y";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106y";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106y";
-import { sb } from "./supa.js?v=20270106y";
-import { xet as naoXet } from "./nao.js?v=20270106y";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106y";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106y";
+import { chotChan } from "./chot-chan.js?v=20270106z";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106z";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106z";
+import { sb } from "./supa.js?v=20270106z";
+import { xet as naoXet } from "./nao.js?v=20270106z";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106z";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106z";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -2016,32 +2016,44 @@ async function vaiFb(L) {   // L: [{ author, phone, aid }] → mảng "sales" | 
 const NGAN_NGAY = /\b\d{1,2}\/\d{1,2}\s*[-–]\s*\d{1,2}\/\d{1,2}|check\s*-?\s*(in|out)|homestay|\b\d+\s*(đêm|dem|night)|theo\s*ngày|ngắn\s*ngày|thuê\s*ngày|ngày\s*\d{1,2}\s*[-–,]\s*\d{1,2}(\s*[-–,]\s*\d{1,2})?\s*\/\s*\d{1,2}|(vào|in)\s*(ngày\s*)?\d{1,2}\/\d{1,2}.{0,25}(ra|out)\s*(ngày\s*)?\d{1,2}\/\d{1,2}/i;
 // 29/12 20h13 + 01/01 23h10 anh: bài tìm căn đăng bao lâu cũng mặc kệ, có căn hợp thì cứ bình luận gửi căn → mỗi lượt đọc trả thêm 1 bài cũ còn treo, chọn căn theo giỏ đang có.
 // Chỉ bình luận dưới bài, không nhắn riêng.
+const CO_TIM = /c[ầa]n\s*(thuê|thue|mua|tìm|tim|căn|can|gấp|\d)|t[ìi]m|ki[ếe]m|mu[ốo]n\s*(thuê|mua)|ai\s*c[óo]|c[ăa]n\s*n[àa]o|nh[ờo]\s*(tìm|ae|anh em)|g[ấa]p|cho\s*(mình|em|e|m)\s*(xin|thuê|hỏi)|need|looking/i;
+/* 02/01/2027 11h31 anh: "xử lý cho triệt để, không muốn tình trạng nào lỗi hay hỏng": bài bình luận hỏng thì thử lại đúng 1 lần, hỏng nữa mới hiện ở mục Facebook.
+   Ghi chú "Bình luận hỏng lần 1: …" = đang chờ thử lại; "Bình luận hỏng, chờ anh: …" = chờ anh tự bấm; "Tự bình luận lỗi: …" là cách ghi cũ, soát lại một lần. */
+const HONG1 = "Bình luận hỏng lần 1: ", HONG2 = "Bình luận hỏng, chờ anh: ";
+async function soatHong() {
+  const { data } = await sb.from("fb_posts").select("id,url,body,kind,note").eq("status", "err").like("note", "Tự bình luận lỗi:%").limit(60);
+  for (const p of data || []) { const ly = String(p.note).replace("Tự bình luận lỗi: ", ""), bo = cmtBo(p.body) ? "Bình luận của người khác dưới bài khách: không trả lời" : p.kind === "khach_tim" && !CO_TIM.test(loiKhach(p.body).normalize("NFC")) ? "Bài rao căn, không phải khách tìm: bỏ qua" : "";
+    await sb.from("fb_posts").update(bo ? { status: "skip", note: bo } : /không ăn/.test(ly) ? { note: HONG2 + ly } : { status: "draft", note: HONG1 + ly }).eq("id", p.id); }
+}
 async function baiTon(U, tranh) {
-  const { data } = await sb.from("fb_posts").select("id,url,grp,author,phone,kind,body,need").eq("status", "draft").in("kind", ["khach_tim", "sales_tim"]).not("url", "like", "%q9post=%").order("id", { ascending: false }).limit(60);
+  const { data } = await sb.from("fb_posts").select("id,url,grp,author,phone,kind,body,need,note,updated_at").eq("status", "draft").in("kind", ["khach_tim", "sales_tim"]).not("url", "like", "%q9post=%").order("id", { ascending: false }).limit(60);
   // 02/01/2027: bài tìm căn trước đây chưa có căn khớp (hoặc máy đọc nhầm "6tr5" thành 6 triệu) mà giờ có căn hợp thì cũng bình luận
   const { data: cho } = await sb.from("fb_posts").select("id,url,grp,author,phone,kind,body,need").eq("status", "skip").like("note", "Chưa có căn khớp%").in("kind", ["khach_tim", "sales_tim"]).not("url", "like", "%q9post=%").gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString()).order("id", { ascending: false }).limit(60);
-  const L = [...(cho || []), ...(data || [])].sort((a, b) => b.id - a.id).filter(p => !tranh.has(p.url) && !NGAN_NGAY.test(String(p.body || "").normalize("NFC"))), la = L.length ? await vaiFb(L).catch(() => []) : [], k80 = x => String(x || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
+  const L = [...(cho || []), ...(data || [])].sort((a, b) => b.id - a.id).filter(p => !tranh.has(p.url) && !(String(p.note || "").startsWith(HONG1) && Date.now() - new Date(p.updated_at) < 10 * 60e3) && !NGAN_NGAY.test(String(p.body || "").normalize("NFC"))), la = L.length ? await vaiFb(L).catch(() => []) : [], k80 = x => String(x || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
   for (let i = 0; i < L.length; i++) { const p = L[i]; if (la[i] === "bo" || la[i] === "chu") continue;
     if (cmtBo(p.body)) { await sb.from("fb_posts").update({ status: "skip", note: "Bình luận của người khác dưới bài khách: không trả lời" }).eq("id", p.id); continue; }
+    if (p.kind === "khach_tim" && !CO_TIM.test(loiKhach(p.body).normalize("NFC"))) { await sb.from("fb_posts").update({ status: "skip", note: "Bài rao căn, không phải khách tìm: bỏ qua" }).eq("id", p.id); continue; }
     const tx = loiKhach(p.body) + " " + String(p.need || ""), ids = chonCan(U, tx, [], p.grp), cm = ids.length ? fbComment({ loai: p.kind, ids, ngan: nganSach(tx) }, U) : ""; if (!cm) continue;
     if (p.author) { const { data: da } = await sb.from("fb_posts").select("body").eq("author", p.author).eq("status", "done").not("comment", "is", null).limit(50); if ((da || []).some(x => k80(x.body) === k80(p.body))) continue; }   // cùng người, cùng bài đã bình luận rồi
-    const { error } = await sb.from("fb_posts").update({ comment: cm, units: ids, status: "draft", note: null }).eq("id", p.id); if (error) return null;
+    const { error } = await sb.from("fb_posts").update({ comment: cm, units: ids, status: "draft", note: String(p.note || "").startsWith(HONG1) ? p.note : null }).eq("id", p.id); if (error) return null;
     return { url: p.url, kind: p.kind, comment: cm, inbox: "", aid: "" }; }
   return null;
 }
 async function onFb(c) {
   const posts = (Array.isArray(c.posts) ? c.posts : []).filter(p => p && /^https:\/\/(www|m|web)\.facebook\.com\//.test(p.url || "") && String(p.text || "").trim().length > 15).slice(0, 30).map(p => /^\d+\s*(giây|phút|giờ|ngày|tuần|tháng|năm)|^(vừa xong|hôm qua|hôm nay)/i.test(String(p.author || "").normalize("NFC").trim()) ? { ...p, author: "" } : p);   // đọc nhầm giờ đăng thành tên thì bỏ trống
   if (!posts.length) return { n: 0, drafts: [] };
-  const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status").in("url", posts.map(p => p.url));
+  const { data: old } = await sb.from("fb_posts").select("url,kind,comment,inbox,status,note").in("url", posts.map(p => p.url));
+  const daHong = r => /^(Tự bình luận lỗi|Bình luận hỏng)/.test(r?.note || "");   // bình luận hỏng khác với trợ lý không trả lời: không đọc lại từ đầu
+  await soatHong().catch(() => {});
   const seen = new Map((old || []).map(r => [r.url, r]));
-  const fresh = posts.filter(p => !seen.has(p.url) || seen.get(p.url).status === "err");   // 25/12: bài trợ lý lỡ không trả lời → đọc lại lần sau
+  const fresh = posts.filter(p => !seen.has(p.url) || (seen.get(p.url).status === "err" && !daHong(seen.get(p.url))));   // 25/12: bài trợ lý lỡ không trả lời → đọc lại lần sau
   sb.from("assist_log").insert({ kind: "fbread", body: `${String(c.grp || "").slice(0, 60)}: thấy ${(c.posts || []).length} bài, mới ${fresh.length}`, ref: { n: (c.posts || []).length, moi: fresh.length } }).then(() => {}, () => {});   // 26/12 20h15: đo mỗi lượt đọc được bao nhiêu bài
   // 25/12 anh ok: bài mới (dưới 2 tiếng) làm trước — "at" là chữ FB ghi kiểu "5 phút", "2 giờ", "Hôm qua"
   const age = t => { t = String(t || "").toLowerCase(); if (/vừa|just|now/.test(t)) return 0; const m = t.match(/(\d+)\s*(phút|p\b|m\b|min|giờ|h\b|hr|ngày|d\b|tuần|w\b)/); if (!m) return /hôm qua|yesterday/.test(t) ? 1440 : 9999;
     return +m[1] * (/phút|p|m/.test(m[2]) && !/^h/.test(m[2]) ? 1 : /giờ|h/.test(m[2]) ? 60 : /ngày|d/.test(m[2]) ? 1440 : 10080); };
   const rel = fresh.filter(p => lienQuan(p.text)).sort((a, b) => age(a.at) - age(b.at)), skip = fresh.filter(p => !lienQuan(p.text));
   // 25/12 giờ FB 20h: 14 bài "Trợ lý không trả lời" và 12 bài sót giờ 18h không được đọc lại (chỉ đọc lại khi FB hiện lại đúng bài đó) → mỗi lượt lấy thêm tối đa 6 bài lỗi trong 24h từ sổ
-  { const { data: E } = await sb.from("fb_posts").select("url,grp,author,body,posted_at").eq("status", "err").gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("created_at", { ascending: false }).limit(12);
+  { const { data: E } = await sb.from("fb_posts").select("url,grp,author,body,posted_at,note").eq("status", "err").not("note", "like", "Tự bình luận lỗi%").not("note", "like", "Bình luận hỏng%").gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("created_at", { ascending: false }).limit(12);
     for (const e of (E || []).filter(e => !rel.some(p => p.url === e.url)).slice(0, 6)) { rel.push({ url: e.url, grp: e.grp, author: e.author, text: e.body, at: e.posted_at }); seen.set(e.url, { status: "err" }); } }
   // 02/01/2027: bài 2 ngày gần đây bị bỏ vì máy chưa hiểu chữ tắt (stu, GH, BE3) → đọc lại, mỗi lượt tối đa 3 bài
   { const { data: E } = await sb.from("fb_posts").select("url,grp,author,body,posted_at").eq("status", "skip").eq("note", "Không nói về căn hộ").or("body.ilike.%stu%,body.ilike.%gh%,body.ilike.%be%,body.ilike.%bs%").gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id", { ascending: false }).limit(200);
@@ -2071,7 +2083,7 @@ async function onFb(c) {
       // 27/12 9h30 soát: AI chọn căn lệch bài (tìm thuê 3PN 8tr → gửi 3PN 10tr + 1 căn BÁN; cần TV máy giặt bếp rèm → gửi nhà trống; mua 2 tỷ → 2,5 tỷ + studio)
       // → lọc lại bằng fitNeed theo từng nhu cầu trong bài (thuê/mua, loại căn, giá ≤ +10%, nội thất); không còn căn khớp thì không gửi căn
       // 31/12 phiên máy soát: AI xếp "khách tìm" cho bài sales RAO căn (có giá + Zalo, không có chữ tìm/cần) → sales_dang, không nhắn riêng
-      if (r.loai === "khach_tim" && !/c[ầa]n\s*(thuê|thue|mua|tìm|tim|căn|can|gấp|\d)|t[ìi]m|ki[ếe]m|mu[ốo]n\s*(thuê|mua)|ai\s*c[óo]|c[ăa]n\s*n[àa]o|nh[ờo]\s*(tìm|ae|anh em)|g[ấa]p|cho\s*(mình|em|e|m)\s*(xin|thuê|hỏi)|need|looking/i.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
+      if (r.loai === "khach_tim" && !CO_TIM.test(String(p.text || "").normalize("NFC"))) { r.loai = "sales_dang"; r.nhan = ""; r.sdt = ""; }
       // 31/12 phiên máy: thuê NGẮN NGÀY (checkin/out, đêm, homestay, ngày 1-2-3/1) → giỏ chỉ có căn thuê tháng, chưa có luật → không bình luận, chờ anh quyết
       if (/khach_tim|sales_tim/.test(r.loai) && NGAN_NGAY.test(String(p.text || "").normalize("NFC"))) {
         return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300), phone: nPhone(r.sdt) || null, units: [], comment: null, inbox: null, status: "skip", note: "Thuê ngắn ngày: chờ anh quyết" }; }
@@ -2125,7 +2137,7 @@ async function onFb(c) {
   onChange();
   const AID = new Map(posts.map(p => [p.url, String(p.aid || "")]));
   const PRI = { khach_tim: 0, sales_tim: 1, chu_dang: 2 };   // 25/12 23h: FB ưu tiên bài khách tìm rồi sales tìm căn (Mogivi đến từ loại này)
-  const drafts = [...out.filter(r => r.status === "draft"), ...(old || []).filter(r => r.status === "draft")].sort((a, b) => (PRI[a.kind] ?? 3) - (PRI[b.kind] ?? 3)).map(r => ({ url: r.url, kind: r.kind, comment: r.comment || "", inbox: r.phone ? "" : r.inbox || "", aid: AID.get(r.url) || "" }));
+  const drafts = [...out.filter(r => r.status === "draft"), ...(old || []).filter(r => r.status === "draft" && !daHong(r))].sort((a, b) => (PRI[a.kind] ?? 3) - (PRI[b.kind] ?? 3)).map(r => ({ url: r.url, kind: r.kind, comment: r.comment || "", inbox: r.phone ? "" : r.inbox || "", aid: AID.get(r.url) || "" }));
   if (!drafts.some(d => d.comment)) { const b = await baiTon(U, new Set(posts.map(p => p.url))).catch(() => null); if (b) drafts.push(b); }   // không có bài mới cần làm thì làm bài cũ
   return { n: posts.length, fresh: fresh.length, drafts };
 }
@@ -2527,7 +2539,12 @@ async function onFbOk(c) {
   return { bad: (data || []).filter(r => r.kind === "sales_dang" || r.kind === "khac" || r.status === "skip" || (c.ib ? !r.inbox : (r.status === "done" || !r.comment))).map(r => r.url) };
 }
 async function onFbCmt(c) {
-  const { error } = await sb.from("fb_posts").update({ status: c.ok ? "done" : "err", note: c.ok ? "🤖 Tiện ích tự bình luận" : "Tự bình luận lỗi: " + String(c.note || "").slice(0, 200), updated_at: new Date().toISOString() }).eq("url", String(c.url || ""));
+  const url = String(c.url || ""), ly = String(c.note || "").slice(0, 200), at = { updated_at: new Date().toISOString() };
+  let v = { status: "done", note: "🤖 Tiện ích tự bình luận" };
+  if (!c.ok && c.bo) v = { status: "skip", note: ly || "Bài đã xoá hoặc ẩn" };   // bài đã xoá / khoá bình luận: không phải hỏng
+  else if (!c.ok) { const { data: cu } = await sb.from("fb_posts").select("note").eq("url", url).maybeSingle();   // lan: 2 = tiện ích ≥2.0.127 đã tự thử lại rồi; bản cũ thì web cho thử lại 1 lần, trừ khi có thể đã gửi
+    v = c.lan === 2 || /không ăn|đã bấm gửi/i.test(ly) || String(cu?.note || "").startsWith(HONG1) ? { status: "err", note: HONG2 + ly } : { status: "draft", note: HONG1 + ly }; }
+  const { error } = await sb.from("fb_posts").update({ ...v, ...at }).eq("url", url);
   onChange(); return error ? { why: error.message } : { ok: true };
 }
 // Câu mời vào web (mẫu anh duyệt 29/11, Facebook/cau-them-link-binh-luan.txt): chỉ bình luận gửi căn cho người đang TÌM căn, tối đa 5/ngày, câu xoay vòng không lặp
