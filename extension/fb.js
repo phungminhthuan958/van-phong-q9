@@ -160,13 +160,48 @@
       if (!b) return { ok: false, note: "Không thấy nút Bình luận" }; b.click();
       ed = await wait(() => $$('[role="textbox"][contenteditable="true"]', art).find(vis) || $$('div[role="dialog"] [role="textbox"][contenteditable="true"]').find(e => vis(e) && /bình luận|comment/i.test(e.getAttribute("aria-label") || "")), 8000); }
     if (!ed) return { ok: false, note: "Không mở được ô bình luận" };
-    ed.focus(); await bgsleep(Math.min(5000, 1000 + text.length * 25));   // như đang gõ
-    paste(ed, text); await bgsleep(rnd(1200, 2500));
-    if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ" };
-    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
-    const ok = await wait(() => !(ed.innerText || "").trim(), 7000);
+    const r = await guiCmt(ed, text);
     const dlg = ed.closest('div[role="dialog"]'); if (dlg) { await bgsleep(1500); dlg.querySelector('[aria-label^="Đóng"], [aria-label^="Close"]')?.click(); }
-    return ok ? { ok: true } : { ok: false, note: "Gửi bình luận không ăn" };
+    return r;
+  }
+  /* 2.0.127 (02/01/2027 11h31 anh: "xử lý cho triệt để, không muốn tình trạng nào lỗi hay hỏng"):
+     - tab FB bị che thì Facebook không vẽ ô bình luận → đưa tab lên (chỉ khi máy rảnh), chưa lên được thì để bài lại hàng chờ, không tính hỏng
+     - gửi xong phải THẤY bình luận của mình dưới bài mới tính là xong; đã bấm gửi mà chưa thấy thì lần sau chỉ tìm lại, không gửi lần hai
+     - bài đã xoá, đã khoá bình luận → bỏ, ghi lý do riêng */
+  const LACMT = /^(Bình luận|Phản hồi|Trả lời|Comment|Reply)/i, TOI = /(dưới tên|của|by)\s+(Phùng\s+)?Minh Thuận(\s|$)/i;
+  const nhan = e => String(e?.getAttribute("aria-label") || "").normalize("NFC"), gonC = x => String(x || "").normalize("NFC").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+  const oChu = () => $$('[role="textbox"][contenteditable="true"]').filter(vis);
+  const khungBai = () => $$('div[role="dialog"]').filter(d => d.querySelector('[role="article"], [role="textbox"]')).pop() || $('[role="main"]') || document.body;
+  const thayCmt = text => { const k = gonC(text).slice(0, 40); return k && $$('[role="article"]').find(x => LACMT.test(nhan(x)) && gonC(x.innerText).includes(k)); };
+  async function hienTab() {
+    if (!document.hidden) return true;
+    chrome.runtime.sendMessage({ type: "hienFb" }, () => void chrome.runtime.lastError);
+    const ok = !!(await wait(() => !document.hidden, 10000)); if (ok) await bgsleep(2500); return ok;
+  }
+  const baiDong = () => { const t = (khungBai().innerText || "").normalize("NFC");
+    if (/hiện không xem được nội dung này|nội dung này hiện không|trang này không hiển thị|content isn't available|page isn't available/i.test(t) && !$('[role="article"]')) return "Bài đã xoá hoặc ẩn";
+    if (/(đã tắt|đã khoá|đã khóa) (tính năng |phần )?bình luận|không thể bình luận|(turned off|disabled) comment|comments? (have been |are )?turned off/i.test(t) && !oChu().length) return "Bài đã khoá bình luận"; return ""; };
+  // tìm bình luận của mình: cuộn hết bình luận của bài (bình luận mình hay nằm dưới cùng)
+  async function timCmtToi(text, reply) {
+    const co = () => thayCmt(text) || (!reply && $$('[role="article"]').find(x => /^(Bình luận|Comment)/i.test(nhan(x)) && TOI.test(nhan(x))));
+    for (let i = 0, last = -1, same = 0; i < 14 && same < 3; i++) {
+      const x = co(); if (x) return x; const box = khungBai(), n = $$('[role="article"]', box).length; same = n === last ? same + 1 : 0; last = n;
+      $$('[role="button"]', box).filter(b => /^(Xem thêm bình luận|Xem bình luận trước|Xem thêm \d+ bình luận|View more comments)/i.test((b.innerText || "").trim())).slice(0, 2).forEach(b => b.click());
+      const sc = [...box.querySelectorAll("div")].find(d => d.scrollHeight > d.clientHeight + 50 && /auto|scroll/.test(getComputedStyle(d).overflowY));
+      if (sc) sc.scrollBy({ top: 1400, behavior: "smooth" }); else scrollBy({ top: 1400, behavior: "smooth" }); await bgsleep(rnd(1200, 2000));
+    }
+    return co() || null;
+  }
+  async function guiCmt(ed, text) {
+    ed.scrollIntoView({ block: "center" }); ed.focus(); await bgsleep(Math.min(5000, 1000 + text.length * 25));
+    const k = gonC(text).slice(0, 20), co = () => gonC(ed.innerText).includes(k);
+    paste(ed, text); if (!(await wait(co, 4000))) { ed.click(); ed.focus(); paste(ed, text); if (!(await wait(co, 5000))) return { ok: false, note: "Không dán được chữ vào ô bình luận" }; }
+    await bgsleep(rnd(1200, 2500));
+    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+    const trong = () => !ed.isConnected || !(ed.innerText || "").trim();
+    if (!(await wait(() => trong() || thayCmt(text), 7000))) { const b = ed.closest("form, div")?.parentElement?.querySelector('[aria-label="Bình luận"], [aria-label="Comment"], [aria-label="Đăng"], [aria-label="Trả lời"]'); b?.click(); await wait(() => trong() || thayCmt(text), 6000); }
+    if (await wait(() => thayCmt(text), 12000)) return { ok: true };
+    return { ok: false, daGui: 1, note: trong() ? "Đã bấm gửi nhưng chưa thấy bình luận hiện dưới bài" : "Bấm gửi bình luận không ăn" };
   }
   // 1.8.1 (24/12 21h15 anh dặn): bài nhiều bình luận → mở xem bình luận, khách/chủ hay xuất hiện ở đó → trợ lý đọc từng bình luận
   // FB 12/2026: số bình luận nằm ở aria-label nút "Bình luận về bài viết của X, 12 bình luận"
@@ -198,13 +233,16 @@
   }
   async function replyCmt(c, text) {
     const b = $$('[role="button"]', c.el).find(x => /^(Phản hồi|Trả lời|Reply)$/i.test((x.innerText || "").trim())); if (!b) return { ok: false, note: "Không thấy nút Phản hồi" };
-    c.el.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2000, 4000)); b.click();
-    const ed = await wait(() => { const L = $$('[role="textbox"][contenteditable="true"]').filter(vis); return L.find(e => document.activeElement === e) || L.find(e => c.el.contains(e) || c.el.parentElement?.contains(e)) || L.find(e => /phản hồi|trả lời|reply/i.test(e.getAttribute("aria-label") || "")); }, 6000);
-    if (!ed) return { ok: false, note: "Không mở được ô phản hồi" };
-    ed.focus(); await bgsleep(Math.min(5000, 1000 + text.length * 25)); paste(ed, text); await bgsleep(rnd(1200, 2500));
-    if (!(ed.innerText || "").replace(/^\S+\s/, "").trim()) return { ok: false, note: "Không dán được chữ" };
-    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
-    return (await wait(() => !(ed.innerText || "").trim(), 7000)) ? { ok: true } : { ok: false, note: "Gửi phản hồi không ăn" };
+    c.el.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2000, 4000));
+    const ed = await timOTraLoi(c.el, b); if (!ed) return { ok: false, note: "Không mở được ô phản hồi" };
+    return guiCmt(ed, text);
+  }
+  // 2.0.127: ô "… dưới tên …" là ô của BÀI, không phải ô trả lời → lấy ô mới mở ra, hoặc ô "với vai trò / phản hồi" gần bình luận đó nhất
+  async function timOTraLoi(el, b) {
+    const truoc = new Set(oChu()), gan = L => L.sort((p, q) => Math.abs(p.getBoundingClientRect().top - el.getBoundingClientRect().bottom) - Math.abs(q.getBoundingClientRect().top - el.getBoundingClientRect().bottom))[0];
+    const tim = () => { const L = oChu(), M = L.filter(e => !truoc.has(e) && !/^(Bình luận|Trả lời) dưới tên|^Comment as/i.test(nhan(e))); return gan(M) || gan(L.filter(e => /với vai trò|phản hồi|reply/i.test(nhan(e)) || el.contains(e))); };
+    for (let i = 0; i < 2; i++) { b.click(); const ed = await wait(tim, 8000); if (ed) return ed; }
+    return null;
   }
   // 2.0.75 (28/12 anh): chỉ dạo nhóm CĂN HỘ Vinhomes Q9, bỏ nhóm chợ / phòng trọ / rao vặt (giống nhomCanHo trên web)
   const gkx = x => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/gi, "d").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -234,9 +272,10 @@
     // 25/12 anh dặn tự xử lý: bài chỉ cần nhắn riêng (không có căn để bình luận) → đưa thẳng vào hàng nhắn riêng
     A.iq = A.iq || []; (res.drafts || []).filter(d => !d.comment && d.inbox && d.aid && !A.iq.some(q => q.url === d.url)).forEach(d => A.iq.push({ url: d.url, inbox: d.inbox, aid: d.aid }));
     let did = "";
+    if (canAct && document.hidden) canAct = await hienTab();   // 2.0.127
     if (canAct) { const j = add.find(d => artOf(d.url));
       if (j) { const r = await cmtInFeed(artOf(j.url), j.comment);
-        if (!r.ok && /Không thấy nút Bình luận/.test(r.note || "")) { A.cq.push(j); r.note = "chưa bình luận được ngoài bảng tin → mở hẳn bài để bình luận"; } else await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note });   // 2.0.10
+        if (!r.ok) { A.cq.push(r.daGui ? { ...j, tries: 1, daGui: 1, at: Date.now() + 10 * 60e3 } : j); r.note += " → mở hẳn bài để bình luận"; } else await ask("fbcmt", { url: j.url, ok: true, note: r.note });   // 2.0.127: hỏng ngoài bảng tin thì mở trang bài làm lại, chưa tính là hỏng
         add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; if (j.inbox && j.aid) (A.iq = A.iq || []).push({ url: j.url, inbox: j.inbox, aid: j.aid }); else if (j.inbox) ask("fbib", { url: j.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } else did = " · bình luận lỗi: " + r.note; } }
     // bài nhiều bình luận (≥5) chưa xem trong 3 ngày → vào xem bình luận (tối đa 2 bài/nhóm)
     A.deep = (A.deep || []).filter(x => Date.now() - x.t < 3 * 864e5);
@@ -253,7 +292,8 @@
         const D = (r2.drafts || []).filter(d => d.comment && items.some(i => i.url === d.url)); nHit += D.length;
         for (const d of D) {
           const it = items.find(i => i.url === d.url);
-          if (canAct && it) { const r = await replyCmt(it.c, d.comment); await ask("fbcmt", { url: d.url, ok: r.ok, note: r.note });
+          if (canAct && it) { const r = await replyCmt(it.c, d.comment); if (r.ok) await ask("fbcmt", { url: d.url, ok: true, note: r.note });
+            else if (r.daGui) { add.push({ url: d.url, comment: d.comment, tries: 1, daGui: 1, at: Date.now() + 10 * 60e3 }); continue; }
             if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did += " · đã trả lời 1 bình luận"; canAct = false; continue; } }
           if (!A.cq.some(q => q.url === d.url)) add.push({ url: d.url, comment: d.comment });
         }
@@ -264,24 +304,43 @@
     A.deep = A.deep.slice(-300);
     { const P = { khach_tim: 0, sales_tim: 1 }; A.cq = [...A.cq, ...add].map((q, i) => [q, i]).sort((a, b) => ((P[a[0].kind] ?? 2) - (P[b[0].kind] ?? 2)) || a[1] - b[1]).map(x => x[0]).slice(0, 40); }   // 2.0.18: bài khách tìm, sales tìm làm trước A.msg = `${{ deu: "[Dạo đều] ", san: "[Săn bài mới] ", tim: "[Tìm kiếm] " }[A.strat] || ""}Lướt ${posts.length} bài nhóm ${grp.slice(0, 30)}${nRead ? ` · xem ${nRead} bình luận ở ${hot.length} bài sôi nổi (${nHit} việc)` : ""}${did} · chờ bình luận ${A.cq.length}`;
   }
+  async function timOBai() {
+    const trongCmt = e => LACMT.test(nhan(e.closest('[role="article"]')));
+    const tim = () => { const K = khungBai(), B = oChu().filter(e => K.contains(e) && !trongCmt(e) && !/với vai trò|phản hồi/i.test(nhan(e))); return B.find(e => /bình luận|comment/i.test(nhan(e))) || B.find(e => /trả lời dưới tên|answer as/i.test(nhan(e))); };
+    let ed = await wait(() => tim() || baiDong(), 20000); if (ed) return typeof ed === "string" ? null : ed;
+    const K = khungBai(), b = cmtBtn(K) || $$('[role="button"]', K).find(x => /^(Bình luận|Comment)$/i.test((x.innerText || "").trim()) || /^(Viết bình luận|Leave a comment)/i.test(nhan(x)));
+    if (b) { b.click(); ed = await wait(tim, 10000); } return ed || null;
+  }
   async function doCmt(A, job) {
     await bgsleep(3000);
+    if (!(await hienTab())) return { hoan: 1, note: "Tab Facebook đang bị che" };
+    await wait(() => baiDong() || $('[role="article"]') && oChu().length, 20000);
+    { const d = baiDong(); if (d) return { bo: 1, note: d }; }
+    const ct = () => ` [${document.hidden ? "tab bị che" : "tab đang hiện"}, ô: ${oChu().map(nhan).join(" / ").slice(0, 120) || "không có"}]`;
     const cid = (String(job.url).match(/comment_id=(\d+)/) || [])[1];
     if (cid) {   // 1.8.1: việc từ bình luận → trả lời ngay dưới bình luận đó
-      const el = await wait(() => $$(`a[href*="${cid}"]`).map(a => a.closest('[role="article"]')).find(x => x && /^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "")), 12000);
-      if (el) return replyCmt({ el }, job.comment);
+      const el = await wait(() => $$(`a[href*="${cid}"]`).map(a => a.closest('[role="article"]')).find(x => x && LACMT.test(nhan(x))), 15000);
+      if (!el) return { bo: 1, note: "Bình luận của người đó không còn" };   // 2.0.127: trước đây rơi xuống bình luận thẳng vào bài → sai chỗ
+      if (job.tries) { $$('[role="button"]', el.parentElement?.parentElement || el).filter(x => /^Xem (tất cả )?\d+ phản hồi|^\d+ phản hồi/i.test((x.innerText || "").trim())).slice(0, 2).forEach(x => x.click()); await bgsleep(3000); }
+      if (await wait(() => thayCmt(job.comment), 1500)) return { ok: true, note: "Đã có bình luận của mình từ trước" };
+      if (job.daGui) return { ok: false, note: "Đã bấm gửi nhưng không thấy bình luận hiện dưới bài" };
+      const r = await replyCmt({ el }, job.comment); return r.ok ? r : { ...r, ct: ct() };
     }
-    // 2.0.126 (02/01/2027: 3 bài khách "Không thấy ô bình luận"): FB đổi nhãn ô thành "Trả lời dưới tên …" → nhận cả nhãn này, nhưng chỉ ô của BÀI, không lấy ô nằm trong bình luận của người khác
-    const trongCmt = e => /^(Bình luận|Phản hồi|Trả lời|Comment|Reply)/i.test(e.closest('[role="article"]')?.getAttribute("aria-label") || "");
-    const ed = await wait(() => { const B = $$('[role="textbox"][contenteditable="true"]').filter(e => vis(e) && !trongCmt(e)); return B.find(e => /bình luận|comment/i.test(e.getAttribute("aria-label") || "")) || B.find(e => /trả lời (dưới tên|với vai trò)|answer as/i.test(e.getAttribute("aria-label") || "")); }, 12000);
-    if (!ed) return { ok: false, note: "Không thấy ô bình luận (bài đã xoá/khoá bình luận?)" };
-    ed.scrollIntoView({ block: "center" }); await bgsleep(800);
-    paste(ed, job.comment); await bgsleep(1500);
-    if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ vào ô bình luận" };
-    ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
-    if (await wait(() => !(ed.innerText || "").trim(), 6000)) return { ok: true };
-    const sendB = ed.closest("form, [role='article'], div")?.parentElement?.querySelector('[aria-label="Bình luận"], [aria-label="Comment"], [aria-label="Đăng"]'); sendB?.click();
-    return (await wait(() => !(ed.innerText || "").trim(), 6000)) ? { ok: true } : { ok: false, note: "Bấm gửi bình luận không ăn" };
+    if (await timCmtToi(job.comment)) return { ok: true, note: "Đã có bình luận của mình từ trước" };
+    if (job.daGui) return { ok: false, note: "Đã bấm gửi nhưng không thấy bình luận hiện dưới bài" };
+    const ed = await timOBai();
+    if (!ed) { const d = baiDong(); return d ? { bo: 1, note: d } : { ok: false, note: "Không thấy ô bình luận", ct: ct() }; }
+    const r = await guiCmt(ed, job.comment); return r.ok ? r : { ...r, ct: ct() };
+  }
+  // 2.0.127: hỏng lần 1 → thử lại đúng 1 lần sau 10 phút bằng trang của bài; hỏng lần 2 mới báo web để hiện ở mục Facebook
+  const layCq = A => { const i = A.cq.findIndex(q => !(q.at > Date.now())); return i < 0 ? null : A.cq.splice(i, 1)[0]; };
+  async function xongCmt(A, job, r) {
+    const { k: _k, at: _a, ...j } = job, cho = x => { A.cq = A.cq.filter(q => q.url !== j.url); A.cq.push({ ...j, ...x }); window.__q9beat = 0; };
+    if (r.hoan) { cho({ at: Date.now() + 2 * 60e3 }); return "Chờ tab Facebook hiện ra rồi bình luận"; }
+    if (r.bo) { await ask("fbcmt", { url: j.url, ok: false, bo: 1, note: r.note }); return r.note + ", bỏ qua"; }
+    if (!r.ok && !j.tries) { cho({ tries: 1, at: Date.now() + 10 * 60e3, daGui: r.daGui || 0 }); return "Bình luận chưa được, 10 phút nữa thử lại: " + r.note + (r.ct || ""); }
+    await ask("fbcmt", { url: j.url, ok: r.ok, note: r.note, lan: 2 }); if (!r.ok) window.__q9beat = 0;
+    return r.ok ? "" : "Bình luận hỏng 2 lần: " + r.note + (r.ct || "");
   }
   // 25/12 anh dặn: tự nhắn riêng người đăng tìm căn / chủ đăng căn (Messenger), không đợi anh
   async function doInbox(job) {
@@ -423,7 +482,7 @@
     const url = location.origin + location.pathname + "?comment_id=" + cid;
     const r = await ask("fbnotif", { kind, author, aid, text: text.slice(0, 1500), post: post.slice(0, 1500), url, grp: gName });
     if (!r?.reply) return { ok: true, note: r?.why || "Không cần trả lời" };
-    const x = await replyCmt({ el }, r.reply); await ask("fbcmt", { url, ok: x.ok, note: x.note });
+    const x = await replyCmt({ el }, r.reply); if (x.ok) await ask("fbcmt", { url, ok: true, note: x.note }); else await xongCmt(A, { url, comment: r.reply }, x);
     if (r.inbox && (r.aid || aid)) (A.iq = A.iq || []).unshift({ url, inbox: r.inbox, aid: r.aid || aid });
     return x.ok ? { ok: true, note: `trả lời ${author || "bình luận"}${r.inbox ? " + sẽ inbox" : ""}` } : x;
   }
@@ -556,7 +615,7 @@
           const aid = (ah.match(/\/user\/(\d+)/) || ah.match(/[?&]id=(\d+)/) || [])[1] || vanity(ah);
           if (aid) { (A.iq = A.iq || []).unshift({ url: sp.url, inbox: sp.inbox, aid }); A.msg = "Lấy được tài khoản người đăng, xếp nhắn bù"; }
           else { await ask("fbib", { url: sp.url, ok: false, note: "Mở lại bài vẫn không lấy được tài khoản người đăng (ẩn danh / trang)" }); A.msg = "Bài ẩn danh: không nhắn bù được"; } }
-        if (sp.k === "cmt") { const r = await doCmt(A, sp); await ask("fbcmt", { url: sp.url, ok: r.ok, note: r.note }); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); else if (sp.inbox) ask("fbib", { url: sp.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : "Bình luận lỗi: " + r.note; }
+        if (sp.k === "cmt") { const r = await doCmt(A, sp), cau = await xongCmt(A, sp, r); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); if (sp.inbox && sp.aid) (A.iq = A.iq || []).push({ url: sp.url, inbox: sp.inbox, aid: sp.aid }); else if (sp.inbox) ask("fbib", { url: sp.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } A.kind = "cmt"; A.msg = r.ok ? `Đã bình luận (${A.nC} lượt)` : cau; }
         if (sp.k === "ib" && sp.anh) { const r = await doInbox(sp); await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit, aid: sp.aid }); A.msg = r.ok ? "Đã gửi tin anh gõ trên web" : "Chưa gửi được tin anh: " + (r.note || ""); await store(A); return; }   // 2.0.50: tin anh gõ trên web, không tính giãn cách
         if (sp.k === "ib" && !(await moFb())) { A.msg = "Công tắc tự nhắn Messenger TẮT: không nhắn riêng"; if (sp.fit) await ask("fbib", { url: sp.url, ok: false, note: "Công tắc TẮT", fit: sp.fit, aid: sp.aid }); await store(A); return; }
         if (sp.k === "ib") { const r = await doInbox(sp); if (!r.ok && !sp.retry && !sp.fit) { A.iq = A.iq || []; { const { k: _k, ...j } = sp; A.iq.push({ ...j, retry: 1 }); } r.note += " · sẽ thử lại 1 lần"; }   /* 2.0.37: lỗi thì thử lại 1 lần cuối hàng */ if (r.ok && sp.aid) { A.ibAids = A.ibAids || {}; A.ibAids[sp.aid] = Date.now(); } await ask("fbib", { url: sp.url, ok: r.ok, note: r.note, fit: sp.fit || 0, aid: sp.aid }); A.acts.push(Date.now()); A.next = Date.now() + GAP(); A.kind = "ib"; A.nI = (A.nI || 0) + (r.ok ? 1 : 0); A.msg = r.ok ? `Đã nhắn riêng người đăng (${A.nI} tin)` : "Nhắn riêng lỗi: " + r.note; }
@@ -635,7 +694,7 @@
       if (A.cq.length) { const ok = await ask("fbok", { urls: A.cq.map(q => q.url) }); if (ok && Array.isArray(ok.bad)) A.cq = A.cq.filter(q => !ok.bad.includes(q.url)); }
       if (A.iq.length) { const ok = await ask("fbok", { urls: A.iq.map(q => q.url), ib: 1 }); if (ok && Array.isArray(ok.bad)) A.iq = A.iq.filter(q => !ok.bad.includes(q.url)); }
       { const ci = (A.chk || []).findIndex(q => !(q.at > Date.now())); if (ci >= 0) { const [j] = A.chk.splice(ci, 1); await store(A); return go({ k: "chk", ...j }, `https://www.facebook.com/groups/${j.gid}/user/${j.aid}/`); } }   // 2.0.73: chờ 5 phút giữa các lần thử; 2.0.70: xem trang người đăng trước
-      if (canAct && !(A.noPost > Date.now()) && A.cq.length && A.kind !== "cmt") { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      if (canAct && !(A.noPost > Date.now()) && A.cq.length && A.kind !== "cmt") { const j = layCq(A); if (j) return go({ k: "cmt", ...j }, j.url); }
       // 2.0.45 (anh chọn thẻ 26/12 18h08): mỗi tiếng 1 thuê + 1 bán, 8h–22h, thử 1 ngày
       A.pAt = A.pAt || {};
       for (const deal of ["thue", "ban"]) {
@@ -644,10 +703,10 @@
         if (p.gid) return go({ k: "post", deal, unit_id: p.unit_id, gid: p.gid, gname: p.gname, extra: p.extra || [], spare: p.spare || [] }, "https://www.facebook.com/groups/" + encodeURIComponent(p.gid) + "/");
         A.hp[deal] = 1; A.msg = p.why || "Giờ này không có căn để đăng";
       }
-      if (canAct && !(A.noPost > Date.now()) && A.cq.length) { const j = A.cq.shift(); return go({ k: "cmt", ...j }, j.url); }
+      if (canAct && !(A.noPost > Date.now()) && A.cq.length) { const j = layCq(A); if (j) return go({ k: "cmt", ...j }, j.url); }
       // 2.0.49 (26/12 18h44 anh): lướt thấy bài tìm căn / chủ gửi căn thì DỪNG LẠI bình luận + nhắn tin xong mới lướt tiếp → còn bài chờ xử lý thì không mở nhóm mới
       // (chỉ chờ giãn cách giữa 2 lần bình luận; kẹt quá 8 phút thì cho lướt tiếp để khỏi đứng im)
-      if (!(A.noPost > Date.now()) && ((A.cq || []).length || (A.iq || []).length) && Date.now() - (A.lastRead || 0) < 8 * 60e3) { A.msg = `Đang xử lý bài vừa thấy (${A.cq.length} bình luận, ${A.iq.length} tin nhắn chờ) rồi mới lướt tiếp`; await store(A); return; }
+      if (!(A.noPost > Date.now()) && ((A.cq || []).some(q => !(q.at > Date.now())) || (A.iq || []).length) && Date.now() - (A.lastRead || 0) < 8 * 60e3) { A.msg = `Đang xử lý bài vừa thấy (${A.cq.length} bình luận, ${A.iq.length} tin nhắn chờ) rồi mới lướt tiếp`; await store(A); return; }
       // 2.0.54 (26/12 19h31 anh: lướt mà không thấy bình luận cái nào): bài trong nhóm ~95% là sales đăng căn (bỏ qua theo luật),
       // tìm kiếm FB "cần thuê/cần mua/chính chủ" ra bài khách gấp ~3 lần → lượt đọc xen kẽ: 1 lượt tìm kiếm, 1 lượt nhóm
       // 2.0.57 (26/12 20h40): BẢNG TIN NHÓM (facebook.com/groups/feed, FB tự đẩy bài mới của mọi nhóm) — thử thật: 3/10 bài là khách tìm căn,

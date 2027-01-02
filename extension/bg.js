@@ -60,6 +60,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   if (msg?.type === "anhNow") { (async () => {   // 2.0.121: đẩy ngay tới tab Zalo / tab FB tự chạy
     if (msg.zalo) for (const t of await chrome.tabs.query({ url: "https://chat.zalo.me/*" })) chrome.tabs.sendMessage(t.id, { type: "anhNow" }).catch(() => {});
     if (msg.fb) { const t = await fbTab(); if (t) chrome.tabs.sendMessage(t.id, { type: "anhNow" }).catch(() => {}); } })(); reply(true); return; }   // 1.5.0 FB tự chạy: tab nào đang được giao chạy
+  if (msg?.type === "hienFb") { (async () => { if (clockTurn() === "off") return; const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return; raise(await fbTab()); })(); reply(true); return; }   // 2.0.127: sắp bình luận mà tab FB bị che → đưa lên, anh đang dùng máy thì thôi
   if (msg?.type === "raiseFb") { (async () => { if (clockTurn() !== "fb") return; const st = await new Promise(r => chrome.idle.queryState(120, r)); if (st === "active") return; raise(await fbTab()); })(); reply(true); return; }
   // 2.0.7: tải ảnh căn ở nền (trang FB chặn tải từ ngoài) → trả dataURL cho fb.js gắn vào bài
   if (msg?.type === "img") { (async () => { try { const b = await (await fetch(msg.url)).blob(); const fr = new FileReader(); fr.onload = () => reply(fr.result); fr.onerror = () => reply(""); fr.readAsDataURL(b); } catch { reply(""); } })(); return true; }
