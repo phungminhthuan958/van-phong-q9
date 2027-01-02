@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270107a";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270107a";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270107a";
-import { sb } from "./supa.js?v=20270107a";
-import { xet as naoXet } from "./nao.js?v=20270107a";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270107a";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270107a";
+import { chotChan } from "./chot-chan.js?v=20270107b";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270107b";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270107b";
+import { sb } from "./supa.js?v=20270107b";
+import { xet as naoXet } from "./nao.js?v=20270107b";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270107b";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270107b";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -233,6 +233,7 @@ async function applyUnit(x, post, photoUrls, local) {
     if (price < +ex.price) { patch.price = price; said.push(`giá ${ex.price} → ${price}`); }
     else if (price > +ex.price && same) { patch.price = price; said.push(`chủ tăng giá ${ex.price} → ${price}`); }
     if (photoUrls.length && !(ex.photos || []).length) { patch.photos = photoUrls; said.push(`thêm ${photoUrls.length} ảnh`); }
+    else if (photoUrls.length && post._sib && same) { patch.photos = [...new Set([...(ex.photos || []), ...photoUrls])].slice(0, 20); said.push(`thêm ${photoUrls.length} ảnh`); }   // 02/01/2027: bộ ảnh gửi rời là ảnh thêm, không thay ảnh đang có
     else if (photoUrls.length >= 2 && same && (photoUrls.length > (ex.photos || []).length || /(ảnh|hình)\s*(mới|cập nhật)|(cập nhật|thay)\s*(ảnh|hình)/i.test(post.text || ""))) { patch.photos = photoUrls; said.push(`thay ${photoUrls.length} ảnh mới`); }
     else if (photoUrls.length && (post._side || 0) >= 900 && (await side(ex.photos[0])) < 600) { patch.photos = photoUrls; said.push(`thay ảnh rõ nét hơn (${photoUrls.length})`); }
     if (same) {
