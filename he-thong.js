@@ -2,9 +2,9 @@
    a là người trực tiếp hướng dẫn cũng như hướng dẫn nhân viên a, rồi zalo hay web fb mới về chỉ lại cho từng nhiệm vụ từng vị trí").
    1 trang: sơ đồ 3 phòng FB / Web / Zalo → từng vị trí (nhiệm vụ, lời anh dạy, hôm nay làm gì, lỗi), Việc chờ anh, chuyền việc, dạy việc 1 chỗ.
    Số liệu dùng chung bao-cao.js (fetchAll/compute) và cho-anh.js → mọi trang cùng 1 số. */
-import { sb } from "./supa.js?v=20270106x";
-import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270106x";
-import { fetchAll, compute, period } from "./bao-cao.js?v=20270106x";
+import { sb } from "./supa.js?v=20270106y";
+import { choAnh, isCan, tomTat, zLink } from "./cho-anh.js?v=20270106y";
+import { fetchAll, compute, period } from "./bao-cao.js?v=20270106y";
 // 31/12: Supabase trả TỐI ĐA 1.000 dòng mỗi lần dù limit lớn hơn → đọc theo trang (trả { data, error } như truy vấn thường)
 async function allRows(mk, max = 10000) { const out = []; for (let i = 0; i < max; i += 1000) { const { data, error } = await mk().range(i, Math.min(i + 999, max - 1)); if (error) return out.length ? { data: out } : { data: null, error }; out.push(...(data || [])); if ((data || []).length < 1000) break; } return { data: out }; }
 
@@ -16,7 +16,7 @@ const num = a => a == null ? '<span class="na">chưa có số</span>' : `<b>${le
 // Nhiệm vụ từng vị trí: viết theo đúng lời anh đã dạy (bộ nhớ dự án). Sửa ở đây khi anh đổi cách làm.
 export const PHONG = [
   { id: "fb", name: "Facebook", icon: "📘", vt: [
-    { id: "fb.dang", name: "Đăng căn", go: "zfb", task: "Mỗi giờ FB đăng 1 căn thuê + 1 căn bán Giá tốt vào nhóm chính + 5–9 nhóm (có 3 nhóm tương tác mạnh), phủ đủ nhóm rồi mới ưu tiên nhóm tốt. Bài ngắn gọn đủ ý, có ảnh thì kèm ảnh (thiếu ảnh vẫn đăng bài chữ, đúng sự thật), KHÔNG ghi mã căn/tòa, chỉ phân khu, loại, DT, view, tầng, giá, 0933114527. Tối đa 18 lần/giờ, cách 2–4 phút.",
+    { id: "fb.dang", name: "Đăng căn", go: "zfb", task: "Mỗi giờ FB đăng 1 căn thuê + 1 căn bán Giá tốt vào 1 nhóm bất kỳ + 5–9 nhóm khác, xoay đều mọi nhóm căn hộ. Bài ngắn gọn đủ ý, có ảnh thì kèm ảnh (thiếu ảnh vẫn đăng bài chữ, đúng sự thật), KHÔNG ghi mã căn/tòa, chỉ phân khu, loại, DT, view, tầng, giá, 0933114527. Tối đa 18 lần/giờ, cách 2–4 phút.",
       today: S => [["Bài đăng", S.fbPost], ["Lượt nhóm", S.fboOk], ["Lỗi", S.fboErr]], err: S => S.fboErr },
     { id: "fb.dao", name: "Dạo nhóm tìm khách", go: "zfb", task: "Lướt như người thật, ưu tiên nhóm tương tác mạnh và bài mới 2 giờ. Đọc cả bình luận ở bài nhiều bình luận. Phân loại bài: khách tìm, chủ đăng, sales tìm/đăng. Mục tiêu mỗi giờ ≥10 bài tiếp cận + ≥2 SĐT/Zalo. Không tự tham gia nhóm mới.",
       today: S => [["Bài đã đọc", S.fbp], ["Khách tìm", S.fbKhach], ["Chủ đăng", S.fbChu], ["SĐT khách", S.fbPhoneK], ["SĐT chủ", S.fbPhoneC]], err: S => S.fbErr },
@@ -283,8 +283,8 @@ export async function loadCenter(box, { go, toast } = {}) {
     <div data-pn="so" ${PANE === "so" ? "" : "hidden"}><div class="hp" id="soBox"><div class="muted">Đang tải sổ người…</div></div></div>
     <style>.cw-r{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.cw-t{flex:1 1 260px;font-size:14px;line-height:1.4}.cw-b{display:flex;gap:6px}.cw-b .btn{min-height:34px}.cw-f{flex-basis:100%}.cw-k summary{cursor:pointer;padding:8px 0;color:var(--muted)}</style>
   </div>`;
-  import("./hoi-thoai.js?v=20270106x").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
-  const soLoad = () => { const b = box.querySelector("#soBox"); if (b && !b.dataset.ok) { b.dataset.ok = 1; import("./so-nguoi.js?v=20270106x").then(m => m.loadSoNguoi(b, { toast })).catch(er => { b.textContent = "Chưa tải được sổ người: " + er.message; }); } };   // 31/12 bước 1 bản chốt
+  import("./hoi-thoai.js?v=20270106y").then(m => m.loadHoiThoai(box.querySelector("#htBox"), { toast })).catch(() => {});   // 26/12 18h20 anh: hội thoại thu gọn, nhắn thẳng từ web
+  const soLoad = () => { const b = box.querySelector("#soBox"); if (b && !b.dataset.ok) { b.dataset.ok = 1; import("./so-nguoi.js?v=20270106y").then(m => m.loadSoNguoi(b, { toast })).catch(er => { b.textContent = "Chưa tải được sổ người: " + er.message; }); } };   // 31/12 bước 1 bản chốt
   if (PANE === "so") soLoad();
   const re = () => loadCenter(box, { go, toast });
   box.querySelector(".hsides")?.addEventListener("toggle", e => { STATE.sidesOpen = e.target.open; });
@@ -314,7 +314,7 @@ export async function loadCenter(box, { go, toast } = {}) {
       r?.remove(); toast?.("Đã xong"); return; }
     const hsv = e.target.closest("[data-hoso]")?.dataset.hoso; if (hsv) { const r = e.target.closest(".cw-r"), had = r.querySelector(".cw-hs"); if (had) { if (!had.dataset.wait) had.remove(); return; }
       r.insertAdjacentHTML("beforeend", '<div class="cw-hs" data-wait="1" style="flex-basis:100%;font-size:13px;color:#5b6575">Đang mở hồ sơ…</div>');
-      const { hoSo } = await import("./zalo-nhap.js?v=20270106x"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
+      const { hoSo } = await import("./zalo-nhap.js?v=20270106y"); const h = await hoSo(hsv).catch(() => null); r.querySelector(".cw-hs[data-wait]")?.remove(); if (!h) return toast?.("Chưa đọc được hồ sơ");
       const W2 = { khach: "Khách", chu: "Chủ nhà", sales: "Sales", nha: "Người nhà MTG", khac: "Khác" };
       r.insertAdjacentHTML("beforeend", `<div class="cw-hs" style="flex-basis:100%;background:var(--bg2,#f6f7f9);border-radius:8px;padding:8px;font-size:13.5px;line-height:1.5">
         <b>${esc(h.name)}</b> · ${esc(W2[h.who] || h.who || "chưa rõ")}${h.phone ? ` · ${esc(h.phone)}` : ""}<br>
@@ -324,7 +324,7 @@ export async function loadCenter(box, { go, toast } = {}) {
     const ga = e.target.closest("[data-gan]"); if (ga) { const g = STATE.GAN[+ga.dataset.gan]; if (!g) return;
       const r = ga.closest(".cw-r"); if (r) r.hidden = true; const bd = box.querySelector('[data-pane="gan"] b'), n0 = bd ? +bd.textContent : 0; if (bd) { if (n0 > 1) bd.textContent = n0 - 1; else bd.hidden = true; }
       toast?.("Đã gắn " + ga.textContent + " cho " + g.ref.name);
-      const { ganLoai } = await import("./zalo-nhap.js?v=20270106x"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
+      const { ganLoai } = await import("./zalo-nhap.js?v=20270106y"); const err = await ganLoai(g.id, g.ref.conv, g.ref.name, ga.dataset.w, ga.dataset.dl || "").then(() => null, e2 => e2);
       if (err) { if (r) r.hidden = false; if (bd) { bd.textContent = n0; bd.hidden = false; } return toast?.("Chưa gắn được, anh bấm lại: " + err.message); }
       r?.remove(); return; }
     if (e.target.closest("[data-zin]")) return go?.("zin");
