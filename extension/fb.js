@@ -199,7 +199,7 @@
   async function replyCmt(c, text) {
     const b = $$('[role="button"]', c.el).find(x => /^(Phản hồi|Trả lời|Reply)$/i.test((x.innerText || "").trim())); if (!b) return { ok: false, note: "Không thấy nút Phản hồi" };
     c.el.scrollIntoView({ behavior: "smooth", block: "center" }); await bgsleep(rnd(2000, 4000)); b.click();
-    const ed = await wait(() => { const L = $$('[role="textbox"][contenteditable="true"]').filter(vis); return L.find(e => document.activeElement === e) || L.find(e => /phản hồi|reply/i.test(e.getAttribute("aria-label") || "")); }, 6000);
+    const ed = await wait(() => { const L = $$('[role="textbox"][contenteditable="true"]').filter(vis); return L.find(e => document.activeElement === e) || L.find(e => c.el.contains(e) || c.el.parentElement?.contains(e)) || L.find(e => /phản hồi|trả lời|reply/i.test(e.getAttribute("aria-label") || "")); }, 6000);
     if (!ed) return { ok: false, note: "Không mở được ô phản hồi" };
     ed.focus(); await bgsleep(Math.min(5000, 1000 + text.length * 25)); paste(ed, text); await bgsleep(rnd(1200, 2500));
     if (!(ed.innerText || "").replace(/^\S+\s/, "").trim()) return { ok: false, note: "Không dán được chữ" };
@@ -240,7 +240,7 @@
         add = add.filter(d => d !== j); if (r.ok) { A.nC++; A.acts.push(Date.now()); A.next = Date.now() + GAP(); did = " · đã bình luận 1 bài"; canAct = false; if (j.inbox && j.aid) (A.iq = A.iq || []).push({ url: j.url, inbox: j.inbox, aid: j.aid }); else if (j.inbox) ask("fbib", { url: j.url, ok: false, note: "Không lấy được tài khoản người đăng (bài ẩn danh / trang) nên không nhắn riêng được" }); } else did = " · bình luận lỗi: " + r.note; } }
     // bài nhiều bình luận (≥5) chưa xem trong 3 ngày → vào xem bình luận (tối đa 2 bài/nhóm)
     A.deep = (A.deep || []).filter(x => Date.now() - x.t < 3 * 864e5);
-    const hot = posts.map(p => ({ p, a: artOf(p.url) })).filter(x => x.a && !A.deep.some(d => d.u === x.p.url)).map(x => ({ ...x, n: nCmt(x.a) })).filter(x => x.n >= 5).sort((x, y) => y.n - x.n).slice(0, 2);
+    const hot = posts.map(p => ({ p, a: artOf(p.url) })).filter(x => x.a && !A.deep.some(d => d.u === x.p.url)).map(x => ({ ...x, n: nCmt(x.a) })).filter(x => x.n >= (/(cần|tìm|kiếm|muốn)\s.{0,12}(thuê|mua|căn|\dpn)|ch[íi]nh\s*ch[ủu]/iu.test(x.p.text) ? 2 : 5) && /(^|[^\p{L}])căn(?!\s*(tin|cước|bản))|\d\s*pn|studio|thuê|ch[íi]nh\s*ch[ủu]|nhượng/iu.test(x.p.text.normalize("NFC")) && !/tuyển dụng|việc làm|tìm việc|cần tuyển/iu.test(x.p.text.normalize("NFC"))).sort((x, y) => y.n - x.n).slice(0, 2);
     let nRead = 0, nHit = 0;
     for (const h of hot) {
       A.deep.push({ u: h.p.url, t: Date.now() });
@@ -271,7 +271,9 @@
       const el = await wait(() => $$(`a[href*="${cid}"]`).map(a => a.closest('[role="article"]')).find(x => x && /^(Bình luận|Phản hồi|Comment|Reply)/i.test(x.getAttribute("aria-label") || "")), 12000);
       if (el) return replyCmt({ el }, job.comment);
     }
-    const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /bình luận|comment/i.test(e.getAttribute("aria-label") || "")), 12000);
+    // 2.0.126 (02/01/2027: 3 bài khách "Không thấy ô bình luận"): FB đổi nhãn ô thành "Trả lời dưới tên …" → nhận cả nhãn này, nhưng chỉ ô của BÀI, không lấy ô nằm trong bình luận của người khác
+    const trongCmt = e => /^(Bình luận|Phản hồi|Trả lời|Comment|Reply)/i.test(e.closest('[role="article"]')?.getAttribute("aria-label") || "");
+    const ed = await wait(() => { const B = $$('[role="textbox"][contenteditable="true"]').filter(e => vis(e) && !trongCmt(e)); return B.find(e => /bình luận|comment/i.test(e.getAttribute("aria-label") || "")) || B.find(e => /trả lời (dưới tên|với vai trò)|answer as/i.test(e.getAttribute("aria-label") || "")); }, 12000);
     if (!ed) return { ok: false, note: "Không thấy ô bình luận (bài đã xoá/khoá bình luận?)" };
     ed.scrollIntoView({ block: "center" }); await bgsleep(800);
     paste(ed, job.comment); await bgsleep(1500);
@@ -287,13 +289,34 @@
     if (/checkpoint|login/.test(location.pathname)) return { ok: false, note: "FB đòi đăng nhập/xác minh" };
     const ed = await wait(() => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /tin nhắn|message|aa/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))), 15000);
     if (!ed) return { ok: false, note: /m[ãa] PIN|\bPIN\b|kh[ôo]i ph[ụu]c tin nh[ắa]n|restore/i.test(document.body.innerText.slice(0, 20000)) ? "Messenger đòi mã PIN" : "Không thấy ô nhắn tin (người này chặn tin người lạ?)" };
+    const P = job.anh ? (job.photos || []).slice(0, 10) : [], gan = () => $$('[aria-label^="Gỡ file đính kèm"], [aria-label^="Gỡ tệp đính kèm"], [aria-label^="Remove attachment"], [aria-label^="Remove file"]').filter(vis);
+    if (P.length && ((ed.innerText || "").trim() || gan().length)) return { ok: false, note: "Ô chat này đang có tin anh gõ dở trên Messenger, chưa gửi gì" };
     ed.focus(); await bgsleep(job.anh ? 200 : rnd(800, 1500));
+    // 2.0.125 (01/01/2027 23h39 anh: Messenger gửi phải kèm ảnh): gắn đủ ảnh rồi mới dán chữ; thiếu ảnh nào thì gỡ hết, không gửi, báo web
+    if (P.length) { const dt = new DataTransfer();
+      for (const [i, u] of P.entries()) { let b = null; try { b = await (await fetch(u)).blob(); } catch {}
+        if (!b || !/^image\//.test(b.type)) { const du = await chrome.runtime.sendMessage({ type: "img", url: u }).catch(() => ""); if (du) try { b = await (await fetch(du)).blob(); } catch {} }
+        if (b && /^image\//.test(b.type)) dt.items.add(new File([b], `can-${i + 1}.${b.type.split("/")[1].replace("jpeg", "jpg")}`, { type: b.type })); }
+      if (dt.files.length < P.length) return { ok: false, note: `Chỉ tải được ${dt.files.length}/${P.length} ảnh, chưa gửi gì` };
+      const inp = $$('input[type="file"]').find(i => i.multiple && i.closest('[role="main"]')) || $$('input[type="file"]').find(i => i.multiple);
+      if (inp) { inp.files = dt.files; inp.dispatchEvent(new Event("change", { bubbles: true })); } else ed.dispatchEvent(new ClipboardEvent("paste", { clipboardData: dt, bubbles: true, cancelable: true }));
+      if (!(await wait(() => gan().length >= P.length, 20000))) { const n = gan().length; for (let i = 0; i < 12 && gan()[0]; i++) { gan()[0].click(); await bgsleep(300); } return { ok: false, note: `Messenger chỉ nhận ${n}/${P.length} ảnh, chưa gửi gì` }; }
+      await bgsleep(1500); }
+    const ed2 = () => $$('[role="textbox"][contenteditable="true"]').find(e => vis(e) && /tin nhắn|message|aa|Viết cho/i.test((e.getAttribute("aria-label") || "") + (e.getAttribute("aria-placeholder") || ""))) || ed;
+    if (P.length && !String(job.inbox || "").trim()) { const e2 = ed2(); e2.focus(); ["keydown", "keypress", "keyup"].forEach(t => e2.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
+      if (!(await wait(() => !gan().length, 6000))) $$('[aria-label="Nhấn Enter để gửi"], [aria-label="Press Enter to send"], [aria-label="Gửi"], [aria-label="Send"]').find(vis)?.click();
+      const ok = !!(await wait(() => !gan().length, 15000)); if (ok) await bgsleep(4000 + P.length * 800); return ok ? { ok: true } : { ok: false, note: "Bấm gửi ảnh không ăn" }; }
+    if (P.length && ed2() !== ed) return guiChu(ed2(), job, P.length, gan);
+    return guiChu(ed, job, P.length, gan);
+  }
+  async function guiChu(ed, job, nAnh, gan) {
     paste(ed, job.inbox); await bgsleep(job.anh ? 400 : rnd(1200, 2000));
     if (!(ed.innerText || "").trim()) return { ok: false, note: "Không dán được chữ vào ô nhắn tin" };
     ["keydown", "keypress", "keyup"].forEach(t => ed.dispatchEvent(new KeyboardEvent(t, { key: "Enter", code: "Enter", keyCode: 13, which: 13, bubbles: true, cancelable: true })));
-    if (await wait(() => !(ed.innerText || "").trim(), 6000)) { await bgsleep(rnd(1500, 3000)); return { ok: true }; }
+    const het = () => !(ed.isConnected && (ed.innerText || "").trim()) && !(nAnh && gan().length);
+    if (await wait(het, 6000)) { await bgsleep(nAnh ? 4000 + nAnh * 800 : rnd(1500, 3000)); return { ok: true }; }   // có ảnh thì chờ tải lên xong rồi mới chuyển trang
     $$('[aria-label="Nhấn Enter để gửi"], [aria-label="Press Enter to send"], [aria-label="Gửi"], [aria-label="Send"]').find(vis)?.click();
-    return (await wait(() => !(ed.innerText || "").trim(), 6000)) ? { ok: true } : { ok: false, note: "Bấm gửi tin nhắn không ăn" };
+    if (!(await wait(het, nAnh ? 15000 : 6000))) return { ok: false, note: "Bấm gửi tin nhắn không ăn" }; if (nAnh) await bgsleep(4000 + nAnh * 800); return { ok: true };
   }
   // 2.0.16 (25/12 21h51 anh: Messenger có tin trong "Tin nhắn chờ" mà không ai trả lời) → giờ FB mở Hộp thư + Tin nhắn chờ, tin liên quan căn hộ thì trợ lý trả lời
   const mAge = t => { t = String(t || ""); const m = t.match(/·\s*(\d+)\s*(phút|giờ|ngày|tuần|năm)/); if (!m) return /·\s*(vừa xong|just)/i.test(t) || !/·/.test(t) ? 0 : 99999; return +m[1] * { "phút": 1, "giờ": 60, "ngày": 1440, "tuần": 10080, "năm": 525600 }[m[2]]; };
@@ -504,7 +527,7 @@
     if (!A.on || !MY || A.tab !== MY) return;
     // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả tới khi anh duyệt lại): web bật cờ ngưng → FB đứng yên (không đăng, dạo, bình luận, đọc tin). Tin anh gõ trên web vẫn gửi.
     if (!window.__q9dg || Date.now() - window.__q9dg.t > 60e3) { const c = await ask("congtac", {}); window.__q9dg = { t: Date.now(), d: c?.dung !== false }; }
-    if (window.__q9dg.d) { const f = !A.step && !anhDung() ? await ask("fbanh", {}) : null; if (f?.aid && f.text) { A.step = { k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }; await store(A); await leave("https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); return; }
+    if (window.__q9dg.d) { const f = !A.step && !anhDung() ? await ask("fbanh", {}) : null; if (f?.aid && (f.text || f.photos?.length)) { A.step = { k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, photos: f.photos || [], aid: f.aid, fit: f.id }; await store(A); await leave("https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); return; }
       if (!(A.step && A.step.k === "ib" && A.step.anh)) { if (A.step) { A.step = null; } A.msg = "⏸ Anh tạm ngưng tất cả (chờ anh duyệt lại web)";
         // 2.0.123 (01/01: ngưng mà tin Messenger không về web): lúc ngưng, CHỈ KHI tab FB đang ở sẵn trang tin nhắn thì mỗi phút đọc DÒNG XEM TRƯỚC (không bấm mở, không trả lời), báo web.
         // KHÔNG tự chuyển trang sang Messenger lúc ngưng (chờ anh đồng ý; trang /messages/ có thể tự mở cuộc mới nhất → khách thấy "đã xem", chưa kiểm)
@@ -554,7 +577,7 @@
       // 2.0.116 (31/12 19h03 anh: tin Messenger lên web chậm; tin anh gõ trên web phải đi NGAY): làm TRƯỚC mọi kiểm giờ Zalo/FB và "chờ anh rời máy"
       // (cửa sổ FB riêng, không giành chuột của anh). Tin anh gõ trên web gửi ngay; đọc tin nhắn Messenger mỗi 1 phút khi tab có số chưa đọc, không thì mỗi 5 phút (8h–22h).
       if (!anhDung()) { const go0 = async (step, url) => { A.step = step; await store(A); await leave(url); };
-        const f = await ask("fbanh", {}); if (f?.aid && f.text) return go0({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid));
+        const f = await ask("fbanh", {}); if (f?.aid && (f.text || f.photos?.length)) return go0({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, photos: f.photos || [], aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid));
         const hv = new Date(Date.now() + 7 * 3600e3).getUTCHours(), unread = +((document.title.match(/^\((\d+)\)/) || [])[1] || 0);
         // 2.0.117: cứ 3 lần thì 1 lần vào Tin nhắn chờ (người lạ nhắn lần đầu nằm ở đó). Dùng mốc riêng fmAt để không chặn lượt thông báo phía dưới
         if (hv >= 8 && hv < 22 && Date.now() - (A.fmAt || 0) > (unread > 0 ? 60e3 : 5 * 60e3)) { A.fmAt = Date.now(); A.fmi = ((A.fmi || 0) + 1) % 3;
@@ -573,7 +596,7 @@
       if (idle === "active") { A.msg = "Giờ FB: chờ anh rời máy 2 phút…"; await store(A); return; }
       const go = async (step, url) => { A.step = step; await store(A); await leave(url); };
       // 2.0.50 (26/12 19h03 anh: nhắn trên web chờ lâu): tin anh gõ trên web cho người Messenger → gửi NGAY, trước mọi việc, không chờ giãn cách
-      { const f = await ask("fbanh", {}); if (f?.aid && f.text) return go({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
+      { const f = await ask("fbanh", {}); if (f?.aid && (f.text || f.photos?.length)) return go({ k: "ib", anh: 1, url: "fit:" + f.id, inbox: f.text, photos: f.photos || [], aid: f.aid, fit: f.id }, "https://www.facebook.com/messages/t/" + encodeURIComponent(f.aid)); }
       // 2.0.23: được Zalo cho mượn giờ (≤6 phút): CHỈ thông báo bình luận + inbox người bình luận + tin nhắn, xong trả lại Zalo
       if (ti0.fovr) { A.nq = A.nq || []; A.iq = A.iq || []; if (!A.fv) ask("nhuong", { ben: "fb", ev: "bat" });
         if (!A.fv) { A.fv = 1; return go({ k: "notif" }, "https://www.facebook.com/notifications"); }
@@ -631,8 +654,8 @@
       // còn tìm kiếm FB toàn bài sales/quảng cáo → thứ tự: bảng tin nhóm, tìm kiếm, bảng tin nhóm, từng nhóm
       const mxi = (A.mx = ((A.mx || 0) + 1)) % 6;   // 2.0.58 anh duyệt: 2 lượt Bảng tin nhóm : 1 lượt khác (xen tìm kiếm / từng nhóm)
       // 2.0.70 (27/12 18h53 anh: "lướt BẢNG TIN CHÍNH trước, ở đó bài tìm căn rất nhiều") → bảng tin chính, bảng tin nhóm, rồi tìm kiếm/từng nhóm
-      if (mxi % 3 === 1 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1, home: 1 }, "https://www.facebook.com/");
-      if (mxi % 3 === 2 && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
+      // 2.0.126 (02/01/2027 11h17 anh: "lướt những bài chợ, bài không liên quan căn hộ thì làm cái gì?"): BỎ bảng tin chính (từ 28/12: 7.942 bài chỉ 18 bài đúng việc; bảng tin nhóm 2.723 bài được 158)
+      if ((mxi === 1 || mxi === 2 || mxi === 4) && Date.now() - A.lastRead >= 60e3) return go({ k: "read", feed: 1 }, "https://www.facebook.com/groups/feed/");
       const mixTim = A.strat !== "tim" && !(A.timOff > Date.now()) && mxi === 3;
       if ((A.strat === "tim" || mixTim) && Date.now() - A.lastRead >= 60e3) {   // tìm bằng ô tìm kiếm FB, lọc bài mới nhất
         let q = TIM[(A.ti = ((A.ti || 0) + 1) % TIM.length)];
