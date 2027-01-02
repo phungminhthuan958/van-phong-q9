@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270107b";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270107b";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270107b";
-import { sb } from "./supa.js?v=20270107b";
-import { xet as naoXet } from "./nao.js?v=20270107b";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270107b";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270107b";
+import { chotChan } from "./chot-chan.js?v=20270107c";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270107c";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270107c";
+import { sb } from "./supa.js?v=20270107c";
+import { xet as naoXet } from "./nao.js?v=20270107c";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270107c";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270107c";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -189,6 +189,27 @@ function giaNet(text, price, deal) {
   if (chuaSo && !baoSo) { if (goc > 0) { gia += goc * 0.05; cach += ` + 5% sổ trên giá gốc ${goc} tỷ`; } else thieu = "chưa có sổ mà chưa biết giá ban đầu mua với chủ đầu tư → hỏi chủ để cộng 5% sổ"; }
   return { gia: Math.round(gia * 100) / 100, cach, thieu };
 }
+// 02/01/2027 12h40 anh: "cập nhật cho nó đúng chứ" → tin ghi theo mẫu (Nội thất:, Vay:, Hướng:…) thì lấy đúng chữ trong tin để bù ý trợ lý đọc sót. Tin không ghi thì để trống, không tự điền.
+const NHAN = { "nội thất": "furnish", "view": "view", "hướng": "dir", "hướng ban công": "dir", "diện tích": "area", "pháp lý": "phaply", "vay": "vay", "hiện trạng": "hientrang", "pass thẻ": "pass", "cọc": "coc" };
+const NHAN_RE = /(?:^|[\n·.;|•-])[^\p{L}\n]{0,8}(mã căn|loại căn|diện tích|phân khu|t[òo][àa]|hướng ban công|hướng|view|nội thất|pass thẻ|pháp lý|vay|hiện trạng|giá bán|giá thuê|giá|phí|cọc|ghi chú|nguồn)\s*:\s*/giu;
+export function theoNhan(text) {
+  const t = String(text || "").normalize("NFC"), o = {}, m = [...t.matchAll(NHAN_RE)];
+  m.forEach((x, i) => { const k = NHAN[x[1].toLowerCase()]; if (!k || o[k]) return;
+    const v = t.slice(x.index + x[0].length, m[i + 1] ? m[i + 1].index : undefined).split("\n")[0].replace(/^[^\p{L}\d]+/u, "").replace(/[\s.·,;-]+$/, "").trim();
+    if (v && v.length <= 120 && !/^(chưa (cập nhật|rõ)|đang cập nhật)$/i.test(v)) o[k] = v; });
+  return o;
+}
+export function buTheoTin(x, text) {
+  const o = theoNhan(text), bu = []; x.khai = x.khai || {};
+  const nt = String(o.furnish || "").replace(/^(nội thất\s*:\s*)+/i, ""), NT = /^(cđt|cdt|chủ đầu tư|bàn giao cđt)$/i.test(nt) ? "Bàn giao cơ bản" : /^full(\s*nt)?$/i.test(nt) ? "Full nội thất" : /^như hình$/i.test(nt) ? "Nội thất như hình" : nt;
+  if (!String(x.furnish || "").trim() && NT) { x.furnish = NT[0].toUpperCase() + NT.slice(1); bu.push("nội thất"); }
+  if (!String(x.view || "").trim() && o.view) { x.view = o.view; bu.push("view"); }
+  if (!dirOf(x.dir) && dirOf(o.dir)) { x.dir = dirOf(o.dir); bu.push("hướng"); }
+  if (!num(x.area) && o.area) { const a = parseFloat(o.area.replace(",", ".")); if (a > 15 && a < 300) { x.area = a; bu.push("diện tích"); } }
+  for (const [k, l] of [["phaply", "pháp lý"], ["vay", "vay"], ["hientrang", "hiện trạng"], ["coc", "cọc"]]) if (!String(x.khai[k] || "").trim() && o[k] && !/chốt/i.test(o[k])) { x.khai[k] = o[k]; bu.push(l); }
+  if (!/có pass/i.test(x.khai.pass || "") && /^(có|sẵn)/i.test(o.pass || "")) { x.khai.pass = "Có pass"; bu.push("pass"); }
+  return bu;
+}
 async function applyUnit(x, post, photoUrls, local) {
   const pc = parseCode(x.code || "");
   const code = pc?.known ? pc.code : "";
@@ -265,7 +286,7 @@ async function applyUnit(x, post, photoUrls, local) {
   }
   // Căn mới (hoặc căn đã hết nay có lại)
   const row = { code, deal, zone: pc.zone, tower: pc.tower, floor: pc.floor || num(x.floor), type: typeOf(x.type), area: num(x.area), dir: dirOf(x.dir),
-    view: String(x.view || "").trim() || null, price, furnish: String(x.furnish || "").trim() || "Bàn giao cơ bản", status: "ok", photos: photoUrls,
+    view: String(x.view || "").trim() || null, price, furnish: String(x.furnish || "").trim() || null, status: "ok", photos: photoUrls,
     source: post.grp || null, posted_at: post.at || new Date().toISOString(), hot: false };
   const auto = await fillStack(row);
   // 17/12 anh hỏi căn chưa nhập: thiếu loại/diện tích (web bắt buộc) mới chờ anh; thiếu hướng vẫn nhập, ghi ⚠ để bổ sung sau
@@ -353,7 +374,10 @@ async function handle(post) {
     const body = { mode: "parse", text, grp: post.grp, sender: post.sender, images: (post.photos || []).slice(0, 12).map(d => ({ mime: "image/jpeg", data: b64(d) })) };
     for (let i = 0; ; i++) {
       const { data, error } = await sb.functions.invoke("ai-hoi", { body });
+      // có ảnh mà trợ lý không nhận ảnh nào (C.11.07 mất 4 ảnh vì vậy) → đọc lại một lần
+      if (!error && !data?.error && i < 1 && body.images.length >= 2 && data?.loai === "hang" && !(data.photos_ok || []).length) { ai = data; continue; }
       if (!error && !data?.error) { ai = data; break; }
+      if (ai) break;
       const m = data?.error || error?.message || "lỗi";
       if (i >= 2 || /NO_KEY|FORBIDDEN|401|403/.test(m)) throw new Error(m);
       await new Promise(r => setTimeout(r, i ? 8000 : 3000));
@@ -379,11 +403,13 @@ async function handle(post) {
   for (const x of ai.units.slice(0, 6)) {
     const needPh = !["sold", "rented", "hold"].includes(String(x.status || "ok")) && goodPhotos.length;
     if (needPh && !photoUrls) photoUrls = await upPhotos(goodPhotos.slice(0, 20));
+    if (ai.units.length === 1 && !/↪/.test(text)) buTheoTin(x, text);
     let r;
     try { r = await applyUnit(x, post, photoUrls || [], ai.units.length === 1 ? local : null); } catch (e) { r = { err: String(e.message || e) }; }
     if (r.id) ids.push(r.id);
     if (r.wait) waits.push(r.wait); else if (r.err) waits.push("Lỗi: " + r.err); else res.push(r);
   }
+  if (ai.loai === "hang" && (post.photos || []).length && !goodPhotos.length && res.length) res[0].note += ` · ⚠ tin có ${post.photos.length} ảnh nhưng không ảnh nào dùng được, cần xem lại`;
   const result = { ai: ai.ghichu || "", units: ai.units, model: ai.model, tries: post.retry ? (post.tries || 1) + 1 : 1 };
   if (waits.length) {
     if (goodPhotos.length && !photoUrls) photoUrls = await upPhotos(goodPhotos.slice(0, 20));
