@@ -165,10 +165,10 @@ export function postText(u, contact, hide = false) {
     `🏠 ${head}`,
     hide || HIDE_UNIT_CODE ? (head.includes(zoneOf(u.zone).name) ? "" : `🏢 ${zoneOf(u.zone).name}`) : `🏢 ${zoneOf(u.zone).name} · Toà ${u.tower}`,
     refOf(u) && !head.includes(refOf(u)) ? `🔖 Mã tin: ${refOf(u)}` : "",
-    hide ? `📐 ${u.type} · ${u.area} m²` : `📐 ${u.type} · ${u.area} m² · Tầng ${u.floor ?? "-"}`,   // chia sẻ ra ngoài: không ghi tầng
+    `📐 ${u.type}${+u.area ? ` · ${u.area} m²` : ""}${hide ? "" : ` · Tầng ${u.floor ?? "-"}`}`,   // chia sẻ ra ngoài: không ghi tầng
     `🧭 Ban công ${u.dir || "-"} · View ${u.view || "-"}`,
     `🛋️ ${u.furnish || "Bàn giao cơ bản"}`,
-    u.deal === "thue" ? `💰 Giá thuê: ${fmtPrice(u.price, u.deal)}` : `💰 Giá: ${fmtPrice(u.price)} (~${Math.round(u.price * 1000 / u.area)} tr/m²)`,
+    u.deal === "thue" ? `💰 Giá thuê: ${fmtPrice(u.price, u.deal)}` : `💰 Giá: ${fmtPrice(u.price)}${+u.area ? ` (~${Math.round(u.price * 1000 / u.area)} tr/m²)` : ""}`,
     `📌 Tình trạng: ${stOf(u.status,u.deal)}`,
     u.has_pass ? "🔑 Có pass, xem nhà dễ dàng bất cứ lúc nào" : "",
     detailsText(u).split("\n").filter(x => !/^📋 Pháp lý\s*:/i.test(x)).join("\n"),
@@ -672,7 +672,7 @@ export function attachVoice(input, before, onDone) {
             for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.max(-1, Math.min(1, pcm[i] || 0)) * 32767, true);
             send = new Blob([buf], { type: "audio/wav" }); sendType = "audio/wav"; ac.close?.(); } catch {}
           const data = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(String(r.result).split(",")[1]); r.onerror = no; r.readAsDataURL(send); });
-          const { sb } = await import("./supa.js?v=20270106w");
+          const { sb } = await import("./supa.js?v=20270106x");
           const { data: d, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "stt", audio: { mime: sendType, data } } });
           const t = String(d?.text || "").trim();
           if (!error && t) { input.value = t; onDone?.(t); } else input.placeholder = "Chưa nghe rõ, anh bấm 🎤 nói lại nha";
@@ -934,7 +934,7 @@ export const normType = t => { const a = deaccent(t).replace(/\s/g, ""); if (!a)
 export const normDir = d => { const a = deaccent(d).replace(/[\s.-]/g, ""); if (!a) return "";
   const M = { dn:"Đông Nam", dongnam:"Đông Nam", db:"Đông Bắc", dongbac:"Đông Bắc", tn:"Tây Nam", taynam:"Tây Nam", tb:"Tây Bắc", taybac:"Tây Bắc", d:"Đông", dong:"Đông", t:"Tây", tay:"Tây", n:"Nam", nam:"Nam", b:"Bắc", bac:"Bắc" };
   return M[a] || String(d).trim(); };
-export const APP_VER = "20270106w";
+export const APP_VER = "20270106x";
 if (typeof location !== "undefined" && location.protocol.startsWith("http")) {
   const chk = () => fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ver || v.ver <= APP_VER) return;

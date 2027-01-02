@@ -4,13 +4,13 @@
 // Mỗi bài: ghi hộp tin zalo_inbox (SQL 69) → Trợ lý (ai-hoi mode "parse") đọc + lọc ảnh nhạy cảm → so với bộ đọc sẵn (parseOne)
 //   → chắc chắn thì tự nhập căn mới / cập nhật giá, ảnh / gỡ căn hết; chưa chắc thì "📥 Chờ xem" cho anh.
 // Trợ lý KHÔNG: xoá căn, đổi phí/hoa hồng, nhắn ai. Chỉ chạy với tài khoản Admin.
-import { chotChan } from "./chot-chan.js?v=20270106w";
-import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106w";
-import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106w";
-import { sb } from "./supa.js?v=20270106w";
-import { xet as naoXet } from "./nao.js?v=20270106w";
-import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106w";
-import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106w";
+import { chotChan } from "./chot-chan.js?v=20270106x";
+import { laAi, luu as luuAi, tenMoi, nhan as nhanAi } from "./nhan-dien.js?v=20270106x";
+import { goiSo, sai as saiGoi, trung, chiHua, anhStyle } from "./xung-ho.js?v=20270106x";
+import { sb } from "./supa.js?v=20270106x";
+import { xet as naoXet } from "./nao.js?v=20270106x";
+import { checkPrice, checkVay, codeInText } from "./gia-check.js?v=20270106x";
+import { parseOne, parseCode, codeParts, khaiPub, khaiFee, khaiParse, FEE_DEFAULT, normCode, unitLink, refOf, zoneOf, fmtPrice, unitHead, postText, hashTags, needFits, suggestUnits, parseNeed } from "./data.js?v=20270106x";
 
 const BUCKET = "unit-photos";
 const TYPES = ["Studio", "1PN", "1PN+", "2PN", "2PN+", "3PN"];
@@ -508,12 +508,12 @@ function canAnh(T) {   // việc của anh: hẹn xem, giá, cọc, phí, pass, 
 // Trả { units, note } — note nói rõ đã lọc theo gì / lệch chỗ nào để trợ lý nói thật, không gửi căn lệch mà không nói.
 const KHU_ALIAS = [[/\bgh\d?\b|glory/i, /glory/i], [/\bbs\d*\b|solari/i, /solari/i], [/\bbe\d*\b|beverly(?!\s*solari)/i, /^the beverly$|beverly$/i], [/rainbow|\bs[1-5]\b/i, /rainbow/i], [/origami|\bs([6-9]|10)\b/i, /origami/i], [/masteri/i, /masteri/i], [/lumi[eè]re/i, /lumi/i], [/opus/i, /opus/i]];
 // 31/12: "1 phòng ngủ", "2 p ngủ", "2 phòng" → "1pn"/"2pn" để lọc đúng loại căn
-const pnHoa = x => String(x || "").normalize("NFC").toLowerCase().replace(/(\d)\s*(phòng\s*ngủ|phong\s*ngu|p\.?\s*ngủ|phòng(?!\s*(khách|tắm|wc|vệ)))/g, "$1pn");
-function fitNeed(U, raw, { tol = 1.1 } = {}) {
+const pnHoa = x => String(x || "").normalize("NFC").toLowerCase().replace(/(\d)\s*(phòng\s*ngủ|phong\s*ngu|p\.?\s*ngủ|phòng(?!\s*(khách|tắm|wc|vệ)))/g, "$1pn").replace(/(?<![\p{L}\d])stu(?![\p{L}])/gu, "studio").replace(/(\d)\s*tỉ(?!\p{L})/gu, "$1 tỷ").replace(/lumi[eè]?re/g, "lumiere");
+function fitNeed(U, raw, { tol = 1.1, gd = "" } = {}) {
   const t = pnHoa(raw); if (t.length < 6) return { units: U, note: "" };
   const crit = [], soft = [];
   let L = U;
-  const deal = /thuê|thue/.test(t) || /\d\s*(tr|triệu)\b/.test(t) ? "Cho thuê" : /(^|[^\p{L}])mua([^\p{L}]|$)/u.test(t) || /\d\s*(tỷ|ty)\b/.test(t) ? "Bán" : "";   // không nói thuê/mua thì đoán theo giá (tr = thuê, tỷ = mua)
+  const deal = gd ? gd : /thuê|thue/.test(t) || /\d\s*(tr|triệu)\b/.test(t) ? "Cho thuê" : /(^|[^\p{L}])mua([^\p{L}]|$)/u.test(t) || /\d\s*(tỷ|ty)\b/.test(t) ? "Bán" : "";   // không nói thuê/mua thì đoán theo giá (tr = thuê, tỷ = mua)
   if (deal) { L = L.filter(u => u.loai_gd === deal); crit.push(deal === "Bán" ? "mua" : "thuê"); }
   const tm = t.match(/studio|\b(\d)\s*pn\s*(\+|plus)?/i);
   if (tm) { const want = /studio/.test(tm[0]) ? "studio" : tm[1] + "pn" + (tm[2] ? "+" : ""); L = L.filter(u => { const lo = String(u.loai || "").toLowerCase().replace(/\s/g, ""); return lo.startsWith(want.replace("+", "")) && (!want.endsWith("+") || lo.includes("+")); }); crit.push(want.toUpperCase()); }
@@ -1396,7 +1396,7 @@ async function soatCan() {
   const recent = new Set((REC || []).filter(r => r.status !== "queued" && r.status !== "fail").map(r => r.phone));
   for (const c of can) { if (recent.has(c.ph)) continue;
     if (!G.has(c.ph)) G.set(c.ph, { day, kind: "hoi_lai", phone: c.ph, name: c.name || null, ref: { u: [], role: c.chu ? "chu" : "sales", bo_sung: true } });
-    const g = G.get(c.ph); if (g.ref.u.length < 6) g.ref.u.push({ id: c.u.id, ma: c.u.code, loai: (c.u.type || "") + " " + (c.u.area || "") + "m²", gia: (c.u.deal === "thue" ? "thuê " : "bán ") + fmtPrice(c.u.price, c.u.deal), thieu: c.thieu }); }
+    const g = G.get(c.ph); if (g.ref.u.length < 6) g.ref.u.push({ id: c.u.id, ma: c.u.code, loai: (c.u.type || "") + (+c.u.area ? " " + c.u.area + "m²" : ""), gia: (c.u.deal === "thue" ? "thuê " : "bán ") + fmtPrice(c.u.price, c.u.deal), thieu: c.thieu }); }
   let hoi = 0;
   for (const g of [...G.values()].slice(0, 15)) {
     const q = (REC || []).find(r => r.phone === g.phone && r.status === "queued" && r.day === day);
@@ -1434,7 +1434,7 @@ async function buildOut() {
     if (!ph && f.ask_name) { ph = await phoneByName(f.ask_name).catch(() => null) || ""; if (ph) f.ask_phone = ph; }
     if (!ph) { NOPH.push(f); continue; }
     if (!G.has(ph)) G.set(ph, { day, kind: "hoi_lai", phone: ph, name: f.ask_name || null, ref: { u: [], role: roleOf(ph, f.ask_name) } });
-    const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, han: 1, ma: f.code || "Toà " + f.tower, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
+    const g = G.get(ph); if (g.ref.u.length < 8) g.ref.u.push({ id: f.id, han: 1, ma: f.code || "Toà " + f.tower, loai: f.type + (+f.area ? " " + f.area + "m²" : ""), gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal) });
   }
   const HL = [...G.values()].slice(0, 30);
   // 18/12 (anh dặn): hỏi lại thì hỏi luôn mục căn còn THIẾU (hướng, view, nội thất, ảnh, khai thác) để trợ lý điền
@@ -1468,7 +1468,7 @@ async function buildOut() {
         const { data: O } = await sb.from("zalo_out").select("conv").eq("phone", nPhone(f.ask_phone) || "-").eq("kind", "hoi_lai").eq("status", "sent").not("conv", "is", null).limit(3);
         const cv = [...new Set((O || []).map(o => o.conv))];
         if (cv.length) { const { count } = await sb.from("zalo_chat_log").select("conv", { count: "exact", head: true }).in("conv", cv).eq("dir", "in").gte("at", f.last_result_at); if (count) continue; }
-        const u = { id: f.id, ma: f.code, loai: f.type + " " + f.area + "m²", gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal), co_khach: HL.some(g => g.ref.u.some(x => x.id === f.id && x.co_khach)) };
+        const u = { id: f.id, ma: f.code, loai: f.type + (+f.area ? " " + f.area + "m²" : ""), gia: (f.deal === "thue" ? "thuê " : "bán ") + fmtPrice(f.price, f.deal), co_khach: HL.some(g => g.ref.u.some(x => x.id === f.id && x.co_khach)) };
         rows.push({ day, kind: "hoi_lai", phone: "grp:" + f.id, name: grp, ref: { grp, poster: f.ask_name || "", u: [u], role: roleOf(nPhone(f.ask_phone), f.ask_name), khach: u.co_khach || undefined } }); n++; } } } catch (e) { console.warn("hoi nhom", e); }
   // 0. (anh dặn 18/12 1h) "Việc anh cần làm · Tới hẹn hôm nay": khách/chủ tới hẹn (due_at ≤ hết hôm nay) → nhắn trước, làm xong trước 21h
   const endDay = new Date(new Date(day + "T23:59:59+07:00")).toISOString();
@@ -1943,18 +1943,36 @@ async function onDiag(c) {
 }
 // 24/12 spec mục 16: tiện ích đọc bài nhóm FB anh đang mở → phân loại + chọn căn → Draft bình luận/tin nhắn (fb_posts).
 // KHÔNG tự đăng: anh bấm "Chép + mở bài" ở tiện ích hoặc ☰ Trợ lý Zalo > 📘 Bài nhóm FB.
-const FB_REL = /(vinhome|grand\s*park|vhgp|rainbow|origami|beverly|glory|lumi[eè]re|masteri|\bs\d{1,2}\.\d|\b[123]\s*pn|studio|căn\s*hộ|can\s*ho|cho thuê|cần thuê|can thue|cần mua|cần bán|sang nhượng)/i;
+const FB_REL = /((?<![\p{L}\d])stu(?![\p{L}])|(?<![\p{L}\d])(gh|be|bs)\s?\d{1,2}(?!\d)|(c[ầa]n|t[ìi]m|thu[êe]|mua)[^\n]{0,60}(?<![\p{L}\d])gh(?![\p{L}\d])|vinhome|grand\s*park|vhgp|rainbow|origami|beverly|glory|lumi[eè]re|masteri|\bs\d{1,2}\.\d|\b[123]\s*pn|studio|căn\s*hộ|can\s*ho|cho thuê|cần thuê|can thue|cần mua|cần bán|sang nhượng)/iu;
+// 02/01/2027 phòng họp soát 8h–10h: 16/25 bình luận hỏng vì máy đi trả lời vào bình luận của sales khác dưới bài khách; gửi căn thuê cho người tìm mua vì đọc chữ "Cho Thuê" trong TÊN NHÓM.
+// → tách bài gốc và bình luận; chỉ giữ bình luận mà CHÍNH người đó đang tìm căn (hoặc chủ rao chính chủ). Bài khách thì bình luận thẳng dưới bài, mỗi bài một lần.
+const tachCmt = t => { const m = String(t || "").match(/^\[Bình luận dưới bài của ([\s\S]*?): «([\s\S]*?)»\]\s*([\s\S]*)$/); return m ? { bai: m[2], cmt: m[3].trim() } : null; };
+const loiKhach = t => { const g = tachCmt(t); return g ? g.cmt : String(t || ""); };
+const dangTim = t => { t = pnHoa(t); return /(cần|tìm|kiếm|muốn|nhu cầu)\s+(?:\p{L}+\s+){0,2}?(thuê|thue|mua|tìm|căn|\d\s*pn|studio)|còn căn nào|ai (có|còn) căn/u.test(t) && !/cần (cho thuê|bán|sang|pass|tìm khách)|(?<!\p{L})(ib|inbox|zalo|lh|liên hệ|alo|gọi)(?!\p{L})|(em|mình|bên em) (có|sẵn|còn)|0\d{2}[\s.]?\d{3}[\s.]?\d{3,4}/u.test(t); };
+const cmtBo = t => { const g = tachCmt(t); return !!g && !dangTim(g.cmt) && !/ch[íi]nh\s*ch[ủu]/i.test(g.cmt); };
+// mua hay thuê: lời khách nói rõ trước, rồi tới giá, cách nói "ở liền / dọn vào", cuối cùng mới dựa tên nhóm chỉ có một loại. Không rõ thì "" (không gửi bừa)
+function giaoDich(text, grp) {
+  const t = pnHoa(text), m = t.match(/(?<!\p{L})(?:cần|tìm|tim|muốn|hỏi|kiếm|nhu cầu|định|tính)\s+(?:\p{L}+\s+){0,2}?(mua|thuê|thue)(?!\p{L})/u);
+  if (m) return m[1] === "mua" ? "Bán" : "Cho thuê";
+  if (/chuyển nhượng|sang nhượng|vay ngân hàng|\d\s*(tỷ|ty)(?!\p{L})/u.test(t)) return "Bán";
+  if (/thuê|(?<!\p{L})thue(?!\p{L})/u.test(t)) return "Cho thuê";
+  if (/(?<!\p{L})mua(?!\p{L})/u.test(t)) return "Bán";
+  if (/\d\s*(tr|triệu|củ)(?!\p{L})(?!\s*\/\s*m)|ở (liền|ngay|lâu|ghép|gia đình|\d)|dọn (vào|vô|qua)|vào ở|theo tháng/u.test(t)) return "Cho thuê";
+  const g = gk(grp), th = /thue/.test(g), mu = /ban|mua/.test(g); return th && !mu ? "Cho thuê" : mu && !th ? "Bán" : "";
+}
+// viết rõ chữ tắt trước khi đưa AI đọc (stu, GH, BE3, BS10)
+const moChu = t => String(t || "").replace(/(?<![\p{L}\d])stu(?![\p{L}])/giu, "studio").replace(/(?<![\p{L}\d])gh\s?(\d{0,2})(?![\p{L}\d])/giu, (x, n) => "Glory Heights" + (n ? " GH" + n : "")).replace(/(?<![\p{L}\d])be\s?(\d{1,2})(?!\d)/giu, "The Beverly BE$1").replace(/(?<![\p{L}\d])bs\s?(\d{1,2})(?!\d)/giu, "Beverly Solari BS$1");
 // mức tiền tối đa khách nói (thuê: triệu, mua: tỷ) để bình luận nói rõ căn chênh giá (anh duyệt 19/12: chênh ≤15% vẫn gửi, nói rõ chênh)
 function nganSach(text) {
-  const t = String(text || "").toLowerCase(), rg = t.match(/(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tr|triệu|tỷ|ty)/), one = t.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu|tỷ|ty)(?![a-z])/);
+  const t = pnHoa(text), rg = t.match(/(\d+(?:[.,]\d+)?)\s*(?:-|–|đến|tới|~)\s*(\d+(?:[.,]\d+)?)\s*(tr|triệu|tỷ|ty)/), one = t.match(/(\d+(?:[.,]\d+)?)\s*(tr|triệu|tỷ|ty)(?![a-z])/);
   const v = rg ? rg[2] : one?.[1], u = rg ? rg[3] : one?.[2]; return v ? { v: parseFloat(v.replace(",", ".")), ty: /t/.test(u) && /ỷ|y/.test(u) } : null;
 }
-function chonCan(U, text, ids) {
-  const t = pnHoa(text), dw = /thuê|thue|\d\s*(tr|triệu)\b|\/\s*th/.test(t) ? "thuê " : /(^|[^\p{L}])mua([^\p{L}]|$)|\d\s*(tỷ|ty)\b/u.test(t) ? "mua " : "";
+function chonCan(U, text, ids, grp = "") {
+  const t = pnHoa(text), gd = giaoDich(text, grp); if (!gd) return [];
   const cut = [...t.matchAll(/studio|\b\d\s*pn/g)].map(m => m.index), seg = cut.length > 1 ? cut.map((k, i) => t.slice(k, cut[i + 1] ?? t.length)) : [t];
   // bản chốt 31/12 (lời anh 29/12 20h19): lệch giá thuê tối đa 10%, bán 3–5% → lấy 5% (đè mốc 15% ngày 19/12)
   // 31/12 bản chốt mục 7: thiếu nội thất vẫn gửi tham khảo; chỉ lệch giá quá mức mới bỏ
-  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, dw + sg, { tol: dw === "mua " ? 1.05 : 1.1 }); if (!f.note || /CHƯA có căn khớp[^.]*giá/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
+  const ok = new Map(); for (let i = 0; i < seg.length; i++) { const sg = seg.length > 1 ? t.slice(0, cut[0]) + seg.map((x, j) => j === i ? x : x.replace(/studio|\b\d\s*pn\s*\+?/g, " ")).join("") : seg[0]; const f = fitNeed(U, sg, { tol: gd === "Bán" ? 1.05 : 1.1, gd }); if (!f.note || /CHƯA có căn khớp[^.]*giá/.test(f.note)) continue; for (const u of f.units) if (!ok.has(u.id)) ok.set(u.id, u); }
   if (!ok.size) return [];
   const keep = (ids || []).filter(id => ok.has(id)); for (const id of ok.keys()) { if (keep.length >= 3) break; if (!keep.includes(id)) keep.push(id); }
   return keep.slice(0, 3);
@@ -1996,10 +2014,11 @@ const NGAN_NGAY = /\b\d{1,2}\/\d{1,2}\s*[-–]\s*\d{1,2}\/\d{1,2}|check\s*-?\s*(
 // 29/12 20h13 + 01/01 23h10 anh: bài tìm căn đăng bao lâu cũng mặc kệ, có căn hợp thì cứ bình luận gửi căn → mỗi lượt đọc trả thêm 1 bài cũ còn treo, chọn căn theo giỏ đang có.
 // Chỉ bình luận dưới bài, không nhắn riêng.
 async function baiTon(U, tranh) {
-  const { data } = await sb.from("fb_posts").select("id,url,author,phone,kind,body,need").eq("status", "draft").in("kind", ["khach_tim", "sales_tim"]).not("url", "like", "%q9post=%").order("id", { ascending: false }).limit(60);
+  const { data } = await sb.from("fb_posts").select("id,url,grp,author,phone,kind,body,need").eq("status", "draft").in("kind", ["khach_tim", "sales_tim"]).not("url", "like", "%q9post=%").order("id", { ascending: false }).limit(60);
   const L = (data || []).filter(p => !tranh.has(p.url) && !NGAN_NGAY.test(String(p.body || "").normalize("NFC"))), la = L.length ? await vaiFb(L).catch(() => []) : [], k80 = x => String(x || "").replace(/\s+/g, " ").trim().slice(0, 80).toLowerCase();
   for (let i = 0; i < L.length; i++) { const p = L[i]; if (la[i] === "bo" || la[i] === "chu") continue;
-    const tx = String(p.body || "") + " " + String(p.need || ""), ids = chonCan(U, tx, []), cm = ids.length ? fbComment({ loai: p.kind, ids, ngan: nganSach(tx) }, U) : ""; if (!cm) continue;
+    if (cmtBo(p.body)) { await sb.from("fb_posts").update({ status: "skip", note: "Bình luận của người khác dưới bài khách: không trả lời" }).eq("id", p.id); continue; }
+    const tx = loiKhach(p.body) + " " + String(p.need || ""), ids = chonCan(U, tx, [], p.grp), cm = ids.length ? fbComment({ loai: p.kind, ids, ngan: nganSach(tx) }, U) : ""; if (!cm) continue;
     if (p.author) { const { data: da } = await sb.from("fb_posts").select("body").eq("author", p.author).eq("status", "done").not("comment", "is", null).limit(50); if ((da || []).some(x => k80(x.body) === k80(p.body))) continue; }   // cùng người, cùng bài đã bình luận rồi
     const { error } = await sb.from("fb_posts").update({ comment: cm, units: ids }).eq("id", p.id); if (error) return null;
     return { url: p.url, kind: p.kind, comment: cm, inbox: "", aid: "" }; }
@@ -2019,6 +2038,11 @@ async function onFb(c) {
   // 25/12 giờ FB 20h: 14 bài "Trợ lý không trả lời" và 12 bài sót giờ 18h không được đọc lại (chỉ đọc lại khi FB hiện lại đúng bài đó) → mỗi lượt lấy thêm tối đa 6 bài lỗi trong 24h từ sổ
   { const { data: E } = await sb.from("fb_posts").select("url,grp,author,body,posted_at").eq("status", "err").gte("created_at", new Date(Date.now() - 864e5).toISOString()).order("created_at", { ascending: false }).limit(12);
     for (const e of (E || []).filter(e => !rel.some(p => p.url === e.url)).slice(0, 6)) { rel.push({ url: e.url, grp: e.grp, author: e.author, text: e.body, at: e.posted_at }); seen.set(e.url, { status: "err" }); } }
+  // 02/01/2027: bài 2 ngày gần đây bị bỏ vì máy chưa hiểu chữ tắt (stu, GH, BE3) → đọc lại, mỗi lượt tối đa 3 bài
+  { const { data: E } = await sb.from("fb_posts").select("url,grp,author,body,posted_at").eq("status", "skip").eq("note", "Không nói về căn hộ").or("body.ilike.%stu%,body.ilike.%gh%,body.ilike.%be%,body.ilike.%bs%").gte("created_at", new Date(Date.now() - 2 * 864e5).toISOString()).order("id", { ascending: false }).limit(200);
+    for (const e of (E || []).filter(e => FB_REL.test(String(e.body || "").normalize("NFC")) && !rel.some(p => p.url === e.url)).slice(0, 3)) { rel.push({ url: e.url, grp: e.grp, author: e.author, text: e.body, at: e.posted_at }); seen.set(e.url, { status: "err" }); } }
+  { const B = rel.filter(p => cmtBo(p.text)); if (B.length) { rel.splice(0, rel.length, ...rel.filter(p => !B.includes(p)));
+    await sb.from("fb_posts").upsert(B.map(p => ({ url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: "khac", status: "skip", comment: null, inbox: null, note: "Bình luận của người khác dưới bài khách: không trả lời" })), { onConflict: "url" }); } }
   if (skip.length) await sb.from("fb_posts").upsert(skip.map(p => ({ url: p.url, grp: c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: "khac", status: "skip", note: "Không nói về căn hộ" })), { onConflict: "url", ignoreDuplicates: true });
   const out = [];
   const U = await unitsForAI();
@@ -2026,11 +2050,11 @@ async function onFb(c) {
     const part = rel.slice(i, i + 6);
     const units = U.map(u => ({ id: u.id, hang: u.hang, loai_gd: u.loai_gd, phan_khu: u.phan_khu, loai: u.loai, dt: u.dt, noi_that: u.noi_that, gia: u.gia, gia_tot: u.gia_tot }));
     const MOI_NEXT = []; { const m = await moiWeb(); if (m) MOI_NEXT.push(m); }   // mỗi lượt đọc tối đa 1 câu mời
-    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: p.text, author: p.author })), units } });
+    const { data, error } = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: part.map(p => ({ text: moChu(tachCmt(p.text)?.cmt || p.text), author: p.author })), units } });
     const L = !error && Array.isArray(data?.bai) ? data.bai : [];
     // 25/12: AI hay bỏ sót vài bài trong gói → hỏi lại riêng các bài sót 1 lần
     const miss = part.map((p, k) => k).filter(k => !L.some(x => +x.i === k));
-    if (miss.length && !error) { const r2 = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: miss.map(k => ({ text: part[k].text, author: part[k].author })), units } }).catch(() => ({}));
+    if (miss.length && !error) { const r2 = await sb.functions.invoke("ai-hoi", { body: { mode: "fb", grp: c.grp, posts: miss.map(k => ({ text: moChu(tachCmt(part[k].text)?.cmt || part[k].text), author: part[k].author })), units } }).catch(() => ({}));
       (Array.isArray(r2?.data?.bai) ? r2.data.bai : []).forEach(x => { const k = miss[+x.i]; if (k != null && !L.some(y => +y.i === k)) L.push({ ...x, i: k }); }); }
     const rows = part.map((p, k) => {
       const r = L.find(x => +x.i === k);
@@ -2047,12 +2071,12 @@ async function onFb(c) {
       if (/khach_tim|sales_tim/.test(r.loai) && NGAN_NGAY.test(String(p.text || "").normalize("NFC"))) {
         return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300), phone: nPhone(r.sdt) || null, units: [], comment: null, inbox: null, status: "skip", note: "Thuê ngắn ngày: chờ anh quyết" }; }
       // 31/12: AI không chọn căn nào thì vẫn tự lọc giỏ theo bài (trước đây bỏ luôn → 6/18 bài khách tìm bị bỏ)
-      if ((r.loai === "khach_tim" || r.loai === "sales_tim")) { const tx = String(p.text || "") + " " + String(r.can || ""); r.ids = chonCan(U, tx, r.ids); r.ngan = nganSach(tx); }
+      if ((r.loai === "khach_tim" || r.loai === "sales_tim")) { const tl = loiKhach(p.text), tx = tl + " " + String(r.can || ""), gd = giaoDich(tl) || giaoDich(r.can) || giaoDich("", p.grp || c.grp); r.ids = gd ? chonCan(U.filter(u => u.loai_gd === gd), (gd === "Bán" ? "cần mua " : "cần thuê ") + tx, r.ids) : []; r.ngan = nganSach(tl) || nganSach(tx); r.moho = !gd; }
       if (r.loai === "khach_tim" && (r.ids || []).length && !r.moi) r.moi = MOI_NEXT.shift() || "";
       const comment = fbComment(r, U), inbox = false && (r.loai === "khach_tim" || r.loai === "chu_dang") ? String(r.nhan || "") : "";
       return { url: p.url, grp: p.grp || c.grp, author: p.author, body: String(p.text).slice(0, 3000), posted_at: p.at, kind: r.loai, need: String(r.can || "").slice(0, 300),
         phone: nPhone(r.sdt) || null, units: (r.ids || []).filter(id => U.some(u => u.id === id)), comment: comment || null, inbox: inbox || null,
-        status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : /khach_tim|sales_tim/.test(r.loai) ? `Chưa có căn khớp (đúng loại + khu, giá lệch ≤${/mua|tỷ|ty/i.test(String(p.text)) ? 5 : 10}%): ${String(r.can || "").slice(0, 120)}` : r.loai === "sales_dang" ? "Bài sales rao căn: bỏ qua" : "Không có việc" };
+        status: comment || inbox ? "draft" : "skip", note: comment || inbox ? null : /khach_tim|sales_tim/.test(r.loai) ? r.moho ? "Chưa rõ khách cần mua hay thuê" : `Chưa có căn khớp (đúng loại + khu, giá lệch ≤${giaoDich(loiKhach(p.text), p.grp || c.grp) === "Bán" ? 5 : 10}%): ${String(r.can || "").slice(0, 120)}` : r.loai === "sales_dang" ? "Bài sales rao căn: bỏ qua" : "Không có việc" };
     });
     // 27/12 16h38 anh: sales "Vy" đăng 1 bài "chính chủ" ở nhiều nhóm → trợ lý nhắn Messenger 2 lần, xưng chị rồi anh.
     // Chốt chung: (1) cùng người + cùng nội dung bài đã làm trong 14 ngày → bỏ hẳn; (2) đã nhắn riêng người này rồi → không nhắn nữa (chưa trả lời thì chờ);
@@ -2258,7 +2282,7 @@ async function onFbJob(c) {
   const fl = +u.floor > 0 ? (+u.floor >= 20 ? "Tầng cao" : +u.floor >= 8 ? "Tầng trung" : "") : "";
   const L = [[unitHead(u, { hide: true }), head], [   // 25/12 22h20 anh: FB không ghi mã căn thật, cần thì ghi TÒA → dòng đầu "Toà X · Mã tin | Giá | Pháp lý"
     `🏢 ${u.type} · ${zn} · Vinhomes Grand Park`,
-    `📐 Diện tích: ${u.area}m²${fl ? " · " + fl : ""}`,
+    +u.area ? `📐 Diện tích: ${u.area}m²${fl ? " · " + fl : ""}` : fl ? `📐 ${fl}` : "",
     u.dir ? `🧭 Ban công: ${u.dir}` : "",
     u.view ? `🌇 View: ${u.view}` : "",
     u.furnish ? `🛋 Nội thất: ${u.furnish}` : "",
