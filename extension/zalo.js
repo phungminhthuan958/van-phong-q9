@@ -204,6 +204,9 @@
   const moZalo = async () => { try { const r = await ask("congtac", {}); return r?.zalo === true; } catch { return false; } };
   const SKIPNAME = /^(cloud của tôi|my cloud|zalo|zalopay|zalo official|media box|tin nhắn từ người lạ|thông báo)/i;
   const preview = e => { const L = (e.innerText || "").split("\n").map(x => x.trim()).filter(Boolean); return L.slice(2).join(" ").slice(0, 200); };
+  const gioX = e => ((e.innerText || "").split("\n").map(x => x.trim()).filter(Boolean).slice(1).find(x => /^(\d+\s*(giây|phút|giờ|ngày|tuần|tháng)|vài giây|vừa xong|hôm qua|\d{1,2}\/\d{1,2}(\/\d{2,4})?)$/i.test(x)) || "");   // 2.0.129: giờ của dòng xem trước
+  // 2.0.129 (02/01/2027 14h03 anh: "tài khoản nào anh chưa duyệt thì em chưa được xem"): chỉ mở, đọc đoạn chat của người trong danh sách web gửi kèm
+  const daD = id => (S.dz || []).includes(id);
   function convs() {
     // Zalo Web: hội thoại riêng KHÔNG có id (nhóm có id "group-item-…") → nhận diện theo tên
     // 2.0.122 (01/01 máy soát: 10 nhóm không có id group-item bị ghi như chat riêng, xem trước "Tên: …"): tên trong GROUPS hoặc đã biết là nhóm (S.grpConv) → grp
@@ -488,12 +491,12 @@
       const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set;
       inp.focus(); set.call(inp, r.q); inp.dispatchEvent(new Event("input", { bubbles: true }));
       // 2.0.12 (25/12 anh: 28 căn "chưa rõ người nắm" → web phải tự biết xử lý): chờ kết quả tới 8 giây, có tab "Tin nhắn" thì bấm để ra tin trong nhóm (tên người đăng + SĐT)
-      for (let i = 0; i < 8; i++) { await sleep(1000); const tab = [...document.querySelectorAll("[role='tab'], .tab-item, [class*='tab'] span, [class*='tab'] div")].find(e => vis(e) && /^(Tin nhắn|Messages)$/i.test((e.innerText || "").trim()));
-        if (tab && !tab.__q9) { tab.__q9 = 1; tab.click(); await sleep(2500); } if ([...document.querySelectorAll("[class*='msg-item'], [class*='message-item'], .search-item")].some(vis) && i >= 2) break; }
-      const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item, [class*='search'] [class*='item'], [class*='msg-item'], [class*='message-item']")]
+      // 2.0.129: không mở tab "Tin nhắn", không lấy nội dung tin; chỉ lấy TÊN người có mã căn trong tên ("CN S103.0413 …")
+      await sleep(4000);
+      const P = [...document.querySelectorAll(".conv-item, [id^='friend-item'], [id^='contact-item'], .contact-item, .search-item, .friend-item")]
         .filter(e => vis(e) && !e.closest("#q9z") && (e.innerText || "").trim());
       const top = P.filter(e => !P.some(o => o !== e && o.contains(e)));
-      const items = top.slice(0, 30).map(e => ({ group: /^group-item-/.test(e.id || "") || /thành viên/i.test(e.innerText || ""), name: (e.innerText || "").split("\n")[0].trim().slice(0, 80), text: (e.innerText || "").replace(/\s+/g, " ").slice(0, 160) }));
+      const ma = key(r.q).replace(/[^a-z0-9]/g, ""), items = top.slice(0, 30).filter(e => !/^group-item-/.test(e.id || "")).map(e => candName(e).slice(0, 80)).filter(t => ma && key(t).replace(/[^a-z0-9]/g, "").includes(ma)).map(t => ({ name: t, text: t }));
       await clearSearch();
       await ask("srcdone", { id: r.id, q: r.q, items });
       S.msg = "🔎 Nguồn " + r.q + ": " + items.length + " kết quả";
@@ -507,23 +510,27 @@
   function groupItems() { return [...document.querySelectorAll(".conv-item[id^='group-item-']")].map(e => { const name = (e.querySelector(".conv-item-title__name")?.innerText || "").trim(); return { el: e, id: e.id, name, prev: preview(e), grp: 1, mention: MENTION.test(e.innerText || "") || !!e.querySelector("[class*='mention'], [class*='Mention']") }; }).filter(c => c.name && !GROUPS.some(g => key(g) === key(c.name))); }
   const mentionedInChat = () => { const M = [...document.querySelectorAll("#chatViewContainer .chat-message[id^='bb_msg_id_']")].slice(-15); let k = M.length; for (let i = M.length - 1; i >= 0; i--) if (isOut(M[i])) { k = i; break; } return M.slice(k === M.length ? 0 : k + 1).some(m => !isOut(m) && (MENTION.test(m.innerText || "") || m.querySelector("[class*='mention']") && /thu[aậ]n/i.test(m.querySelector("[class*='mention']").innerText || ""))); };
   async function learnConv(c) {
-    if (!c || !(await openConv(c))) return;
+    if (!c || !daD(c.id) || !(await openConv(c))) return;
     const msgs = readChat(); if (msgs.length < 2 || msgs[msgs.length - 1].dir !== "out") return;
     await ask("learn", { conv: c.id, name: c.name, msgs, group: c.grp ? 1 : 0 }); S.msg = "🧠 Học cách anh trả lời " + c.name; paint();
   }
   // 2.0.123 (01/01: 13h56 ngưng thì tin Zalo không về web nữa, vì chatTick nằm sau chỗ ngưng): lúc ngưng chỉ đọc DÒNG XEM TRƯỚC danh sách hội thoại riêng,
   // KHÔNG bấm mở (khách không thấy "đã xem"), không đưa vào hàng chờ trả lời (bật lại không trả lời dồn tin lúc ngưng), báo web qua peek
   // chỉ ghi "đã báo" khi web nhận (kết quả không có why): tab quản lý đóng/đang tải thì lượt sau báo lại, không mất tin
-  async function peekOnly() { S.hs = S.hs || {}; let n = 0;
+  async function peekOnly(bo) { S.hs = S.hs || {}; let n = 0;
     if (S.hsInit !== 2) { convs().forEach(c => { S.hs[c.id] = c.prev; }); S.hsInit = 2; save(); return 0; }
-    for (const c of convs()) { if (c.grp || S.hs[c.id] === c.prev) continue; const r = await ask("peek", { conv: c.id, name: c.name, prev: c.prev }); if (!r || r.why) break; S.hs[c.id] = c.prev; n++; }   // web chưa nhận → dừng lượt này (bg có thể đang mở tab quản lý, hỏi dồn sẽ mở nhiều tab)
+    for (const c of convs()) { if (c.grp || S.hs[c.id] === c.prev || bo?.(c.id)) continue; const r = await ask("peek", { conv: c.id, name: c.name, prev: c.prev, gio: gioX(c.el) }); if (!r || r.why) break; S.hs[c.id] = c.prev; n++; }   // web chưa nhận → dừng lượt này (bg có thể đang mở tab quản lý, hỏi dồn sẽ mở nhiều tab)
     if (n) save(); return n; }
   async function chatTick(idle) {
     if (!S.rep || chatBusy) return; chatBusy = true;
     try {
       S.hs = S.hs || {}; S.pend = S.pend || {}; S.learnQ = S.learnQ || [];
-      const L = [...convs(), ...groupItems()], now = Date.now();
-      if (S.hsInit !== 2) { S.hs = {}; L.forEach(c => S.hs[c.id] = c.prev); S.hsInit = 2; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
+      if (S.hsInit !== 2) { S.hs = {}; convs().forEach(c => S.hs[c.id] = c.prev); S.hsInit = 2; save(); return; }   // lần đầu: chỉ trả lời tin MỚI từ giờ
+      // 2.0.129: người chưa duyệt chỉ báo dòng xem trước, không mở; nhóm khác ngoài 4 nhóm của anh thì không đụng
+      await peekOnly(daD);
+      for (const id of Object.keys(S.pend)) if (!daD(id)) delete S.pend[id];
+      S.learnQ = S.learnQ.filter(x => daD(x.id));
+      const L = convs().filter(c => !c.grp && daD(c.id)), now = Date.now();
       for (const c of L) {
         if (/^Bạn\s*:/i.test(c.prev)) {   // tin cuối là của mình
           if (S.hs[c.id] !== c.prev && !c.grp) ask("peek", { conv: c.id, name: c.name, prev: c.prev });   // 2.0.72 (27/12 anh: anh nhắn rồi mà web chưa hiện): báo web ngay, không chờ mở hội thoại
@@ -544,7 +551,7 @@
       // 2.0.26 (26/12 10h19 anh: "sao k xử lý mà đợi a"): mỗi 5 phút hỏi web hội thoại nào đang treo chờ anh mà trợ lý xử lý được → mở lại trả lời
       let sf = null;
       if (now - (S.redoAt || 0) > (S.redoMiss ? 90e3 : 5 * 60e3)) { S.redoAt = now; const r = await ask("redo", {}); const miss = []; S.redoMiss = 0;
-        (r?.convs || []).forEach(id => { if (L.some(x => x.id === id)) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; } else miss.push(id); });
+        (r?.convs || []).filter(daD).forEach(id => { if (L.some(x => x.id === id)) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; } else miss.push(id); });
         // 2.0.63 (27/12 12h45): danh sách hội thoại Zalo chỉ vẽ ~15 dòng trên màn → người nhắn 1–3 tiếng trước bị trôi xuống, trợ lý không thấy để trả lời bù.
         // Cuộn danh sách tìm từng người còn thiếu (tối đa 3 người/lượt), thấy thì đưa vào hàng chờ; lượt sau danh sách đang cuộn tới đó sẽ mở được.
         for (const id of miss.slice(0, 3)) { const f = await scrollFind(id); if (f) { if (!S.pend[id]) S.pend[id] = { t: 0, w: 0, grp: 0 }; S.msg = "↻ Tìm lại " + f.name + " để trả lời bù"; S.redoMiss = 1; }   /* 2.0.76 (28/12): bỏ break — tìm đủ cả 3 người web trả, không bỏ người thứ 2, 3 */ }   // 2.0.64: còn người cần trả lời bù thì 90 giây hỏi lại 1 lần (trước 5 phút)
@@ -577,7 +584,7 @@
       const P = S.pend[c.id]; delete S.pend[c.id]; save();
       // 2.0.31 (26/12 12h28 anh): tin HẸN XEM / CHỐT / CỌC → KHÔNG mở (để nguyên CHƯA ĐỌC cho anh thấy), chỉ báo web lên Việc chờ anh
       if (!P.grp && /hẹn|xem nhà|đi xem|qua xem|coi nhà|xem căn|dẫn khách|chốt|cọc|ký h[đd]|hợp đồng|giá cuối|bớt|thương lượng/i.test(c.prev || "")) { await ask("henpeek", { conv: c.id, name: c.name, prev: c.prev }); S.msg = "📅 " + c.name + ": hẹn/chốt → Việc của anh, trợ lý trả lời phần thông tin"; paint(); }   // 2.0.40 (26/12 16h06 anh "để a làm là sao"): vẫn báo anh, nhưng mở ra trả lời phần thông tin (ảnh, toà, WC, cọc)
-      if (!c.opened && !(await openConv(c))) return;
+      if (!daD(c.id) || (!c.opened && !(await openConv(c)))) return;
       const grp = P.grp || (S.grpConv || {})[c.id] || isGroupChat(); if (grp && !P.grp) { S.grpConv = { ...(S.grpConv || {}), [c.id]: 1 }; save(); }
       if (grp && !mentionedInChat()) { S.msg = "💬 Nhóm " + c.name + ": không ai nhắc tới anh"; return; }   // KHÔNG trả lời nhóm khi không nhắc tới anh
       const msgs = readChat();
@@ -731,7 +738,7 @@
       if (Date.now() - lastAct > 60e3) { if (profDlg()) await closeDlg(); }
       if (Date.now() - lastAct > IDLE_MS && searchOpen()) await clearSearch();
       // 2.0.120 (31/12 20h32 anh: tạm ngưng tất cả): web bật cờ ngưng → Zalo không đọc nhóm, không chuyển nhóm, không gửi. Tin anh gõ trên web vẫn đi (anhTick riêng).
-      if (!S.dgT || Date.now() - S.dgT > 60e3) { const c = await ask("congtac", {}); S.dgT = Date.now(); S.dg = c?.dung !== false; S.aiZ = c?.zalo === true; }
+      if (!S.dgT || Date.now() - S.dgT > 60e3) { const c = await ask("congtac", {}); S.dgT = Date.now(); S.dg = c?.dung !== false; S.aiZ = c?.zalo === true; if (Array.isArray(c?.duyet)) S.dz = c.duyet; }
       await scan(); S.lastScan = Date.now();
       if (S.dg) { const n = await peekOnly(); S.msg = "⏸ Anh tạm ngưng tất cả: chỉ đọc dòng xem trước tin riêng (không mở, không trả lời), không chuyển nhóm" + (n ? `, vừa báo web ${n} tin` : ""); running = false; paint(); return; }
       // Nhường Zalo: lịch Claude (chăm khách/chủ, khai thác) đặt localStorage q9zPause = giờ hết nhường; ô soạn tin đang có chữ cũng không chuyển nhóm
