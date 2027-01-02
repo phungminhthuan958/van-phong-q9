@@ -1,7 +1,7 @@
 // 27/12 8h56 anh: "bộ não phải biết và xử lý trước": mọi việc phải NHẬN thông tin → HIỂU → QUYẾT ĐỊNH rồi mới làm,
 // không làm theo quán tính (việc xếp sẵn tới giờ là nhắn). nao.xet(it) trả quyết định + lý do; chưa gắn vào gửi thật khi anh chưa duyệt.
-import { sb } from "./supa.js?v=20270107c";
-import { tienTo } from "./nhan-dien.js?v=20270107c";
+import { sb } from "./supa.js?v=20270107d";
+import { tienTo } from "./nhan-dien.js?v=20270107d";
 
 const nPhone = p => { const d = String(p || "").replace(/\D/g, "").replace(/^84/, "0"); return /^0\d{9}$/.test(d) ? d : ""; };
 const VIEC = { cham: "chăm (nhắn hỏi thăm/gửi căn)", khai_thac: "khai thác chủ nhà (hỏi căn có cho thuê/bán không, xin thông tin)", hoi_lai: "hỏi người đăng căn còn hay hết", fb_cmt: "bình luận dưới bài FB", fb_inbox: "nhắn Messenger" };
